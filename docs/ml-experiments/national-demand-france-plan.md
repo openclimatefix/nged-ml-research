@@ -31,14 +31,18 @@ forecast a buyer of a national demand forecast already has, so RTE's forecast is
 matters. The [France December 2026 study](../studies/france-wind-solar-demand-misses-dec-2026.md)
 assumed the same 08:00 UTC issue time for RTE. No page the study found states RTE's issue time.
 ENTSO-E's rules require only that the day-ahead load forecast be published 2 hours before the
-day-ahead market closes, which is 09:00 UTC in winter and 08:00 UTC in summer.
+day-ahead market closes, which is 09:00 UTC in winter and 08:00 UTC in summer. Every part
+therefore also scores a twin forecast issued at 09:00 UTC, which reads the fresher ENS run of the
+day before; in winter the twin is the like-for-like comparison with RTE.
 
-**The headline result will be the best network's forecast against RTE's on Monday 7 and Tuesday 8
-December 2026, beside the error over a whole year.** On the Monday, fog and low cloud made most
-public weather forecasts too warm and too sunny, and RTE's day-ahead forecast fell 5.4 GW short of
-midday demand. Two days are an anecdote, so every report of the two days also gives the full year's
-mean absolute error. The two days sit in the sealed block below, so no design choice is tuned on
-them.
+**The headline result will be the finalist's error against RTE's over the whole sealed block, 1 July
+to 10 December 2026, with Monday 7 and Tuesday 8 December 2026 shown as a labelled case study.** On
+the Monday, fog and low cloud made most public weather forecasts too warm and too sunny, and RTE's
+day-ahead forecast fell 5.4 GW short of midday demand. The two days were picked because RTE missed
+them, so any independent forecast is likely to look better there by chance alone; the two days
+therefore illustrate the result and never carry it. The two days also shaped the design: the 925
+hPa temperature column was chosen because fog under an inversion caused the miss, so part 2
+scores a control without the 925 hPa columns on the sealed block too.
 
 **The published statistical forecasts of French demand reach about 1.3% mean absolute percentage
 error (MAPE), but with inputs that a day-ahead forecast does not have, so 1.3% is an optimistic
@@ -85,12 +89,19 @@ because every input column changes, so each part trains from scratch on French d
   cells. K1's seven ensemble-spread columns become the spread across the 51 members of the
   regional means. The 925 hPa temperature minus the 2 m temperature marks an inversion, the set-up
   for fog and low cloud.
-- **The forecast reads the 00:00 UTC ENS run of two days before the target day.** K1 treats the
-  00:00 UTC run as available 9 hours after it starts, at 09:00 UTC, which is after an 08:00 UTC
-  origin. The run from two days before covers the target day at leads of 47 to 71 hours (46 to 70
-  in summer), which is why the download keeps leads to 72 hours. RTE may well use the fresher run
-  of the day before, so part 2 also reports a secondary forecast issued at 09:00 UTC that reads the
-  run of the day before.
+- **The forecast issued at 08:00 UTC reads the 00:00 UTC ENS run of two days before the target
+  day, and the twin issued at 09:00 UTC reads the run of the day before.** K1 treats the 00:00 UTC
+  run as available 9 hours after it starts, at 09:00 UTC, which is after an 08:00 UTC origin. The
+  run from two days before covers the target day at leads of 47 to 71 hours (46 to 70 in summer),
+  which is why the download keeps leads to 72 hours. RTE very probably uses the run of the day
+  before, so the 09:00 UTC twin has three seeds, a GAM twin, and a planned contrast against RTE.
+- **Each ENS variable is corrected to the stations' level before any model reads it.** Every
+  model trains, in part, on station measurements, and a grid mean differs from a station mean (the
+  France study found ARPEGE about 2 °C off the stations in winter). For each region, variable, and
+  hour of the day, the correction subtracts the mean of ENS minus stations over the 28 days ending
+  2 days before the target day, using the ENS forecasts at the same lead, all known at the origin.
+  The correction applies to the three variables the stations measure: temperature, dew point, and
+  short-wave radiation.
 - **The calendar is French.** The date-time encoder reads the 11 national public holidays, a flag
   for bridge days (a weekday between a public holiday and a weekend, which many people take off),
   the share of the population on school holiday across zones A, B, and C, days from Christmas, the
@@ -130,16 +141,16 @@ December 2026.** The France study's data folder,
 |---|---|---|---|
 | ENTSO-E actual load for France, hourly | 2023 to 2026 (raw files) | 2015 to 2022 | The target of every national score |
 | RTE's day-ahead forecast on ENTSO-E | 2023 to 2026 (raw files) | 2015 to 2022 | One value per hour before 2023, matching éCO2mix at minute 15 |
-| éCO2mix regional consumption, half-hourly | 2024 to 2026 | 2013 to 2023 | Consolidated to August 2026, real-time after; labels 30 minutes late |
-| Measured temperature at 240 stations, hourly | 2024 to 2026 | 2015 to 2023 | Météo-France; weights are each station's share of its region's population |
+| éCO2mix regional consumption, half-hourly | 2024 to 2026 | 2013 to 2023 | Consolidated to August 2026, real-time after; labels 30 minutes late; Centre-Val de Loire missing in 2024 |
+| Measured temperature, humidity, and global radiation at 240 stations, hourly | 2024 to 2026 | 2015 to 2023 | Météo-France; weights are each station's share of its region's population; fewer stations measure radiation |
 | Commune populations and positions | 34,380 communes | — | For the population weights of the ENS cells |
-| Tempo colours and school holidays | 2024 to 2026 | — | The Tempo history before 2024 is a small fetch in part 1 |
+| Tempo colours and school holidays | 2024 to 2026 | 2015 to 2023, in part 1 | Small fetches of the Tempo history and the Ministry of Education's school calendar |
 | ECMWF ENS, 51 members, France, leads 0 to 72 h | — | 2020-10-15 to the present, in part 1 | 00:00 UTC runs only; 8 variables |
 
 **The study's hourly ENTSO-E table fills actual load and RTE's forecast for 2026 only, so part 1
-rebuilds the table from the raw files.** The raw files before 2026 are labelled in French local time,
-and the actual load of February and March 2024 is stamped one hour late (the study's corrections
-apply).
+rebuilds the table from the raw files.** The raw files before 2026 are labelled in French local
+time, and the actual load of February and March 2024 is stamped one hour late (the study's
+corrections apply).
 
 **The ENS download runs on the workstation, by the maintainer's ruling of 11 December 2026:
 "100 GB (or even 200 GB) is fine to download on the workstation."** The ML research manager's
@@ -166,38 +177,63 @@ ENTSO-E's actual load at midday. A network trained on ENTSO-E's load learns no s
 would beat RTE by the offset alone. The debiased benchmark subtracts, hour by hour, RTE's mean
 error over the 28 days that end 2 days before the target day, all of which is known at the origin.
 
-**The regional series sit on éCO2mix's basis, and only part 4 maps them to ENTSO-E's.** The
-regional consumption is 1.4% to 3.9% above ENTSO-E's load from January to August 2026, and on
-ENTSO-E's basis from September 2026. Each region is divided by its own training mean, so a
-constant difference of basis does not reach the network, but a step in September 2026 does. The
-step falls inside the sealed block, and parts 2 and 3 record each region's ratio to ENTSO-E's
-national load by month.
+**Every regional series is rescaled to ENTSO-E's basis with a ratio known at the origin, because
+the regional history mixes two vintages.** The regional consumption to August 2026 is the
+consolidated series, published months later and 1.4% to 3.9% above ENTSO-E's load; from September
+2026 the regional consumption is the real-time series, on ENTSO-E's basis. A forecaster at the
+origin sees only real-time values, so a lag read from the consolidated history carries a level
+the forecaster never had, and the step in September 2026 falls inside the sealed block. Part 1
+multiplies each region's demand, its target and its lags alike, by ENTSO-E's national load over
+the sum of the 12 regions, averaged over the 28 days ending at 06:00 UTC on the day before. The
+rescaling removes the level difference of the two vintages; a difference in the shape of the two
+vintages within a day remains, and each page states the caveat. Where Centre-Val de Loire is
+missing (2024 at least, which part 1 checks for every year), its demand is éCO2mix's national
+consumption minus the other 11 regions.
 
-**A look-ahead test asserts, row by row, that no input postdates the origin.** For every row, the
-ENS run must be the 00:00 UTC run of two days before the target day or an older run, the newest
-measured weather and demand must be from 06:00 UTC on the day before or earlier, and the Tempo and
-holiday columns must be known at the origin. The test
-prints one example row. Parts 2 to 4 reuse the test.
+**The COVID-19 lockdowns are masked from training.** France's three lockdowns, 17 March to 10 May
+2020, 30 October to 14 December 2020, and 3 April to 2 May 2021, changed demand in ways no later
+day repeats. Rows in those periods are dropped from every training set and from the lags'
+training targets, and kept as inputs where a lag reaches into them.
+
+**A look-ahead test asserts, row by row, that no input postdates the origin.** The test takes the
+origin as a parameter. For an origin at 08:00 UTC on the day before, the ENS run must be the 00:00
+UTC run of two days before the target day or an older run; for 09:00 UTC, the run of the day
+before or older. The newest measured weather and demand must be 2 hours before the origin or
+earlier, the ENS correction and the regional rescaling must use only those values, and the Tempo
+and holiday columns must be known at the origin. The test prints one example row. Parts 2 to 4
+reuse the test. The test checks time stamps, not vintages, so the regional rescaling above is
+what handles the consolidated history.
 
 ## Folds, rows, the metric, and the intervals
 
-**Each fold refits monthly and forecasts one month, the development year runs from July 2025 to
-June 2026, and the months from 1 July 2026 are sealed.** Training rows end at the fold's first day
-minus 3 days. The screen of each part uses four test months, one per season: 2025-07, 2025-10,
-2026-01, and 2026-04. A screen gives interim numbers only, and the full development year carries
-every claim. The sealed block, 1 July to 10 December 2026, holds the December 2026 fog episode and
-the start of the 2026 heating season. A finalist is scored on the sealed block once, after the
-maintainer approves.
+**Each fold refits monthly and forecasts one month, the development window runs for 24 months
+from July 2024 to June 2026, and the months from 1 July 2026 are sealed.** Training rows end at the
+fold's first day minus 3 days. The screen of each part uses four test months, one per season:
+2025-07, 2025-10, 2026-01, and 2026-04. A screen gives interim numbers only, and the full
+development window carries every claim. 24 months, not 12, because an interval over 12 month
+blocks cannot resolve a gain of a few per cent.
 
-**Part 2 also forecasts the 24 months before the development year, so that part 4's summation
+**Part 2 also forecasts the 12 months before the development window, so that part 4's summation
 network can train on forecasts the regional network made without seeing them.** Those folds run
-from July 2023 to June 2025 and are never scored as a result.
+from July 2023 to June 2024, are never scored as a result, and run only after part 2's verdict.
+
+**The finalist is chosen by a rule fixed now, and scored once on the sealed block after the
+maintainer approves.** The finalist is the arm with the lowest development-window MAE among K1
+(part 2), the axial-attention network (part 3), and the summation network (part 4), counting only
+arms whose own verdict is supported or small gain; K1 is the finalist if none qualifies. The
+finalist and the GAM refit monthly through the sealed months with the same recipe. The sealed
+headline is the finalist's MAE minus RTE's and minus the debiased RTE forecast's, for both
+origins, with the 09:00 UTC origin as the like-for-like comparison. The sealed block holds 5 months
+and 10 days, fewer than the 6 months that `studies.bootstrap` asks for, so the sealed intervals are
+reported with that flag.
 
 **A row is one hour of one target day, and every arm and benchmark is scored on the same rows.**
-The target day is a French calendar day, so 24 hours, or 23 and 25 on the days the clocks change. A
-row is kept only where ENTSO-E's actual load, RTE's day-ahead forecast, and every arm's forecast
-exist. Days on which RTE's forecast is missing or zero are dropped by the study's rule, which prints
-the dates it drops.
+The target day is a French calendar day, so 24 hours, or 23 and 25 on the days the clocks change.
+Part 1 fixes the rows once, from ENTSO-E's actual load and RTE's day-ahead forecast alone: a row is
+kept where both exist and neither was filled. Days on which RTE's forecast is missing or zero are
+dropped by the study's rule, which prints the dates it drops. Every arm must forecast every row; a
+missing forecast is a failure, not a dropped row. The rows of the 09:00 UTC twin are the same hours
+under a second row-set id.
 
 **The headline metric is the mean absolute error (MAE) of the median forecast, in megawatts.** RTE
 publishes one number per hour, so a point error is the only score that compares with RTE. MAPE is
@@ -207,10 +243,14 @@ the coverage and pinball loss at the 1%, 5%, 95%, and 99% quantiles, describe th
 which RTE does not publish. The tables also slice by cold days (national temperature below 3 °C),
 winter weekdays, public holidays and bridge days, and the evening peak hour.
 
-**An interval resamples 7-day blocks of target days, and seeds.** Neighbouring days share their
-weather, so the bootstrap draws whole weeks, 20,000 times, through
-`studies.bootstrap.bootstrap_difference_at_level`. Each part corrects its planned contrasts with
-Bonferroni. Arms pair on the seed, and a benchmark with no seed repeats once per seed.
+**An interval resamples whole calendar months, and seeds.** Neighbouring days share their weather,
+so `studies.bootstrap.bootstrap_difference_at_level` draws whole months of the 24-month window,
+20,000 times. Each part corrects its planned contrasts with Bonferroni. Arms pair on the seed, and a
+benchmark with no seed repeats once per seed. As in experiment 713, a gain also needs a t-test over
+the 24 monthly differences to agree in sign at the same level. A threshold set as a share of a
+benchmark's MAE is tested row by row: the contrast for "at least 2% better than B" is the per-row
+loss of A minus 0.98 times the per-row loss of B, which carries the estimate of B's MAE inside the
+interval.
 
 ## The four experiments
 
@@ -220,25 +260,33 @@ a re-implementation of Obst and co-authors' GAM with a Kalman filter, given only
 08:00 UTC on the day before, comes within 25% of RTE's MAE.** Part 1 downloads ENS, builds the
 regional and national tables and the look-ahead test, and scores RTE's forecast, the debiased RTE
 forecast, a same-day-last-week forecast, a month-by-hour climatology, and the GAM with and without
-the filter. The GAM is the published method that the networks must beat. Part 1 also measures the
-width of a paired interval between two forecasts on these rows, which sets the smallest gain that
-parts 2 to 4 can resolve. Part 1 runs on the CPU.
+the filter. The GAM is the published method that the networks must beat. A positive control first
+reproduces Obst and co-authors' published errors with their own inputs, so a weak GAM on our rows
+can be read as the inputs' fault and not the code's. Part 1 also prints the width of paired
+intervals between unlike forecasts on these rows (for example the GAM against RTE), which tells
+parts 2 to 4 how small a gain their intervals can resolve; each part's threshold stays set by what
+the change would cost to adopt. Part 1 runs on the CPU. The comparison of K1 with the GAM in part 2
+compares two systems, not two kinds of model: K1 reads more weather variables and more lag hours
+than the GAM, which follows the paper.
 
 **Part 2 ([experiment 779 (national demand France part 2: the K1 neural network on France and its
 regions)](00779-national-demand-france-part-2-k1-network/result.md)) asks whether K1, trained on
 France and its 12 regions, beats the GAM with a Kalman filter on national MAE.** The national
 forecast is K1's own output for the France series. The contrasts also set K1 against RTE and the
-debiased RTE forecast. A control without the day-of-year column checks that the network has not
-memorised the calendar.
+debiased RTE forecast, and the 09:00 UTC twin against RTE. A control without the day-of-year column
+checks that the network has not memorised the calendar, and a control without the 925 hPa columns
+measures what the column chosen after the fog episode adds.
 
 **Part 3 ([experiment 780 (national demand France part 3: the axial-attention neural network on
 France and its regions)](00780-national-demand-france-part-3-msa-network/result.md)) asks whether
 reading the last 14 days of demand, weather, and calendar as a grid beats K1's two fixed lags.** The
 grid's attention across days does two jobs: the network can pick the past days whose weather and
 day type match the target day, and the network can follow a change in the level of demand between
-two monthly refits. The Kalman filter of part 1 does the second job for the GAM. A placebo fed 14
-random past days, and a learned read-out over the same 14 days without attention (experiment 713's
-arm `K`), separate the two jobs.
+two monthly refits. The Kalman filter of part 1 does the second job for the GAM. A placebo that
+keeps the day before and the week before but fills the other 12 history rows with random past days
+removes the similar-day job and keeps K1's information, so the contrast against the placebo credits
+the similar days alone. A learned read-out over the same 14 days without attention (experiment
+713's arm `K`) tests whether attention adds anything over the read-out.
 
 **Part 4 ([experiment 781 (national demand France part 4: a network that sums the regional
 forecasts)](00781-national-demand-france-part-4-summation-network/result.md)) asks whether a small
@@ -247,7 +295,8 @@ series' own output.** Weather-forecast errors are correlated across regions, so 
 regional medians carries 12 correlated errors. In Great Britain, the national solar forecast
 improved when the forecasts of the grid supply points were passed through a learned summation
 network instead of being added up. Part 4 reads part 2's stored regional forecasts and trains on
-the months before each test month.
+the months before each test month. A twin of the summation network that reads only the France
+forecast separates the value of the regions from the value of recalibrating on past errors.
 
 **Four ideas are proposed and not planned.** Each waits for the results of parts 1 to 4:
 
@@ -261,28 +310,31 @@ the months before each test month.
 
 ## Reviews, compute, and stop lines
 
-**Each part is a new fit, so each runs at the full review tier.** Opus writes the code of each
-part, and a fresh Opus agent reviews the code before the first fit, with a second review of the
-fixed code. Then come a smoke test on the real device and files, the runs, a review of the
-results, the write-up, a Sonnet review of the write-up against the printed report, and a Sonnet
-prose review. Every phase checks its review marker before it starts. The ML research manager gives
-each part its compute slot.
+**Each part is a new fit, so each runs at the full review tier.** Opus writes the code of each part,
+by the maintainer's instruction of 11 December 2026 in place of the skill's Sonnet, and a fresh Opus
+agent reviews the code before the first fit, with a second review of the fixed code. Then come a
+smoke test on the real device and files, the runs, a review of the results, the write-up, a Sonnet
+review of the write-up against the printed report, and a Sonnet prose review. Every phase checks its
+review marker before it starts. The ML research manager gives each part its compute slot.
 
 | Part | Fits | Device | Estimate | Stop line |
 |---|---|---|---|---|
-| 778 | ENS download; 12 GAM fits | CPU and network | about 4 hours of download, under 1 CPU-hour of fitting | 12 hours of download, 4 CPU-hours |
-| 779 | 36 folds, 3 seeds, plus a 4-fold, 1-seed calendar control and a 12-fold, 1-seed 09:00 UTC variant: 124 three-step chains | GPU | about 12 GPU-process-hours | 18 GPU-process-hours |
-| 780 | 12 folds, 3 seeds, 3 arms: 108 three-step chains | GPU | about 10 GPU-process-hours | 15 GPU-process-hours |
-| 781 | 12 folds, 3 seeds, 2 arms: 72 small fits | GPU or CPU | under 1 GPU-process-hour | 2 GPU-process-hours |
+| 778 | ENS download; the positive control; 24 GAM folds at each of 2 origins | CPU and network | 4 to 8 hours of download, under 2 CPU-hours of fitting | 16 hours of download, 6 CPU-hours |
+| 779 | 24 folds, 3 seeds, 2 origins (144 chains); 4-fold, 1-seed calendar and 925 hPa controls (8 chains); after the verdict, 12 earlier folds, 3 seeds, for part 4 (36 chains): 188 three-step chains | GPU | about 19 GPU-process-hours | 28 GPU-process-hours |
+| 780 | 24 folds, 3 seeds, 3 arms (216 chains); the full placebo on the 4 screen months, 3 seeds (12 chains): 228 three-step chains | GPU | about 55 GPU-process-hours | 70 GPU-process-hours |
+| 781 | 24 folds, 3 seeds, 3 arms: 216 small fits | GPU or CPU | under 2 GPU-process-hours | 3 GPU-process-hours |
+| Sealed | the finalist and its 925 hPa control, 6 refits, both origins | GPU | about 5 GPU-process-hours | 8 GPU-process-hours |
 
 **The GPU estimates are rough, and each part measures one chain before it commits.** The French
 training set holds 13 series, one origin per day, and hourly rows. Step 1 reads about 11 years of
 measured weather, about 52,000 series-days, and step 2 about 6 years of ENS, about 28,000
 series-days. K1's own step 1 read 7 to 8 million rows. Experiment 771's pooled grid supply point
 network trained at about 0.0055 GPU-process-hours per chain without step 1. The estimates allow
-about 0.1 GPU-process-hours per three-step chain for K1 and 0.1 for the axial-attention network.
-Peak memory is under 8 GB per fit. Part 2 starts only after part 1's verdict, and parts 3 and 4 only
-after part 2's.
+about 0.1 GPU-process-hours per three-step chain for K1, and 0.24 for the axial-attention network,
+which is what one fit of experiment 713 took. Peak memory is under 8 GB per fit, and scoring streams
+one fold at a time, with a peak under 2 GB (24 folds of about 730 rows, 3 seeds, 11 quantiles, and a
+dozen arms and benchmarks). Part 2 starts only after part 1's verdict, and parts 3 and 4 only after
+part 2's.
 
 ## Standing practices
 
@@ -307,15 +359,22 @@ starting" line, and stops at its stop line.**
 
 - **Keep one network across series** (experiment 702): parts 2 and 3 pool France with its regions.
 - **Use a recency weight in the fine-tune** (experiment 710): the 90-day half-life stays.
-- **A longer history of weather forecasts may help** (experiment 751, interim): step 2 reads ENS
-  from October 2020.
 - **Score a learned read-out without attention before crediting attention** (experiment 713): part
   3's arm `K`.
 - **Score a calendar input against a twin** (experiment 735): part 2's calendar control tests the
-  day-of-year column. The holiday columns themselves are not tested, because no French forecast
-  could omit them.
-- **Size the screen for the smallest gain worth having** (experiments 702 and 752): part 1 measures
-  the interval width before parts 2 to 4 fix their thresholds.
+  day-of-year column.
+- **Size the screen for the smallest gain worth having** (experiments 702 and 752): part 1 prints
+  the interval widths of unlike forecasts, and each part's threshold stays set by the cost of
+  adopting the change.
 
-**The plan departs from no earlier advice.** XGBoost appears nowhere, following the maintainer's
-decision of 2 November 2026.
+**The plan departs from two items of earlier advice:**
+
+- **Experiment 751 advises testing the longer ENS history again before adopting it, and step 2
+  reads ENS from October 2020 instead of K1's 730 days.** The French series has no shorter
+  history that would fit a fair test, because ENS starts in October 2020 and step 2 needs as many
+  winters as it can get. Each page states the departure.
+- **Experiment 735 advises scoring a holiday input against a shifted twin, and the series does not
+  test the French holiday columns.** No forecast of French demand could omit public holidays and
+  bridge days, so a twin would answer a question nobody needs answered.
+
+XGBoost appears nowhere, following the maintainer's decision of 2 November 2026.
