@@ -9,11 +9,11 @@ zero readings included) and writes two files beside the refit's fits:
   from every valid time from experiment 666's first valid time (2024-04-01) up to the cut-off,
   which is one day before the refit, the cut-off of the fits. The month and half-hour come from
   the UTC period-end `time` of `PowerTimeSeries`. A cell holds `n`, the number of readings behind
-  it, and each level is `numpy.quantile` with linear interpolation. The table is the fallback that
-  a stale run uses beyond the networks' trained lead of 348 hours.
-- **`capacity_scales.json`**: each farm's per-refit capacity scale `new_mw`, the 99.9th percentile
-  of cleaned power over the 730 days before the refit, computed by experiment 666's
-  `capacity_before`, with the farm's stored effective capacity `old_mw` and their ratio.
+  it, and each level is Polars' `quantile` with linear interpolation, stored as Float32. The table
+  is the fallback that a stale run uses beyond the networks' trained lead of 348 hours.
+- **`capacity_scales_refit=<date>.json`**: each farm's per-refit capacity scale `new_mw`, the
+  99.9th percentile of cleaned power over the 730 days before the refit, computed by
+  experiment 666's `capacity_before`, with the farm's stored effective capacity `old_mw` and their ratio.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-<slug> uv run --no-sync python e00785_climatology.py \
@@ -81,7 +81,10 @@ def main() -> None:
     cutoff = refit - timedelta(days=CUTOFF_DAYS)
     scales: dict[str, dict[str, float]] = {}
     folder = args.out / "climatology" / f"refit={refit:%Y-%m-%d}"
-    folder.mkdir(parents=True, exist_ok=True)
+    if folder.exists():
+        msg = f"{folder} exists; a refit's climatology is never overwritten"
+        raise FileExistsError(msg)
+    folder.mkdir(parents=True)
     for row in pv_sites().iter_rows(named=True):
         power = (
             scan_power()
