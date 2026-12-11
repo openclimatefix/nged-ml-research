@@ -9,6 +9,17 @@ tables.
 Conventions that hold for every figure:
 
 - Times are UTC, which equals UK local time on these dates.
+- A "notice" is an Electricity Margin Notice. NESO (the National Energy System Operator) issued
+  notices for 7 and 8 December 2026, warning that spare generation might fall short by the stated
+  number of megawatts. The "notice cutoff" is the publication time of the last data NESO could have
+  used before it issued the notice: 23:20 on 6 December for 7 December, and 21:15 on 7 December for 8
+  December.
+- ERA5 is the European Centre for Medium-Range Weather Forecasts' reconstruction of past weather. ONS
+  is the Office for National Statistics.
+- Bands: Figures 4 and 5 rank against the 40 nearest-temperature days from all three winters. Figure 6
+  ranks against all comparison days since November 2025.
+- Forecast and outturn lines in Figure 1 use green (forecast) and purple (outturn), so that orange and
+  blue mean 7 and 8 December in every other figure.
 - A forecast error is outturn minus forecast, so a positive error means demand or wind came out above
   the forecast, and a negative error means it came out below.
 - "Comparison days" are the weekdays from November to February in the three winters 2023/24 to
@@ -53,19 +64,20 @@ first issue and, as thinner bars, the later re-issued shortfalls. Panel B: GB wi
 forecast and the outturn, hourly. Panel C: national demand, the day-ahead forecast and the initial
 outturn, half-hourly.
 
-**Title.** Wind came out well below its forecast on both notice mornings, while demand came out close
-to its forecast
+**Title.** Wind came in more than 1,000 MW below its forecast on both notice mornings, while the demand
+error was within its usual range
 
 **Subtitle (wrapped to the plot width).**
 
 - Great Britain, 6 to 9 December 2026, times in UTC. The day-ahead forecasts are the versions
   published by 12:00 on the day before each day.
-- Panels B and C: the <span in orange>day-ahead forecast</span> and the <span in blue>measured
+- Panels B and C: the <span in green>day-ahead forecast</span> and the <span in purple>measured
   outturn</span>. Wind error is outturn minus forecast, so a negative number means less wind than
   forecast.
-- On the mornings of 7 and 8 December, wind was [1,232] and [1,179] megawatts below its forecast,
-  which was lower than on [36] and [31] of the 40 comparison days nearest in temperature. Demand error
-  was [575] and [-107] megawatts, in the middle of the range.
+- On the mornings of 7 and 8 December, wind was [1,232] and [1,179] megawatts below its forecast.
+  That shortfall was larger than on [36] and [31] of the 40 comparison days nearest in temperature.
+  Demand came in [575] megawatts above its forecast on 7 December and [107] below on 8 December,
+  both within the usual range of the comparison days.
 
 **Panel titles (left-aligned, above each panel).**
 
@@ -82,8 +94,8 @@ each notice period); bar length is time, and the stated shortfall prints at the 
 
 - Thick bar: "Notice period, with the shortfall stated at first issue"
 - Thin bar: "Later re-issue of the same notice, with its new shortfall"
-- Solid orange line: "Day-ahead forecast, as published by 12:00 on the day before"
-- Solid blue line: "Measured outturn"
+- Solid green line: "Day-ahead forecast, as published by 12:00 on the day before"
+- Solid purple line: "Measured outturn"
 - Light grey vertical band across panels B and C: "Notice period" (a swatch of the same grey, the
   same opacity as the band)
 
@@ -113,7 +125,8 @@ next day is first available a little before 12:00
   half-hours of the next day that issue covers.
 - Because an early issue covers only part of the next day, the study reads each half-hour from the
   latest issue published by 12:00 on the day before. The dashed line marks that cutoff. The same rule
-  applies to the wind forecast and the other forecasts, and to every comparison day.
+  applies to the day-ahead wind forecast, the transmission demand forecast, and the indicated margin,
+  and to every comparison day.
 
 **Axis titles.** x: "Time the forecast issue was published (UTC), on the day before the day it
 forecasts". y: "Half-hours of the forecast day that the issue holds (out of 48)".
@@ -121,7 +134,7 @@ forecasts". y: "Half-hours of the forecast day that the issue holds (out of 48)"
 **Legend entries.**
 
 - Dot: "One issue of the demand forecast"
-- Dashed vertical line: "12:00 cutoff used for every comparison day and notice day"
+- Dashed vertical line: "12:00 cutoff for the day-ahead error comparisons (Figures 1 and 4)"
 
 **Annotations.** Beside the first full-coverage dot: "first issue that holds all 48 half-hours:
 [11:47] on the day before". The median coverage at 11:00 across comparison days ([10] of 48) is
@@ -139,11 +152,11 @@ the de-rated margin, and transmission demand including exports. In each, x is th
 cutoff. Grey dots (jittered vertically) show each comparison day's change. Two larger dots show 7
 December (first notice, cutoff 23:20 on 6 December) and 8 December (cutoff 21:15 on 7 December).
 
-**Title.** The inputs NESO reads moved by less between 12:00 and the notice than they usually move
-between those hours, so late forecast changes do not explain the notices
+**Title.** Between 12:00 on the day before and the notice cutoff, the demand forecast, wind forecast,
+and margins changed by no more than they usually change over the same hours
 
-(The title is conditional on the table. If the table shows otherwise, the script's title is replaced
-with a plain descriptive title: "How much each input changed between 12:00 on the day before and the
+(The script tests this on the absolute change against the comparison days. If the table does not
+support it, the script uses a plain descriptive title: "How much each input changed between 12:00 on the day before and the
 notice, against comparison days".)
 
 **Subtitle.**
@@ -151,7 +164,9 @@ notice, against comparison days".)
 - Change in each input between its version at 12:00 on the day before and its version at the notice's
   cutoff, megawatts. A positive change means a higher value. For the margin, higher means more
   spare capacity, so a positive change loosens the margin. For demand, higher means a tighter
-  margin.
+  margin. For wind, higher means a looser margin.
+- The notice cutoff is the publication time of the last data NESO could have used before issuing the
+  notice: 23:20 on 6 December for 7 December, and 21:15 on 7 December for 8 December.
 - Dots in grey: the same hours on the comparison days. Dots in orange: 7 December. Dots in blue: 8
   December. Exploratory: no contrast was planned for the vintage change.
 
@@ -186,10 +201,11 @@ wind outturn level, each for 07:00 to 12:00. Each panel draws the comparison day
 distribution (dots stacked in a strip, with a band marking the middle 95%) and marks 7 December and 8
 December as large dots. The panel uses the 40 nearest-temperature days for the band.
 
-**Title.** On both notice mornings the wind forecast was too high by more than on [36] of the 40
-comparison days nearest in temperature, but the demand forecast was not unusual
+**Title.** On both notice mornings wind came in further below its forecast than on most of the 40
+comparison days nearest in temperature ([36] and [31] of 40), while the demand error was within the
+usual range
 
-(Number of days filled from `n_above_near`, `M_near` for 7 and 8 December.)
+(Numbers filled from `n_above_near` and `M_near` for 7 and 8 December; the script tests the claim.)
 
 **Subtitle.**
 
@@ -211,15 +227,15 @@ comparison days nearest in temperature, but the demand forecast was not unusual
 
 **Legend entries.**
 
-- Small grey dot: "One comparison day nearest in temperature"
-- Grey band: "Middle 95% of those days"
+- Small grey dot: "One of the 40 nearest-temperature comparison days"
+- Grey band: "Middle 95% of the 40 nearest-temperature days"
 - Large orange dot: "7 December 2026"
 - Large blue dot: "8 December 2026"
-- Dashed vertical line: "Median of those days"
+- Dashed vertical line: "Median of the 40 nearest-temperature days"
 
-**Annotations.** Each large dot carries its rank in words: "smaller than [36] of 40 days".
+**Annotations.** Each large dot carries its rank in words: "a larger shortfall than on [36] of 40 days" for the wind error panel, and "larger than [N] of 40 days" or "smaller than [N] of 40 days" for the others.
 
-**Planned or exploratory.** All three panels planned. The tag "planned contrasts (a), (b), (c)" sits
+**Planned or exploratory.** All three panels planned. The tag "planned contrasts (a), (b), and (c)" sits
 under the subtitle.
 
 ---
@@ -233,21 +249,20 @@ non-wind plant (`FOU2T14D`). x: the day's rank among the comparison days, as the
 nearest-temperature days that it is larger than, from 0 to 100 percent. A dot for each notice day
 and a grey band for the middle of the range (10 to 90 percent, marked as the unremarkable zone).
 
-**Title.** At issue time the wind forecast was among the lowest of the comparison days, and the
-de-rated margin among the lowest, while the demand forecast was ordinary
+**Title.** At the notice cutoffs the de-rated margin was lower than on all but [4] and [6] of the 40
+comparison days, and the wind forecast lower than on all but [7] and [8]; the demand forecast was
+near the middle
 
-(Numbers from the table: wind forecast larger than [7] and [8] of 40 days on the two mornings; the
-de-rated margin larger than [4] and [6] of 40. The script drops any clause the table does not
-support.)
+(The script fills the slots from the tables, tests each clause, and drops any clause the table does
+not support.)
 
 **Subtitle.**
 
-- Each input is the value NESO had published by the notice's cutoff, averaged over the notice period
+- Each input is the latest value published on Elexon's data portal by the notice cutoff, averaged over the notice period
   (for the margins, the lowest value in the period), for 7 December (notice cutoff 23:20 on 6
   December) and 8 December (cutoff 21:15 on 7 December). The dot shows how many of the 40 comparison
   days nearest in temperature had a smaller value.
-- Rank is given for the value itself. A position near 0 percent means smaller than almost every comparison
-  day. For the margins, smaller means less spare capacity, so a low position means a tighter margin.
+- A position near 0 percent means smaller than almost every comparison day. For the margins, smaller means less spare capacity, so a low position means a tighter margin.
   Planned: contrast (f).
 
 **Axis titles.** x: "Share of the 40 nearest-temperature comparison days that the value exceeds
@@ -263,8 +278,8 @@ half-hour)"; "De-rated margin (lowest half-hour)"; "Declared availability of non
 - Grey band: "Middle 80% of the comparison days' ranks (10 to 90 percent)"
 - Dashed vertical line: "Median (50 percent)"
 
-**Annotations.** The margin rows carry a right-hand note: "lower is a tighter margin". The demand row:
-"higher is a tighter margin". The availability row: "lower is a tighter margin".
+**Annotations.** The margin rows carry a right-hand note: "lower is a tighter margin". The wind row: "lower is a tighter margin".
+The demand row: "higher is a tighter margin". The availability row: "lower is a tighter margin".
 
 **Planned or exploratory.** Planned (contrast f). The tag "planned contrast (f)".
 
@@ -290,7 +305,7 @@ high wind forecast.)
 **Subtitle.**
 
 - Each dot is the mean over that day's notice window, ranked against all 99 comparison days since
-  November 2025 and the four other November notice days. The number of comparison days differs a little
+  November 2025 plus the November notice days other than the one ranked. The number of comparison days differs a little
   between inputs, because a day without a value is dropped from that input's band.
 - Smaller means less (less wind, less margin, less demand). Exploratory, and with only five November
   days and two December days, a pattern here is a description and not a test.
@@ -302,13 +317,12 @@ high wind forecast.)
 - Grey dot, with the date written beside it: "A notice day in November 2026"
 - Orange dot: "7 December 2026"
 - Blue dot: "8 December 2026"
-- Grey band: "Middle 80% of the comparison days"
+- Grey band: "Middle 80% of the comparison days" (one band for every row)
 
 **Annotations.** Each November dot carries its day and month ("9 Nov"). Row ends carry the direction:
 "lower is tighter" or "higher is tighter" as in figure 5.
 
-**Planned or exploratory.** Exploratory (the notice-day comparison in Part E is contrast (e), planned
-for the five-notice-day comparison only). Tag: "exploratory, with a planned core (e)".
+**Planned or exploratory.** Exploratory (the comparison with the five November notice days is planned contrast (e)). Tag: "exploratory; only the November comparison is planned contrast (e)".
 
 ---
 
@@ -322,17 +336,19 @@ each row, a grey interval shows the middle 95% of the same change in the same cl
 comparison days, and a dot shows 7 December. A vertical reference band marks the 500 MW cut in net
 import that the two requests describe (a leftward step of 400 to 600 MW).
 
-**Title.** No one neighbouring system operator's flow dropped by about 500 MW in both windows, so the
+**Title.** No single neighbouring system operator's flow dropped by about 500 MW in both windows, so the
 public flow data do not identify who asked
 
 (Conditional. Table: only Elia's flow in 17:00 to 18:00, at [-510] megawatts, matches in size, and
 it ranks below [5] of [250] days; none matches in the other window; `satisfies_rule` is false for all
-sixteen rows.)
+all 16 rows.)
 
 **Subtitle.**
 
-- Change in net flow over each window on 7 December 2026, in megawatts, by the operator of the
-  interconnectors on its side. A positive change means more power flowing into GB. A drop of 500 MW
+- On 7 December 2026 a neighbouring system operator asked NESO for emergency assistance, twice. Both
+  requests, each for 500 MW, were published after they ended, and neither names the operator.
+- Change in net flow over each window, in megawatts, with interconnectors grouped by the operator at
+  the far end of each. A positive change means more power flowing into GB. A drop of 500 MW
   is the size of the two emergency-assistance requests that NESO published.
 - Flows are the settled outturn for each interconnector and say what flowed, not why. Many flows
   change by hundreds of megawatts in an hour for ordinary market reasons, and some operators are two
@@ -359,24 +375,25 @@ text; the figure draws the data behind it. Tag: "planned contrast (d); the rule 
 ## Figure 8: how the comparison days were chosen, by temperature
 
 **What it plots.** One strip of dots, one per comparison day, x: the daily mean GB temperature
-(degrees Celsius). The 40 days nearest each subject day are drawn in a darker shade, and the seven
-notice days are marked as large dots in their own colours (the five in November in grey, 7 December in
-orange, 8 December in blue). A second panel below plots the same days against date (x: date, y: mean
+(degrees Celsius). The 40 days nearest 7 December are drawn in a darker shade with an orange outline, and the 40
+nearest 8 December in a darker shade with a blue outline; a day in both sets carries both outlines.
+The seven notice days are marked as large dots (the five in November in grey, 7 December in orange,
+8 December in blue). A second panel below plots the same days against date (x: date, y: mean
 temperature) to show that the comparison days cover all three winters.
 
 **Title.** The 40 comparison days nearest in temperature to 7 and 8 December are within [x] degrees
-of them, so the comparison is between days of similar weather
+of them, so the comparison is between days of similar temperature
 
 (The gap comes from `max_gap_c` in the rank tables.)
 
 **Subtitle.**
 
 - Daily mean temperature in Great Britain, population-weighted over one point per region (approximate
-  weights from ONS mid-2022 estimates), for the weekdays from November to February in the winters
+  weights from Office for National Statistics mid-2022 estimates), for the weekdays from November to February in the winters
   2023/24 to 2025/26 and 1 to 4 December 2026, without holidays, 24 December to 1 January, or any
   notice day.
 - 7 and 8 December use the temperature forecast issued two days earlier, because the observed
-  temperature (ERA5) was not yet published. The forecast differs from ERA5 by [0.69] degrees (root
+  temperature (ERA5, the European Centre for Medium-Range Weather Forecasts' reconstruction of past weather) was not yet published. The forecast differs from ERA5 by [0.69] degrees (root
   mean square) on days with both. The other notice days use ERA5.
 
 **Axis titles.** x (top panel): "Daily mean GB temperature (degrees Celsius)". x (bottom panel): "Date".
@@ -392,6 +409,6 @@ y (bottom panel): "Daily mean GB temperature (degrees Celsius)". y (top panel): 
 - Large blue dot: "8 December 2026"
 
 **Annotations.** The nearest-days range is bracketed on the strip: "40 nearest to 7 December: [x] to [y]
-degrees". The two December subject days carry the label "forecast, not observed".
+degrees". The two December notice days carry the label "forecast, not observed".
 
 **Planned or exploratory.** Descriptive. Tag: "method check, no contrast".
