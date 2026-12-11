@@ -145,6 +145,14 @@ def fit_files(
 ) -> dict[int, list[Path]]:
     """Return the arm's fit tables for each seed, requiring every refit and seed of the block.
 
+    Args:
+        arm: The arm's name.
+        refits: The block's refit dates.
+        seeds: The seeds the block requires.
+
+    Returns:
+        A map from each seed to its fit tables, one per refit.
+
     Raises:
         FileNotFoundError: Naming every missing file.
     """

@@ -24,7 +24,7 @@ import e00745_common as paths  # ty: ignore[import-not-found]  # folder is on PY
 import e00784_wind_fit as fit784
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 from studies.pv_dataset import wind_sites
 
 REFIT = datetime(2025, 11, 1, tzinfo=UTC)
