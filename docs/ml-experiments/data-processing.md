@@ -1572,6 +1572,7 @@ on those weeks rests on far fewer observed rows than the nominal row count of th
 **Do not reuse a stored `actual` column for rows whose power arrived after the table was built
 (provisional; high confidence).** *Applies to: experiments.* Experiment 745's stored solar inputs
 hold a null `actual` for 9 to 14 November 2026, and later readings filled those half-hours. A
-rebuild of the same runs gave 289 rows whose `actual` went from null to a finite value, with every
-input column equal to within 1e-6. A merge that keeps the stored `actual` leaves those rows without
-a target ([the refit write-up, experiment 785](00785-solar-release-refit-2026-12/result.md)).
+rebuild of the same runs gave 1,620 daylight training rows whose `actual` went from null to a finite
+value, with every input column equal to within 1e-6. A merge that keeps the stored `actual` leaves
+those rows without a target ([the refit write-up, experiment
+785](00785-solar-release-refit-2026-12/result.md)).
