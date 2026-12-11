@@ -1,7 +1,7 @@
-# Plan v2: what tightened Great Britain's electricity margin on 7 and 8 December 2026
+# Plan v3: what tightened Great Britain's electricity margin on 7 and 8 December 2026
 
-Version 2 folds in the first plan review. All findings were accepted; the changes are listed in
-"Review triage" at the end.
+Version 3 folds in the first and second plan reviews. All findings were accepted; see "Review
+triage" at the end.
 
 ## Scoping finding (public sources, read 2026-12-11)
 
@@ -29,17 +29,21 @@ notice. It can explain why a shortfall shrank or a notice was cancelled.
    (Part C)
 4. Did demand or wind outturn then differ from the forecast by more than on comparable days? This
    explains the cancellations only. (Part C)
-5. Were GB's imports from France lower than on comparable days at the notice hours, and does any one
-   interconnector show a 500 MW step in the two emergency-assistance windows? (Part D)
+5. How did net imports by neighbouring system operator at the notice hours compare with comparable
+   days? This is descriptive only, because flows at those hours follow the notice and partly respond
+   to it. Is a step in any group's flow consistent with the two emergency-assistance requests?
+   (Part D)
 6. Were 7 and 8 December tight for the same reasons as the November notices? (Part E)
 
 ## Data (all public; URL and licence recorded in a table on the page)
 
 - Elexon BMRS Insights API, `https://data.elexon.co.uk/bmrs/api/v1`: `SYSWARN`; `NDF` and `TSDF`
-  (day-ahead national and transmission demand forecasts) with `INDO` and `ITSDO` (initial outturn);
-  `WINDFOR` (hourly, wind metered in the Balancing Mechanism only), `AGWS` and `FUELHH` (outturn);
-  `FUELINST`; `INTOUTHH` (`/generation/outturn/interconnectors`, one series per interconnector);
-  `MELNGC` (boundary `N` only), `LOLPDRM` (de-rated margin and loss-of-load probability, the evidence
+  (filtered to boundary `N`, with the row count per `publishTime` asserted; day-ahead national and transmission demand forecasts) with `INDO` and `ITSDO` (initial outturn);
+  `WINDFOR` (hourly, wind metered in the Balancing Mechanism only) paired with `FUELHH` `WIND` (same
+  scope); `AGWS` only for the onshore and offshore split;
+  `FUELINST`; `/generation/outturn/interconnectors` (one series per interconnector; outturn, used only in Parts C
+  and D);
+  `MELNGC` (boundary `N`), `LOLPDRM` (de-rated margin and loss-of-load probability, the evidence
   of whether a Capacity Market Notice was near), `FOU2T14D`/`UOU2T14D`, `OCNMFD`; REMIT messages via
   `datasets/REMIT`; Balancing Mechanism acceptances `BOALF`. `NONBM` is stale and is not used.
 - NESO Data Portal: embedded wind and solar forecast and estimate, if published for 2026.
@@ -51,17 +55,19 @@ notice. It can explain why a shortfall shrank or a notice was cancelled.
 Time convention: `startTime` is UTC, `settlementDate` and settlement periods are UK local time (equal
 to UTC in the event window; no clock change falls in November to February). Notice text times are UK
 local time; the script records both `publishTime` and the time stated in the text (they differ by up
-to 37 minutes) and uses the stated time. Each series is checked for a half-hour label shift against a
+to 37 minutes) and uses the earlier of the two as the cutoff. Each series is checked for a half-hour label shift against a
 sibling series (France study lesson) and the check is printed in the report.
 
 ## Forecast issue times (no leakage of later information)
 
 Each forecast is read at two issue times, by `publishTime <= cutoff`, taking the latest issue for
-each `startTime`: (i) the last issue at or before 09:00 UTC on D-1 (the fixed day-ahead forecast);
+each `startTime`: (i) the last issue at or before 09:00 UTC on D-1 for `WINDFOR` and 11:00 UTC on D-1 for `NDF` and
+`TSDF` (the 08:45 issue is the one that covers day D's daytime; 11:00 still excludes the 11:48 issue);
 (ii) the last issue before each notice's stated issue time. `WINDFOR` is hourly; half-hourly outturn
 is averaged to the hour. Part C's "as seen on the day" uses REMIT messages and `MELNGC`/`UOU2T14D`
 issues published before the cutoff, not final revisions. A day whose `NDF` or `WINDFOR` issue is
-missing at the cutoff is dropped by a rule in code that prints the dropped dates. Demand is compared
+missing at the cutoff is dropped by a rule in code that prints the dropped dates. The script also
+prints the `publishTime` selected for each day and source. Demand is compared
 like for like: `NDF` with `INDO`, `TSDF` with `ITSDO`. National demand excludes embedded wind and solar,
 so an embedded-generation miss appears as a demand miss; embedded generation is shown separately where
 published. `INDO` is an initial outturn and the page says so.
@@ -71,13 +77,14 @@ published. `INDO` is an initial outturn and the page says so.
 **Forecast errors (Part B, Part C):** every weekday from November to February in winters 2023/24,
 2024/25, and 2025/26, plus 1 November to 4 December 2026. Excluded: public holidays in England and
 Wales and in Scotland (including St Andrew's Day, 30 November 2026), 24 December to 1 January, and
-every day with an Electricity Margin Notice. Temperature enters as rank among days of similar
-temperature: the 30 days nearest in daily mean GB temperature, or the coldest quartile, whichever is
-larger. Bins are not used. Every band states its day count. With fewer than 40 days, the page reports
-the day's rank ("colder than 28 of 30 days"), not a 2.5th to 97.5th percentile.
+every day with an Electricity Margin Notice. Temperature enters as nearness: the 40 comparison days nearest in daily mean GB temperature (ERA5
+for outturn bands; for Part B and error bands, the Open-Meteo `_previous_day1` forecast, with days
+lacking it dropped and printed). The page prints the largest temperature gap in each set, checks that
+ERA5 covers 7 and 8 December in its final rather than preliminary form, states each band's day count,
+and reports the day's rank ("larger error than 37 of 40 days"), not a percentile.
 
-**Levels (wind, demand, interconnector MW):** November 2025 to February 2026 plus November 2026 (fleet
-growth and new interconnectors make older winters unlike). No notice days.
+**Levels (wind, demand, interconnector MW):** weekdays, November 2025 to February 2026 plus 1 November to 4 December
+2026, same exclusions (fleet growth and new interconnectors make older winters unlike).
 
 Because a band of notice-free days is a set of comfortable-margin days, every driver is also compared
 with the other notice days of November 2026 (9, 24, 25, 26, 27 November).
@@ -89,8 +96,11 @@ into a table (issue time as published and as stated, period, shortfall, continge
 cancellation time as stated). Timeline figure.
 
 **B. Inputs at issue time.** For each notice period, the day-ahead demand forecast, wind forecast,
-declared availability by fuel (`FOU2T14D`, REMIT), indicated margin (`MELNGC`), de-rated margin
-(`LOLPDRM`), and interconnector flows, against the comparison days.
+declared availability by fuel (`FOU2T14D`, which starts at D+2, so for a notice issued on D-1 its
+latest value was published on D-2; and REMIT), indicated margin (`MELNGC`, which covers D-1 and day
+D), de-rated margin (`LOLPDRM`), and interconnector availability (`FOU2T14D` interconnector rows, and
+interconnector physical notifications published before the cutoff, if used), against the comparison
+days. Outturn flows appear only in Parts C and D.
 
 **C. Changes until cancellation, and the outturn.** How each input moved from first issue to
 cancellation, and whether demand and wind outturn differed from the forecast by more than on
@@ -98,20 +108,29 @@ comparable days. Part C does not reconstruct NESO's shortfall: NESO does not pub
 figure or the full calculation. Contingency and excluded MW are quoted from the notices. The page
 states which inputs moved by an amount comparable to the stated shortfall.
 
-**D. Interconnectors.** Each interconnector's change during 12:30 to 14:00 and 17:00 to 18:00 on 7
-December against adjacent half-hours and the levels band. The external TSO is named only if one
-interconnector's step matches about 500 MW and no other does; otherwise the page says the public data
-do not identify it. RTE's midday miss from the France study is context only. The routine `SO-SO
-TRADES` messages are not evidence of the request.
+**D. Interconnectors.** Flows are grouped by neighbouring system operator: RTE (IFA, IFA2, and
+ElecLink), Elia (Nemo), TenneT (BritNed), Statnett (NSL), Energinet (Viking), EirGrid (East-West and
+Greenlink), and SONI (Moyle). For each group, the change in net flow over 12:30 to 14:00 and 17:00 to
+18:00 on 7 December (against the half-hour before each window) is ranked against the same clock
+windows on the comparison days. The sign is checked both ways. The page says a group's step is
+consistent with the request only if that group alone ranks beyond all comparison days and matches 500
+MW within 100 MW. Otherwise it says the public data do not identify the requester; it never names
+one. RTE's midday miss from the France study is context only. The routine `SO-SO TRADES` messages are
+not evidence of the request.
 
 **E. Other notice days.** Same inputs for the five November notice days, as a contrast.
 
 ## Planned contrasts (written before any result)
 
-(a) Day-ahead demand forecast error on 7 and 8 December, 07:00 to 12:00, against the comparison days.
-(b) Wind forecast error over the same hours.
+(f) At each notice's issue cutoff (Part B, the contrast that answers question 2): the `NDF` level,
+    the `WINDFOR` level, the `MELNGC` boundary-`N` margin, the `LOLPDRM` de-rated margin, and the
+    `FOU2T14D` availability by fuel for the notice hours, each against the levels band and the
+    November notice days.
+(a) Part C: day-ahead demand forecast error on 7 and 8 December, 07:00 to 12:00, against the
+    comparison days.
+(b) Part C: wind forecast error over the same hours.
 (c) Wind outturn at those hours against the levels band, and against the November notice days.
-(d) Per-interconnector flow change in the two emergency-assistance windows.
+(d) Part D: net-flow change by neighbouring system operator in the two emergency-assistance windows.
 (e) Each driver on 7 and 8 December against the other five notice days of November and against all
     comparison days with and without notice days.
 
@@ -138,7 +157,9 @@ Page: `docs/studies/neso-supply-alerts-dec-2026.md`.
 
 ## Review triage
 
-Accepted: 1 (framing), 2 and 5 (band and notice-day contrast), 3 (issue times), 4 (no shortfall
+Second review: all of M1 to M4 and S1 to S8 accepted (temperature nearness, contrast (f), no outturn flows
+at issue time, grouped interconnector rule, boundary filter, cutoffs, earlier-of-two time, `_previous_day1`
+gaps, wind pair, question 5, levels band, `FOU2T14D` lag). First review: accepted: 1 (framing), 2 and 5 (band and notice-day contrast), 3 (issue times), 4 (no shortfall
 reconstruction), 6 (corrected scoping facts), 7 (like-for-like demand), 8 (drop `NONBM`), 9 (Elexon
 interconnector data, no causal France claim), 10 (temperature covariate), 11 and 13 (kept), 14 (tone).
 Rejected: none.
