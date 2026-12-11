@@ -85,6 +85,12 @@ RTE_COLOURS: Final[dict[str, str]] = {"BLEU": "Bleu", "BLANC": "Blanc", "ROUGE":
 """RTE's colour labels mapped to the France study's `libCouleur` labels."""
 TEMPO_CODES: Final[dict[str, int]] = {"Bleu": 1, "Blanc": 2, "Rouge": 3}
 """The France study's `codeJour` of each colour (0 is `Inconnu`, a day not yet announced)."""
+TEMPO_OVERRIDES: Final[dict[str, str]] = {"2022-05-24": "Blanc", "2024-02-20": "Blanc"}
+"""Days on which RTE's season file says blue and api-couleur-tempo.fr says white, set to white.
+
+With RTE's colours each of the two seasons has 42 white days, where every other season but 2019-20
+has 43; the France study's file and a third-party February 2024 list also say white on 2024-02-20.
+"""
 TEMPO_RED_DAYS_MAX: Final[int] = 22
 TEMPO_WHITE_DAYS_MAX: Final[int] = 43
 RTE_TEMPO_PAGE: Final[str] = (
@@ -248,6 +254,11 @@ def run_tempo(*, client: httpx.Client, out_dir: Path, france_study_dir: Path) ->
             label=f"tempo rte {season}",
         )
         records.extend(parse_rte_tempo(zip_bytes=body, season=season))
+    for record in records:
+        override = TEMPO_OVERRIDES.get(str(record["dateJour"])[:10])
+        if override is not None:
+            record["libCouleur"] = override
+            record["codeJour"] = TEMPO_CODES[override]
     combined_path = tempo_dir / "tempo_calendar_2015_2024.json"
     _write_bytes(content=json.dumps(records).encode(), path=combined_path)
     rte = _tempo_frame(records=records)
@@ -540,8 +551,8 @@ PART_NOTES: Final[dict[CalendarPartType, PartNotes]] = {
                 "On two days RTE's file says blue where api-couleur-tempo.fr says white: "
                 "2022-05-24 and 2024-02-20 (the France study's file also says white on "
                 "2024-02-20). With RTE's colours, seasons 2021-22 and 2023-24 have 42 white days; "
-                "with api-couleur-tempo.fr's, 43, the season's usual number. The first run kept "
-                "RTE's colours unchanged; the lineage note lists the days."
+                "with api-couleur-tempo.fr's, 43, the season's usual number. The file sets both "
+                "days to white (`TEMPO_OVERRIDES` in the script); the lineage note lists the days."
             ),
             (
                 "Season 2019-20 has 18 red and 47 white days in both RTE's file and "

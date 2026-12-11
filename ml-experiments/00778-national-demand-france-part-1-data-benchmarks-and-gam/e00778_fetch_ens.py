@@ -39,9 +39,9 @@ recent runs, which the scored folds need, rather than the oldest.
 32 cells (8°), so the box touches 9 chunks per variable and run; every chunk must be read whole,
 which is why the transfer is far larger than the file kept. `--workers` runs are fetched at once;
 within a run the variables are read one after another, and Zarr reads each variable's 9 chunks
-concurrently. The one-run measurement took 49 s and 448 MB of transfer with one worker, about 73
-Mbps, and the process peaked at 0.7 GB, so about 8 workers fill the 600 Mbps link inside the 8 GB
-memory limit; the default is 4.
+concurrently. Two one-run measurements took 39 to 49 s and 244 to 448 MB of transfer with one worker
+(the larger figure counted a concurrent download too), and the process peaked at 0.75 GB,
+so about 8 workers fill the 600 Mbps link inside the 8 GB memory limit; the default is 4.
 
 **Failures.** A run whose every value is NaN is missing on Dynamical's side: it is recorded in
 `missing_inits.json` and skipped, not counted as a failure, and a rerun checks it again. A run
@@ -56,6 +56,7 @@ space on the output filesystem is below `MIN_FREE_BYTES`.
 """
 
 import argparse
+import fcntl
 import json
 import shutil
 import sys
@@ -174,7 +175,9 @@ APPROVAL: Final[str] = (
 )
 RUN_LINE: Final[str] = (
     "systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=8-15 "
-    f".venv/bin/python {SCRIPT_PATH} --workers 4"
+    f".venv/bin/python {SCRIPT_PATH} --workers 8 --out-dir "
+    "<research checkout>/data/ml-experiments/"
+    "00778-national-demand-france-part-1-data-benchmarks-and-gam/inputs/ens"
 )
 
 VARIABLE_NOTES: Final[dict[str, str]] = {
@@ -331,7 +334,7 @@ def _fetch_with_retries(*, dataset: xr.Dataset, init: np.datetime64, label: str)
     while True:
         try:
             return fetch_init(dataset=dataset, init=init)
-        except (icechunk.IcechunkError, OSError, TimeoutError, RuntimeError, ValueError) as error:
+        except (icechunk.IcechunkError, OSError, TimeoutError, RuntimeError) as error:
             if attempt == RETRIES:
                 msg = f"{label}: gave up after {RETRIES} retries"
                 raise RuntimeError(msg) from error
@@ -509,6 +512,13 @@ def write_notes(*, out_dir: Path, summary: EnsSummary, missing: dict[str, str]) 
             f"Approval: {APPROVAL}",
             f"Run line: `{RUN_LINE}`.",
             (
+                "Location: the stores live on the root filesystem under the research checkout's "
+                "`data/` folder, because the shared data filesystem had too little free space, and "
+                "`inputs/ens` in the experiment's folder under `DATA_PATH_INTERNAL` is a symlink "
+                "to them. The template sentence above about issue 841 and "
+                "`data/studies/downloads/` does not apply to this download."
+            ),
+            (
                 "Time convention per variable, from the catalogue page and each variable's "
                 "`step_type` attribute: `temperature_2m`, `dew_point_temperature_2m`, "
                 "`wind_u_10m`, `wind_v_10m`, and `temperature_925hpa` are instantaneous values "
@@ -619,6 +629,7 @@ def run_all(
 
     The script exits non-zero when a run failed or the disk floor stopped the download.
     """
+    store_newest = np.datetime64(dataset.init_time.values.max(), "ns")
     missing_path = out_dir / "missing_inits.json"
     missing: dict[str, str] = json.loads(missing_path.read_text()) if missing_path.exists() else {}
     labels = [_init_label(init=init) for init in inits]
@@ -634,7 +645,11 @@ def run_all(
             init = next(pending_inits, None)
             if init is not None:
                 future = executor.submit(
-                    process_init, dataset=dataset, init=init, out_dir=out_dir, newest_init=inits[0]
+                    process_init,
+                    dataset=dataset,
+                    init=init,
+                    out_dir=out_dir,
+                    newest_init=store_newest,
                 )
                 in_flight[future] = _init_label(init=init)
 
@@ -646,7 +661,7 @@ def run_all(
                 label = in_flight.pop(future)
                 try:
                     outcome = future.result()
-                except RuntimeError:
+                except Exception:  # noqa: BLE001 - any error fails only this run
                     print(f"{label}: FAILED", flush=True)
                     traceback.print_exc()
                     failed.append(label)
@@ -692,6 +707,11 @@ def main() -> None:
     args = parser.parse_args()
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
+    lock = (out_dir / ".lock").open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"STOP: another download already holds {out_dir / '.lock'}")
     print(f"{_check_disk(out_dir=out_dir) / 1e9:.0f} GB free", flush=True)
     dataset = open_store()
     check_store(dataset=dataset)
