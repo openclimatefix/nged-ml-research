@@ -38,3 +38,13 @@
   to each other and to a rerun of 745's own script. Which package causes it is not isolated.
 - Write-up: record torch 2.15.0+cu132 (CUDA), numpy 2.5.5, polars 2.2.0; every score of 784 uses
   fits made under that stack, and the stored 745 WS20 rows are a reference trained under torch 2.14.1.
+
+## Note for whoever builds the production fallback
+
+- `e00784_fallback.py` omits the 09:00 UTC half-hour of every day, about 2% of half-hours, because its
+  lead filter `[0, 24)` hours since the run stamp drops the half-hour where the earlier run has
+  since_stamp 24 and the new run's first valid time is 09:30. Use `0 < since_stamp <= 24`
+  (leads 9.5 to 33 hours) and shift the lead bands to match.
+- The fallback takes the ensemble member winds at the half-hour's end and ERA5 at its midpoint (15
+  minutes apart); average the member values at v - 30 min and v to compare like with like.
+- Its leads are 9 to 33 hours only. The same-day 00 UTC run (leads 0 to 24 hours) is unscored.
