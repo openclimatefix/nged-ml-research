@@ -410,6 +410,7 @@ def rows_to_frame(*, rows: Sequence[dict]) -> pl.DataFrame:
 
 def write_parquet_atomically(*, frame: pl.DataFrame, path: Path) -> None:
     """Write `frame` to `path` through a `.partial` file, so a killed run leaves no truncation."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix(".parquet.partial")
     frame.write_parquet(partial)
     partial.rename(path)
