@@ -9,7 +9,9 @@ ranks no variant.
 
 - `heating_weighted` replaces `temperature`, `temperature_24h`, and `temperature_72h` (positions 0,
   1, and 2) with station temperature built from region weights that are fitted on each fold's
-  training days.
+  training days. The 12-region basis ratio needs all 12 regions, so the weight fit uses only the
+  days from 31 December 2024 on (`WEIGHT_FIT_FIRST_DAY`). Every 2024 fold therefore gets the same
+  weights as the final fit, and the report prints the day range and each fold's day counts.
 - `daily_max` replaces `temperature_24h` (position 1) with the day's maximum hourly temperature
   (Paris day, at least 20 valid hours).
 - `smoothed_12h` replaces `temperature_24h` (position 1) with the trailing mean of the 12 hours
@@ -28,17 +30,32 @@ uv run --no-sync python studies/france_dec_2026_misses/fit_demand_d6.py \
 ```
 
 Options: `--output-dir` (required), `--folds` (fold names, `final` for the fit before December
-2026),
-`--seeds`, `--setting primary|sensitivity`, `--variants`, `--analyse-only` (rebuild the tables, the
-report, and the figure from the saved predictions), `--timing-run` (folds `final` and `2025-12`,
-every variant, both seeds, with the fit time and peak memory printed and a 36-fold extrapolation;
-`--output-dir` must be a scratch folder), and `--device cuda|cpu`.
+2026), `--seeds`, `--setting primary|sensitivity`, `--variants`, `--analyse-only` (rebuild the
+tables, the report, and the figure from the saved predictions), `--timing-run` (folds `final` and
+`2025-12`, every variant, both seeds, with the fit time and peak memory printed and a 36-fold
+extrapolation), `--smoke-analysis` (run `analyse` and `figure` on the predictions that a partial run
+left in a scratch `--output-dir`, without the reproduction checks that need all 36 folds), and
+`--device cuda|cpu`. A run of any fold subset, a timing run, and a smoke analysis each refuse the
+study's folder as `--output-dir`.
 
 The script never calls Part A's writers and raises, before any fit, if one of its own outputs
 exists: `predictions_demand_a_d6.parquet`, `table_demand_a_d6_event.csv`,
 `table_demand_a_d6_normal_mae.csv`, `table_demand_a_d6_weights.csv`, `report_demand_part_a_d6.md`,
 and `fig_demand_a_d6.svg` with its PNG preview. A refit under the `sensitivity` setting adds
 `_sensitivity` to every name.
+
+After each fold, the script writes all the fold's variants and seeds to
+`<output-dir>/d6_checkpoints/<fold>.parquet`, with a JSON file beside it that holds the variants,
+the seeds, the setting, the device, and the modification time of `demand_inputs.parquet`. A rerun
+loads the folds whose checkpoint matches and fits the rest, and raises if a checkpoint's JSON
+differs from the run's. The checkpoint folder is not one of the outputs that make a run refuse.
+
+Reproduction guard: the refit base must match the stored Part A base
+(`predictions_demand_a.parquet`, same setting, same seeds) within 0.01 GW, on Monday's midday error
+after the `final` fold and again on Monday's error and the mean absolute error on the 144 ENTSO-E
+days in the analysis. The stored
+two-seed primary values must also round to the page's 1.77 GW and 5.09 GW, and the scopes must hold
+145 and 144 days.
 """
 
 import argparse
@@ -149,6 +166,12 @@ REFERENCE_LABEL: Final[str] = "Reference: fixed consumption weights, every winte
 REFERENCE_PREDICTIONS_NAME: Final[str] = "predictions_demand_a.parquet"
 BASE_MAE_REFERENCE_GW: Final[float] = 1.77
 """The page's mean absolute midday error of the base on the 144 ENTSO-E normal days."""
+PAGE_DIGITS: Final[int] = 2
+"""The decimal places of the page's values."""
+PAGE_N_DAYS_ALL: Final[int] = 145
+"""The normal winter weekdays that the page scores."""
+PAGE_N_DAYS_ENTSOE: Final[int] = 144
+"""The normal winter weekdays with ENTSO-E data that the page scores."""
 BASE_MONDAY_REFERENCE_GW: Final[float] = 5.09
 """The page's raw midday error of the base on Monday 7 December."""
 REPRODUCTION_TOLERANCE_GW: Final[float] = 0.01
@@ -180,6 +203,10 @@ TIMING_FOLDS: Final[tuple[str, ...]] = ("2026-12", "2025-12")
 TIMING_BUDGET_HOURS: Final[float] = 2.5
 SCOPES_MAE: Final[tuple[str, ...]] = (ALL_NORMAL_SCOPE, "ENTSO-E days", "2026 ENTSO-E days")
 FIGURE_MAE_SCOPE: Final[str] = "ENTSO-E days"
+WEIGHT_FIT_FIRST_DAY: Final[date] = date(2024, 12, 31)
+"""The first day that the region-weight fit reads. The 12-region basis ratio needs all 12 regions,
+and the hourly regional demand holds all 12 only from 23:00 UTC on this day."""
+CHECKPOINT_FOLDER_STEM: Final[str] = "d6_checkpoints"
 FINAL_ALIAS: Final[str] = "final"
 FINAL_FOLD: Final[str] = "2026-12"
 """The name of the fit trained on every hour before 1 December 2026, as Part A names it."""
@@ -228,6 +255,8 @@ TICK_SIZE: Final[int] = 26
 CAP_SIZE: Final[int] = 9
 GREY: Final[str] = "#8C8C8C"
 INTERVAL_SYMBOL: Final[str] = "M-1,0H1M-1,-0.5V0.5M1,-0.5V0.5"
+VERTICAL_RULE_SYMBOL: Final[str] = "M0,-1L0,1"
+"""A legend glyph for a vertical rule."""
 TICK_SYMBOL: Final[str] = "M-0.05,-1L0.05,-1L0.05,1L-0.05,1Z"
 
 
@@ -300,6 +329,12 @@ def output_names(*, setting: SettingNameType) -> dict[str, str]:
         "figure_svg": f"{FIGURE_NAME}{suffix}.svg",
         "figure_png": f"{FIGURE_NAME}{suffix}.png",
     }
+
+
+def checkpoint_dir(*, output_dir: Path, setting: SettingNameType) -> Path:
+    """Return the folder of the per-fold checkpoints of one setting."""
+    suffix = "_sensitivity" if setting == "sensitivity" else ""
+    return output_dir / f"{CHECKPOINT_FOLDER_STEM}{suffix}"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -550,7 +585,8 @@ def fit_region_weights(
 
     For each region, daily mean consumption is regressed on a constant,
     `max(0, 15 - temperature)`, and the weekday effects (Tuesday to Friday), on the normal winter
-    weekdays among `training_days`. A region's weight is its slope, floored at zero, over the sum
+    weekdays among `training_days` that fall on or after `WEIGHT_FIT_FIRST_DAY`, the first day with
+    all 12 regions in the basis ratio. A region's weight is its slope, floored at zero, over the sum
     of the 12 floored slopes.
 
     Args:
@@ -567,7 +603,9 @@ def fit_region_weights(
             `MIN_REGION_DAYS` days, or if every slope is zero or negative.
     """
     rows = daily.table.filter(
-        pl.col("paris_date").is_in(training_days) & pl.col("normal_winter_weekday")
+        pl.col("paris_date").is_in(training_days)
+        & (pl.col("paris_date") >= WEIGHT_FIT_FIRST_DAY)
+        & pl.col("normal_winter_weekday")
     ).drop_nulls(["consumption_mw", "temperature_c"])
     used = set(rows["paris_date"].to_list())
     if not used <= set(training_days):
@@ -787,6 +825,231 @@ def event_midday_error(*, predictions: pl.DataFrame, test: pl.DataFrame, day: da
     return float((rows["actual_gw"] - rows["pred_gw"]).mean())  # ty: ignore[invalid-argument-type]
 
 
+class Reference(NamedTuple):
+    """The base's values that a refit must reproduce, from one stored or refitted wide table."""
+
+    monday_gw: float
+    """Monday's midday error on the normal-day scope, actual minus forecast."""
+    mae_gw: float
+    """The mean absolute midday error on the ENTSO-E normal days."""
+    n_days_all: int
+    n_days_entsoe: int
+
+
+def base_values(*, wide: pl.DataFrame) -> Reference:
+    """Return the base's reproduction values from its wide predictions.
+
+    The stored Part A base and the refitted base both go through this function, which uses
+    `own_error_table` and `gate_table`, the code that the analysis uses.
+
+    Args:
+        wide: The wide predictions of the base, with the truth.
+
+    Returns:
+        Monday's midday error, the ENTSO-E mean absolute error, and the two day counts.
+    """
+    own = own_error_table(wide=wide).filter(
+        (pl.col("series") == "observed")
+        & (pl.col("scope") == ALL_NORMAL_SCOPE)
+        & (pl.col("date") == EVENT_DATES[0])
+    )
+    gate = gate_table(wide=wide)
+    every = gate.filter(pl.col("scope") == ALL_NORMAL_SCOPE)
+    entsoe = gate.filter(pl.col("scope") == FIGURE_MAE_SCOPE)
+    return Reference(
+        monday_gw=float(own["event_error_gw"][0]),
+        mae_gw=float(entsoe["observed_mae_gw"][0]),
+        n_days_all=int(every["n_days"][0]),
+        n_days_entsoe=int(entsoe["n_days"][0]),
+    )
+
+
+def stored_reference(
+    *, truth: pl.DataFrame, reference_path: Path, setting_name: SettingNameType, seeds: list[int]
+) -> Reference:
+    """Return the stored Part A base's values for one setting and the given seeds.
+
+    Args:
+        truth: The truth frame.
+        reference_path: Part A's predictions.
+        setting_name: The setting of the stored base to read.
+        seeds: The seeds to keep.
+
+    Returns:
+        The reproduction values.
+
+    Raises:
+        FileNotFoundError: If the stored predictions are missing.
+        RuntimeError: If the stored base lacks one of the seeds.
+    """
+    if not reference_path.exists():
+        raise FileNotFoundError(
+            f"{reference_path} is missing, so the reproduction guard cannot run"
+        )
+    stored = pl.read_parquet(reference_path).filter(
+        (pl.col("variant") == "base")
+        & (pl.col("arm") == "observed")
+        & (pl.col("setting") == setting_name)
+        & pl.col("seed").is_in(seeds)
+    )
+    missing = set(seeds) - set(stored["seed"].unique().to_list())
+    if missing:
+        raise RuntimeError(
+            f"{reference_path.name} has no base, observed, {setting_name} predictions for "
+            f"seeds {sorted(missing)}"
+        )
+    wide = wide_predictions(
+        averaged=seed_average(predictions=stored),
+        truth=truth,
+        variant="base",
+        setting=setting_name,
+    )
+    return base_values(wide=wide)
+
+
+def check_page_values(*, reference: Reference) -> None:
+    """Raise unless the stored two-seed primary base rounds to the page and has the page's days.
+
+    Args:
+        reference: The stored base's values under the primary setting and both seeds.
+
+    Raises:
+        RuntimeError: If a value or a day count differs from the page's.
+    """
+    if (
+        round(reference.mae_gw, PAGE_DIGITS) != BASE_MAE_REFERENCE_GW
+        or round(reference.monday_gw, PAGE_DIGITS) != BASE_MONDAY_REFERENCE_GW
+        or reference.n_days_all != PAGE_N_DAYS_ALL
+        or reference.n_days_entsoe != PAGE_N_DAYS_ENTSOE
+    ):
+        raise RuntimeError(
+            f"The stored two-seed primary base gives {reference.mae_gw:.4f} GW (ENTSO-E days) and "
+            f"{reference.monday_gw:.4f} GW (Monday) over {reference.n_days_all} and "
+            f"{reference.n_days_entsoe} days; the page has {BASE_MAE_REFERENCE_GW} GW and "
+            f"{BASE_MONDAY_REFERENCE_GW} GW over {PAGE_N_DAYS_ALL} and {PAGE_N_DAYS_ENTSOE} days"
+        )
+
+
+def check_monday(*, monday: float, reference: Reference, where: str) -> None:
+    """Raise if a refitted Monday error differs from the stored base's by over the tolerance."""
+    if abs(monday - reference.monday_gw) > REPRODUCTION_TOLERANCE_GW:
+        raise RuntimeError(
+            f"{where}: the refitted base gives {monday:.4f} GW for Monday's midday error; the "
+            f"stored base ({REFERENCE_PREDICTIONS_NAME}) gives {reference.monday_gw:.4f} GW. "
+            "demand_inputs.parquet is newer than the stored predictions, so an input may have "
+            "changed."
+        )
+
+
+def checkpoint_metadata(
+    *,
+    variants: tuple[str, ...],
+    seeds: tuple[int, ...],
+    setting_name: SettingNameType,
+    device: str,
+    inputs_path: Path,
+) -> dict[str, object]:
+    """Return what a checkpoint must match to be reused."""
+    return {
+        "variants": list(variants),
+        "seeds": list(seeds),
+        "setting": setting_name,
+        "device": device,
+        "inputs_mtime_ns": inputs_path.stat().st_mtime_ns,
+    }
+
+
+def load_checkpoint(
+    *, directory: Path, fold: str, expected: dict[str, object]
+) -> pl.DataFrame | None:
+    """Return a fold's checkpointed predictions, or None if the fold has no finished checkpoint.
+
+    The JSON file is written after the parquet file, so a parquet file without its JSON file is an
+    unfinished checkpoint and the fold is fitted again.
+
+    Raises:
+        RuntimeError: If the JSON file differs from `expected`.
+    """
+    data_path = directory / f"{fold}.parquet"
+    meta_path = directory / f"{fold}.json"
+    if not meta_path.exists():
+        return None
+    found = json.loads(meta_path.read_text())
+    if found != expected or not data_path.exists():
+        raise RuntimeError(
+            f"Checkpoint {meta_path} holds {found} and {'has' if data_path.exists() else 'lacks'} "
+            f"its parquet file, but this run has {expected}. Use another --output-dir."
+        )
+    return pl.read_parquet(data_path)
+
+
+def save_checkpoint(
+    *, directory: Path, fold: str, predictions: pl.DataFrame, metadata: dict[str, object]
+) -> None:
+    """Write a fold's predictions and then its JSON file, each through a `.tmp` file."""
+    directory.mkdir(parents=True, exist_ok=True)
+    data_path = directory / f"{fold}.parquet"
+    meta_path = directory / f"{fold}.json"
+    data_tmp = data_path.with_name(data_path.name + ".tmp")
+    meta_tmp = meta_path.with_name(meta_path.name + ".tmp")
+    predictions.write_parquet(data_tmp, compression="zstd")
+    data_tmp.replace(data_path)
+    meta_tmp.write_text(json.dumps(metadata))
+    meta_tmp.replace(meta_path)
+
+
+def fit_fold(
+    *,
+    plan: FoldPlan,
+    variants: tuple[str, ...],
+    seeds: tuple[int, ...],
+    setting_name: SettingNameType,
+    device: str,
+) -> tuple[pl.DataFrame, float, int]:
+    """Fit every variant and seed on one fold, and return its predictions, fit seconds, and fits."""
+    setting = SETTINGS[setting_name]
+    fold = plan.fold
+    pieces: list[pl.DataFrame] = []
+    fit_seconds = 0.0
+    fits = 0
+    for name in variants:
+        columns = variant_columns(name=name)
+        features = plan.train.select(columns).to_numpy()
+        target = plan.train["demand_gw"].to_numpy()
+        test_features = plan.test.select(columns).to_numpy()
+        for seed in seeds:
+            started = time.perf_counter()
+            model = fit_regressor(
+                features=features,
+                target=target,
+                setting=setting,
+                seed=seed,
+                device=device,
+                heating_base=True,
+            )
+            fit_seconds += time.perf_counter() - started
+            fits += 1
+            predicted = model.predict(test_features)  # ty: ignore[missing-attribute]
+            pieces.append(
+                plan.test.select(
+                    "time",
+                    pl.lit(fold.stage).alias("stage"),
+                    pl.lit(fold.name).alias("fold"),
+                    pl.lit(name).alias("variant"),
+                    pl.lit(setting_name).alias("setting"),
+                    pl.lit(seed).cast(pl.Int8).alias("seed"),
+                    pl.lit("observed").alias("arm"),
+                    pl.lit("observed").alias("kind"),
+                    pl.lit("observed").alias("model"),
+                    pl.Series("pred_gw", predicted).cast(pl.Float32),
+                    pl.col("demand_gw").cast(pl.Float32).alias("actual_gw"),
+                    pl.col("rte_da_gw").cast(pl.Float32),
+                    "target_source",
+                )
+            )
+    return pl.concat(pieces), fit_seconds, fits
+
+
 def fit_plans(
     *,
     plans: list[FoldPlan],
@@ -794,12 +1057,16 @@ def fit_plans(
     seeds: tuple[int, ...],
     setting_name: SettingNameType,
     device: str,
+    reference: Reference,
+    checkpoints: Path,
+    inputs_path: Path,
 ) -> tuple[pl.DataFrame, dict[str, float]]:
     """Fit every variant, seed, and fold, and return the out-of-fold predictions.
 
-    The `final` fold runs first. After it, the base's Monday error must match
-    `BASE_MONDAY_REFERENCE_GW` to `REPRODUCTION_TOLERANCE_GW`, so a changed input stops the run
-    before the other folds.
+    Each fold's predictions are checkpointed as soon as the fold is fitted, and a fold with a
+    matching checkpoint is loaded instead of fitted. After the `final` fold, fitted or loaded, the
+    base's Monday error must match the stored base's within `REPRODUCTION_TOLERANCE_GW`, so a
+    changed input stops the run before the other folds.
 
     Args:
         plans: The fold plans, the final fold first.
@@ -807,15 +1074,25 @@ def fit_plans(
         seeds: The seeds.
         setting_name: The hyperparameter setting.
         device: The XGBoost device.
+        reference: The stored base's values for this setting and these seeds.
+        checkpoints: The folder of the per-fold checkpoints.
+        inputs_path: The demand inputs file, whose modification time a checkpoint records.
 
     Returns:
         The predictions (Part A's columns, `arm` `observed`) and the timings: `fit_seconds`,
         `fits`.
 
     Raises:
-        RuntimeError: If the primary base does not reproduce Monday's page value.
+        RuntimeError: If the base does not reproduce the stored base's Monday error, or a
+            checkpoint does not match this run.
     """
-    setting = SETTINGS[setting_name]
+    expected = checkpoint_metadata(
+        variants=variants,
+        seeds=seeds,
+        setting_name=setting_name,
+        device=device,
+        inputs_path=inputs_path,
+    )
     pieces: list[pl.DataFrame] = []
     fit_seconds = 0.0
     fits = 0
@@ -828,54 +1105,37 @@ def fit_plans(
                 flush=True,
             )
             continue
-        fold_pieces: dict[str, list[pl.DataFrame]] = {name: [] for name in variants}
-        for name in variants:
-            columns = variant_columns(name=name)
-            features = plan.train.select(columns).to_numpy()
-            target = plan.train["demand_gw"].to_numpy()
-            test_features = plan.test.select(columns).to_numpy()
-            for seed in seeds:
-                started = time.perf_counter()
-                model = fit_regressor(
-                    features=features,
-                    target=target,
-                    setting=setting,
-                    seed=seed,
-                    device=device,
-                    heating_base=True,
-                )
-                fit_seconds += time.perf_counter() - started
-                fits += 1
-                predicted = model.predict(test_features)  # ty: ignore[missing-attribute]
-                fold_pieces[name].append(
-                    plan.test.select(
-                        "time",
-                        pl.lit(fold.stage).alias("stage"),
-                        pl.lit(fold.name).alias("fold"),
-                        pl.lit(name).alias("variant"),
-                        pl.lit(setting_name).alias("setting"),
-                        pl.lit(seed).cast(pl.Int8).alias("seed"),
-                        pl.lit("observed").alias("arm"),
-                        pl.lit("observed").alias("kind"),
-                        pl.lit("observed").alias("model"),
-                        pl.Series("pred_gw", predicted).cast(pl.Float32),
-                        pl.col("demand_gw").cast(pl.Float32).alias("actual_gw"),
-                        pl.col("rte_da_gw").cast(pl.Float32),
-                        "target_source",
-                    )
-                )
-        for name in variants:
-            pieces.extend(fold_pieces[name])
-        if fold.stage == "final" and setting_name == "primary" and "base" in variants:
-            base = pl.concat(fold_pieces["base"])
-            monday = event_midday_error(predictions=base, test=plan.test, day=EVENT_DATES[0])
-            print(f"Final fold: the refitted base's Monday midday error is {monday:.4f} GW.")
-            if abs(monday - BASE_MONDAY_REFERENCE_GW) > REPRODUCTION_TOLERANCE_GW:
-                raise RuntimeError(
-                    f"The refitted base gives {monday:.4f} GW for Monday's midday error; the page "
-                    f"has {BASE_MONDAY_REFERENCE_GW} GW. demand_inputs.parquet is newer than "
-                    f"{REFERENCE_PREDICTIONS_NAME}, so an input may have changed."
-                )
+        fold_predictions = load_checkpoint(directory=checkpoints, fold=fold.name, expected=expected)
+        if fold_predictions is None:
+            fold_predictions, seconds, n_fits = fit_fold(
+                plan=plan,
+                variants=variants,
+                seeds=seeds,
+                setting_name=setting_name,
+                device=device,
+            )
+            fit_seconds += seconds
+            fits += n_fits
+            save_checkpoint(
+                directory=checkpoints,
+                fold=fold.name,
+                predictions=fold_predictions,
+                metadata=expected,
+            )
+        else:
+            print(f"D6 fold {fold.name}: loaded its checkpoint.", flush=True)
+        pieces.append(fold_predictions)
+        if fold.stage == "final" and "base" in variants:
+            monday = event_midday_error(
+                predictions=fold_predictions.filter(pl.col("variant") == "base"),
+                test=plan.test,
+                day=EVENT_DATES[0],
+            )
+            print(
+                f"Final fold: the refitted base's Monday midday error is {monday:.4f} GW "
+                f"(stored base {reference.monday_gw:.4f} GW)."
+            )
+            check_monday(monday=monday, reference=reference, where="Final fold")
         print(
             f"D6 fold {fold.name} done; {fits} fits, {fit_seconds / 60.0:.1f} fit minutes so far, "
             f"peak memory {peak_memory_gb():.2f} GB.",
@@ -1240,6 +1500,7 @@ def analyse(
     reference_path: Path,
     preamble: list[str],
     mask_lines: list[str] | None,
+    check_reproduction: bool,
 ) -> tuple[dict[str, pl.DataFrame], list[str]]:
     """Build D6's tables from the predictions and return them with the report lines.
 
@@ -1251,12 +1512,17 @@ def analyse(
         reference_path: Part A's predictions, for the `consumption_weights` reference.
         preamble: Report lines on the inputs, from `add_static_columns` and the checks.
         mask_lines: The table of rows that the swaps drop, or None.
+        check_reproduction: Whether the predictions hold all 36 folds, so that the refit must
+            reproduce the stored base and the page's day counts. False only in a smoke analysis
+            of a partial run.
 
     Returns:
         The tables by output key and the report lines.
 
     Raises:
-        RuntimeError: If the primary base does not reproduce the page's 1.77 GW or 5.09 GW.
+        RuntimeError: If the refitted base differs from the stored base by over 0.01 GW, the stored
+            two-seed primary base does not round to the page's 1.77 GW and 5.09 GW, or a scope does
+            not have the page's 145 and 144 days.
     """
     truth = truth_frame(frame=frame)
     averaged = seed_average(predictions=predictions)
@@ -1266,14 +1532,10 @@ def analyse(
         for name in present
     }
     reference_note = "none"
-    stored_base: pl.DataFrame | None = None
     if reference_path.exists() and setting_name == "primary":
         stored_averaged = seed_average(predictions=pl.read_parquet(reference_path))
         wides[REFERENCE_VARIANT] = wide_predictions(
             averaged=stored_averaged, truth=truth, variant=REFERENCE_VARIANT, setting="primary"
-        )
-        stored_base = wide_predictions(
-            averaged=stored_averaged, truth=truth, variant="base", setting="primary"
         )
         reference_note = str(reference_path)
     event = event_table(
@@ -1281,62 +1543,63 @@ def analyse(
     )
     mae = mae_table(wides=wides, base="base")
     verdict = verdicts(event=event, mae=mae, base="base")
-    base_event = event.filter((pl.col("variant") == "base") & (pl.col("scope") == ALL_NORMAL_SCOPE))
-    base_monday = float(base_event.filter(pl.col("date") == EVENT_DATES[0])["event_error_gw"][0])
-    base_mae = float(
-        mae.filter((pl.col("variant") == "base") & (pl.col("scope") == "ENTSO-E days"))[
-            "observed_mae_gw"
-        ][0]
-    )
     lines = [
         "# D6: one-input swaps of Part A's base model, given measured weather",
         "",
         (
             "Exploratory, planned after the event, and run after D1b passed its tracking rule. D6 "
             "ranks no variant. Errors are actual minus forecast; midday is the hours starting "
-            "10:00 "
-            "to 14:00 UTC; the miss of a day is its midday error minus the model's mean midday "
-            "error "
-            "on the normal winter weekdays."
+            "10:00 to 14:00 UTC; the miss of a day is its midday error minus the model's mean "
+            "midday error on the normal winter weekdays."
         ),
         "",
         "## Inputs and checks",
         "",
         *preamble,
     ]
-    if setting_name == "primary":
+    if check_reproduction:
+        seeds = sorted(predictions["seed"].unique().to_list())
+        refit = base_values(wide=wides["base"])
+        stored = stored_reference(
+            truth=truth, reference_path=reference_path, setting_name=setting_name, seeds=seeds
+        )
+        page = stored_reference(
+            truth=truth,
+            reference_path=reference_path,
+            setting_name="primary",
+            seeds=list(SEEDS),
+        )
+        check_page_values(reference=page)
         if (
-            abs(base_mae - BASE_MAE_REFERENCE_GW) > REPRODUCTION_TOLERANCE_GW
-            or abs(base_monday - BASE_MONDAY_REFERENCE_GW) > REPRODUCTION_TOLERANCE_GW
+            abs(refit.mae_gw - stored.mae_gw) > REPRODUCTION_TOLERANCE_GW
+            or abs(refit.monday_gw - stored.monday_gw) > REPRODUCTION_TOLERANCE_GW
         ):
             raise RuntimeError(
-                f"The refitted base gives {base_mae:.4f} GW (144 ENTSO-E days) and "
-                f"{base_monday:.4f} GW (Monday); the page has {BASE_MAE_REFERENCE_GW} GW and "
-                f"{BASE_MONDAY_REFERENCE_GW} GW. demand_inputs.parquet is newer than "
-                f"{REFERENCE_PREDICTIONS_NAME}, so an input may have changed."
+                f"The refitted base gives {refit.mae_gw:.4f} GW (144 ENTSO-E days) and "
+                f"{refit.monday_gw:.4f} GW (Monday); the stored base gives {stored.mae_gw:.4f} GW "
+                f"and {stored.monday_gw:.4f} GW under the {setting_name} setting and seeds "
+                f"{seeds}. demand_inputs.parquet is newer than {REFERENCE_PREDICTIONS_NAME}, so "
+                "an input may have changed."
+            )
+        if (refit.n_days_all, refit.n_days_entsoe) != (PAGE_N_DAYS_ALL, PAGE_N_DAYS_ENTSOE):
+            raise RuntimeError(
+                f"The refit scores {refit.n_days_all} and {refit.n_days_entsoe} days; the page "
+                f"has {PAGE_N_DAYS_ALL} and {PAGE_N_DAYS_ENTSOE}"
             )
         lines += [
             (
-                f"The refitted base reproduces the page: {base_mae:.4f} GW mean absolute midday "
-                f"error "
-                f"on the 144 ENTSO-E normal days (page {BASE_MAE_REFERENCE_GW}) and "
-                f"{base_monday:.4f} "
-                f"GW on Monday (page {BASE_MONDAY_REFERENCE_GW}), within "
-                f"{REPRODUCTION_TOLERANCE_GW} "
-                "GW."
+                "The refitted base reproduces the stored Part A base "
+                f"({REFERENCE_PREDICTIONS_NAME}, {setting_name} setting, seeds {seeds}) within "
+                f"{REPRODUCTION_TOLERANCE_GW} GW: "
+                f"{refit.mae_gw:.4f} GW mean absolute midday error on the {refit.n_days_entsoe} "
+                f"ENTSO-E normal days (stored {stored.mae_gw:.4f}) and {refit.monday_gw:.4f} GW on "
+                f"Monday (stored {stored.monday_gw:.4f}). The stored primary base with both seeds "
+                f"rounds to the page's {BASE_MAE_REFERENCE_GW} GW and {BASE_MONDAY_REFERENCE_GW} "
+                f"GW ({page.mae_gw:.4f} GW and {page.monday_gw:.4f} GW), and the scopes hold "
+                f"{refit.n_days_all} and {refit.n_days_entsoe} days."
             ),
             "",
         ]
-        if stored_base is not None:
-            stored_gate = gate_table(wide=stored_base)
-            stored_entsoe = stored_gate.filter(pl.col("scope") == "ENTSO-E days")
-            lines += [
-                (
-                    f"The stored Part A base ({reference_path.name}) gives "
-                    f"{float(stored_entsoe['observed_mae_gw'][0]):.4f} GW on the 144 ENTSO-E days."
-                ),
-                "",
-            ]
     lines += ["## Feature columns of every variant", ""]
     for name in D6_VARIANTS:
         lines.append(f"- `{name}` ({N_COLUMNS} columns): {', '.join(variant_columns(name=name))}")
@@ -1418,10 +1681,34 @@ def analyse(
             .pivot(on="region_code", index="fold", values="weight")
             .sort("fold")
         )
+        per_fold_days = (
+            weights.filter(~pl.col("fold").str.starts_with("reference"))
+            .group_by("fold")
+            .agg(
+                pl.col("training_days").min().alias("fewest_days"),
+                pl.col("training_days").max().alias("most_days"),
+            )
+            .sort("fold")
+        )
         lines += [
             "## Region weights of `heating_weighted`, fitted on each fold's training days",
             "",
+            (
+                "The 12-region basis ratio needs all 12 regions, and the hourly regional demand "
+                f"holds all 12 only from {WEIGHT_FIT_FIRST_DAY:%-d %B %Y}. The weight fit "
+                f"therefore reads only the normal winter weekdays from "
+                f"{WEIGHT_FIT_FIRST_DAY:%-d %B %Y} to "
+                f"{FIRST_EVENT_MONTH - timedelta(days=1):%-d %B %Y} that fall in each fold's "
+                "training days, and every 2024 fold gets the same weights as the final fit. The "
+                "table after the weights gives each fold's smallest and largest day count over the "
+                "12 regions."
+            ),
+            "",
             markdown_table(frame=wide_weights, digits=3),
+            "",
+            "Training days per fold, smallest and largest over the 12 regions:",
+            "",
+            markdown_table(frame=per_fold_days),
             "",
             "Training days per region, smallest and largest over the folds:",
             "",
@@ -1478,7 +1765,8 @@ def _legend(*, symbol: str, y: int, size: int, stroke: float = 2.0) -> alt.Legen
 def figure(*, event: pl.DataFrame, mae: pl.DataFrame, output_dir: Path, name: str) -> None:
     """Draw the figure: Monday's and Tuesday's miss on the left, the error difference on the right.
 
-    Rows are the base and the four variants. The left panel shows the two event days' midday miss
+    Rows are the base and the four variants. The right panel has no dot for the base, which is the
+    zero of its own differences. The left panel shows the two event days' midday miss
     from each model's usual error, with the 95th percentile of its normal days as a tick. The right
     panel shows the mean absolute midday error on the 144 ENTSO-E normal days minus the base's,
     with its 95% interval.
@@ -1518,11 +1806,12 @@ def figure(*, event: pl.DataFrame, mae: pl.DataFrame, output_dir: Path, name: st
     )
     differences = (
         mae.filter(pl.col("scope") == FIGURE_MAE_SCOPE)
+        .filter(pl.col("variant") != "base")
         .join(rows, on="variant", how="inner")
         .with_columns(
-            low=pl.col("difference_low_gw").fill_null(0.0),
-            high=pl.col("difference_high_gw").fill_null(0.0),
-            x=pl.col("difference_from_base_gw").fill_null(0.0),
+            low=pl.col("difference_low_gw"),
+            high=pl.col("difference_high_gw"),
+            x=pl.col("difference_from_base_gw"),
             y=pl.col("i").cast(pl.Float64),
         )
     )
@@ -1548,6 +1837,7 @@ def figure(*, event: pl.DataFrame, mae: pl.DataFrame, output_dir: Path, name: st
         )
 
     def zero_rule(*, label: str, y_stack: int) -> alt.Chart:
+        """Draw a vertical zero rule with a vertical legend glyph."""
         return (
             alt.Chart(pl.DataFrame({"x": [0.0], "key": [label]}))  # ty: ignore[missing-attribute]
             .mark_rule(strokeWidth=1.2, aria=False)
@@ -1556,7 +1846,7 @@ def figure(*, event: pl.DataFrame, mae: pl.DataFrame, output_dir: Path, name: st
                 color=alt.Color(
                     "key:N",
                     scale=alt.Scale(domain=[label], range=["#000000"]),
-                    legend=_legend(symbol="stroke", y=y_stack, size=300, stroke=1.2),
+                    legend=_legend(symbol=VERTICAL_RULE_SYMBOL, y=y_stack, size=300, stroke=1.2),
                 ),
             )
         )
@@ -1751,7 +2041,7 @@ def timing_report(
     ]
 
 
-def main() -> None:  # noqa: PLR0915
+def main() -> None:  # noqa: PLR0912, PLR0915
     """Fit D6's variants, and write the tables, the report, and the figure."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--output-dir", type=Path, required=True)
@@ -1761,21 +2051,35 @@ def main() -> None:  # noqa: PLR0915
     parser.add_argument("--variants", help="comma-separated variants; the base is always fitted")
     parser.add_argument("--analyse-only", action="store_true")
     parser.add_argument("--timing-run", action="store_true")
+    parser.add_argument(
+        "--smoke-analysis",
+        action="store_true",
+        help="analyse a partial run's predictions in a scratch --output-dir, to test the analysis",
+    )
     parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     parser.add_argument("--inputs", type=Path, default=None)
     arguments = parser.parse_args()
     setting_name: SettingNameType = arguments.setting
     output_dir: Path = arguments.output_dir
+    in_study_folder = output_dir.resolve() == STUDY_DIR.resolve()
     if arguments.timing_run and (arguments.folds or arguments.analyse_only):
         raise SystemExit("--timing-run fixes its folds and does not analyse")
-    if arguments.timing_run and output_dir.resolve() == STUDY_DIR.resolve():
+    if arguments.smoke_analysis and (
+        arguments.folds or arguments.analyse_only or arguments.timing_run
+    ):
+        raise SystemExit("--smoke-analysis only analyses the predictions already in --output-dir")
+    if arguments.timing_run and in_study_folder:
         raise SystemExit("--timing-run needs a scratch --output-dir, not the study's folder")
-    partial = arguments.folds is not None or arguments.timing_run
+    if arguments.smoke_analysis and in_study_folder:
+        raise SystemExit("--smoke-analysis needs a scratch --output-dir, not the study's folder")
     folds = (
         parse_folds(text=",".join(TIMING_FOLDS))
         if arguments.timing_run
         else parse_folds(text=arguments.folds)
     )
+    partial = len(folds) != len(all_folds())
+    if partial and in_study_folder:
+        raise SystemExit("A run of a subset of the folds needs a scratch --output-dir")
     seeds = tuple(int(part) for part in arguments.seeds.split(","))
     variants = (
         D6_VARIANTS
@@ -1786,7 +2090,8 @@ def main() -> None:  # noqa: PLR0915
     )
     names = output_names(setting=setting_name)
     paths = {key: output_dir / value for key, value in names.items()}
-    if arguments.analyse_only:
+    analyse_only = arguments.analyse_only or arguments.smoke_analysis
+    if analyse_only:
         if not paths["predictions"].exists():
             raise FileNotFoundError(f"{paths['predictions']} is missing, so nothing to analyse")
         refuse_existing(paths=[path for key, path in paths.items() if key != "predictions"])
@@ -1795,9 +2100,8 @@ def main() -> None:  # noqa: PLR0915
     output_dir.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     selftest()
-    frame = prepare_frame(
-        frame=read_demand_inputs(path=arguments.inputs or STUDY_DIR / "demand_inputs.parquet")
-    )
+    inputs_path: Path = arguments.inputs or STUDY_DIR / "demand_inputs.parquet"
+    frame = prepare_frame(frame=read_demand_inputs(path=inputs_path))
     check_grid(frame=frame)
     frame, preamble = add_static_columns(frame=frame)
     keep = [
@@ -1819,9 +2123,25 @@ def main() -> None:  # noqa: PLR0915
     plans: list[FoldPlan] | None = None
     mask_lines: list[str] | None = None
     timings = {"fit_seconds": 0.0, "fits": 0.0}
-    if arguments.analyse_only:
+    reference_path = STUDY_DIR / REFERENCE_PREDICTIONS_NAME
+    if analyse_only:
         predictions = pl.read_parquet(paths["predictions"])
     else:
+        truth = truth_frame(frame=frame)
+        check_page_values(
+            reference=stored_reference(
+                truth=truth,
+                reference_path=reference_path,
+                setting_name="primary",
+                seeds=list(SEEDS),
+            )
+        )
+        reference = stored_reference(
+            truth=truth,
+            reference_path=reference_path,
+            setting_name=setting_name,
+            seeds=list(seeds),
+        )
         preamble.append(check_weight_machinery(frame=frame))
         preamble.append("")
         daily = regional_daily(frame=frame)
@@ -1833,6 +2153,9 @@ def main() -> None:  # noqa: PLR0915
             seeds=seeds,
             setting_name=setting_name,
             device=arguments.device,
+            reference=reference,
+            checkpoints=checkpoint_dir(output_dir=output_dir, setting=setting_name),
+            inputs_path=inputs_path,
         )
         predictions.write_parquet(paths["predictions"], compression="zstd")
     if arguments.timing_run:
@@ -1850,25 +2173,32 @@ def main() -> None:  # noqa: PLR0915
     if partial:
         print("Partial folds: predictions written, no tables, report, or figure.")
         return
+    complete = set(predictions["fold"].unique().to_list()) == {fold.name for fold in all_folds()}
+    if not complete and not arguments.smoke_analysis:
+        raise SystemExit(
+            f"{paths['predictions']} does not hold all {len(all_folds())} folds; "
+            "--smoke-analysis analyses a partial run in a scratch folder"
+        )
     tables, lines = analyse(
         frame=frame,
         predictions=predictions,
         plans=plans,
         setting_name=setting_name,
-        reference_path=STUDY_DIR / REFERENCE_PREDICTIONS_NAME,
+        reference_path=reference_path,
         preamble=preamble,
         mask_lines=mask_lines,
+        check_reproduction=complete,
     )
-    for key, table in tables.items():
-        table.write_csv(paths[key])
-    paths["report"].write_text("\n".join(lines))
-    print("\n".join(lines))
     figure(
         event=tables["event"],
         mae=tables["normal_mae"],
         output_dir=output_dir,
         name=paths["figure_svg"].stem,
     )
+    for key, table in tables.items():
+        table.write_csv(paths[key])
+    paths["report"].write_text("\n".join(lines))
+    print("\n".join(lines))
 
 
 if __name__ == "__main__":

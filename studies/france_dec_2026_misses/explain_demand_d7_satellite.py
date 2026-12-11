@@ -7,7 +7,7 @@ Exploratory and post hoc: planned after the event and run after D1b passed its t
 
 For each of the 12 region points of `fetch_data.REGIONS`, midday clearness on one UTC date is the
 sum of SARAH-3 satellite radiation over the sum of clear-sky radiation
-(`france_demand_shared.region_clear_sky`) at the hour-ending labels 11 to 15, which are the demand
+(`france_clear_sky.region_clear_sky`) at the hour-ending labels 11 to 15, which are the demand
 hours starting 10:00 to 14:00 UTC. A ratio of sums is steadier at low sun than a mean of ratios.
 The clearness anomaly of Monday 7 December 2026 is its clearness minus the mean clearness of the
 baseline days that D7 uses (row set R1 of `explain_demand_miss.build_row_sets`, keeping the days
@@ -15,8 +15,9 @@ with all five satellite hours), with Monday's percentile among those days.
 
 The script then prints Spearman's rank correlation across the 12 regions of the clearness anomaly
 with D7's two residuals per head and with ARPEGE's temperature anomaly, each with the approximate
-interval tanh(atanh(rho) +- 1.96 * 1.06 / sqrt(n - 3)) (1.06 is the Fieller-Hartley-Pearson factor
-for Spearman's rho), and the 12 leave-one-region-out values. The measured-driven residual is the
+interval tanh(atanh(rho) +- 1.96 * sqrt(1.06 / (n - 3))) (1.06 multiplies the variance of the Fisher
+z, and is the Fieller-Hartley-Pearson factor for Spearman's rho), and the 12 leave-one-region-out
+values. The measured-driven residual is the
 pairing that is read, because measured temperature is already in its baseline. The
 forecast-driven pairing is printed and not read.
 
@@ -40,7 +41,7 @@ import math
 import textwrap
 from datetime import date
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 import altair as alt
 import numpy as np
@@ -53,6 +54,9 @@ from france_clear_sky import region_clear_sky
 from france_demand_shared import markdown_table, percentile_among
 from studies.charts import CONTENT_WIDTH_PX
 from studies.sources import INPUTS_FOLDER, WEATHER_FOLDER
+
+AlignType = Literal["left", "center", "right"]
+PlacementType = tuple[AlignType, int, int]
 
 # ---------------------------------------------------------------------------------------------
 # Constants
@@ -69,7 +73,8 @@ D7_COLUMNS: Final[tuple[str, ...]] = (
 )
 N_REGIONS: Final[int] = len(REGIONS)
 FISHER_Z_FACTOR: Final[float] = 1.06
-"""The Fieller-Hartley-Pearson factor in the variance of the Fisher z of Spearman's rho."""
+"""The Fieller-Hartley-Pearson factor that multiplies the variance, 1 / (n - 3), of the Fisher z of
+Spearman's rho."""
 Z_95: Final[float] = 1.96
 SUPPORT_RHO: Final[float] = -0.5
 NO_SUPPORT_RHO: Final[float] = -0.3
@@ -114,10 +119,31 @@ PANEL_HEIGHT_PX: Final[int] = 230
 PLOT_WIDTH_PX: Final[int] = CONTENT_WIDTH_PX - 160
 DOT_SIZE: Final[int] = 90
 LABEL_FONT_PX: Final[int] = 9
-X_PAD_LEFT: Final[float] = 0.03
-"""Room left of the leftmost dot, in clearness units."""
+X_PAD_LEFT: Final[float] = 0.1
+"""Room left of the leftmost dot, in clearness units, for the label of Auvergne-Rhône-Alpes."""
 X_PAD_RIGHT: Final[float] = 0.3
 """Room right of the rightmost dot, for its text label."""
+VERTICAL_RULE_SYMBOL: Final[str] = "M0,-1L0,1"
+"""A legend glyph for a vertical rule."""
+LABEL_DX_PX: Final[int] = 7
+LABEL_DY_PX: Final[int] = -1
+LABEL_BELOW_DY_PX: Final[int] = 11
+LABEL_PLACEMENTS: Final[tuple[dict[str, PlacementType], dict[str, PlacementType]]] = (
+    {
+        "Auvergne-Rhône-Alpes": ("right", -LABEL_DX_PX, LABEL_DY_PX),
+        "Île-de-France": ("left", LABEL_DX_PX, LABEL_BELOW_DY_PX),
+        "Normandie": ("left", LABEL_DX_PX, -LABEL_BELOW_DY_PX),
+    },
+    {
+        "Bourgogne-Franche-Comté": ("left", LABEL_DX_PX, -LABEL_BELOW_DY_PX),
+        "Hauts-de-France": ("left", LABEL_DX_PX, LABEL_BELOW_DY_PX),
+    },
+)
+"""For each of the two panels, the label placement of the regions whose default label (to the right
+of the dot) overlaps a neighbouring dot or label: the alignment and the x and y offsets in pixels.
+The crowded regions are Île-de-France, Hauts-de-France, and Auvergne-Rhône-Alpes in the upper
+panel (where Normandie's label would cross the zero rule), and Bourgogne-Franche-Comté next to
+Auvergne-Rhône-Alpes in the lower panel."""
 LEGEND_ROW_PX: Final[int] = 16
 LEGEND_PAD_PX: Final[int] = 14
 TITLE_OFFSET_PX: Final[int] = 8
@@ -252,8 +278,9 @@ def read_d7_columns(*, data_dir: Path) -> pl.DataFrame:
 def rho_with_interval(*, x: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
     """Return Spearman's rho and its approximate 95% interval.
 
-    The interval is tanh(atanh(rho) +- 1.96 * 1.06 / sqrt(n - 3)). It is approximate: the factor
-    1.06 is the Fieller-Hartley-Pearson one for Spearman's rho, and n is 12.
+    The interval is tanh(atanh(rho) +- 1.96 * sqrt(1.06 / (n - 3))). It is approximate: the factor
+    1.06 multiplies the variance of the Fisher z, it is the Fieller-Hartley-Pearson one for
+    Spearman's rho, and n is 12.
 
     Args:
         x: One value per region.
@@ -263,7 +290,7 @@ def rho_with_interval(*, x: np.ndarray, y: np.ndarray) -> tuple[float, float, fl
         rho, the lower bound, and the upper bound.
     """
     rho = spearman(x=x, y=y)
-    half = Z_95 * FISHER_Z_FACTOR / math.sqrt(len(x) - 3)
+    half = Z_95 * math.sqrt(FISHER_Z_FACTOR / (len(x) - 3))
     centre = math.atanh(rho)
     return rho, math.tanh(centre - half), math.tanh(centre + half)
 
@@ -404,9 +431,9 @@ def report_lines(
         "## Rank correlation across the 12 regions of the clearness anomaly",
         "",
         (
-            "The interval is the approximate one, tanh(atanh(rho) +- 1.96 * 1.06 / sqrt(9)), "
-            "where 1.06 "
-            "is the Fieller-Hartley-Pearson factor for Spearman's rho."
+            "The interval is the approximate one, tanh(atanh(rho) +- 1.96 * sqrt(1.06 / 9)), "
+            "where 1.06 multiplies the variance of the Fisher z and is the Fieller-Hartley-Pearson "
+            "factor for Spearman's rho."
         ),
         "",
         markdown_table(frame=correlations, digits=3),
@@ -473,8 +500,26 @@ def _legend(*, symbol: str, row: int, size: int, stroke: float) -> alt.Legend:
     )
 
 
+def label_groups(
+    *, points: pl.DataFrame, overrides: dict[str, PlacementType]
+) -> list[tuple[PlacementType, pl.DataFrame]]:
+    """Split the points by label placement: `overrides`, or the default right of the dot."""
+    default = ("left", LABEL_DX_PX, LABEL_DY_PX)
+    placements = [overrides.get(region, default) for region in points["region"].to_list()]
+    return [
+        (placement, points.filter(pl.Series([other == placement for other in placements])))
+        for placement in dict.fromkeys(placements)
+    ]
+
+
 def _panel(
-    *, table: pl.DataFrame, column: str, title: str, y_title: str, first: bool
+    *,
+    table: pl.DataFrame,
+    column: str,
+    title: str,
+    y_title: str,
+    first: bool,
+    overrides: dict[str, PlacementType],
 ) -> alt.LayerChart:
     """Draw one panel: 12 labelled dots and two zero rules; only the first has a legend."""
     points = table.select(
@@ -506,11 +551,12 @@ def _panel(
             ),
         )
     )
-    labels = (
-        alt.Chart(points)  # ty: ignore[missing-attribute]
-        .mark_text(align="left", dx=7, dy=-1, fontSize=LABEL_FONT_PX, aria=False)
+    labels = [
+        alt.Chart(group)  # ty: ignore[missing-attribute]
+        .mark_text(align=align, dx=dx, dy=dy, fontSize=LABEL_FONT_PX, aria=False)
         .encode(x="x:Q", y="y:Q", text="region:N")
-    )
+        for (align, dx, dy), group in label_groups(points=points, overrides=overrides)
+    ]
     x_rule = (
         alt.Chart(pl.DataFrame({"x": [0.0], "key": [X_RULE_LABEL]}))  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=1.2, aria=False)
@@ -519,7 +565,9 @@ def _panel(
             color=alt.Color(
                 "key:N",
                 scale=alt.Scale(domain=[X_RULE_LABEL], range=["#000000"]),
-                legend=_legend(symbol="stroke", row=2, size=300, stroke=1.2) if first else None,
+                legend=_legend(symbol=VERTICAL_RULE_SYMBOL, row=2, size=300, stroke=1.2)
+                if first
+                else None,
             ),
         )
     )
@@ -550,7 +598,7 @@ def _panel(
         )
     )
     return (
-        alt.layer(dots, labels, x_rule, y_rule)  # ty: ignore[missing-attribute]
+        alt.layer(dots, *labels, x_rule, y_rule)  # ty: ignore[missing-attribute]
         .resolve_scale(color="independent", strokeDash="independent")
         .properties(
             width=PLOT_WIDTH_PX,
@@ -568,10 +616,20 @@ def _panel(
 def figure(*, table: pl.DataFrame, output_dir: Path) -> None:
     """Draw the figure: each residual per head against the clearness anomaly, one panel each."""
     top = _panel(
-        table=table, column=D7_COLUMNS[0], title=PANEL_TITLES[0], y_title=Y_TITLES[0], first=True
+        table=table,
+        column=D7_COLUMNS[0],
+        title=PANEL_TITLES[0],
+        y_title=Y_TITLES[0],
+        first=True,
+        overrides=LABEL_PLACEMENTS[0],
     )
     bottom = _panel(
-        table=table, column=D7_COLUMNS[1], title=PANEL_TITLES[1], y_title=Y_TITLES[1], first=False
+        table=table,
+        column=D7_COLUMNS[1],
+        title=PANEL_TITLES[1],
+        y_title=Y_TITLES[1],
+        first=False,
+        overrides=LABEL_PLACEMENTS[1],
     )
     title = alt.TitleParams(
         _wrap(text=FIGURE_TITLE, width=TITLE_LINE_CHARS),
