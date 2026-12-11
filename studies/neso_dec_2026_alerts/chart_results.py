@@ -1,0 +1,1634 @@
+"""Draw the eight figures of the NESO December 2026 supply-alerts study from its saved tables.
+
+The text of every figure is in `figure_text.md`; the constants and functions below repeat it, with
+each number read from `results/*.parquet`. No number is typed here. Every claim in a finding title
+is tested against the tables, and a title falls back to a descriptive one when its claim fails.
+
+Besides the tables `analyse.py` already wrote (`notices`, `part_b_ranks`, `part_c_error_ranks`,
+`part_c_outturn_level_ranks`, `part_d_steps`, `part_e`, `day_long`, `notice_day_temperature`), the
+script reads these tables, which `analyse.py` writes for it:
+
+- `timeline_hourly`: `start_time`, `wind_outturn_mw`, `windfor_mw`.
+- `timeline_demand_halfhourly`: `start_time`, `indo_mw`, `ndf_mw`.
+- `ndf_issue_coverage`: `scope`, `day`, `publish_time`, `n_half_hours`.
+- `vintage_changes`: `day`, `metric`, `change_mw`, for the notice days and the comparison days.
+- `band_day_temperature`: `day`, `temperature_c`, `is_nearest_40_to_dec7`,
+  `is_nearest_40_to_dec8`.
+
+Run, with the study's environment variables set:
+
+```bash
+uv run python studies/neso_dec_2026_alerts/chart_results.py \
+    --output-dir "$DATA_PATH_INTERNAL/studies/neso_dec_2026_alerts/figures" \
+    --docs-dir docs/studies/assets/neso-supply-alerts-dec-2026
+```
+"""
+
+import argparse
+import shutil
+import subprocess
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Final, Literal, NamedTuple
+
+import altair as alt
+import numpy as np
+import plotting.ocf_theme as ocf
+import polars as pl
+from studies.charts import CONTENT_WIDTH_PX, wrapped
+from studies.sources import STUDIES_DATA_DIR
+
+RESULTS_DIR: Final[Path] = STUDIES_DATA_DIR / "neso_dec_2026_alerts" / "results"
+SVGO: Final[tuple[str, ...]] = (
+    "npx",
+    "svgo@4",
+    "--multipass",
+    "--precision=1",
+    "--final-newline",
+)
+
+DEC7: Final[date] = date(2026, 12, 7)
+DEC8: Final[date] = date(2026, 12, 8)
+NOVEMBER_DAYS: Final[tuple[date, ...]] = (
+    date(2026, 11, 9),
+    date(2026, 11, 24),
+    date(2026, 11, 25),
+    date(2026, 11, 26),
+    date(2026, 11, 27),
+)
+HALF_HOURS_PER_DAY: Final[int] = 48
+MORNING_WINDOW: Final[str] = "07:00-12:00"
+MORNING_NOTICES: Final[dict[date, str]] = {DEC7: "N14", DEC8: "N16"}
+"""The first notice for each morning, which Figure 5 reads at its cutoff."""
+REISSUED_MORNING_NOTICES: Final[dict[date, str]] = {DEC7: "N15", DEC8: "N18"}
+"""The re-issued notice for each morning, which Part C ranks the outturn against."""
+FIRST_ISSUE_NOTICES: Final[tuple[str, ...]] = ("N14", "N16", "N17")
+DECEMBER_NOTICES: Final[tuple[str, ...]] = ("N14", "N15", "N16", "N17", "N18", "N19", "N20")
+
+LOWEST_QUARTER_PERCENT: Final[float] = 25.0
+SIGNIFICANT_RANK_PERCENT: Final[float] = 10.0
+"""A dot below this share of the comparison days counts as low in a Figure 5 title."""
+MIDDLE_LOW_PERCENT: Final[float] = 10.0
+MIDDLE_HIGH_PERCENT: Final[float] = 90.0
+NEAREST_DAYS: Final[int] = 40
+MIN_SHORTFALL_TITLE_MW: Final[float] = 1000.0
+"""Figure 1's title says wind came in more than this far below its forecast."""
+
+# Colours: the OCF main data colours only. Orange and blue mean 7 and 8 December in every figure
+# except Figure 1, whose forecast and outturn lines are green and purple.
+COLOUR_DEC7: Final[str] = ocf.BRAND_ORANGE
+COLOUR_DEC8: Final[str] = ocf.DATA_BLUE
+COLOUR_NOVEMBER: Final[str] = "#6B6B6B"
+COLOUR_FORECAST: Final[str] = ocf.DATA_GREEN
+COLOUR_OUTTURN: Final[str] = ocf.DATA_PURPLE
+COLOUR_COMPARISON: Final[str] = "#A8A8A8"
+COLOUR_BAND: Final[str] = "#CFCFCF"
+COLOUR_TEXT: Final[str] = ocf.TEXT
+BAND_OPACITY: Final[float] = 0.5
+NOTICE_BAND_OPACITY: Final[float] = 0.3
+COMPARISON_DOT_SIZE: Final[int] = 28
+SUBJECT_DOT_SIZE: Final[int] = 150
+DASH: Final[tuple[int, int]] = (5, 4)
+
+WIDTH: Final[int] = CONTENT_WIDTH_PX - 150
+TITLE_LINE: Final[int] = 90
+SUBTITLE_LINE: Final[int] = 118
+TITLE_PX: Final[int] = 14
+SUBTITLE_PX: Final[int] = 11
+KEY_ROW_PX: Final[int] = 20
+KEY_CHARACTER_PX: Final[float] = 6.0
+STRIP_ROW_PX: Final[int] = 66
+JITTER_HEIGHT: Final[float] = 0.55
+GLYPH_WIDTH_PX: Final[int] = 36
+
+KeyKind = Literal["dot", "ring", "bigdot", "line", "dashed", "band", "capbar"]
+
+
+class Entry(NamedTuple):
+    """One legend entry: a glyph of the mark, and the words that explain it."""
+
+    kind: KeyKind
+    colour: str
+    label: str
+    outline: str | None = None
+
+
+class Figure(NamedTuple):
+    """One finished figure and its text."""
+
+    name: str
+    chart: alt.TopLevelMixin
+    title: str
+    subtitle: str
+
+
+class Subject(NamedTuple):
+    """A notice day drawn as a large dot against its own set of comparison days."""
+
+    label: str
+    colour: str
+    value: float
+    comparison: Sequence[float]
+    note: str
+
+
+# ---------------------------------------------------------------------------------------------
+# Reading the tables.
+# ---------------------------------------------------------------------------------------------
+
+
+def read(*, name: str, results_dir: Path) -> pl.DataFrame:
+    """Read one saved table."""
+    return pl.read_parquet(results_dir / f"{name}.parquet")
+
+
+def number(*, value: float) -> str:
+    """Format a magnitude with a thousands separator."""
+    return f"{abs(value):,.0f}"
+
+
+def rank_row(*, ranks: pl.DataFrame, subject: str, metric: str, window: str | None) -> dict:
+    """Return the one row of a rank table for a subject, a metric, and optionally a window."""
+    rows = ranks.filter((pl.col("subject") == subject) & (pl.col("metric") == metric))
+    if window is not None:
+        rows = rows.filter(pl.col("window") == window)
+    if rows.height != 1:
+        message = f"Expected one row for {subject} {metric} {window}, found {rows.height}."
+        raise ValueError(message)
+    return rows.row(0, named=True)
+
+
+def nearest_sets(*, temperature: pl.DataFrame) -> dict[date, set[date]]:
+    """Return, for 7 and 8 December, the set of comparison days nearest in temperature."""
+    return {
+        DEC7: set(temperature.filter(pl.col("is_nearest_40_to_dec7"))["day"].to_list()),
+        DEC8: set(temperature.filter(pl.col("is_nearest_40_to_dec8"))["day"].to_list()),
+    }
+
+
+def nearest_with_values(
+    *,
+    frame: pl.DataFrame,
+    temperature: pl.DataFrame,
+    metric: str,
+    window: str,
+    temperature_column: str,
+    subject_temperature: float,
+) -> list[float]:
+    """Return the values on the 40 comparison days nearest in temperature that have the metric."""
+    return (
+        frame.filter((pl.col("metric") == metric) & (pl.col("window") == window))
+        .drop_nulls("value")
+        .join(temperature.select("day", temperature_column), left_on="key", right_on="day")
+        .drop_nulls(temperature_column)
+        .with_columns(gap=(pl.col(temperature_column) - subject_temperature).abs())
+        .sort("gap")
+        .head(NEAREST_DAYS)["value"]
+        .to_list()
+    )
+
+
+def band_values(*, frame: pl.DataFrame, metric: str, window: str, days: set[date]) -> list[float]:
+    """Return a metric's values on the given comparison days, from `day_long`."""
+    return (
+        frame.filter(
+            (pl.col("metric") == metric) & (pl.col("window") == window) & pl.col("key").is_in(days)
+        )
+        .drop_nulls("value")["value"]
+        .to_list()
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# Text, keys, and assembly.
+# ---------------------------------------------------------------------------------------------
+
+
+def claim_or(*, holds: bool, finding: str, descriptive: str) -> str:
+    """Return the finding title where the tables support it, otherwise the descriptive title."""
+    return finding if holds else descriptive
+
+
+def title_params(*, title: str, subtitle: str) -> alt.TitleParams:
+    """Wrap a title and a subtitle to the plot's width."""
+    return alt.TitleParams(
+        wrapped(text=title, width=TITLE_LINE),
+        subtitle=wrapped(text=subtitle, width=SUBTITLE_LINE),
+        anchor="start",
+        fontSize=TITLE_PX,
+        subtitleFontSize=SUBTITLE_PX,
+        subtitleColor="#444444",
+    )
+
+
+def key(*, entries: Sequence[Entry]) -> alt.LayerChart:
+    """Draw a legend as a short chart whose glyphs repeat the marks they explain."""
+    height = KEY_ROW_PX * len(entries)
+    longest = max(len(entry.label) for entry in entries)
+    width = GLYPH_WIDTH_PX + int(longest * KEY_CHARACTER_PX)
+    layers: list[alt.Chart] = []
+    scale_x = alt.Scale(domain=[0, width])
+    scale_y = alt.Scale(domain=[len(entries), 0])
+    for row, entry in enumerate(entries):
+        centre = row + 0.5
+        mid = GLYPH_WIDTH_PX / 2 - 4
+        frame = pl.DataFrame(
+            {"x": [mid], "x0": [2.0], "x1": [GLYPH_WIDTH_PX - 10.0], "y": [centre]}
+        )
+        encode_point = {
+            "x": alt.X("x:Q", scale=scale_x, axis=None),
+            "y": alt.Y("y:Q", scale=scale_y, axis=None),
+        }
+        if entry.kind in {"dot", "ring", "bigdot"}:
+            size = COMPARISON_DOT_SIZE if entry.kind == "dot" else SUBJECT_DOT_SIZE
+            layers.append(
+                alt.Chart(frame)
+                .mark_point(
+                    filled=entry.outline is None or entry.kind != "ring",
+                    shape="circle",
+                    size=size,
+                    color=entry.colour,
+                    stroke=entry.outline,
+                    strokeWidth=2 if entry.outline else 0,
+                    opacity=1.0,
+                )
+                .encode(**encode_point)  # ty: ignore[missing-attribute]
+            )
+        elif entry.kind in {"line", "dashed"}:
+            layers.append(
+                alt.Chart(frame)
+                .mark_rule(
+                    color=entry.colour,
+                    strokeWidth=2,
+                    strokeDash=list(DASH) if entry.kind == "dashed" else [1, 0],
+                )
+                .encode(  # ty: ignore[missing-attribute]
+                    x=alt.X("x0:Q", scale=scale_x, axis=None),
+                    x2="x1:Q",
+                    y=alt.Y("y:Q", scale=scale_y, axis=None),
+                )
+            )
+        elif entry.kind == "band":
+            layers.append(
+                alt.Chart(frame.with_columns(y0=pl.col("y") - 0.3, y1=pl.col("y") + 0.3))
+                .mark_rect(color=entry.colour, opacity=BAND_OPACITY)
+                .encode(  # ty: ignore[missing-attribute]
+                    x=alt.X("x0:Q", scale=scale_x, axis=None),
+                    x2="x1:Q",
+                    y=alt.Y("y0:Q", scale=scale_y, axis=None),
+                    y2="y1:Q",
+                )
+            )
+        else:
+            layers.append(
+                alt.Chart(frame)
+                .mark_rule(color=entry.colour, strokeWidth=3)
+                .encode(  # ty: ignore[missing-attribute]
+                    x=alt.X("x0:Q", scale=scale_x, axis=None),
+                    x2="x1:Q",
+                    y=alt.Y("y:Q", scale=scale_y, axis=None),
+                )
+            )
+            layers.append(
+                alt.Chart(
+                    frame.select("x0", "x1", "y").unpivot(
+                        on=["x0", "x1"], index=["y"], value_name="x"
+                    )
+                )
+                .mark_tick(color=entry.colour, thickness=2, size=10, orient="vertical")
+                .encode(**encode_point)  # ty: ignore[missing-attribute]
+            )
+        layers.append(
+            alt.Chart(pl.DataFrame({"x": [float(GLYPH_WIDTH_PX)], "y": [centre]}))
+            .mark_text(align="left", baseline="middle", fontSize=11, color=COLOUR_TEXT)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("x:Q", scale=scale_x, axis=None),
+                y=alt.Y("y:Q", scale=scale_y, axis=None),
+                text=alt.value(entry.label),
+            )
+        )
+    return alt.layer(*layers).properties(width=width, height=height)  # ty: ignore[invalid-explicit-return]
+
+
+def assemble(
+    *, panels: Sequence[alt.TopLevelMixin], title: str, subtitle: str, entries: Sequence[Entry]
+) -> alt.TopLevelMixin:
+    """Stack the key above the panels under the title and subtitle."""
+    stacked = alt.vconcat(key(entries=entries), *panels, spacing=20)  # ty: ignore[invalid-argument-type]
+    return (
+        stacked.properties(title=title_params(title=title, subtitle=subtitle))  # ty: ignore[missing-attribute]
+        .configure_view(strokeWidth=0)
+        .configure_axis(labelFontSize=11, titleFontSize=12)
+    )
+
+
+def panel_title(*, text: str) -> alt.TitleParams:
+    """Return a left-aligned panel title."""
+    return alt.TitleParams(
+        wrapped(text=text, width=TITLE_LINE), anchor="start", fontSize=12, fontWeight="bold"
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# Generic panels.
+# ---------------------------------------------------------------------------------------------
+
+
+def jitter(*, count: int) -> np.ndarray:
+    """Return a fixed, evenly spread vertical offset for each of `count` dots."""
+    golden = (np.arange(count) * 0.6180339887) % 1.0
+    return (golden - 0.5) * JITTER_HEIGHT
+
+
+def strip_panel(
+    *,
+    title: str,
+    x_title: str,
+    rows: Sequence[Subject],
+    zero_rule: bool = False,
+    x_domain: tuple[float, float] | None = None,
+) -> alt.LayerChart:
+    """Draw one strip per subject: its comparison dots, middle 95%, median, and the subject."""
+    comparison = pl.concat(
+        [
+            pl.DataFrame(
+                {
+                    "x": list(row.comparison),
+                    "y": index + jitter(count=len(row.comparison)),
+                    "row": [index] * len(row.comparison),
+                }
+            )
+            for index, row in enumerate(rows)
+        ]
+    )
+    bands = pl.DataFrame(
+        {
+            "y0": [index - 0.4 for index in range(len(rows))],
+            "y1": [index + 0.4 for index in range(len(rows))],
+            "lo": [float(np.percentile(row.comparison, 2.5)) for row in rows],
+            "hi": [float(np.percentile(row.comparison, 97.5)) for row in rows],
+            "median": [float(np.median(row.comparison)) for row in rows],
+        }
+    )
+    subjects = pl.DataFrame(
+        {
+            "x": [row.value for row in rows],
+            "y": [float(index) for index in range(len(rows))],
+            "colour": [row.colour for row in rows],
+            "note": [row.note for row in rows],
+        }
+    )
+    scale_x = alt.Scale(domain=list(x_domain), nice=True) if x_domain else alt.Scale(zero=False)
+    scale_y = alt.Scale(domain=[len(rows) - 0.5, -0.5])
+    labels = " : ".join(f"datum.value == {index} ? '{row.label}'" for index, row in enumerate(rows))
+    y_axis = alt.Axis(
+        values=list(range(len(rows))),
+        title=None,
+        labelExpr=f"{labels} : ''",
+        labelLimit=150,
+        ticks=False,
+        domain=False,
+        minExtent=150,
+    )
+    x_axis = alt.Axis(title=x_title, grid=True)
+    layers: list[alt.Chart] = [
+        alt.Chart(bands)
+        .mark_rect(color=COLOUR_BAND, opacity=BAND_OPACITY)
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("lo:Q", scale=scale_x, axis=x_axis),
+            x2="hi:Q",
+            y=alt.Y("y0:Q", scale=scale_y, axis=y_axis),
+            y2="y1:Q",
+        ),
+        alt.Chart(bands)
+        .mark_rule(color="#444444", strokeDash=list(DASH), strokeWidth=1.5)
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("median:Q", scale=scale_x, axis=x_axis),
+            y=alt.Y("y0:Q", scale=scale_y, axis=y_axis),
+            y2="y1:Q",
+        ),
+        alt.Chart(comparison)
+        .mark_point(filled=True, color=COLOUR_COMPARISON, size=COMPARISON_DOT_SIZE, opacity=0.8)
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("x:Q", scale=scale_x, axis=x_axis), y=alt.Y("y:Q", scale=scale_y, axis=y_axis)
+        ),
+        alt.Chart(subjects)
+        .mark_point(filled=True, size=SUBJECT_DOT_SIZE, stroke="white", strokeWidth=1)
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("x:Q", scale=scale_x, axis=x_axis),
+            y=alt.Y("y:Q", scale=scale_y, axis=y_axis),
+            color=alt.Color("colour:N", scale=None),
+        ),
+    ]
+    everything = [value for row in rows for value in (row.value, *row.comparison)]
+    midpoint = (min(everything) + max(everything)) / 2
+    for side, align, dx in (("left", "left", 10), ("right", "right", -10)):
+        chosen = subjects.filter(
+            (pl.col("x") <= midpoint) if side == "left" else (pl.col("x") > midpoint)
+        )
+        if chosen.is_empty():
+            continue
+        layers.append(
+            alt.Chart(chosen)
+            .mark_text(dy=-22, dx=dx, fontSize=11, color=COLOUR_TEXT, align=align)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("x:Q", scale=scale_x, axis=x_axis),
+                y=alt.Y("y:Q", scale=scale_y, axis=y_axis),
+                text="note:N",
+            )
+        )
+    if zero_rule:
+        layers.append(
+            alt.Chart(pl.DataFrame({"x": [0.0]}))
+            .mark_rule(color="#222222", strokeWidth=1)
+            .encode(x=alt.X("x:Q", scale=scale_x, axis=x_axis))  # ty: ignore[missing-attribute]
+        )
+    return alt.layer(*layers).properties(  # ty: ignore[invalid-explicit-return]
+        width=WIDTH, height=STRIP_ROW_PX * len(rows), title=panel_title(text=title)
+    )
+
+
+def rank_percent(*, row: dict, below: str, size: str) -> float:
+    """Return the share, in percent, of the band days that a value exceeds."""
+    return 100.0 * row[below] / row[size]
+
+
+def rank_panel(
+    *,
+    labels: Sequence[str],
+    dots: pl.DataFrame,
+    notes: Sequence[str],
+    band: tuple[float, float] | None,
+    x_title: str,
+    height_per_row: int = 44,
+    tiers: int = 2,
+) -> alt.LayerChart:
+    """Draw ranks as dots on a 0 to 100 percent axis, one row per input.
+
+    Args:
+        labels: The row labels, top to bottom.
+        dots: Columns `row` (index into `labels`), `percent`, `colour`, and `text`.
+        notes: A direction note at the right of each row.
+        band: The percent range of the shaded band, or None for no band.
+        x_title: The axis title.
+        height_per_row: Pixels per row.
+        tiers: The number of heights at which labels alternate.
+    """
+    count = len(labels)
+    scale_x = alt.Scale(domain=[0, 100])
+    scale_y = alt.Scale(domain=[count - 0.5, -0.5])
+    expression = (
+        " : ".join(f"datum.value == {i} ? '{label}'" for i, label in enumerate(labels)) + " : ''"
+    )
+    y_axis = alt.Axis(
+        values=list(range(count)),
+        title=None,
+        labelExpr=expression,
+        labelLimit=190,
+        ticks=False,
+        domain=False,
+        minExtent=190,
+    )
+    x_axis = alt.Axis(title=x_title, values=[0, 25, 50, 75, 100], grid=True)
+    layers: list[alt.Chart] = []
+    if band is not None:
+        band_frame = pl.DataFrame(
+            {
+                "lo": [band[0]],
+                "hi": [band[1]],
+                "y0": [-0.5],
+                "y1": [count - 0.5],
+            }
+        )
+        layers.append(
+            alt.Chart(band_frame)
+            .mark_rect(color=COLOUR_BAND, opacity=BAND_OPACITY)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("lo:Q", scale=scale_x, axis=x_axis),
+                x2="hi:Q",
+                y=alt.Y("y0:Q", scale=scale_y, axis=y_axis),
+                y2="y1:Q",
+            )
+        )
+    layers.append(
+        alt.Chart(pl.DataFrame({"x": [50.0]}))
+        .mark_rule(color="#444444", strokeDash=list(DASH), strokeWidth=1.5)
+        .encode(x=alt.X("x:Q", scale=scale_x, axis=x_axis))  # ty: ignore[missing-attribute]
+    )
+    layers.append(
+        alt.Chart(dots)
+        .mark_point(filled=True, size=SUBJECT_DOT_SIZE, stroke="white", strokeWidth=1)
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("percent:Q", scale=scale_x, axis=x_axis),
+            y=alt.Y("row:Q", scale=scale_y, axis=y_axis),
+            color=alt.Color("colour:N", scale=None),
+        )
+    )
+    tiered = dots.sort("row", "percent").with_columns(
+        tier=(pl.int_range(pl.len()).over("row") % tiers).cast(pl.Int64)
+    )
+    for tier in range(tiers):
+        dy = -13 * (tier + 1)
+        chosen = tiered.filter(pl.col("tier") == tier)
+        layers.append(
+            alt.Chart(chosen)
+            .mark_text(dy=dy, fontSize=10, color=COLOUR_TEXT)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("percent:Q", scale=scale_x, axis=x_axis),
+                y=alt.Y("row:Q", scale=scale_y, axis=y_axis),
+                text="text:N",
+            )
+        )
+    note_frame = pl.DataFrame(
+        {"row": list(range(count)), "x": [100.0] * count, "text": list(notes)}
+    )
+    layers.append(
+        alt.Chart(note_frame)
+        .mark_text(align="left", dx=8, fontSize=10, color="#444444")
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("x:Q", scale=scale_x, axis=x_axis),
+            y=alt.Y("row:Q", scale=scale_y, axis=y_axis),
+            text="text:N",
+        )
+    )
+    return alt.layer(*layers).properties(width=WIDTH, height=height_per_row * count)  # ty: ignore[invalid-explicit-return]
+
+
+# ---------------------------------------------------------------------------------------------
+# The eight figures.
+# ---------------------------------------------------------------------------------------------
+
+
+def figure_1(*, results_dir: Path) -> Figure:
+    """Figure 1: the timeline of the notices, wind, and demand, 6 to 9 December."""
+    notices = read(name="notices", results_dir=results_dir).filter(
+        pl.col("notice_id").is_in(DECEMBER_NOTICES)
+    )
+    wind = read(name="timeline_hourly", results_dir=results_dir)
+    demand = read(name="timeline_demand_halfhourly", results_dir=results_dir)
+    error_ranks = read(name="part_c_error_ranks", results_dir=results_dir)
+    wind_rows = {
+        day: rank_row(
+            ranks=error_ranks, subject=notice, metric="wind_err_mean", window=MORNING_WINDOW
+        )
+        for day, notice in REISSUED_MORNING_NOTICES.items()
+    }
+    demand_rows = {
+        day: rank_row(
+            ranks=error_ranks, subject=notice, metric="ndf_err_mean", window=MORNING_WINDOW
+        )
+        for day, notice in REISSUED_MORNING_NOTICES.items()
+    }
+    shortfalls = {day: -row["value"] for day, row in wind_rows.items()}
+    holds = all(value > MIN_SHORTFALL_TITLE_MW for value in shortfalls.values()) and all(
+        row["n_below_near"] >= 0.025 * row["M_near"]
+        and row["n_above_near"] >= 0.025 * row["M_near"]
+        for row in demand_rows.values()
+    )
+    title = claim_or(
+        holds=holds,
+        finding=(
+            "Wind came in more than 1,000 MW below its forecast on both notice mornings, while "
+            "the demand error was within its usual range"
+        ),
+        descriptive="Wind and demand against their day-ahead forecasts, 6 to 9 December 2026",
+    )
+    subtitle = (
+        "Great Britain, 6 to 9 December 2026, times in UTC. The day-ahead forecasts are the "
+        "versions published by 12:00 on the day before each day. Panels B and C show the "
+        "day-ahead forecast (green line) and the measured outturn (purple line). Wind error is "
+        "outturn minus forecast, so a negative number means less wind than forecast. From 07:00 to "
+        f"12:00 on 7 and 8 December, wind was on average {number(value=shortfalls[DEC7])} and "
+        f"{number(value=shortfalls[DEC8])} megawatts below its forecast. The wind shortfall was "
+        f"larger than on {wind_rows[DEC7]['n_above_near']} of the {wind_rows[DEC7]['M_near']} days "
+        f"nearest in temperature to 7 December and on {wind_rows[DEC8]['n_above_near']} of the "
+        f"{wind_rows[DEC8]['M_near']} nearest to 8 December. Demand came in "
+        f"{number(value=demand_rows[DEC7]['value'])} megawatts "
+        f"{'above' if demand_rows[DEC7]['value'] > 0 else 'below'} its forecast on 7 December and "
+        f"{number(value=demand_rows[DEC8]['value'])} "
+        f"{'above' if demand_rows[DEC8]['value'] > 0 else 'below'} on 8 December, both inside the "
+        "middle 95% of the comparison days nearest in temperature. Demand outturn is the first "
+        "published outturn. Planned contrasts (a) and (b)."
+    )
+    start = datetime(2026, 12, 6, tzinfo=UTC)
+    end = datetime(2026, 12, 10, tzinfo=UTC)
+    scale_x = alt.Scale(domain=[start.isoformat(), end.isoformat()])
+    ticks = [start + timedelta(hours=12 * step) for step in range(8)]
+    x_axis = alt.Axis(
+        title="Time (UTC), 6 to 9 December 2026",
+        values=[int(tick.timestamp() * 1000) for tick in ticks[::2]],
+        format="%a %-d %b",
+        labelAngle=0,
+        labelFontSize=10,
+        labelAlign="left",
+    )
+
+    # Panel A: one row per notice; each bar runs from the issue time to the end time.
+    bars = notices.with_columns(
+        row=pl.format(
+            "{}: {} to {} on {}",
+            pl.col("notice_id"),
+            pl.col("period_start").dt.strftime("%H:%M"),
+            pl.col("period_end").dt.strftime("%H:%M"),
+            pl.col("period_start").dt.strftime("%-d %b"),
+        ),
+        first=pl.col("notice_id").is_in(FIRST_ISSUE_NOTICES),
+        start=pl.col("cutoff"),
+        stop=pl.col("end_time"),
+        label=pl.format(
+            "{} MW short, {} {}",
+            pl.col("shortfall_mw").map_elements(lambda value: f"{value:,}", return_dtype=pl.String),
+            pl.when(pl.col("end_method").str.contains("cancellation"))
+            .then(pl.lit("cancelled"))
+            .otherwise(pl.lit("replaced")),
+            pl.col("end_time").dt.strftime("%H:%M"),
+        ),
+    ).sort("cutoff")
+    row_order = bars["row"].to_list()
+    y_a = alt.Y(
+        "row:N",
+        sort=row_order,
+        axis=alt.Axis(title=None, labelLimit=190, labelFontSize=10, minExtent=190),
+    )
+    x_a = alt.X("start:T", scale=scale_x, axis=x_axis)
+    thick = (
+        alt.Chart(bars.filter(pl.col("first")))
+        .mark_bar(color=ocf.DATA_SKY, height=12)
+        .encode(x=x_a, x2="stop:T", y=y_a)  # ty: ignore[missing-attribute]
+    )
+    thin = (
+        alt.Chart(bars.filter(~pl.col("first")))
+        .mark_bar(color=ocf.DATA_BLUE_LIGHT, height=6)
+        .encode(x=x_a, x2="stop:T", y=y_a)  # ty: ignore[missing-attribute]
+    )
+    right_text = (
+        alt.Chart(bars)
+        .mark_text(align="left", dx=5, fontSize=9, color=COLOUR_TEXT)
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("stop:T", scale=scale_x, axis=x_axis), y=y_a, text="label:N"
+        )
+    )
+    panel_a = alt.layer(thick, thin, right_text).properties(
+        width=WIDTH,
+        height=18 * len(row_order),
+        title=panel_title(text="A: Notice periods, from issue to cancellation or replacement"),
+    )
+
+    notice_bands = (
+        pl.DataFrame({"start": [DEC7, DEC8]})
+        .select(
+            start=pl.col("start").cast(pl.Datetime("us", "UTC")) + pl.duration(hours=7),
+            stop=pl.col("start").cast(pl.Datetime("us", "UTC")) + pl.duration(hours=12),
+        )
+        .with_columns(y0=pl.lit(0.0), y1=pl.lit(1.0))
+    )
+
+    def band_layer(*, y_title: str) -> alt.Chart:
+        return (
+            alt.Chart(notice_bands)
+            .mark_rect(color=COLOUR_BAND, opacity=NOTICE_BAND_OPACITY)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("start:T", scale=scale_x, axis=x_axis),
+                x2="stop:T",
+                y=alt.value(0),
+                y2=alt.value(130),
+            )
+        )
+
+    def line_panel(
+        *, frame: pl.DataFrame, forecast: str, outturn: str, title: str, y_title: str
+    ) -> alt.LayerChart:
+        long = frame.unpivot(
+            on=[forecast, outturn], index=["start"], variable_name="series", value_name="mw"
+        ).with_columns(
+            series=pl.col("series").replace_strict(
+                {forecast: "Day-ahead forecast", outturn: "Measured outturn"}
+            )
+        )
+        lines = (
+            alt.Chart(long)
+            .mark_line(strokeWidth=2)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("start:T", scale=scale_x, axis=x_axis),
+                y=alt.Y(
+                    "mw:Q", scale=alt.Scale(zero=False), axis=alt.Axis(title=y_title, minExtent=190)
+                ),
+                color=alt.Color(
+                    "series:N",
+                    scale=alt.Scale(
+                        domain=["Day-ahead forecast", "Measured outturn"],
+                        range=[COLOUR_FORECAST, COLOUR_OUTTURN],
+                    ),
+                    legend=None,
+                ),
+            )
+        )
+        return alt.layer(band_layer(y_title=y_title), lines).properties(  # ty: ignore[invalid-explicit-return]
+            width=WIDTH, height=130, title=panel_title(text=title)
+        )
+
+    panel_b = line_panel(
+        frame=wind.rename({"start_time": "start"}),
+        forecast="windfor_mw",
+        outturn="wind_outturn_mw",
+        title="B: Wind generation (megawatts)",
+        y_title="Wind generation (MW)",
+    )
+    panel_c = line_panel(
+        frame=demand.rename({"start_time": "start"}),
+        forecast="ndf_mw",
+        outturn="indo_mw",
+        title="C: National demand (megawatts)",
+        y_title="National demand (MW)",
+    )
+    entries = [
+        Entry(
+            "capbar",
+            ocf.DATA_SKY,
+            "First notice for a period, from issue to cancellation or replacement, "
+            "with its shortfall",
+        ),
+        Entry(
+            "capbar",
+            ocf.DATA_BLUE_LIGHT,
+            "Later notice for the same or a narrower period, with its new shortfall",
+        ),
+        Entry(
+            "line", COLOUR_FORECAST, "Day-ahead forecast, as published by 12:00 on the day before"
+        ),
+        Entry("line", COLOUR_OUTTURN, "Measured outturn"),
+        Entry("band", COLOUR_BAND, "Notice period, 07:00 to 12:00 (panels B and C)"),
+    ]
+    chart = assemble(
+        panels=[panel_a, panel_b, panel_c], title=title, subtitle=subtitle, entries=entries
+    )
+    return Figure("fig-01-timeline", chart, title, subtitle)
+
+
+def figure_2(*, results_dir: Path) -> Figure:
+    """Figure 2: how many half-hours of the next day each demand-forecast issue holds."""
+    coverage = read(name="ndf_issue_coverage", results_dir=results_dir)
+    notice = coverage.filter(
+        (pl.col("scope") == "sample day") & pl.col("day").is_in([DEC7, DEC8])
+    ).with_columns(hours=pl.col("hours_from_day_start") + 24.0)
+    notice = notice.filter((pl.col("hours") >= 0) & (pl.col("hours") <= 24))
+    comparison = coverage.filter(
+        (pl.col("scope") == "comparison day at 11:00") & ~pl.col("is_notice_day")
+    )
+    median_at_11 = float(comparison["half_hours_of_day"].median())  # ty: ignore[invalid-argument-type]
+    full = (
+        notice.filter(pl.col("half_hours_of_day") >= HALF_HOURS_PER_DAY)
+        .group_by("day")
+        .agg(pl.col("hours").min())
+    )
+    first_full = float(full["hours"].max())  # ty: ignore[invalid-argument-type]
+    first_full_clock = f"{int(first_full):02d}:{int((first_full % 1) * 60):02d}"
+    title = (
+        "An early issue of the demand forecast holds only part of the next day, and the whole "
+        "of the next day is first available a little before 12:00"
+    )
+    subtitle = (
+        "Each dot is one issue of NESO's day-ahead national demand forecast (the NDF series on "
+        "Elexon's data portal) for 7 and 8 December 2026, times in UTC. The height of the dot is "
+        "how many of the 48 half-hours of the next day that issue covers. Because an early issue "
+        "covers only part of the next day, the study reads each half-hour from the latest issue "
+        "published by 12:00 on the day before. The dashed line marks that cutoff. The same rule "
+        "applies to the day-ahead wind forecast and the transmission demand forecast in Figures 1, "
+        "3, and 4, and to every comparison day. Figure 5 reads its inputs at the notice cutoff "
+        "instead. Data check, no contrast."
+    )
+    panels: list[alt.Chart | alt.LayerChart] = []
+    for day, colour in ((DEC7, COLOUR_DEC7), (DEC8, COLOUR_DEC8)):
+        frame = notice.filter(pl.col("day") == day)
+        dots = (
+            alt.Chart(frame)
+            .mark_point(filled=True, size=60, color=colour)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X(
+                    "hours:Q",
+                    scale=alt.Scale(domain=[0, 24]),
+                    axis=alt.Axis(
+                        values=[0, 6, 12, 18, 24],
+                        title=(
+                            "Hours after 00:00 on the day before the forecast day, when the issue "
+                            "was published (UTC)"
+                        ),
+                    ),
+                ),
+                y=alt.Y(
+                    "half_hours_of_day:Q",
+                    scale=alt.Scale(domain=[0, 48]),
+                    axis=alt.Axis(title="Half-hours held (of 48)", values=[0, 12, 24, 36, 48]),
+                ),
+            )
+        )
+        cutoff = (
+            alt.Chart(pl.DataFrame({"hours": [12.0]}))
+            .mark_rule(color="#444444", strokeDash=list(DASH), strokeWidth=1.5)
+            .encode(x="hours:Q")  # ty: ignore[missing-attribute]
+        )
+        note = (
+            alt.Chart(
+                pl.DataFrame(
+                    {
+                        "hours": [12.3],
+                        "n": [28.0],
+                        "text": [
+                            (
+                                f"first issue holding all 48 half-hours: {first_full_clock}"
+                                "|an 11:00 cutoff would have read a median of "
+                                f"{median_at_11:.0f} of 48"
+                            )
+                        ],
+                    }
+                )
+            )
+            .mark_text(align="left", dx=4, fontSize=10, color=COLOUR_TEXT, lineBreak="|")
+            .encode(x="hours:Q", y="n:Q", text="text:N")  # ty: ignore[missing-attribute]
+        )
+        panels.append(
+            alt.layer(dots, cutoff, note).properties(  # ty: ignore[invalid-argument-type]
+                width=WIDTH,
+                height=150,
+                title=panel_title(text=f"Forecast for {day:%-d} December {day.year}"),
+            )
+        )
+    entries = [
+        Entry("dot", COLOUR_DEC7, "One issue of the demand forecast for 7 December"),
+        Entry("dot", COLOUR_DEC8, "One issue of the demand forecast for 8 December"),
+        Entry(
+            "dashed",
+            "#444444",
+            "12:00 cutoff for the day-ahead error comparisons (Figures 1 and 4)",
+        ),
+    ]
+    return Figure(
+        "fig-02-forecast-coverage",
+        assemble(panels=panels, title=title, subtitle=subtitle, entries=entries),
+        title,
+        subtitle,
+    )
+
+
+def subject_rows(
+    *,
+    values: dict[date, float],
+    comparisons: dict[date, list[float]],
+    notes: dict[date, str],
+) -> list[Subject]:
+    """Return the 7 and 8 December strips for one quantity."""
+    return [
+        Subject(
+            label=f"40 nearest {label}",
+            colour=colour,
+            value=values[day],
+            comparison=comparisons[day],
+            note=notes[day],
+        )
+        for day, label, colour in ((DEC7, "7 Dec", COLOUR_DEC7), (DEC8, "8 Dec", COLOUR_DEC8))
+    ]
+
+
+STRIP_ENTRIES: Final[tuple[Entry, ...]] = (
+    Entry("dot", COLOUR_COMPARISON, "One of the 40 nearest-temperature comparison days"),
+    Entry("band", COLOUR_BAND, "Middle 95% of the 40 nearest-temperature days"),
+    Entry("dashed", "#444444", "Median of the 40 nearest-temperature days"),
+    Entry("bigdot", COLOUR_DEC7, "7 December 2026"),
+    Entry("bigdot", COLOUR_DEC8, "8 December 2026"),
+)
+
+
+def figure_3(*, results_dir: Path) -> Figure:
+    """Figure 3: the change in each input from 12:00 on the day before to the notice cutoff."""
+    changes = read(name="vintage_changes", results_dir=results_dir)
+    temperature = read(name="band_day_temperature", results_dir=results_dir).filter(
+        ~pl.col("is_notice_day")
+    )
+    sets = nearest_sets(temperature=temperature)
+    spec = (
+        ("ndf_mean", "A: National demand forecast (day-ahead, megawatts)"),
+        ("windfor_mean", "B: Wind forecast (megawatts; higher means a looser margin)"),
+        (
+            "lolp_dm_min",
+            (
+                "C: De-rated margin, the lowest half-hour in the notice period (megawatts; "
+                "higher means more spare capacity)"
+            ),
+        ),
+        (
+            "tsdf_mean",
+            (
+                "D: Transmission demand including exports, pumping, and station load "
+                "(megawatts; higher means a tighter margin)"
+            ),
+        ),
+    )
+    panels: list[alt.LayerChart] = []
+    larger_than: dict[str, list[tuple[int, int]]] = {}
+    for metric, panel in spec:
+        values: dict[date, float] = {}
+        comparisons: dict[date, list[float]] = {}
+        notes: dict[date, str] = {}
+        for day, notice in MORNING_NOTICES.items():
+            frame = changes.filter(
+                (pl.col("notice_id") == notice)
+                & (pl.col("metric") == metric)
+                & (pl.col("window") == MORNING_WINDOW)
+            ).with_columns(change_mw=pl.col("value_at_cutoff") - pl.col("value_d1_1200"))
+            values[day] = float(frame.filter(pl.col("is_notice_day"))["change_mw"].item())
+            band = frame.filter(pl.col("day").is_in(sets[day]))["change_mw"].drop_nulls()
+            comparisons[day] = band.to_list()
+            larger = int((band.abs() < abs(values[day])).sum())
+            notes[day] = (
+                f"a larger change, up or down, than on {larger} of {band.len()} comparison days"
+            )
+            larger_than.setdefault(metric, []).append((larger, band.len()))
+        panels.append(
+            strip_panel(
+                title=panel,
+                x_title="Change from the 12:00 version to the version at the notice cutoff (MW)",
+                rows=subject_rows(values=values, comparisons=comparisons, notes=notes),
+                zero_rule=True,
+            )
+        )
+    names = {
+        "ndf_mean": "the demand forecast",
+        "windfor_mean": "the wind forecast",
+        "lolp_dm_min": "the de-rated margin",
+        "tsdf_mean": "the transmission demand forecast",
+    }
+    largest = [
+        names[metric]
+        for metric, counts in larger_than.items()
+        if all(larger == size for larger, size in counts)
+    ]
+    most = max(larger for counts in larger_than.values() for larger, _ in counts)
+    all_ordinary = all(
+        larger <= 0.95 * size for counts in larger_than.values() for larger, size in counts
+    )
+    if largest:
+        finding = (
+            "Between 12:00 on the day before and the notice cutoff, "
+            + " and ".join(largest)
+            + " changed by more than on any of the comparison days nearest in temperature, on both "
+            "notice days"
+        )
+    elif all_ordinary:
+        finding = (
+            "Between 12:00 on the day before and the notice cutoff, the demand forecast, wind "
+            "forecast, de-rated margin, and transmission demand forecast each changed by no more "
+            f"than on {most} of the 40 comparison days nearest in temperature"
+        )
+    else:
+        finding = ""
+    title = claim_or(
+        holds=bool(finding),
+        finding=finding,
+        descriptive=(
+            "How much each input changed between 12:00 on the day before and the notice, against "
+            "comparison days"
+        ),
+    )
+    subtitle = (
+        "Change in each input between its version at 12:00 on the day before and its version at "
+        "the notice cutoff, in megawatts, averaged over the notice period (for the margin, the "
+        "lowest half-hour). A positive change means a higher value. For the margin, higher means "
+        "more spare capacity. For demand, higher means a tighter margin. For wind, higher means a "
+        "looser margin. The notice cutoff is the publication time of the last data NESO could "
+        "have used before issuing the notice: 23:20 on 6 December for 7 December, and 21:15 on 7 "
+        "December for 8 December. Each notice day is compared with its own 40 comparison days "
+        "nearest in temperature (39 where a day has no value), so each panel has two sets. "
+        "Exploratory: no contrast was planned for the change."
+    )
+    return Figure(
+        "fig-03-forecast-vintage",
+        assemble(panels=panels, title=title, subtitle=subtitle, entries=STRIP_ENTRIES),
+        title,
+        subtitle,
+    )
+
+
+def figure_4(*, results_dir: Path) -> Figure:
+    """Figure 4: demand error, wind error, and wind outturn on the notice mornings."""
+    day_long = read(name="day_long", results_dir=results_dir)
+    errors = read(name="part_c_error_ranks", results_dir=results_dir)
+    levels = read(name="part_c_outturn_level_ranks", results_dir=results_dir)
+    temperature = read(name="band_day_temperature", results_dir=results_dir).filter(
+        ~pl.col("is_notice_day")
+    )
+    spec = (
+        (
+            "ndf_err_mean",
+            errors,
+            "A: Demand forecast error (megawatts; negative means demand below forecast)",
+            "demand",
+        ),
+        (
+            "wind_err_mean",
+            errors,
+            "B: Wind forecast error (megawatts; negative means wind below forecast)",
+            "wind",
+        ),
+        (
+            "wind_outturn_mean",
+            levels,
+            "C: Wind outturn (megawatts; lower means less wind generation)",
+            "level",
+        ),
+    )
+    panels: list[alt.LayerChart] = []
+    wind_above: dict[date, int] = {}
+    demand_inside = True
+    for metric, table, panel, kind in spec:
+        values: dict[date, float] = {}
+        comparisons: dict[date, list[float]] = {}
+        notes: dict[date, str] = {}
+        for day, notice in REISSUED_MORNING_NOTICES.items():
+            row = rank_row(ranks=table, subject=notice, metric=metric, window=MORNING_WINDOW)
+            values[day] = row["value"]
+            comparisons[day] = nearest_with_values(
+                frame=day_long,
+                temperature=temperature,
+                metric=metric,
+                window=MORNING_WINDOW,
+                temperature_column="previous_day2_c" if table is errors else "temperature_c",
+                subject_temperature=row["subject_temp_c"],
+            )
+            if len(comparisons[day]) != row["M_near"]:
+                print(
+                    f"warning: {metric} {day}: {len(comparisons[day])} band days drawn, "
+                    f"the table ranks against {row['M_near']}"
+                )
+            if kind == "wind":
+                wind_above[day] = row["n_above_near"]
+                notes[day] = (
+                    f"a larger shortfall than on {row['n_above_near']} of {row['M_near']} days"
+                )
+            elif kind == "demand":
+                inside = row["n_below_near"] >= 0.025 * row["M_near"] and (
+                    row["n_above_near"] >= 0.025 * row["M_near"]
+                )
+                demand_inside = demand_inside and inside
+                notes[day] = f"larger than {row['n_below_near']} of {row['M_near']} days"
+            else:
+                notes[day] = f"smaller than {row['n_above_near']} of {row['M_near']} days"
+        panels.append(
+            strip_panel(
+                title=panel,
+                x_title=panel.split(" (")[0].split(": ")[1] + " (MW)",
+                rows=subject_rows(values=values, comparisons=comparisons, notes=notes),
+                zero_rule=kind != "level",
+            )
+        )
+    holds = demand_inside and all(count >= 0.5 * NEAREST_DAYS for count in wind_above.values())
+    title = claim_or(
+        holds=holds,
+        finding=(
+            "On both notice mornings wind came in further below its forecast than on most of the "
+            f"40 comparison days nearest in temperature ({wind_above[DEC7]} and {wind_above[DEC8]} "
+            "of 40), while the demand error was within the usual range"
+        ),
+        descriptive="Demand error, wind error, and wind outturn on the notice mornings",
+    )
+    subtitle = (
+        "Mean from 07:00 to 12:00 UTC on 7 and 8 December 2026, against the 40 comparison days "
+        "nearest in daily mean temperature to each notice day (two sets of 40). Forecast error is "
+        "outturn minus the forecast read at 12:00 on the day before, so a negative wind error "
+        "means less wind than forecast. Wind outturn is what the wind farms delivered, after any "
+        "instruction to reduce output. The study cannot separate wind that was not blowing from "
+        "wind that was held back, so a low outturn is not proof of a weak wind. Planned "
+        "contrasts (a), (b), and (c)."
+    )
+    return Figure(
+        "fig-04-demand-wind-errors",
+        assemble(panels=panels, title=title, subtitle=subtitle, entries=STRIP_ENTRIES),
+        title,
+        subtitle,
+    )
+
+
+FIGURE_5_ROWS: Final[tuple[tuple[str, str, str, str], ...]] = (
+    ("ndf_mean", "Demand forecast", "higher is a tighter margin", "ranks"),
+    ("windfor_mean", "Wind forecast", "lower is a tighter margin", "ranks"),
+    ("melngc_min", "Indicated margin", "lower is a tighter margin", "ranks"),
+    ("lolp_dm_min", "De-rated margin", "lower is a tighter margin", "ranks"),
+    (
+        "fou:TOTAL_EXCL_WIND_OTHER",
+        "Non-wind availability",
+        "lower is a tighter margin",
+        "fou",
+    ),
+)
+
+
+def figure_5(*, results_dir: Path) -> Figure:
+    """Figure 5: the inputs at the notice cutoff, ranked against the nearest comparison days."""
+    ranks = read(name="part_b_ranks", results_dir=results_dir)
+    records: list[dict] = []
+    below: dict[tuple[str, date], float] = {}
+    for index, (metric, _label, _note, source) in enumerate(FIGURE_5_ROWS):
+        for day, colour in ((DEC7, COLOUR_DEC7), (DEC8, COLOUR_DEC8)):
+            subject = MORNING_NOTICES[day] if source == "ranks" else f"FOU {day.isoformat()}"
+            window = MORNING_WINDOW if source == "ranks" else None
+            row = rank_row(ranks=ranks, subject=subject, metric=metric, window=window)
+            percent = rank_percent(row=row, below="n_below_near", size="M_near")
+            below[(metric, day)] = percent
+            records.append(
+                {
+                    "row": index,
+                    "percent": percent,
+                    "colour": colour,
+                    "text": f"{row['n_below_near']} of {row['M_near']}",
+                }
+            )
+    dots = pl.DataFrame(records)
+    lowest_quarter = LOWEST_QUARTER_PERCENT
+    low_both = all(
+        below[(metric, day)] <= lowest_quarter
+        for metric in ("lolp_dm_min", "windfor_mean")
+        for day in (DEC7, DEC8)
+    )
+    demand_upper = all(below[("ndf_mean", day)] > 50.0 for day in (DEC7, DEC8))
+    finding = (
+        "At the notice cutoffs the de-rated margin and the wind forecast were each in the lowest "
+        "quarter of the 40 comparison days nearest in temperature, on both mornings, and the "
+        "demand forecast was above the median"
+        if low_both and demand_upper
+        else ""
+    )
+    title = claim_or(
+        holds=bool(finding),
+        finding=finding,
+        descriptive="The inputs at each notice's cutoff, ranked against comparison days",
+    )
+    subtitle = (
+        "Each input is the latest value published on Elexon's data portal by the notice cutoff, "
+        "averaged over the notice period (for the margins, the lowest half-hour), for 7 December "
+        "(notice cutoff 23:20 on 6 December) and 8 December (cutoff 21:15 on 7 December). The dot "
+        "shows the share of the 40 comparison days nearest in temperature to that notice day (two "
+        "sets of 40) that had a smaller value, and the words beside it give the count. A position "
+        "near 0 percent means smaller than almost every comparison day. For the margins, smaller "
+        "means less spare capacity. Planned contrast (f)."
+    )
+    figure = rank_panel(
+        labels=[row[1] for row in FIGURE_5_ROWS],
+        dots=dots,
+        notes=[row[2] for row in FIGURE_5_ROWS],
+        band=(0.0, lowest_quarter) if low_both else None,
+        x_title=(
+            "Share of the 40 nearest-temperature comparison days that the value exceeds (percent)"
+        ),
+    )
+    entries = [
+        Entry("bigdot", COLOUR_DEC7, "7 December 2026, at the cutoff of the first notice"),
+        Entry("bigdot", COLOUR_DEC8, "8 December 2026, at the cutoff of the first notice"),
+        Entry("dashed", "#444444", "Median (50 percent)"),
+    ]
+    if low_both:
+        entries.append(Entry("band", COLOUR_BAND, "Lowest quarter of the comparison days"))
+    return Figure(
+        "fig-05-inputs-at-cutoff",
+        assemble(panels=[figure], title=title, subtitle=subtitle, entries=entries),
+        title,
+        subtitle,
+    )
+
+
+FIGURE_6_ROWS: Final[tuple[tuple[str, str, str], ...]] = (
+    ("ndf_mean", "Demand forecast", "higher is tighter"),
+    ("windfor_mean", "Wind forecast", "lower is tighter"),
+    ("lolp_dm_min", "De-rated margin", "lower is tighter"),
+    ("melngc_min", "Indicated margin", "lower is tighter"),
+    (
+        "wind_err_mean",
+        "Wind forecast error",
+        "more negative (wind below forecast) is tighter",
+    ),
+)
+
+
+def figure_6(*, results_dir: Path) -> Figure:
+    """Figure 6: the five November notice days against 7 and 8 December."""
+    part_e = read(name="part_e", results_dir=results_dir)
+    days = [*NOVEMBER_DAYS, DEC7, DEC8]
+    colours = {
+        **dict.fromkeys(NOVEMBER_DAYS, COLOUR_NOVEMBER),
+        DEC7: COLOUR_DEC7,
+        DEC8: COLOUR_DEC8,
+    }
+    records: list[dict] = []
+    percent_of: dict[tuple[str, date], float] = {}
+    sizes: list[int] = []
+    error_sizes: list[int] = []
+    for index, (metric, _label, _note) in enumerate(FIGURE_6_ROWS):
+        for day in days:
+            rows = part_e.filter((pl.col("day") == day) & (pl.col("metric") == metric))
+            if rows.height == 1 and rows["M_both"].item() is None:
+                continue
+            if rows.height != 1:
+                message = f"Expected one part_e row for {day} {metric}, found {rows.height}."
+                raise ValueError(message)
+            row = rows.row(0, named=True)
+            percent = rank_percent(row=row, below="n_below_both", size="M_both")
+            percent_of[(metric, day)] = percent
+            (error_sizes if metric == "wind_err_mean" else sizes).append(row["M_both"])
+            records.append(
+                {
+                    "row": index,
+                    "percent": percent,
+                    "colour": colours[day],
+                    "text": f"{day.day} {day:%b}" if day in NOVEMBER_DAYS else "",
+                }
+            )
+    n_band = f"{min(sizes)} to {max(sizes)}"
+    n_error = f"{min(error_sizes)} to {max(error_sizes)}"
+    november_low_wind = sum(
+        percent_of[("windfor_mean", day)] < SIGNIFICANT_RANK_PERCENT for day in NOVEMBER_DAYS
+    )
+    december_low = all(
+        percent_of[(metric, day)] < SIGNIFICANT_RANK_PERCENT
+        for metric in ("windfor_mean", "lolp_dm_min")
+        for day in (DEC7, DEC8)
+    )
+    title = claim_or(
+        holds=november_low_wind <= 1 and december_low,
+        finding=(
+            "The two December notice days differed from the five November notice days: a low wind "
+            "forecast accompanied one November notice day only, while both December mornings "
+            "combined a low wind forecast with a low de-rated margin"
+        ),
+        descriptive="Where 7 and 8 December sit among the five November notice days",
+    )
+    subtitle = (
+        f"Each dot is the mean over that day's notice window, ranked against {n_band} comparison "
+        f"days since November 2025 for the first four rows and {n_error} comparison days since "
+        "November 2023 for the wind forecast error, plus the November notice days other than the "
+        "one ranked. The count differs a little between inputs, because a day without a value is "
+        "dropped from that input's band (27 November has no wind outturn). Smaller means less "
+        "(less wind, less margin, less demand). With only five November notice days and two "
+        "December notice days, "
+        "a pattern here is a description and not a test. Planned contrast (e) for the comparison "
+        "with November; the wind-forecast-error row is exploratory."
+    )
+    panel = rank_panel(
+        labels=[row[1] for row in FIGURE_6_ROWS],
+        dots=pl.DataFrame(records),
+        notes=[row[2] for row in FIGURE_6_ROWS],
+        band=(MIDDLE_LOW_PERCENT, MIDDLE_HIGH_PERCENT),
+        x_title="Share of comparison days that the value exceeds (percent)",
+        height_per_row=56,
+        tiers=3,
+    )
+    entries = [
+        Entry("bigdot", COLOUR_NOVEMBER, "A notice day in November 2026, with its date beside it"),
+        Entry("bigdot", COLOUR_DEC7, "7 December 2026"),
+        Entry("bigdot", COLOUR_DEC8, "8 December 2026"),
+        Entry("band", COLOUR_BAND, "Middle 80% of the comparison days (10 to 90 percent)"),
+        Entry("dashed", "#444444", "Median (50 percent)"),
+    ]
+    return Figure(
+        "fig-06-november-notices",
+        assemble(panels=[panel], title=title, subtitle=subtitle, entries=entries),
+        title,
+        subtitle,
+    )
+
+
+GROUP_ORDER: Final[tuple[str, ...]] = (
+    "ALL",
+    "RTE",
+    "Elia",
+    "TenneT",
+    "Statnett",
+    "Energinet",
+    "EirGrid",
+    "SONI",
+)
+REQUEST_DROP_MW: Final[tuple[float, float]] = (-600.0, -400.0)
+WINDOW_PANEL_TITLES: Final[dict[str, str]] = {
+    "12:30-14:00": "First request window, 12:30 to 14:00 on 7 December",
+    "17:00-18:00": "Second request window, 17:00 to 18:00 on 7 December",
+}
+
+
+def figure_7(*, results_dir: Path) -> Figure:
+    """Figure 7: the change in net flow by neighbouring system operator in the two windows."""
+    steps = read(name="part_d_steps", results_dir=results_dir)
+    matches = steps.filter(pl.col("within_100_of_minus_500"))
+    satisfied = steps.filter(pl.col("satisfies_rule"))
+    panels: list[alt.LayerChart] = []
+    scale_x = alt.Scale(domain=[-1900, 1800])
+    for window, panel in WINDOW_PANEL_TITLES.items():
+        frame = (
+            steps.filter(pl.col("window") == window)
+            .with_columns(
+                label=pl.col("group").replace({"ALL": "All interconnectors"}),
+                n_larger_drop=pl.col("n_above"),
+                text=pl.format(
+                    "a larger drop than on {} of {} comparison days", pl.col("n_above"), pl.col("M")
+                ),
+            )
+            .with_columns(
+                order=pl.col("group").replace_strict({g: i for i, g in enumerate(GROUP_ORDER)})
+            )
+        )
+        order = frame.sort("order")["label"].to_list()
+        y_axis = alt.Axis(title=None, labelLimit=150, labelFontSize=11)
+        y = alt.Y("label:N", sort=order, axis=y_axis)
+        x_axis = alt.Axis(
+            title="Change in net flow into GB over the window (MW; negative means less import)",
+            grid=True,
+        )
+        request = (
+            alt.Chart(pl.DataFrame({"lo": [REQUEST_DROP_MW[0]], "hi": [REQUEST_DROP_MW[1]]}))
+            .mark_rect(color=ocf.DATA_SKY_LIGHT, opacity=0.6)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("lo:Q", scale=scale_x, axis=x_axis),
+                x2="hi:Q",
+                y=alt.value(0),
+                y2=alt.value(28 * len(order)),
+            )
+        )
+        zero = (
+            alt.Chart(pl.DataFrame({"x": [0.0]}))
+            .mark_rule(color="#444444", strokeDash=list(DASH), strokeWidth=1.5)
+            .encode(x=alt.X("x:Q", scale=scale_x, axis=x_axis))  # ty: ignore[missing-attribute]
+        )
+        bars = (
+            alt.Chart(frame)
+            .mark_rule(color="#8C8C8C", strokeWidth=5)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("band_p2_5:Q", scale=scale_x, axis=x_axis), x2="band_p97_5:Q", y=y
+            )
+        )
+        caps = (
+            alt.Chart(
+                frame.unpivot(on=["band_p2_5", "band_p97_5"], index=["label"], value_name="x")
+            )
+            .mark_tick(color="#8C8C8C", thickness=2, size=12)
+            .encode(x=alt.X("x:Q", scale=scale_x, axis=x_axis), y=y)  # ty: ignore[missing-attribute]
+        )
+        dots = (
+            alt.Chart(frame)
+            .mark_point(filled=True, size=SUBJECT_DOT_SIZE, color=COLOUR_DEC7, stroke="white")
+            .encode(x=alt.X("step_mw:Q", scale=scale_x, axis=x_axis), y=y)  # ty: ignore[missing-attribute]
+        )
+        notes = (
+            alt.Chart(frame)
+            .mark_text(align="left", dx=8, fontSize=9, color=COLOUR_TEXT, dy=-10)
+            .encode(x=alt.X("step_mw:Q", scale=scale_x, axis=x_axis), y=y, text="text:N")  # ty: ignore[missing-attribute]
+        )
+        panels.append(
+            alt.layer(request, zero, bars, caps, dots, notes).properties(  # ty: ignore[invalid-argument-type]
+                width=WIDTH, height=28 * len(order), title=panel_title(text=panel)
+            )
+        )
+    matched = " ".join(
+        f"{row['group']}'s flow in the {row['window']} window changed by {row['step_mw']:,.0f} "
+        f"megawatts, within 100 megawatts of a 500 megawatt drop; its drop was larger than on "
+        f"{row['n_above']} of {row['M']} comparison days."
+        for row in matches.filter(pl.col("group") != "ALL").iter_rows(named=True)
+    )
+    title = claim_or(
+        holds=satisfied.height == 0,
+        finding=(
+            "No single neighbouring system operator's flow dropped by about 500 MW in both "
+            "windows, so the public flow data do not identify who asked"
+        ),
+        descriptive=(
+            "Net flow by neighbouring system operator in the two emergency-assistance windows"
+        ),
+    )
+    subtitle = (
+        "On 7 December 2026 a neighbouring system operator asked NESO for emergency assistance, "
+        "twice. Both requests, each for 500 MW, were published after they ended, and neither names "
+        "the operator. Change in net flow over each window, in megawatts, with interconnectors "
+        "grouped by the operator at the far end of each. A positive change means more power "
+        "flowing into GB. Flows are the settled outturn for each interconnector and say what "
+        "flowed, not why. Many flows change by hundreds of megawatts in an hour for ordinary "
+        "market reasons, and some operators connect to GB through two or more interconnectors "
+        "(RTE: IFA, IFA2, and ElecLink). The figure does not say which operator made either "
+        "request. Each dot is ranked against that window's comparison days (all of them, not "
+        "only the nearest in temperature). "
+        + matched
+        + " Planned contrast (d); the test result is "
+        "reported in the text."
+    )
+    entries = [
+        Entry("bigdot", COLOUR_DEC7, "7 December 2026"),
+        Entry("capbar", "#8C8C8C", "Middle 95% of the same window on the comparison days"),
+        Entry(
+            "band", ocf.DATA_SKY_LIGHT, "Drop of 400 to 600 MW, the size of the published request"
+        ),
+        Entry("dashed", "#444444", "No change"),
+    ]
+    return Figure(
+        "fig-07-interconnector-steps",
+        assemble(panels=panels, title=title, subtitle=subtitle, entries=entries),
+        title,
+        subtitle,
+    )
+
+
+def figure_8(*, results_dir: Path) -> Figure:
+    """Figure 8: the temperatures of the comparison days and of the notice days."""
+    all_days = read(name="band_day_temperature", results_dir=results_dir)
+    temperature = all_days.filter(~pl.col("is_notice_day")).with_columns(
+        near7=pl.col("is_nearest_40_to_dec7"), near8=pl.col("is_nearest_40_to_dec8")
+    )
+    notice_temperature = all_days.filter(pl.col("is_notice_day"))
+    sets_table = read(name="nearest40_sets", results_dir=results_dir)
+    gaps = {
+        day: float(sets_table.filter(pl.col("target_day") == day)["max_gap_c"].item())
+        for day in (DEC7, DEC8)
+    }
+    bias = read(name="temperature_bias", results_dir=results_dir)
+    rms = float(bias["rms_c"][0])
+    ranges = {
+        day: temperature.filter(pl.col(column))["temperature_c"]
+        for day, column in ((DEC7, "near7"), (DEC8, "near8"))
+    }
+    shade = temperature.with_columns(
+        kind=pl.when(pl.col("near7") & pl.col("near8"))
+        .then(pl.lit("both"))
+        .when(pl.col("near7"))
+        .then(pl.lit("dec7"))
+        .when(pl.col("near8"))
+        .then(pl.lit("dec8"))
+        .otherwise(pl.lit("other")),
+        y=pl.lit(0.0),
+    )
+    jittered = np.concatenate([jitter(count=shade.height)])
+    shade = shade.with_columns(y=pl.Series(jittered))
+    notice_dots = notice_temperature.select(
+        x=pl.col("temperature_c"),
+        colour=pl.when(pl.col("day") == DEC7)
+        .then(pl.lit(COLOUR_DEC7))
+        .when(pl.col("day") == DEC8)
+        .then(pl.lit(COLOUR_DEC8))
+        .otherwise(pl.lit(COLOUR_NOVEMBER)),
+        text=pl.when(pl.col("day").is_in([DEC7, DEC8]))
+        .then(pl.col("day").dt.strftime("%-d %b") + pl.lit(" (forecast)"))
+        .otherwise(pl.col("day").dt.strftime("%-d %b")),
+        y=pl.lit(1.0),
+    )
+    notice_dots = notice_dots.sort("x").with_columns(
+        tier=(pl.int_range(pl.len()) % 4).cast(pl.Int64)
+    )
+    scale_x = alt.Scale(domain=[-2, 15])
+    x_axis = alt.Axis(title="Daily mean GB temperature (degrees Celsius)", grid=True)
+    scale_y = alt.Scale(domain=[-1.0, 3.2])
+    base_colours = {"other": "#D0D0D0", "dec7": "#8C8C8C", "dec8": "#8C8C8C", "both": "#8C8C8C"}
+    outlines = {"other": None, "dec7": COLOUR_DEC7, "dec8": COLOUR_DEC8, "both": "#000000"}
+    layers: list[alt.Chart] = []
+    for kind in ("other", "dec7", "dec8", "both"):
+        subset = shade.filter(pl.col("kind") == kind)
+        if subset.is_empty():
+            continue
+        layers.append(
+            alt.Chart(subset)
+            .mark_point(
+                filled=True,
+                size=COMPARISON_DOT_SIZE + 10,
+                color=base_colours[kind],
+                stroke=outlines[kind],
+                strokeWidth=2 if outlines[kind] else 0,
+            )
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("temperature_c:Q", scale=scale_x, axis=x_axis),
+                y=alt.Y("y:Q", scale=scale_y, axis=None),
+            )
+        )
+    layers.append(
+        alt.Chart(notice_dots)
+        .mark_point(filled=True, size=SUBJECT_DOT_SIZE, stroke="white")
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("x:Q", scale=scale_x, axis=x_axis),
+            y=alt.Y("y:Q", scale=scale_y, axis=None),
+            color=alt.Color("colour:N", scale=None),
+        )
+    )
+    for tier, dy in enumerate((-14, -27, -40, -53)):
+        layers.append(
+            alt.Chart(notice_dots.filter(pl.col("tier") == tier))
+            .mark_text(dy=dy, fontSize=10, color=COLOUR_TEXT)
+            .encode(  # ty: ignore[missing-attribute]
+                x=alt.X("x:Q", scale=scale_x, axis=x_axis),
+                y=alt.Y("y:Q", scale=scale_y, axis=None),
+                text="text:N",
+            )
+        )
+    strip = alt.layer(*layers).properties(
+        width=WIDTH,
+        height=130,
+        title=panel_title(
+            text=(
+                f"40 nearest 7 December: {ranges[DEC7].min():.1f} to {ranges[DEC7].max():.1f} "
+                f"degrees; 40 nearest 8 December: {ranges[DEC8].min():.1f} to "
+                f"{ranges[DEC8].max():.1f} degrees"
+            )
+        ),
+    )
+    over_time = (
+        alt.Chart(shade)
+        .mark_point(filled=True, size=COMPARISON_DOT_SIZE, color="#A8A8A8")
+        .encode(  # ty: ignore[missing-attribute]
+            x=alt.X("day:T", axis=alt.Axis(title="Date", format="%b %Y")),
+            y=alt.Y(
+                "temperature_c:Q",
+                scale=alt.Scale(zero=False),
+                axis=alt.Axis(title="Daily mean GB temperature (degrees Celsius)"),
+            ),
+        )
+        .properties(width=WIDTH, height=120, title=panel_title(text="The same days against date"))
+    )
+    title = (
+        f"The 40 comparison days nearest in temperature to 7 and 8 December are within "
+        f"{gaps[DEC7]:.1f} and {gaps[DEC8]:.1f} degrees of them, so the comparison is between "
+        "days of similar temperature"
+    )
+    subtitle = (
+        "Daily mean temperature in Great Britain, population-weighted over one point per region "
+        "(approximate weights from Office for National Statistics mid-2022 estimates), for the "
+        "weekdays from November to February in the winters 2023/24 to 2025/26 and 1 to 4 December "
+        "2026, without holidays, 24 December to 1 January, or any notice day. The two December "
+        "notice days use the temperature forecast issued two days earlier, because the observed "
+        "temperature (ERA5, the European Centre for Medium-Range Weather Forecasts' "
+        f"reconstruction of past weather) was not yet published. The forecast differs from ERA5 "
+        f"by {rms:.2f} degrees (root mean square) on days with both. The other notice days use "
+        "ERA5. Method check, no contrast."
+    )
+    entries = [
+        Entry("dot", "#D0D0D0", "A comparison day"),
+        Entry(
+            "ring",
+            "#8C8C8C",
+            "One of the 40 comparison days nearest in temperature to 7 December",
+            COLOUR_DEC7,
+        ),
+        Entry(
+            "ring", "#8C8C8C", "One of the 40 comparison days nearest to 8 December", COLOUR_DEC8
+        ),
+        Entry("ring", "#8C8C8C", "Among the 40 nearest to both days", "#000000"),
+        Entry("bigdot", COLOUR_NOVEMBER, "A notice day in November 2026"),
+        Entry("bigdot", COLOUR_DEC7, "7 December 2026"),
+        Entry("bigdot", COLOUR_DEC8, "8 December 2026"),
+    ]
+    return Figure(
+        "fig-08-comparison-days",
+        assemble(panels=[strip, over_time], title=title, subtitle=subtitle, entries=entries),
+        title,
+        subtitle,
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# Writing.
+# ---------------------------------------------------------------------------------------------
+
+
+def save(*, figure: Figure, output_dir: Path, docs_dir: Path | None) -> None:
+    """Write the figure's SVG, optimise it with svgo, write a PNG preview, and copy the SVG."""
+    svg = output_dir / f"{figure.name}.svg"
+    figure.chart.save(svg)
+    subprocess.run([*SVGO, str(svg)], check=True)
+    figure.chart.save(output_dir / f"{figure.name}.png", scale_factor=2)
+    print(f"{svg}: {svg.stat().st_size / 1000:.0f} KB")
+    if docs_dir is not None:
+        docs_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy(svg, docs_dir / svg.name)
+
+
+def write_figtext(*, figures: Sequence[Figure], path: Path) -> None:
+    """Write every figure's filled-in title and subtitle to a markdown file for review."""
+    lines = ["# Figure text as drawn", ""]
+    for figure in figures:
+        lines += [f"## {figure.name}", "", f"**Title.** {figure.title}", "", figure.subtitle, ""]
+    path.write_text("\n".join(lines))
+
+
+def main() -> None:
+    """Draw every figure."""
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--docs-dir", type=Path, default=None)
+    parser.add_argument("--figtext-path", type=Path, default=None)
+    parser.add_argument("--only", type=int, nargs="*", default=None, help="Figure numbers to draw.")
+    args = parser.parse_args()
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    builders = (figure_1, figure_2, figure_3, figure_4, figure_5, figure_6, figure_7, figure_8)
+    figures = [
+        builder(results_dir=args.results_dir)
+        for number_, builder in enumerate(builders, start=1)
+        if args.only is None or number_ in args.only
+    ]
+    for figure in figures:
+        save(figure=figure, output_dir=args.output_dir, docs_dir=args.docs_dir)
+    if args.figtext_path is not None:
+        write_figtext(figures=figures, path=args.figtext_path)
+
+
+if __name__ == "__main__":
+    main()
