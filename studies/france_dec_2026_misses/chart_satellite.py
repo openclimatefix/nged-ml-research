@@ -43,9 +43,9 @@ JPEG_QUALITY: Final[int] = 80
 FIGURE_WIDTH_IN: Final[float] = CONTENT_WIDTH_PX / DPI_NOMINAL
 MARGIN_IN: Final[float] = 0.05
 PANEL_GAP_IN: Final[float] = 0.08
-LABEL_HEIGHT_IN: Final[float] = 0.52
+LABEL_HEIGHT_IN: Final[float] = 0.68
 ROW_GAP_IN: Final[float] = 0.08
-TITLE_BLOCK_IN: Final[float] = 1.2
+TITLE_BLOCK_IN: Final[float] = 1.4
 LEGEND_BLOCK_IN: Final[float] = 0.28
 CREDIT_BLOCK_IN: Final[float] = 0.55
 MW_PER_GW: Final[int] = 1000
@@ -62,14 +62,18 @@ SUBTITLE: Final[str] = (
     "True-colour photographs of mainland France and Corsica from a polar-orbiting satellite. "
     "White is cloud; snow on the Alps and Pyrenees is white too. Each image is the mosaic of "
     "that day's passes, mostly in the early afternoon (about 12:30 to 14:00 UTC). The clear day "
-    "is the day with the highest mean solar output in the 14 days before 6 December."
+    "is the day with the highest mean solar output in the 14 days before 6 December. The "
+    "forecast is RTE's day-ahead forecast of national solar output, published the day before; the "
+    "measured value is RTE's eCO2mix real-time figure."
 )
-PANEL_NOTE: Final[str] = "Solar, day mean: forecast {forecast:.1f} GW, measured {measured:.1f} GW"
+PANEL_NOTE: Final[str] = "RTE day-ahead forecast {forecast:.1f} GW, measured {measured:.1f} GW"
+PANEL_NOTE_WINDOW: Final[str] = "(mean of 11:00\u201314:00 UTC)"
 CONTRAST_NOTE: Final[str] = "Clear late-November day, for contrast"
 CREDIT_TEMPLATE: Final[str] = (
     "Imagery: NASA Global Imagery Browse Services (GIBS), {instrument}. Country outlines: Natural "
     "Earth. Solar output: RTE eCO2mix, real-time national data (measured); RTE's day-ahead "
-    "forecast via the ENTSO-E Transparency Platform. Both are means over the UTC day."
+    "forecast via the ENTSO-E Transparency Platform. Both are means of the hours starting 11, "
+    "12, and 13 UTC."
 )
 INSTRUMENTS: Final[dict[str, str]] = {
     "VIIRS_NOAA20": "VIIRS on NOAA-20",
@@ -93,8 +97,8 @@ def panel_title(*, record: dict) -> tuple[str, str, str]:
     day = date.fromisoformat(record["day"])
     date_line = f"{day:%A} {day.day} {day:%B %Y}"
     note = PANEL_NOTE.format(
-        forecast=record["solar_day_ahead_mean_mw"] / MW_PER_GW,
-        measured=record["solar_daily_mean_mw"] / MW_PER_GW,
+        forecast=record["solar_midday_day_ahead_mw"] / MW_PER_GW,
+        measured=record["solar_midday_measured_mw"] / MW_PER_GW,
     )
     contrast = CONTRAST_NOTE if record["role"] != "event" else ""
     return date_line, note, contrast
@@ -214,6 +218,14 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
         fig.text(
             left / FIGURE_WIDTH_IN,
             fraction_y(top + 0.36),
+            PANEL_NOTE_WINDOW,
+            fontsize=8,
+            va="top",
+            color="#333333",
+        )
+        fig.text(
+            left / FIGURE_WIDTH_IN,
+            fraction_y(top + 0.52),
             contrast,
             fontsize=8,
             va="top",

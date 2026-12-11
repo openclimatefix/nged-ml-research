@@ -66,6 +66,9 @@ ACKNOWLEDGEMENT: Final[str] = (
     "Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."
 )
 """The acknowledgement that the GIBS documentation asks for, verbatim."""
+QUARTER_HOURS_PER_HOUR: Final[int] = 4
+MIDDAY_HOURS: Final[tuple[int, ...]] = (11, 12, 13)
+"""UTC hours whose start labels make up the midday window, 11:00 to 14:00 UTC."""
 SOLAR_FILE_GLOB: Final[str] = "GUI_WIND_SOLAR_GENERATION_FORECAST_SOLAR_2026*.csv"
 LINEAGE_FILE: Final[str] = "lineage_satellite.json"
 CONTRAST_RULE: Final[str] = (
@@ -87,6 +90,8 @@ class ImageRecord(TypedDict):
     size_bytes: int
     solar_daily_mean_mw: NotRequired[float | None]
     solar_day_ahead_mean_mw: NotRequired[float | None]
+    solar_midday_measured_mw: NotRequired[float | None]
+    solar_midday_day_ahead_mw: NotRequired[float | None]
 
 
 def daily_mean_solar(*, eco2mix_dir: Path) -> pl.DataFrame:
@@ -151,6 +156,70 @@ def daily_mean_day_ahead_solar(*, entsoe_dir: Path) -> dict[date, float]:
         .agg(da_mean_mw=pl.col("da_mw").mean())
     )
     return dict(daily.iter_rows())
+
+
+def midday_mean_solar(*, eco2mix_dir: Path) -> dict[date, float]:
+    """Mean measured solar output in megawatts over `MIDDAY_HOURS` for each UTC date.
+
+    The eCO2mix real-time file is quarter-hourly with UTC start stamps, so each hour's value is
+    the mean of its four quarter-hours, and the window is the mean of the three hours. A date
+    without all 12 quarter-hours is left out.
+
+    Args:
+        eco2mix_dir: Folder of `eco2mix-national-tr_national_YYYY-MM.parquet` files.
+
+    Returns:
+        A mapping from UTC date to the midday mean.
+    """
+    paths = sorted(eco2mix_dir.glob("eco2mix-national-tr_national_*.parquet"))
+    frame = (
+        pl.concat([pl.read_parquet(path, columns=["date_heure", "solaire"]) for path in paths])
+        .select(
+            time=pl.col("date_heure").str.to_datetime(time_zone="UTC"),
+            solar_mw=pl.col("solaire").cast(pl.Float64, strict=False),
+        )
+        .drop_nulls()
+        .filter(pl.col("time").dt.hour().is_in(MIDDAY_HOURS))
+        .group_by(day=pl.col("time").dt.date())
+        .agg(mean_mw=pl.col("solar_mw").mean(), n_steps=pl.len())
+        .filter(pl.col("n_steps") == len(MIDDAY_HOURS) * QUARTER_HOURS_PER_HOUR)
+    )
+    return dict(frame.select("day", "mean_mw").iter_rows())
+
+
+def midday_mean_day_ahead_solar(*, entsoe_dir: Path) -> dict[date, float]:
+    """Mean of RTE's day-ahead solar forecast in megawatts over `MIDDAY_HOURS` for each UTC date.
+
+    ENTSO-E's 2026 file is hourly and labelled in UTC by the start of the hour, the same hour
+    labels as the eCO2mix quarter-hours above.
+
+    Args:
+        entsoe_dir: Folder holding the ENTSO-E CSV files.
+
+    Returns:
+        A mapping from UTC date to the mean of the three hourly forecasts.
+    """
+    paths = sorted(entsoe_dir.glob(SOLAR_FILE_GLOB))
+    if not paths:
+        raise FileNotFoundError(f"no 2026 ENTSO-E solar file in {entsoe_dir}")
+    pieces = []
+    for path in paths:
+        frame = pl.read_csv(path, infer_schema_length=0)
+        times, step = utc_times(frame=frame, path=path)
+        if step != timedelta(hours=1):
+            raise ValueError(f"{path.name} is not hourly: {step}")
+        pieces.append(
+            frame.select(time=times, da_mw=pl.col("Day-ahead (MW)").cast(pl.Float64, strict=False))
+        )
+    daily = (
+        pl.concat(pieces)
+        .drop_nulls()
+        .filter(pl.col("time").dt.hour().is_in(MIDDAY_HOURS))
+        .group_by(day=pl.col("time").dt.date())
+        .agg(mean_mw=pl.col("da_mw").mean(), n_hours=pl.len())
+        .filter(pl.col("n_hours") == len(MIDDAY_HOURS))
+    )
+    return dict(daily.select("day", "mean_mw").iter_rows())
 
 
 def pick_contrast_day(*, daily: pl.DataFrame, first_event_day: date) -> date:
@@ -311,6 +380,8 @@ def main() -> None:
     days = [(contrast_day, "clear day for contrast"), *[(d, "event") for d in EVENT_DAYS]]
     solar = dict(daily.iter_rows())
     day_ahead = daily_mean_day_ahead_solar(entsoe_dir=args.entsoe_dir)
+    midday_measured = midday_mean_solar(eco2mix_dir=args.eco2mix_dir)
+    midday_day_ahead = midday_mean_day_ahead_solar(entsoe_dir=args.entsoe_dir)
     print(f"contrast day: {contrast_day} ({solar[contrast_day]:.0f} MW mean solar)", flush=True)
 
     lineage_path = args.output_dir / LINEAGE_FILE
@@ -332,6 +403,8 @@ def main() -> None:
                     break
                 record["solar_daily_mean_mw"] = solar.get(day)
                 record["solar_day_ahead_mean_mw"] = day_ahead.get(day)
+                record["solar_midday_measured_mw"] = midday_measured.get(day)
+                record["solar_midday_day_ahead_mw"] = midday_day_ahead.get(day)
                 records.append(record)
                 if not was_cached and downloads_left is not None:
                     downloads_left -= 1
