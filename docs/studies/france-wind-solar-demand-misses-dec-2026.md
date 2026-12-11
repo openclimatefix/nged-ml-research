@@ -28,7 +28,6 @@ the explanation.
 demand ran far above forecast and solar output far below on Monday 7 and Tuesday 8
 December.](assets/france-dec-2026/fig-headline.svg)
 
-TODO: figure pending.
 
 **Figure 1 shows the two misses side by side with the forecast that did not miss.** Each panel
 draws one quantity across 1 to 9 December: measured value minus RTE's day-ahead forecast, hour by
@@ -385,10 +384,9 @@ zero, which fits output curtailed when prices were negative.
 
 #### The toy demand model works on ordinary days
 
-![Figure 3: the toy demand model's forecasts against measured demand on held-out normal winter
-weekdays, for the planned and revised specifications.](assets/france-dec-2026/fig-demand-a-ordinary-days.svg)
-
-TODO: figure pending.
+![Figure 3: the toy demand model, given measured weather, against measured demand and RTE's
+day-ahead forecast on Monday and Tuesday, with its midday error on normal winter weekdays compared
+with RTE's.](assets/france-dec-2026/fig-demand-part-a.svg)
 
 **Given the measured weather, the revised toy demand model's midday error on normal winter weekdays
 is {TBD: Part A v4 MAE ratio} times RTE's, and the planned specification's is
@@ -458,9 +456,8 @@ patchy fog at one place per region.
 
 ![Figure 5: the toy demand model given public weather forecasts and recent demand, against RTE's
 day-ahead forecast, on Monday 7 and Tuesday 8 December, with the toy model's 90% band and the
-normal-day error of each.](assets/france-dec-2026/fig-demand-b.svg)
+normal-day error of each.](assets/france-dec-2026/fig-demand-part-b.svg)
 
-TODO: figure pending.
 
 **A simple day-ahead demand forecast built from public data missed Monday's midday demand by
 {TBD: Part B v4 Monday error, about 6 GW}, against RTE's 5.4 GW.** On ordinary winter weekdays the
@@ -625,7 +622,7 @@ measuring stick rather than of the forecasts.
 
 ![Figure 11: the toy solar model given public weather forecasts, against RTE's day-ahead solar
 forecast and measured output, on 6 to 8 December, with each forecast's normal-day
-error.](assets/france-dec-2026/fig-solar-c.svg)
+error.](assets/france-dec-2026/fig-solar-part-c.svg)
 
 TODO: figure pending.
 
