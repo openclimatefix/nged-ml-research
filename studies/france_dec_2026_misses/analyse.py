@@ -1,6 +1,7 @@
 """Compute every table the page quotes and print it into `report.md`.
 
-Run after `build_and_fit.py`: `uv run python studies/france_dec_2026_misses/analyse.py`.
+Reads `predictions.parquet` and the other tables in the study's data folder. Run with
+`uv run python studies/france_dec_2026_misses/analyse.py`.
 
 Sign convention: every error is "forecast minus settled" for solar and wind, so a positive error
 means the forecast promised more output than arrived. Demand error is "settled minus forecast", so
@@ -21,8 +22,8 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from build_and_fit import read_power_files
 from fetch_data import REGIONS, STUDY_DIR
+from france_demand_shared import read_power_files
 from tempo_check import tempo_section
 
 EVENT_DAYS: Final[tuple[date, ...]] = (date(2026, 12, 7), date(2026, 12, 8))

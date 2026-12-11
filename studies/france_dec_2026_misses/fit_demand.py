@@ -98,8 +98,8 @@ BASE_FULL: Final[tuple[str, ...]] = (
     "solar_elevation",
     "tempo",
 )
-"""The calendar columns of specification version 4 (plan item 24): `days_to_holiday` is unsigned and
-capped at 7, and there is no `trend`. A linear heating-degree base sits under the trees."""
+"""The calendar columns of the `base` specification (plan item 24): `days_to_holiday` is unsigned
+and capped at 7, and there is no `trend`. A linear heating-degree base sits under the trees."""
 BASE_NO_TEMPO: Final[tuple[str, ...]] = tuple(name for name in BASE_FULL if name != "tempo")
 BASE_FULL_AS_PLANNED: Final[tuple[str, ...]] = (
     *("days_to_holiday_signed" if name == "days_to_holiday" else name for name in BASE_FULL),
@@ -145,7 +145,7 @@ class Variant(NamedTuple):
     where it exists, and score against the same `demand_gw` as every other variant (a labelled
     sensitivity)."""
     heating_base: bool = True
-    """Whether a linear heating-degree base sits under the trees (version 4); false for
+    """Whether a linear heating-degree base sits under the trees; false for
     `as_planned`."""
 
 
@@ -2250,21 +2250,6 @@ def run_quantile_model(
     return pl.concat(outputs)
 
 
-def run_ifs_ensemble_members() -> None:
-    """TODO: push IFS ENS members through Part B's median model trained on IFS (plan item 12).
-
-    The members' data (dynamical.org, event days and a normal-day sample) has not been fetched.
-    When it exists, load each member's national temperature and radiation columns in the layout of
-    `forecast_column`, predict with the primary group's IFS-only model for 7 and 8 December, and
-    report the spread of the implied demand and whether any member reaches the settled value.
-    Exploratory.
-
-    Raises:
-        NotImplementedError: Always, until the ensemble data is fetched.
-    """
-    raise NotImplementedError("The IFS ENS members have not been fetched; plan item 12 is open.")
-
-
 def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
     """Compute the planned scores (e): midday MAE on normal winter weekdays against RTE's, per arm.
 
@@ -3118,16 +3103,6 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             markdown_table(frame=res_positions, digits=2),
             "",
         ]
-    lines += [
-        "### IFS ENS ensemble members (plan item 12)",
-        "",
-        (
-            "TODO: not run. The ensemble members have not been fetched; `run_ifs_ensemble_members` "
-            "is "
-            "a stub."
-        ),
-        "",
-    ]
     return lines
 
 

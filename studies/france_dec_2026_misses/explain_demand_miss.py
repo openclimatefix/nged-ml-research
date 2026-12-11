@@ -255,7 +255,6 @@ DASHED: Final[list[int]] = [6, 4]
 DOTTED: Final[list[int]] = [2, 3]
 DOT_GREY: Final[str] = "#8C8C8C"
 """A neutral grey for the days that are not the subject of a chart."""
-EXPLORATORY: Final[str] = "Exploratory, planned after the event."
 
 
 # ---------------------------------------------------------------------------------------------

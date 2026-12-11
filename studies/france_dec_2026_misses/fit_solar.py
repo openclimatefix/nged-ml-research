@@ -6,7 +6,7 @@ python studies/france_dec_2026_misses/fit_solar.py`. Options: `--months winter|a
 months of 2026; `winter` is January, February, and December, which hold every planned score),
 `--analyse-only`, `--quick` (one seed and the primary setting), and `--device cuda|cpu`.
 
-The recipe of `build_and_fit.py` is kept, apart from the capacity of the training rows: one XGBoost
+The fit is one XGBoost
 model per region, fitted to the region's solar output as a fraction of its capacity, on one weather
 model's own day-ahead forecasts (the `_own` arms there). A training row's capacity is the 99.5th
 percentile of the output over 365 days centred on the row's day, from hours up to the cutoff
@@ -14,10 +14,10 @@ percentile of the output over 365 days centred on the row's day, from hours up t
 predicted fraction is multiplied by it.
 
 Each region's model reads four columns: forecast radiation, forecast temperature, the UTC hour of
-the label, and the sun's elevation at the hour's midpoint (the recipe of `build_and_fit.py` reads
-the day of the year there; the elevation replaces it so that both groups share one calendar
-column). The regional forecasts are summed to a national forecast and scored against ENTSO-E's
-actual solar generation for France, beside RTE's own day-ahead forecast on the same hours.
+the label, and the sun's elevation at the hour's midpoint (the elevation replaces the day of the
+year, so that both groups share one calendar column). The regional forecasts are summed to a
+national forecast and scored against ENTSO-E's actual solar generation for France, beside RTE's own
+day-ahead forecast on the same hours.
 
 Scoring is an expanding window: each month is predicted by models fitted on the days that ended
 before the month's issue time. The best two weather models are chosen on October and November 2025
@@ -44,13 +44,6 @@ from typing import Final, NamedTuple
 
 import numpy as np
 import polars as pl
-from build_and_fit import (
-    CAPACITY_QUANTILE,
-    CAPACITY_WINDOW,
-    MIN_CAPACITY_HOURS,
-    read_power_files,
-    with_capacity,
-)
 from build_demand_inputs import forecast_long
 from entsoe_check import read_generation
 from fetch_data import REGIONS
@@ -73,6 +66,7 @@ from france_demand_shared import (
     markdown_table,
     missing_rte_solar_days,
     percentile_among,
+    read_power_files,
 )
 from studies.pv_physics import solar_position
 
@@ -86,7 +80,49 @@ def output_path(*, name: str) -> Path:
     return OUTPUT_DIR / name
 
 
-ENTSOE_HOURLY_PATH: Final = STUDY_DIR / "entsoe_hourly.parquet"
+POWER_COLUMN: Final[dict[str, str]] = {"solar": "solaire", "wind": "eolien"}
+CAPACITY_WINDOW: Final[str] = "365d"
+CAPACITY_QUANTILE: Final[float] = 0.995
+MIN_CAPACITY_HOURS: Final[int] = 24 * 60
+
+
+def with_capacity(*, power: pl.DataFrame, kind: str) -> pl.DataFrame:
+    """Add each region's capacity proxy.
+
+    The proxy is the trailing 365-day 99.5th percentile, as of the day before. It is computed from
+    the hourly output and then taken from the previous day's last value, so an hour never
+    contributes to its own normaliser.
+    """
+    column = POWER_COLUMN[kind]
+    frames = []
+    for (region,), region_power in power.group_by("code_insee_region", maintain_order=True):
+        group = region_power.filter(pl.col(column).is_not_null()).sort("time")
+        rolled = group.with_columns(
+            capacity=pl.col(column).rolling_quantile_by(
+                "time",
+                window_size=CAPACITY_WINDOW,
+                quantile=CAPACITY_QUANTILE,
+                min_samples=MIN_CAPACITY_HOURS,
+            )
+        )
+        daily = (
+            rolled.with_columns(day=pl.col("time").dt.date())
+            .group_by("day")
+            .agg(pl.col("capacity").drop_nulls().last())
+            .with_columns(day=pl.col("day") + pl.duration(days=1))
+        )
+        frames.append(
+            rolled.drop("capacity")
+            .with_columns(day=pl.col("time").dt.date())
+            .join(daily, on="day", how="left")
+            .with_columns(pl.lit(region).alias("region"), pl.lit(kind).alias("kind"))
+            .rename({column: "power_mw"})
+            .select("region", "kind", "time", "power_mw", "capacity")
+            .filter(pl.col("capacity").is_not_null() & (pl.col("capacity") > 0))
+        )
+    return pl.concat(frames)
+
+
 PRIMARY: Final[dict[str, str]] = {
     "group": "all",
     "lead": "d2",
@@ -190,7 +226,7 @@ def solar_columns(*, source: str, calendar: str = "day_of_year") -> tuple[str, s
 
     Args:
         source: A weather model or a combination.
-        calendar: `day_of_year`, the recipe of `build_and_fit.py`'s `SOLAR_COLUMNS`, or `elevation`,
+        calendar: `day_of_year` or `elevation`,
             which replaces the day of the year with the sun's elevation where a training history
             does not cover every day of the year.
 
@@ -554,7 +590,7 @@ def fit_predict_region(
     seed: int,
     device: str,
 ) -> np.ndarray | None:
-    """Fit one region's model on every hour, as `build_and_fit.py` does, and predict megawatts.
+    """Fit one region's model on every hour, and predict megawatts.
 
     The model learns `power_mw / capacity` of the training rows, whose `capacity` is the centred
     capacity that `run_arms` sets, and its fraction is multiplied by the test rows' trailing
@@ -1824,7 +1860,7 @@ def analyse() -> list[str]:
             "elevation at the "
             "hour's midpoint, in both groups and in the ICON-D2 comparison. The elevation replaces "
             "the day "
-            "of the year of `build_and_fit.py`, because the `all` group's training history lacks "
+            "of the year, because the `all` group's training history lacks "
             "some days "
             "of the year that a January test month has, and one calendar column in both groups "
             "keeps a "

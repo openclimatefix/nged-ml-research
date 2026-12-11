@@ -66,8 +66,6 @@ SCRATCH_DIR: Final[Path] = (
 # Part 1: station temperature history.
 MF_PREVIOUS_URL: Final[str] = MF_URL.replace("latest-2025-2026", "previous-2020-2024")
 """The Météo-France file of 2020 to 2024, next to the `latest-2025-2026` file of `MF_URL`."""
-STATION_FILE_KINDS: Final[tuple[str, ...]] = ("previous", "latest")
-"""The two file kinds, in the order they are read. A row in both is taken from `latest`."""
 STATION_VALUE_COLUMNS: Final[tuple[str, ...]] = ("T", "U", "GLO", "INS", "VV")
 STATION_PLAUSIBLE_T_C: Final[tuple[float, float]] = (-35.0, 45.0)
 """Hourly temperatures outside this range in mainland France are counted as implausible."""

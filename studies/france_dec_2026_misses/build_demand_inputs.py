@@ -98,7 +98,6 @@ TEMPO_CODES: Final[dict[str, int]] = {"Bleu": 0, "Blanc": 1, "Rouge": 2}
 BASIS_FIT_FIRST: Final[date] = date(2026, 1, 1)
 BASIS_FIT_LAST: Final[date] = date(2026, 8, 31)
 """The consolidated eCO2mix archive ends on 31 August 2026."""
-SELFTEST_DAYS: Final[int] = 40
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1132,9 +1131,9 @@ def calendar_columns(*, dates: list[date]) -> pl.DataFrame:
 
     Returns:
         One row per date with `holiday` (public holiday 1, bridge day 2, else 0), `days_to_holiday`
-        (days to the nearest public holiday, unsigned and capped at 7, the plan's version 4),
+        (days to the nearest public holiday, unsigned and capped at 7),
         `days_to_holiday_signed` (the same, signed and positive when the holiday lies ahead, capped
-        at plus or minus 7, the original plan's column, kept for the `as_planned` variant),
+        at plus or minus 7, kept for the `as_planned` variant),
         `christmas_window` (days from 25 December within plus or minus 14, else null),
         and `christmas_period` (24 December to 1 January).
     """

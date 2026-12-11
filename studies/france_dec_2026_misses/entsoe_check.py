@@ -14,7 +14,6 @@ Writes `report_entsoe.md`, `entsoe_hourly.parquet`, `entsoe_daily.parquet`, and
 `entsoe_event_table.csv` under the study's data folder.
 """
 
-import functools
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -465,12 +464,6 @@ def survey_lags() -> pl.DataFrame:
         by_day = day_lags(series=series, reference=references[reference], use_changes=changes)
         pieces.append(lag_windows(lags_by_day=by_day, name=name))
     return pl.concat(pieces)
-
-
-@functools.cache
-def detected_windows() -> pl.DataFrame:
-    """Return the shifted windows found by `survey_lags`, computed once per process."""
-    return survey_lags()
 
 
 ENTSOE_SOLAR_ACTUAL_LATE: Final[tuple[date, date]] = (date(2023, 8, 25), date(2024, 4, 1))
