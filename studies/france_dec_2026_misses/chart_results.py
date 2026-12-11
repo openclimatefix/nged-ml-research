@@ -107,7 +107,7 @@ ARM_LABELS: Final[dict[str, str]] = {
 SOLAR_ARM_LABELS: Final[dict[str, str]] = {
     "mean_all": "Mean of five weather models",
     "mean_d2_members": "Mean of the weather models with two-day data",
-    "best_two_d2": "Mean of ICON-EU and AIFS",
+    "best_two_d2": "Mean of ICON-EU and GFS",
     "ifs_with_icon_eu": "Mean of IFS and ICON-EU",
     "icon_eu": "ICON-EU",
     "ecmwf_ifs025": "IFS",

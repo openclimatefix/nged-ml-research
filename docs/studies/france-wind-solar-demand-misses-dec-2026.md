@@ -1,15 +1,13 @@
 # Why did France's demand and solar forecasts miss on 7 and 8 December 2026?
 
-> **Draft.** Every number marked `{TBD}` waits for a re-run that is in progress, and every figure
-> marked "TODO: figure pending" is still being drawn. No number on this page is final.
-
 ## Summary
 
 **On Monday 7 December 2026, France's electricity demand ran 5.4 GW above the day-ahead forecast of
 RTE (Réseau de Transport d'Électricité, the operator of France's high-voltage electricity network)
 at midday, and solar output fell 3.1 GW short of RTE's day-ahead solar forecast.** The demand miss
 was larger than on any of the 162 normal winter weekdays from 2024 to 2026, and the solar miss was
-larger than on {TBD: solar share and count of normal days, from the solar run}. Fog and low cloud
+larger than on any of the 57 normal winter days of 2026 on which RTE's solar forecast can be scored.
+Fog and low cloud
 covered most of northern and central France that day. We read 8 weather models' forecasts through
 the Open-Meteo service at one point in each of 12 regions. Every one of those forecasts expected
 more sunshine than arrived, and six of the eight expected far more. Five of the eight,
@@ -71,8 +69,10 @@ forecast against that usual gap rather than against the measured temperature its
   midday error is 1.45 times RTE's (Figure 4).
 - **Why was solar output so far below forecast?** Fog and low cloud. On Monday every one of the
   8 weather models we examined forecast more midday sunshine than the satellite estimated, by 1.2 to
-  4.2 times the usual day-to-day spread of its error (Table 4). Our toy solar model, given
-  those forecasts, also over-forecast Monday ({TBD: Part C Monday error}, against RTE's 3.1 GW).
+  4.2 times the usual day-to-day spread of its error (Table 4). Our toy solar forecast, given the
+  mean of five of those weather models' forecasts two days ahead, also over-forecast Monday's midday
+  solar output, by 1.85 GW against RTE's 3.08 GW. On normal winter days the toy solar forecast's
+  mean absolute midday error is 1.38 times RTE's (Figure 10).
 - **What happened to electricity prices?** The imbalance price paid by companies short of
   electricity averaged 788 euros per megawatt-hour on Monday, about 3 times a normal weekday's 271,
   and peaked at 4,711. The imbalance price rose sharply at the same time as the misses; this page
@@ -87,7 +87,7 @@ forecast against that usual gap rather than against the measured temperature its
 
 > **How this page was made.** The research question came from a human. Everything else — the code
 > behind every result, the analysis, the figures, and the text — was written by Claude, Anthropic's
-> AI model (for this page, Claude Opus 5.5 {TBD: confirm against the final commits' trailers}).
+> AI models (for this page, Claude Opus 5.5 and Claude Sonnet 5.5).
 > Several independent Claude reviewers have checked the method, the evidence, and the prose
 > adversarially.
 
@@ -175,16 +175,16 @@ Table 1: data sources.
 | Source | Publisher | What this page uses it for | Time step | Licence and credit |
 |---|---|---|---|---|
 | [éCO2mix](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-cons-def/information/), national and regional | RTE, through the ODRÉ open-data portal | Demand and solar output from 2024; RTE's same-day demand forecast; regional demand | 15 to 30 minutes | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence). Source: RTE / ODRÉ – éCO2mix, downloaded 10 December 2026 |
-| [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), day-ahead load forecast and imbalance prices | ENTSO-E (the European Network of Transmission System Operators for Electricity); data owner RTE | RTE's day-ahead demand forecast; the imbalance price | 15 minutes | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), on ENTSO-E's list of data free for re-use {TBD: link to the list}; downloaded 10 and 11 December 2026 |
+| [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), day-ahead load forecast and imbalance prices | ENTSO-E (the European Network of Transmission System Operators for Electricity); data owner RTE | RTE's day-ahead demand forecast; the imbalance price | 15 minutes | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), on ENTSO-E's "List of Data Available for Free Re-use" (18 October 2023); downloaded 10 and 11 December 2026 |
 | [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), measured load, wind and solar generation and forecasts | ENTSO-E; data owner RTE | Measured demand (the target of every demand score); measured solar and wind output; RTE's day-ahead and intraday solar and wind forecasts | 15 minutes to 1 hour | ENTSO-E Transparency Platform, data owner RTE; downloaded 10 and 11 December 2026 |
 | [Open-Meteo Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api) | Open-Meteo, serving runs of 8 weather models from ECMWF, DWD, Météo-France, NOAA, the Met Office, and KNMI | Day-ahead and two-day-ahead forecasts of temperature and sunshine at 12 regional points | 1 hour | [CC BY 4.0](https://open-meteo.com/en/terms), weather data by Open-Meteo.com |
-| [Open-Meteo satellite radiation API](https://open-meteo.com/en/docs/satellite-radiation-api) | Open-Meteo, serving EUMETSAT's SARAH-3 retrieval (Surface Solar Radiation Data Set – Heliosat, edition 3) | Sunshine estimated from satellite images at the 12 regional points | 1 hour | CC BY 4.0, weather data by Open-Meteo.com; EUMETSAT's own terms {TBD: licence of SARAH-3} |
+| [Open-Meteo satellite radiation API](https://open-meteo.com/en/docs/satellite-radiation-api) | Open-Meteo, serving EUMETSAT's SARAH-3 retrieval (Surface Solar Radiation Data Set – Heliosat, edition 3) | Sunshine estimated from satellite images at the 12 regional points | 1 hour | CC BY 4.0, weather data by Open-Meteo.com; Open-Meteo names no separate licence for SARAH-3 |
 | [Météo-France hourly station data](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) | Météo-France | Measured temperature at weather stations, weighted by population | 1 hour | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence), Météo-France |
 | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) | NASA | The satellite photographs in Figure 9 | Daily | No use restrictions; acknowledgement below |
 | [Energy-Charts price API](https://api.energy-charts.info/) | Fraunhofer ISE | The day-ahead price | 15 minutes to 1 hour | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Bundesnetzagentur \| SMARD.de |
-| [Tempo calendar](https://www.api-couleur-tempo.fr/api) | api-couleur-tempo.fr, republishing the day colours that RTE sets for EDF's Tempo tariff | Which days were red, white, or blue | Daily | {TBD: licence not found} |
+| [Tempo calendar](https://www.api-couleur-tempo.fr/api) | api-couleur-tempo.fr, republishing the day colours that RTE sets for EDF's Tempo tariff | Which days were red, white, or blue | Daily | No licence found; the API page states none |
 | [School-holiday calendar](https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/information/) | French education ministry | School holidays, a column of the toy demand model | Daily | Licence Ouverte 2.0 (etalab-2.0) |
-| [geo.api.gouv.fr](https://geo.api.gouv.fr/communes) | French government | Population of each region, for the temperature weights | Static | {TBD: licence not looked up} |
+| [geo.api.gouv.fr](https://geo.api.gouv.fr/communes) | French government | Population of each region, for the temperature weights | Static | Licence not looked up |
 | [Bilan électrique 2025](https://assets.rte-france.com/analyse-et-donnees/2026-03/BE2025%20-%20Rapport%20Complet.pdf) | RTE | Installed capacity of self-consumed solar panels | Annual | RTE |
 
 NASA's requested acknowledgement: "We acknowledge the use of imagery provided by services from
@@ -193,8 +193,8 @@ System (ESDIS)."
 
 **The study also downloaded satellite radiation from the Copernicus Atmosphere Monitoring Service
 (CAMS), Google's WeatherNext 3 forecasts, and airport
-weather reports (METAR) for checks.** {TBD: confirm that no number on this page rests on CAMS,
-WeatherNext 3, or METAR, or add each to Table 1 with its licence.}
+weather reports (METAR) for checks.** No script that produces a number or a figure on this page
+reads those three sources, so Table 1 leaves them out.
 
 **Every demand score on this page is measured against ENTSO-E's actual load for France.** We
 assume that RTE's day-ahead load forecast on ENTSO-E is built on the same basis as ENTSO-E's actual
@@ -216,8 +216,8 @@ people take off), 24 December to 1 January, the event days of 7 and
 excludes every day on which RTE's day-ahead forecast is missing from ENTSO-E: a code rule drops any
 day whose solar forecast is zero through the daylight hours, or whose load forecast is missing or
 zero, and prints the dates it drops. The rule leaves 163 normal winter weekdays for demand, of
-which the tests of why demand ran so far above forecast use 162, and {TBD: count} normal winter
-days for solar. Scores that include
+which the tests of why demand ran so far above forecast use 162. The solar scores keep weekends,
+and use 57 normal winter days from 9 January 2026 onwards. Scores that include
 6 December are reported as a sensitivity.
 
 **Each test uses a smaller set of those normal days when the test needs an input that starts
@@ -230,8 +230,7 @@ differ from test to test.
 **A 95% interval on this page comes from resampling whole ISO weeks.** The resampling, called a
 bootstrap, draws the weeks again at random, with repeats, many times, and the spread of the
 recomputed result gives the interval. Neighbouring days share their weather, so the interval
-resamples calendar weeks (2,000 resamples) rather than single days, and
-each page number with an interval states how many weekly blocks lie behind it. A single day, such
+resamples calendar weeks (2,000 resamples) rather than single days. A single day, such
 as Monday, gets a percentile among the normal days instead of an interval.
 
 ### The toy demand model
@@ -268,13 +267,27 @@ trees of depth 5 and a learning rate of 0.05.
 ### The toy solar model
 
 **The toy solar model predicts each region's solar output from the forecast sunshine, the
-temperature, and the sun's position.** It is one XGBoost model per region, fitted to the region's
-output as a share of its installed capacity and summed to a national figure. One version is trained
-on each weather model's day-ahead forecast, and further versions on the mean of several weather
-models. The main forecast, named in the plan before any result, uses the mean of every weather model
-available two days ahead. Scored days are January, February, and December 2026 from 9 January
-onwards, because ENTSO-E's copy of RTE's solar forecast is stamped one hour late before then (see
-[Data problems we found and corrected](#data-problems-we-found-and-corrected)).
+temperature, and the sun's position.** It is one XGBoost model per region, and the 12 regional
+forecasts are summed to a national figure. Each regional model reads four columns: the weather
+model's forecast sunshine, its forecast temperature, the hour of the day, and the sun's height. The
+training target is each region's éCO2mix solar output, rescaled hour by hour to ENTSO-E's national
+level, so the toy forecast and RTE's forecast are scored on the same level. One version is trained
+on each weather model's forecast, and further versions on the mean of several weather models. The
+main forecast, named in the plan before any result, uses the mean of the five weather models
+available two days ahead: ECMWF's IFS and AIFS, DWD's ICON-EU, Météo-France's ARPEGE, and NOAA's
+GFS. Scored days are January, February, and December 2026 from 9 January onwards, because ENTSO-E's
+copy of RTE's solar forecast is stamped one hour late before then (see [Data problems we found and
+corrected](#data-problems-we-found-and-corrected)).
+
+**Each regional model learns the region's output as a fraction of a stand-in for the region's
+installed capacity, and the training rows use a stand-in centred on each row's day.** The stand-in
+is the 99.5th percentile of the region's hourly output over 365 days. A stand-in taken over the 365
+days before each day lags the growth of the solar fleet, which grew quickly through 2025. Spring 2025 output divided by
+that trailing stand-in gives fractions that are too high, and a toy model trained on those
+fractions forecasts too much winter output. Each training row is therefore divided by the
+365-day stand-in centred on its own day, using only hours up to the training cutoff before the
+test month; a day within 182 days of that cutoff takes the stand-in at the cutoff. A forecast row
+uses the trailing stand-in as of the day before, which is all a forecaster would know.
 
 ### Planned and exploratory results
 
@@ -500,8 +513,7 @@ depending on the method, when the cold lasts 3 days** (contrast b). The planned 
 1.80 GW per °C for a 1 °C drop and 1.74 GW per °C for a 2 °C drop on normal winter weekdays (planned).
 The revised specification, a revision made after the event, gives 2.14 and 2.08 GW per °C. A
 straight-line fit of measured midday demand on temperature gives 1.79 GW per °C, and the same fit on
-RTE's own forecast gives 1.69 GW per °C. RTE's 2018–2019 winter review {TBD: link} quotes "up to
-2.4 GW per °C", a figure for the evening peak, where a higher value is expected.
+RTE's own forecast gives 1.69 GW per °C.
 
 #### Which weather forecasts were too warm on Monday
 
@@ -553,8 +565,8 @@ The toy forecast missed by 5.8 GW, against RTE's 5.4 GW. Measured from each fore
 error on normal winter weekdays, the toy forecast missed by 4.2 GW and RTE's by 6.4 GW: larger than
 on 97% of the normal winter weekdays for the toy forecast, and larger than on every one for RTE's.
 On ordinary winter weekdays the toy forecast's mean absolute midday error is 1.45 times RTE's,
-2.13 GW against 1.47 GW, a difference of 0.66 GW (95% interval 0.13 to 1.15, from {TBD: number of
-ISO weeks} weekly blocks); those figures come from the revised specification, a revision made after
+2.13 GW against 1.47 GW, a difference of 0.66 GW (95% interval 0.13 to
+1.15); those figures come from the revised specification, a revision made after
 the event. The planned specification missed Monday by 6.4 GW, and its mean absolute midday error on
 ordinary days is 1.64 times RTE's, a difference of 0.94 GW (95% interval 0.44 to 1.43; planned). No
 weather input stood out on Monday: toy forecasts built on IFS, ICON-EU, and ARPEGE alone missed by
@@ -726,30 +738,41 @@ satellite estimate rather than of the forecasts.
 
 #### A day-ahead solar forecast from public data
 
-![Figure 10: the toy solar model given public weather forecasts, against RTE's day-ahead solar
-forecast and measured output, on 6 to 8 December, with each forecast's normal-day
-error.](assets/france-dec-2026/fig-solar-part-c.svg)
+![Figure 10: the toy solar forecast given public weather forecasts issued two days ahead, against
+RTE's day-ahead solar forecast and measured output, hour by hour on Monday 7 and Tuesday
+8 December, with the mean absolute midday error of each weather input on 57 normal winter days
+compared with RTE's.](assets/france-dec-2026/fig-solar-part-c.svg)
 
-TODO: figure pending.
+**The toy solar forecast, given the mean of five weather models' forecasts issued two days ahead,
+over-forecast Monday's midday solar output by 1.85 GW, against 3.08 GW for RTE's forecast, on a day
+when every weather model forecast too much sun.** The upper panels of Figure 10 draw measured solar
+output, RTE's day-ahead forecast, and the toy solar forecast hour by hour through the daylight hours
+of Monday and Tuesday. Both forecasts sit above measured output through the middle of both days, and
+the toy forecast sits between RTE's forecast and measured output. Monday's toy error was larger than
+on 96% of the 57 normal winter days, and RTE's was larger than on all of them (planned). On Tuesday
+the toy forecast over-forecast by 1.12 GW, at the 82nd percentile of the normal days, and RTE's
+forecast by 1.85 GW, at the 98th.
 
-**The toy solar model, given the mean of the public weather forecasts two days ahead,
-over-forecast Monday's midday solar output by {TBD: Part C primary Monday error, about 1.9 GW},
-against 3.1 GW for RTE's forecast, on a day when every weather model forecast too much sun.** On
-normal winter days the toy solar model's midday error is {TBD: Part C normal-day MAE ratio} times
-RTE's, a difference of {TBD: GW} [{TBD: 95% interval}] from {TBD: number of ISO
-weeks} weekly blocks (planned). Most of that normal-day difference is a difference of level: our
-toy model learned éCO2mix's level of solar output, which in January and February 2026 sits 0.7 to
-1.2 GW above ENTSO-E's at midday, while RTE's forecast follows ENTSO-E's. Scored against éCO2mix
-instead, the ratio is {TBD: ratio against éCO2mix, about 0.8}.
+**On normal winter days the toy solar forecast is less accurate than RTE's: its mean absolute midday
+error is 0.82 GW against RTE's 0.60 GW, 1.38 times as large (planned).** The difference of 0.23 GW
+(95% interval 0.06 to 0.40, from 10 weekly blocks) is statistically significant at the 5% level. The
+toy forecast runs on average 0.20 GW high at midday on those days, and RTE's forecast 0.07 GW low,
+so neither forecast's usual bias explains much of Monday's miss. The lower panel of Figure 10 draws
+each weather input's mean absolute midday error minus RTE's, with its 95% interval. The toy
+forecast with the smallest error is the one built on ECMWF's machine-learned AIFS alone, at
+0.75 GW. The 95% interval of its difference from RTE's error, −0.03 to 0.34 GW, includes zero.
+That comparison picks the best of eight weather inputs after the event, so it is exploratory.
 
-**Each forecast missed Monday against its own usual bias by {TBD: toy model, about 1.7 GW} and
-{TBD: RTE, about 3.1 GW}.** The toy model usually runs {TBD: toy normal bias, about +0.3 GW} high
-at midday and RTE's forecast {TBD: RTE normal bias, about −0.1 GW}. Region by region the toy
-forecasts over-forecast the foggy north and centre and under-forecast the clear south, so a
-national error near zero for one weather model, such as ICON-EU's one-day-ahead forecast
-({TBD: national error}), hides regional errors of about 0.4 GW each way. The one-day-ahead forecasts
-of some weather models may be fresher than RTE could have used, so the conclusions above rest on
-the two-day-ahead forecasts.
+**The score depends on which measure of solar output is taken as the truth.** Both forecasts sit
+close to ENTSO-E's level of solar output. Over the 57 days, éCO2mix's consolidated national solar
+output sits 0.87 GW above ENTSO-E's at midday. Scored against éCO2mix instead, both forecasts look
+worse, and the toy forecast's mean absolute midday error is 0.95 times RTE's, because the toy
+forecast's usual bias lies closer to éCO2mix's level.
+
+**The national error hides larger errors region by region.** ICON-EU's one-day-ahead
+forecast, for example, missed Monday's national midday output by only 0.03 GW, while the absolute midday
+errors of its 12 regions sum to 1.69 GW. The one-day-ahead forecasts of some weather models may be
+fresher than RTE could have used, so the conclusions above rest on the two-day-ahead forecasts.
 
 ### Wind
 
@@ -798,10 +821,11 @@ The evidence does not show how much of the miss the temperature forecast caused,
 of the implied demand depends on how fast demand follows temperature, which these data cannot pin
 down.
 
-**For anyone forecasting French solar output, averaging weather models would not have removed
-Monday's error, because every weather model we examined forecast too much sun.**
-The weather models disagreed about how much too much, and the disagreement itself may be a useful
-warning sign; this page has not tested that.
+**For anyone forecasting French solar output, averaging weather models did not remove Monday's
+error, because every weather model we examined forecast too much sun.** The toy solar forecast built
+on the mean of five weather models' forecasts issued two days ahead over-forecast Monday's midday
+output by 1.85 GW, against 3.08 GW for RTE's forecast. The weather models disagreed about how much
+too much, and the disagreement itself may be a useful warning sign; this page has not tested that.
 
 **These questions for RTE's forecasters would settle what public data cannot:**
 
@@ -843,8 +867,8 @@ answer to question 1 above might settle the matter faster.
   estimates, and the December imbalance prices are not yet final.
 - **Weather read at points.** Weather forecasts are read at one point per region, and patchy fog can
   sit on either side of a point.
-- **Short solar history.** The scored solar days cover about {TBD: number of ISO weeks, about 11}
-  weeks, because ENTSO-E's copy of RTE's solar forecast is mis-stamped before 9 January 2026.
+- **Short solar history.** The 57 scored solar days fall in 10 ISO weeks, because ENTSO-E's copy
+  of RTE's solar forecast is mis-stamped before 9 January 2026.
 - **Two measures of solar output.** éCO2mix and ENTSO-E differ in level, and a forecast's score
   depends on which one it is scored against.
 - **Unknown inputs.** RTE's weather inputs, issue times, and treatment of self-consumed output are
@@ -864,10 +888,10 @@ error.
 
 **Every input is public, and Table 1 gives each source's link and licence.** The appendix below
 shows how to fetch each one. The code is in this repository under `studies/france_dec_2026_misses/`,
-at commit {TBD: commit}. The toy models use XGBoost {TBD: version, 3.4.1 at drafting}, with 300
+at the commit that merges this page. The toy demand and solar models use XGBoost 3.4.1, with 300
 trees of depth 5, a learning rate of 0.05, a row subsample of 0.8, a column subsample of 1, and
-2 seeds, fitted on {TBD: device}. {TBD: the toy solar model's settings and seeds.} No result on this
-page was posted to a leaderboard.
+2 seeds, fitted with XGBoost's `cuda` device, the study scripts' default. No result on this page was
+posted to a leaderboard.
 
 ## Appendix: how we downloaded the data
 
@@ -1014,8 +1038,10 @@ uv run python studies/france_dec_2026_misses/wind_solar_winters.py --data-dir $S
 uv run python studies/france_dec_2026_misses/chart_satellite.py --data-dir $S/inputs/satellite \
     --output-dir $S/figures
 uv run python studies/france_dec_2026_misses/chart_prices.py --data-dir $S --output-dir $S/figures
+uv run python studies/france_dec_2026_misses/chart_results.py --data-dir $S \
+    --output-dir $S/figures/results
 ```
 
-{TBD: the ENTSO-E CSV exports were downloaded by hand into `$S/inputs/entsoe` and
-`$S/inputs/entsoe_prices`; confirm the command order, the headline-figure script, and the Part A
-and Part B figure script once written.}
+**The ENTSO-E CSV exports were downloaded by hand** from the Transparency Platform's website into
+`$S/inputs/entsoe` and `$S/inputs/entsoe_prices`, before `entsoe_check.py` runs. `chart_results.py`
+draws Figures 1, 3, 4, and 10.

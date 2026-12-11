@@ -1969,13 +1969,9 @@ def analyse() -> list[str]:
         "## Scored against eCO2mix as well as against ENTSO-E (sensitivity)",
         "",
         (
-            "Our forecast sits on eCO2mix's level and RTE's on ENTSO-E's; in January and February "
-            "2026 the "
-            "two measures differ by 0.7 to 1.2 GW at midday, which is most of the gap between the "
-            "two "
-            "forecasts. The ratio of our error to RTE's is therefore far lower when eCO2mix is the "
-            "truth. "
-            "The page does not quote the ratio against ENTSO-E without this table."
+            "The two measures of solar output differ at midday by the amount in the last column, "
+            "so each forecast's bias and error depend on which measure is the truth. The page "
+            "does not quote the ratio against ENTSO-E without this table."
         ),
         "",
         markdown_table(frame=eco_basis, digits=3),
