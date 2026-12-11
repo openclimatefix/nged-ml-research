@@ -47,6 +47,13 @@ LAST_DAY: Final[date] = date(2026, 12, 9)
 RTE_SOLAR_ALIGNED_FROM: Final[date] = date(2026, 1, 9)
 """ENTSO-E's copy of RTE's solar forecast is stamped one hour late before this day, so earlier days
 leave the solar normal-day set (the same date as `fit_solar.RTE_SOLAR_ALIGNED_FROM`)."""
+ARPEGE_D1_COLUMN: Final[str] = "d1__meteofrance_arpege_europe__temperature"
+"""ARPEGE's temperature forecast from the day before, at the 12 region points, weighted by
+population."""
+LAST_NORMAL_DAY: Final[date] = date(2026, 12, 6)
+"""The last day of the normal-day sets: the day before the event days."""
+ENTSOE_TARGET: Final[str] = "entsoe"
+ENTSOE_FORECAST: Final[str] = "entsoe_day_ahead"
 MIN_NORMAL_DAYS_PER_HOUR: Final[int] = 10
 HOURS_PER_DAY: Final[int] = 24
 FIRST_WEEKEND_ISO_DAY: Final[int] = 6
@@ -98,14 +105,13 @@ ARM_LABELS: Final[dict[str, str]] = {
     "meteofrance_arpege_europe": "ARPEGE",
 }
 SOLAR_ARM_LABELS: Final[dict[str, str]] = {
-    "mean_all": "Mean of all weather models",
+    "mean_all": "Mean of IFS, ICON-EU, ARPEGE, AIFS, and GFS",
     "mean_d2_members": "Mean of the weather models with two-day data",
-    "best_two": "Mean of the two best weather models",
+    "best_two_d2": "Mean of the two best weather models",
     "ifs_with_icon_eu": "Mean of IFS and ICON-EU",
     "icon_eu": "ICON-EU",
     "ecmwf_ifs025": "IFS",
     "meteofrance_arpege_europe": "ARPEGE",
-    "meteofrance_arome_france": "AROME",
     "ecmwf_aifs025_single": "AIFS",
     "gfs_seamless": "GFS",
 }
@@ -114,15 +120,22 @@ WEATHER_GLOSSARY: Final[str] = (
     "ICON-EU is the German weather service's model for Europe, and ARPEGE is Météo-France's "
     "global weather model."
 )
+SOLAR_GLOSSARY: Final[str] = (
+    WEATHER_GLOSSARY[:-1]
+    + ". AIFS is the same centre's machine-learning weather model, and GFS is the United States "
+    "National Weather Service's global weather model."
+)
 
 MEASURED: Final[str] = "Measured (ENTSO-E)"
 RTE_FORECAST: Final[str] = "RTE's day-ahead forecast"
 TOY_DEMAND_V4: Final[str] = "Our toy demand model given measured weather (version 4)"
 TOY_DEMAND_ORIGINAL: Final[str] = "Our toy demand model given measured weather (original)"
-TOY_DEMAND_DAY_AHEAD: Final[str] = "Our toy day-ahead demand forecast"
+TOY_DEMAND_DAY_AHEAD: Final[str] = "Our toy demand forecast"
 TOY_SOLAR: Final[str] = "Our toy solar forecast"
-NORMAL_RANGE: Final[str] = "Normal range of RTE's error"
-TOY_BAND: Final[str] = "Our toy forecast's earlier errors, 5th to 95th percentile"
+MEASURED_TEMPERATURE: Final[str] = "Measured temperature"
+ARPEGE_TEMPERATURE: Final[str] = "ARPEGE's day-ahead temperature forecast"
+NORMAL_RANGE: Final[str] = "Normal range around RTE's forecast"
+TOY_BAND: Final[str] = "Range of our toy forecast's earlier errors"
 EVENT_SHADE: Final[str] = "7 and 8 December"
 
 SOLID: Final[list[int]] = [1, 0]
@@ -131,17 +144,19 @@ DOTTED: Final[list[int]] = [2, 3]
 BAND_OPACITY: Final[float] = 0.8
 EVENT_SHADE_COLOUR: Final[str] = ocf.GREY_3
 INK: Final[str] = ocf.BLACK_1
-DOT_LABEL: Final[str] = "Dot: midday error minus RTE's"
+DOT_LABEL: Final[str] = "Dot: difference from RTE"
 BAR_LABEL: Final[str] = "Bar: 95% interval"
-ZERO_LABEL: Final[str] = "Line: same error as RTE's"
+ZERO_LABEL: Final[str] = "Line: same as RTE's"
 DOT_SIZE: Final[int] = 90
 BAR_SYMBOL: Final[str] = "M-1,0L1,0M-1,-0.5L-1,0.5M1,-0.5L1,0.5"
 """A bar with a cap at each end, as a Vega symbol path."""
 
 WIDTH: Final[int] = CONTENT_WIDTH_PX - 110
-DOT_WIDTH: Final[int] = CONTENT_WIDTH_PX - 350
+DOT_WIDTH: Final[int] = CONTENT_WIDTH_PX - 290
 TITLE_LINE: Final[int] = 100
-SUBTITLE_LINE: Final[int] = 135
+DOT_X_TITLE_LINE: Final[int] = 62
+"""Characters that fit one line of a dot panel's axis title at the panel's width."""
+SUBTITLE_LINE: Final[int] = 118
 HEIGHT_HEADLINE: Final[int] = 130
 HEIGHT_DAY: Final[int] = 135
 DOT_ROW_HEIGHT: Final[int] = 32
@@ -169,7 +184,7 @@ class Figure(NamedTuple):
     """A finished chart, with every piece of text it prints, for the figure-text file."""
 
     name: str
-    chart: alt.VConcatChart
+    chart: alt.ConcatChart
     title: str
     subtitle: str
     texts: list[str]
@@ -192,7 +207,17 @@ def read_demand_inputs(*, data_dir: Path) -> pl.DataFrame:
     """Read the measured demand, RTE's forecast, and the normal-day flag of every hour."""
     return pl.read_parquet(
         data_dir / "demand_inputs.parquet",
-        columns=["time", "paris_date", "demand_gw", "rte_da_gw", "normal_winter_weekday"],
+        columns=[
+            "time",
+            "paris_date",
+            "demand_gw",
+            "rte_da_gw",
+            "normal_winter_weekday",
+            "target_source",
+            "rte_source",
+            "temperature",
+            ARPEGE_D1_COLUMN,
+        ],
     )
 
 
@@ -245,26 +270,49 @@ def normal_error_quantiles(*, errors: pl.DataFrame) -> pl.DataFrame:
     return quantiles
 
 
-def headline_frame(*, demand_inputs: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
-    """Build the long frame of the headline figure: three panels, hourly, 1 to 9 December.
+class PanelSource(NamedTuple):
+    """One headline panel's data: the hourly series, and the normal-day and all-day errors."""
 
-    The band of each panel is RTE's day-ahead forecast plus the 5th and 95th percentile of its own
-    error (measured minus forecast) at the same UTC hour on normal winter weekdays. The demand
-    panel uses every normal winter weekday of the study's demand inputs after dropping the days on
-    which RTE's load forecast is missing. The solar and wind panels use the normal weekdays that
-    fall
-    in 2026 from `RTE_SOLAR_ALIGNED_FROM` on, because ENTSO-E's generation files cover 2026 only,
-    and drop the days on which RTE's solar forecast is missing. The band is drawn on weekdays only.
+    hourly: pl.DataFrame
+    normal_errors: pl.DataFrame
+    all_errors: pl.DataFrame
+
+
+class MiddaySummary(NamedTuple):
+    """Monday's midday error and the normal range of the midday error, measured minus forecast."""
+
+    monday_gw: float
+    low_gw: float
+    high_gw: float
+    n_days: int
+
+
+def headline_sources(
+    *, demand_inputs: pl.DataFrame, entsoe: pl.DataFrame
+) -> dict[PanelKind, PanelSource]:
+    """Build each headline panel's hourly series and its normal-day and all-day errors.
+
+    The error is measured minus forecast, in gigawatts, for all three panels. The normal days are
+    the normal winter weekdays of the study's demand inputs up to `LAST_NORMAL_DAY`, so the event
+    days and the days after them stay out. The demand set keeps the days whose measured demand
+    and RTE's forecast both come from ENTSO-E, and drops the days on which RTE's load forecast is
+    missing. The solar and wind sets keep the same days from `RTE_SOLAR_ALIGNED_FROM` on, because
+    ENTSO-E's generation files cover 2026 only, and drop the days on which RTE's solar forecast is
+    missing.
 
     Args:
         demand_inputs: The output of `read_demand_inputs`.
         entsoe: The output of `read_entsoe`.
 
     Returns:
-        Columns `panel`, `time`, `day`, `measured`, `forecast`, `band_low`, `band_high`, and
-        `n_normal_days`, in gigawatts. The band columns are null on weekends.
+        One `PanelSource` for each of demand, solar, and wind.
     """
-    normal = demand_inputs.filter(pl.col("normal_winter_weekday"))
+    normal = demand_inputs.filter(
+        pl.col("normal_winter_weekday")
+        & (pl.col("paris_date") <= LAST_NORMAL_DAY)
+        & (pl.col("target_source") == ENTSOE_TARGET)
+        & (pl.col("rte_source") == ENTSOE_FORECAST)
+    )
     dropped_demand = missing_rte_load_days(frame=normal)
     demand_normal = normal.filter(~pl.col("paris_date").is_in(dropped_demand)).select(
         "time", error_gw=pl.col("demand_gw") - pl.col("rte_da_gw")
@@ -282,43 +330,54 @@ def headline_frame(*, demand_inputs: pl.DataFrame, entsoe: pl.DataFrame) -> pl.D
     generation_normal = generation.filter(
         pl.col("normal_winter_weekday").fill_null(value=False)
         & (pl.col("paris_date") >= RTE_SOLAR_ALIGNED_FROM)
-        & ~pl.col("paris_date").is_in(dropped_solar)
+        & (pl.col("paris_date") <= LAST_NORMAL_DAY)
+        & ~pl.col("time").dt.date().is_in(dropped_solar)
     )
-    panels: list[tuple[PanelKind, pl.DataFrame, pl.DataFrame]] = [
-        (
-            "demand",
-            demand_inputs.select("time", measured="demand_gw", forecast="rte_da_gw"),
-            demand_normal,
-        ),
-        (
-            "solar",
-            entsoe.select("time", measured="solar_actual_gw", forecast="solar_da_gw"),
-            generation_normal.select(
-                "time", error_gw=pl.col("solar_actual_gw") - pl.col("solar_da_gw")
+    sources: dict[PanelKind, PanelSource] = {}
+    for name, measured, forecast, normal_frame in (
+        ("demand", "demand_gw", "rte_da_gw", None),
+        ("solar", "solar_actual_gw", "solar_da_gw", generation_normal),
+        ("wind", "wind_actual_gw", "wind_da_gw", generation_normal),
+    ):
+        base = demand_inputs if name == "demand" else entsoe
+        sources[name] = PanelSource(
+            hourly=base.select("time", measured=measured, forecast=forecast),
+            normal_errors=(
+                demand_normal
+                if normal_frame is None
+                else normal_frame.select("time", error_gw=pl.col(measured) - pl.col(forecast))
             ),
-        ),
-        (
-            "wind",
-            entsoe.select("time", measured="wind_actual_gw", forecast="wind_da_gw"),
-            generation_normal.select(
-                "time", error_gw=pl.col("wind_actual_gw") - pl.col("wind_da_gw")
-            ),
-        ),
-    ]
+            all_errors=base.select("time", error_gw=pl.col(measured) - pl.col(forecast)),
+        )
+    return sources
+
+
+def headline_frame(*, sources: dict[PanelKind, PanelSource]) -> pl.DataFrame:
+    """Build the long frame of the headline figure: three panels, hourly, 1 to 9 December.
+
+    The band of each panel is RTE's day-ahead forecast plus the 5th and 95th percentile of its own
+    error (measured minus forecast) at the same UTC hour on the normal winter weekdays of
+    `headline_sources`. The band is drawn on weekdays only.
+
+    Args:
+        sources: The output of `headline_sources`.
+
+    Returns:
+        Columns `panel`, `time`, `day`, `measured`, `forecast`, `band_low`, `band_high`, and
+        `n_normal_days`, in gigawatts. The band columns are null on weekends.
+    """
     parts = []
     window = (
         datetime.combine(FIRST_DAY, datetime.min.time()),
         datetime.combine(LAST_DAY + timedelta(days=1), datetime.min.time()),
     )
-    for name, hourly, errors in panels:
-        quantiles = normal_error_quantiles(errors=errors)
+    for name, source in sources.items():
+        quantiles = normal_error_quantiles(errors=source.normal_errors)
         shown = (
-            hourly.filter(pl.col("time") >= window[0], pl.col("time") < window[1])
+            source.hourly.filter(pl.col("time") >= window[0], pl.col("time") < window[1])
             .with_columns(hour=pl.col("time").dt.hour(), day=pl.col("time").dt.date())
             .join(quantiles, on="hour", how="left")
-            .with_columns(
-                weekday=pl.col("time").dt.weekday() < FIRST_WEEKEND_ISO_DAY,
-            )
+            .with_columns(weekday=pl.col("time").dt.weekday() < FIRST_WEEKEND_ISO_DAY)
             .with_columns(
                 band_low=pl.when(pl.col("weekday")).then(pl.col("forecast") + pl.col("low_gw")),
                 band_high=pl.when(pl.col("weekday")).then(pl.col("forecast") + pl.col("high_gw")),
@@ -338,6 +397,43 @@ def headline_frame(*, demand_inputs: pl.DataFrame, entsoe: pl.DataFrame) -> pl.D
         )
         parts.append(shown)
     return pl.concat(parts)
+
+
+def midday_summary(*, source: PanelSource) -> MiddaySummary:
+    """Summarise a panel's midday error: Monday's, and the range of the normal days.
+
+    The midday error of a day is the mean error over the hours starting 10:00 to 14:00 UTC. The
+    range is the 5th to 95th percentile of those daily values on the same normal days as the band.
+
+    Args:
+        source: One panel of `headline_sources`.
+
+    Returns:
+        The summary.
+    """
+
+    def daily(errors: pl.DataFrame) -> pl.DataFrame:
+        midday = errors.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))
+        return (
+            midday.group_by(day=pl.col("time").dt.date())
+            .agg(pl.col("error_gw").mean(), pl.col("error_gw").count().alias("n"))
+            .filter(pl.col("n") == MIDDAY_HOURS[1] - MIDDAY_HOURS[0] + 1)
+        )
+
+    normal = daily(source.normal_errors)["error_gw"].to_numpy()
+    monday = daily(source.all_errors).filter(pl.col("day") == EVENT_DATES[0])["error_gw"]
+    low, high = np.percentile(normal, [100 * BAND_LOW, 100 * BAND_HIGH])
+    return MiddaySummary(
+        monday_gw=float(monday.item()),
+        low_gw=float(low),
+        high_gw=float(high),
+        n_days=len(normal),
+    )
+
+
+def side(*, value_gw: float) -> str:
+    """Write a signed error as 'X GW above' or 'X GW below' (the forecast), to one decimal place."""
+    return f"{abs(value_gw):.1f} GW {'above' if value_gw > 0 else 'below'}"
 
 
 def midday_error(*, frame: pl.DataFrame, value: str) -> dict[date, float]:
@@ -542,7 +638,7 @@ def line_legend(*, orient: Literal["top", "bottom"] = "top") -> alt.Legend:
         symbolType="stroke",
         symbolStrokeWidth=2.5,
         symbolSize=300,
-        labelFontSize=10,
+        labelFontSize=9,
         labelLimit=600,
     )
 
@@ -556,7 +652,7 @@ def swatch_legend(*, opacity: float = 1.0) -> alt.Legend:
         symbolType="square",
         symbolSize=160,
         symbolOpacity=opacity,
-        labelFontSize=10,
+        labelFontSize=9,
         labelLimit=600,
     )
 
@@ -668,7 +764,7 @@ def day_panel(
         chart.encode(y=value_y(title=y_title))  # ty: ignore[missing-attribute]
         for chart in line_layers(x=x, lines=lines, long=None, show_legend=True)
     ]
-    layered = alt.layer(*layers).properties(width=WIDTH, height=HEIGHT_DAY)
+    layered = alt.layer(*layers).properties(width=DOT_WIDTH, height=HEIGHT_DAY)
     rows = long.join(band, on=["day_label", "hour"], how="left") if band is not None else long
     if band_label is not None:
         rows = rows.with_columns(band_label=pl.lit(band_label))
@@ -714,13 +810,13 @@ def dot_panel(
         "label:N",
         sort=order,
         title=None,
-        axis=alt.Axis(labelLimit=340, labelFontSize=10, domain=False, ticks=False),
+        axis=alt.Axis(labelLimit=235, labelFontSize=9, domain=False, ticks=False),
     )
     low = float(min(rows["low"].drop_nulls().min(), 0.0))  # ty: ignore[invalid-argument-type]
     high = float(max(rows["high"].drop_nulls().max(), 0.0))  # ty: ignore[invalid-argument-type]
     pad = 0.1 * (high - low)
     x_scale = alt.Scale(domain=[low - pad, high + pad], nice=False)
-    x = alt.X("difference:Q", scale=x_scale, title=x_title)
+    x = alt.X("difference:Q", scale=x_scale, title=wrap_lines(text=x_title, width=DOT_X_TITLE_LINE))
     zero_frame = pl.DataFrame({"zero": [0.0], "zero_label": [ZERO_LABEL]})
     zero = (
         alt.Chart(zero_frame)  # ty: ignore[missing-attribute]
@@ -736,8 +832,9 @@ def dot_panel(
                     direction="vertical",
                     symbolType="stroke",
                     symbolStrokeWidth=1.5,
+                    symbolSize=300,
                     symbolDash=DASHED,
-                    labelFontSize=10,
+                    labelFontSize=9,
                     labelLimit=300,
                 ),
             ),
@@ -757,7 +854,7 @@ def dot_panel(
         .mark_rule(strokeWidth=2, aria=False)
         .encode(
             y=y,
-            x=alt.X("low:Q", scale=x_scale, title=x_title),
+            x=alt.X("low:Q", scale=x_scale, title=wrap_lines(text=x_title, width=DOT_X_TITLE_LINE)),
             x2="high:Q",
             color=alt.Color(
                 "bar_label:N",
@@ -769,7 +866,7 @@ def dot_panel(
                     symbolType=BAR_SYMBOL,
                     symbolSize=900,
                     symbolStrokeWidth=2,
-                    labelFontSize=10,
+                    labelFontSize=9,
                     labelLimit=300,
                 ),
             ),
@@ -795,7 +892,7 @@ def dot_panel(
                     direction="vertical",
                     symbolType="circle",
                     symbolSize=DOT_SIZE,
-                    labelFontSize=10,
+                    labelFontSize=9,
                     labelLimit=300,
                 ),
             ),
@@ -804,7 +901,12 @@ def dot_panel(
     layered = alt.layer(zero, bar, caps, dots, zero_text).properties(
         width=DOT_WIDTH,
         height=height,
-        title=alt.TitleParams(title, anchor="start", fontSize=12, offset=6),
+        title=alt.TitleParams(
+            wrap_lines(text=title, width=DOT_X_TITLE_LINE + 25),
+            anchor="start",
+            fontSize=12,
+            offset=6,
+        ),
     )
     independent = layered.resolve_scale(color="independent")
     return independent.resolve_legend(color="independent")  # ty: ignore[missing-attribute]
@@ -816,9 +918,9 @@ def assemble(
     title: str,
     subtitle: str,
     spacing: int = 28,
-) -> alt.VConcatChart:
+) -> alt.ConcatChart:
     """Stack the panels under the title and subtitle, with every legend independent."""
-    stacked = alt.vconcat(*panels, spacing=spacing)
+    stacked = alt.concat(*panels, columns=1, spacing=spacing, align="none")
     return (
         stacked.resolve_scale(  # ty: ignore[missing-attribute]
             color="independent", fill="independent", strokeDash="independent", shape="independent"
@@ -853,12 +955,72 @@ def long_series(
 # ---------------------------------------------------------------------------------------------
 
 
+FILL_SCALE: Final[alt.Scale] = alt.Scale(
+    domain=[EVENT_SHADE, NORMAL_RANGE], range=[EVENT_SHADE_COLOUR, ocf.BRAND_ORANGE_LIGHT]
+)
+"""The headline's fill scale: one scale for the shaded days and the normal range, so that both
+entries sit in one legend."""
+TEMPERATURE_TITLE: Final[str] = "Temperature (°C)"
+
+
+def temperature_panel(
+    *, demand_inputs: pl.DataFrame, x: alt.X, window: list[str], shade: pl.DataFrame
+) -> alt.LayerChart:
+    """Draw the temperature panel: measured national temperature and ARPEGE's day-ahead forecast.
+
+    Args:
+        demand_inputs: The output of `read_demand_inputs`.
+        x: The shared time encoding.
+        window: The first and last instants of the x axis.
+        shade: One row with `start`, `end`, and `label` of the shaded event days.
+
+    Returns:
+        The layered chart.
+    """
+    lines = [
+        Line(MEASURED_TEMPERATURE, ocf.DATA_BLUE, SOLID, 2.0),
+        Line(ARPEGE_TEMPERATURE, ocf.DATA_PURPLE, DASHED, 2.0),
+    ]
+    hourly = demand_inputs.filter(
+        pl.col("time") >= datetime.fromisoformat(window[0]),
+        pl.col("time") < datetime.fromisoformat(window[1]),
+    )
+    long = long_series(
+        frame=hourly.select("time", measured="temperature", forecast=ARPEGE_D1_COLUMN),
+        columns={"measured": MEASURED_TEMPERATURE, "forecast": ARPEGE_TEMPERATURE},
+        keep=["time"],
+    )
+    rect = (
+        alt.Chart(shade)  # ty: ignore[missing-attribute]
+        .mark_rect(opacity=0.8, aria=False)
+        .encode(
+            x=alt.X("start:T", scale=alt.Scale(domain=window, nice=False)),
+            x2="end:T",
+            fill=alt.Fill(
+                "label:N",
+                scale=alt.Scale(domain=[EVENT_SHADE], range=[EVENT_SHADE_COLOUR]),
+                legend=None,
+            ),
+        )
+    )
+    drawn = [
+        chart.encode(y=alt.Y("value:Q", title=TEMPERATURE_TITLE, scale=alt.Scale(zero=False)))  # ty: ignore[missing-attribute]
+        for chart in line_layers(x=x, lines=lines, long=long, show_legend=True)
+    ]
+    return (
+        alt.layer(rect, *drawn)
+        .properties(width=WIDTH, height=HEIGHT_HEADLINE)
+        .resolve_scale(fill="independent")
+        .resolve_legend(fill="independent")  # ty: ignore[missing-attribute]
+    )
+
+
 def headline_figure(*, data_dir: Path) -> Figure:
     """Draw the headline figure: demand, solar, and wind through 1 to 9 December."""
     demand_inputs = read_demand_inputs(data_dir=data_dir)
     entsoe = read_entsoe(data_dir=data_dir)
-    frame = headline_frame(demand_inputs=demand_inputs, entsoe=entsoe)
-    events = read_table(data_dir=data_dir, name="entsoe_event_table.csv")
+    sources = headline_sources(demand_inputs=demand_inputs, entsoe=entsoe)
+    frame = headline_frame(sources=sources)
     monday = datetime(2026, 12, 7)  # noqa: DTZ001 (naive UTC, as the data's time columns)
     event_frame = pl.DataFrame(
         {
@@ -892,7 +1054,7 @@ def headline_figure(*, data_dir: Path) -> Figure:
         "solar": "Solar generation (gigawatts)",
         "wind": "Wind generation (gigawatts)",
     }
-    panels: list[alt.Chart | alt.LayerChart] = []
+    panels: list[alt.Chart | alt.LayerChart | alt.FacetChart] = []
     texts: list[str] = []
     for index, (name, panel_title) in enumerate(panel_titles.items()):
         rows = frame.filter(pl.col("panel") == name)
@@ -909,8 +1071,8 @@ def headline_figure(*, data_dir: Path) -> Figure:
                 x2="end:T",
                 fill=alt.Fill(
                     "label:N",
-                    scale=alt.Scale(domain=[EVENT_SHADE], range=[EVENT_SHADE_COLOUR]),
-                    legend=swatch_legend() if first else None,
+                    scale=FILL_SCALE,
+                    legend=swatch_legend(opacity=BAND_OPACITY) if first else None,
                 ),
             )
         )
@@ -924,7 +1086,7 @@ def headline_figure(*, data_dir: Path) -> Figure:
                 detail="day:N",
                 fill=alt.Fill(
                     "band_label:N",
-                    scale=alt.Scale(domain=[NORMAL_RANGE], range=[ocf.BRAND_ORANGE_LIGHT]),
+                    scale=FILL_SCALE,
                     legend=swatch_legend(opacity=BAND_OPACITY) if first else None,
                 ),
             )
@@ -933,48 +1095,36 @@ def headline_figure(*, data_dir: Path) -> Figure:
             chart.encode(y=alt.Y("value:Q", title=panel_title, scale=y_scale))  # ty: ignore[missing-attribute]
             for chart in line_layers(x=x, lines=lines, long=long, show_legend=first)
         ]
-        layered = (
-            alt.layer(shade, band, *drawn)
-            .properties(width=WIDTH, height=HEIGHT_HEADLINE)
-            .resolve_scale(fill="independent")
-            .resolve_legend(fill="independent")  # ty: ignore[missing-attribute]
-        )
+        layered = alt.layer(shade, band, *drawn).properties(width=WIDTH, height=HEIGHT_HEADLINE)
         panels.append(layered)
-        texts.append(f"Panel {index + 1} y-axis title: {panel_title}")
-    demand = events.filter(pl.col("quantity") == "Demand, day-ahead forecast")
-    solar = events.filter(pl.col("quantity") == "Solar, day-ahead forecast")
-    wind = events.filter(pl.col("quantity") == "Wind, day-ahead forecast")
-    monday_date = "2026-12-07"
-    d = float_cell(table=demand, where={"date": monday_date}, column="event_gw")
-    d_low = float_cell(table=demand, where={"date": monday_date}, column="normal_p05_gw")
-    d_high = float_cell(table=demand, where={"date": monday_date}, column="normal_p95_gw")
-    s = float_cell(table=solar, where={"date": monday_date}, column="event_gw")
-    s_low = float_cell(table=solar, where={"date": monday_date}, column="normal_p05_gw")
-    s_high = float_cell(table=solar, where={"date": monday_date}, column="normal_p95_gw")
-    w = float_cell(table=wind, where={"date": monday_date}, column="event_gw")
-    w_low = float_cell(table=wind, where={"date": monday_date}, column="normal_p05_gw")
-    w_high = float_cell(table=wind, where={"date": monday_date}, column="normal_p95_gw")
-    demand_days = int(frame.filter(pl.col("panel") == "demand")["n_normal_days"].max())  # ty: ignore[invalid-argument-type]
-    generation_days = int(frame.filter(pl.col("panel") == "solar")["n_normal_days"].max())  # ty: ignore[invalid-argument-type]
+        texts.append(f"Panel y-axis title: {panel_title}")
+    panels.insert(
+        1, temperature_panel(demand_inputs=demand_inputs, x=x, window=window, shade=event_frame)
+    )
+    texts.append(f"Temperature panel y-axis title: {TEMPERATURE_TITLE}")
+    texts += [
+        f"Temperature panel legend: {MEASURED_TEMPERATURE}",
+        f"Temperature panel legend: {ARPEGE_TEMPERATURE}",
+    ]
+    summary = {name: midday_summary(source=source) for name, source in sources.items()}
+    demand, solar, wind = summary["demand"], summary["solar"], summary["wind"]
     title = (
         "On Monday 7 December, France used more electricity, and its solar farms produced less, "
         "than RTE's day-ahead forecast expected"
     )
     subtitle = (
-        "Hourly values for France, 1 to 9 December 2026, in gigawatts (GW). RTE is France's "
-        "electricity transmission system operator. Its day-ahead forecast is published the day "
-        "before. The measured values are ENTSO-E's, the European network of transmission system "
-        "operators. At midday (the hours starting 10:00 to 14:00 UTC) on Monday, demand was "
-        f"{d:.1f} GW above RTE's forecast, where the middle 90% of normal winter weekdays run from "
-        f"{-d_low:.1f} GW below to {d_high:.1f} GW above. Solar generation was {s:.1f} GW "
-        f"below the "
-        f"forecast, against a normal range from {-s_low:.1f} GW above to {s_high:.1f} GW below. "
-        f"Wind was {w:.1f} GW below the forecast, within a normal range from {-w_low:.1f} GW above "
-        f"to {w_high:.1f} GW below. "
-        "Orange shading shows where the measured value would lie on a normal day: RTE's forecast "
-        "plus the 5th to 95th percentile of its error at the same hour, on normal winter weekdays "
-        f"(demand: {demand_days} days; solar and wind: {generation_days} days from 2026). The "
-        "shading is left out on the weekend, which has no normal weekdays to compare with."
+        "Hourly values for France, 1 to 9 December 2026. RTE, France's transmission system "
+        "operator, publishes its day-ahead forecast the day before; measured values are "
+        "ENTSO-E's. At midday (hours starting 10:00 to 14:00 UTC) on Monday, demand was "
+        f"{side(value_gw=demand.monday_gw)} RTE's forecast (normal range over {demand.n_days} "
+        f"weekdays: {side(value_gw=demand.low_gw)} to {side(value_gw=demand.high_gw)}), solar "
+        f"generation was {side(value_gw=solar.monday_gw)} the forecast "
+        f"({side(value_gw=solar.low_gw)} to {side(value_gw=solar.high_gw)}), and wind generation "
+        f"was {side(value_gw=wind.monday_gw)} it ({side(value_gw=wind.low_gw)} to "
+        f"{side(value_gw=wind.high_gw)}). Orange shading is RTE's forecast plus the 5th to 95th "
+        "percentile of its error on those weekdays, left out at the weekend. Temperature is the "
+        "population-weighted mean of Météo-France station readings, as in our toy demand model; "
+        "ARPEGE, Météo-France's global weather model, is shown as issued the day before."
     )
     texts += [f"Legend: {line.label}" for line in lines] + [
         f"Legend: {NORMAL_RANGE}",
@@ -1043,10 +1193,10 @@ def part_a_figure(*, data_dir: Path) -> Figure:
     dots = dot_panel(
         rows=rows,
         title=(
-            f"Midday error on {n_days} normal winter weekdays, "
-            "compared with RTE's (error in brackets)"
+            f"Mean absolute midday error on {n_days} normal winter weekdays, "
+            "compared with RTE's (mean absolute error in brackets)"
         ),
-        x_title="Our midday error minus RTE's, GW (negative: closer to measured demand than RTE)",
+        x_title=X_TITLE_A,
         reference_label="same error as RTE",
     )
     title = (
@@ -1062,15 +1212,17 @@ def part_a_figure(*, data_dir: Path) -> Figure:
         f"10:00 to 14:00 UTC), measured demand was {monday_rte:.1f} GW above RTE's forecast, "
         f"{monday_base:.1f} GW above our toy model (version 4), and {monday_original:.1f} GW above "
         "our toy model (original). A smaller gap is better. On normal winter weekdays, the toy "
-        f"model's midday error is {base_mae:.2f} GW (version 4) and {original_mae:.2f} GW "
+        f"model's mean absolute midday error is {base_mae:.2f} GW (version 4) and "
+        f"{original_mae:.2f} GW "
         f"(original), against {rte_mae:.2f} GW for RTE."
     )
     texts = [f"Legend: {line.label}" for line in lines] + [
         "y-axis title: Demand (GW)",
         "x-axis title of the top panels: Hour of the day, UTC (the hour starting at the tick)",
         (
-            f"Second panel title: Midday error on {n_days} normal winter weekdays, compared with "
-            "RTE's (error in brackets)"
+            f"Second panel title: Mean absolute midday error on {n_days} normal winter "
+            f"weekdays, compared with "
+            "RTE's (mean absolute error in brackets)"
         ),
         f"Second panel x-axis title: {X_TITLE_A}",
         f"Legend: {DOT_LABEL}",
@@ -1088,8 +1240,11 @@ def part_a_figure(*, data_dir: Path) -> Figure:
     )
 
 
+X_TITLE_C: Final[str] = (
+    "Mean absolute midday error minus RTE's, GW (negative: closer to measured solar than RTE)"
+)
 X_TITLE_A: Final[str] = (
-    "Our midday error minus RTE's, GW (negative: closer to measured demand than RTE)"
+    "Our mean absolute midday error minus RTE's, GW (negative: closer to measured demand than RTE)"
 )
 
 
@@ -1162,7 +1317,10 @@ def leaderboard_rows(
     chosen = scores.filter(pl.col("arm").is_in(list(arms)))
     if chosen.height != len(arms):
         raise ValueError(f"expected {len(arms)} arms, found {chosen['arm'].to_list()}")
-    n_days = int(chosen["n_days"].unique().item())
+    day_counts = sorted(chosen["n_days"].unique().to_list())
+    if len(day_counts) != 1:
+        raise ValueError(f"the arms were scored on different numbers of days: {day_counts}")
+    n_days = int(day_counts[0])
     rte_mae = float(chosen["rte_mae_gw"].mean())  # ty: ignore[invalid-argument-type]
     records = [
         {
@@ -1249,12 +1407,14 @@ def part_b_figure(*, data_dir: Path) -> Figure:
         band_colour=ocf.DATA_PURPLE_LIGHT,
         y_title="Demand (GW)",
     )
-    x_title = "Midday error minus RTE's, GW (negative: closer to measured demand than RTE)"
+    x_title = (
+        "Mean absolute midday error minus RTE's, GW (negative: closer to measured demand than RTE)"
+    )
     dots = dot_panel(
         rows=rows,
         title=(
-            f"Midday error on {n_days} normal winter weekdays, "
-            "by weather input, best first (error in brackets)"
+            f"Mean absolute midday error on {n_days} normal winter weekdays, "
+            "by weather input, best first (mean absolute error in brackets)"
         ),
         x_title=x_title,
         reference_label="same error as RTE",
@@ -1275,7 +1435,8 @@ def part_b_figure(*, data_dir: Path) -> Figure:
         f"14:00 UTC), measured demand was {monday_rte:.1f} GW above RTE's forecast and "
         f"{monday_toy:.1f} GW "
         f"above our toy forecast; on Tuesday, {tuesday_rte:.1f} GW and {tuesday_toy:.1f} GW. "
-        f"On normal days our toy forecast's midday error is {primary_mae:.2f} GW against "
+        f"On normal days our toy forecast's mean absolute midday error is {primary_mae:.2f} GW "
+        f"against "
         f"{rte_mae:.2f} GW for RTE. A smaller error is better."
     )
     texts = [f"Legend: {line.label}" for line in lines] + [
@@ -1283,8 +1444,9 @@ def part_b_figure(*, data_dir: Path) -> Figure:
         "y-axis title: Demand (GW)",
         "x-axis title of the top panels: Hour of the day, UTC (the hour starting at the tick)",
         (
-            f"Second panel title: Midday error on {n_days} normal winter weekdays, by weather "
-            "input, best first (error in brackets)"
+            f"Second panel title: Mean absolute midday error on {n_days} normal winter "
+            f"weekdays, by weather "
+            "input, best first (mean absolute error in brackets)"
         ),
         f"Second panel x-axis title: {x_title}",
         f"Legend: {DOT_LABEL}",
@@ -1314,7 +1476,10 @@ def part_c_figure(*, data_dir: Path) -> Figure:
         & (pl.col("setting") == SOLAR_PRIMARY["setting"])
         & pl.col("low_gw").is_not_null()
     )
-    arms = [arm for arm in scores["arm"].to_list() if arm in SOLAR_ARM_LABELS]
+    arms = scores["arm"].to_list()
+    unlabelled = [arm for arm in arms if arm not in SOLAR_ARM_LABELS]
+    if unlabelled:
+        raise ValueError(f"no label for the solar arms {unlabelled}; add them to SOLAR_ARM_LABELS")
     rows, n_days, rte_mae = leaderboard_rows(
         scores=scores,
         arms=arms,
@@ -1360,7 +1525,7 @@ def part_c_figure(*, data_dir: Path) -> Figure:
     header = alt.Header(labelOrient="top", labelAnchor="start", labelFontSize=12)
     top = (
         alt.layer(*[layer.encode(x=x) for layer in layers])  # ty: ignore[missing-attribute]
-        .properties(width=WIDTH, height=HEIGHT_DAY)
+        .properties(width=DOT_WIDTH, height=HEIGHT_DAY)
         .facet(
             row=alt.Row("day_label:N", title=None, header=header, sort=sorted_days(long=daylight)),
             data=daylight,
@@ -1369,10 +1534,10 @@ def part_c_figure(*, data_dir: Path) -> Figure:
     dots = dot_panel(
         rows=rows,
         title=(
-            f"Midday error on {n_days} normal winter days, "
-            "by weather input, best first (error in brackets)"
+            f"Mean absolute midday error on {n_days} normal winter days, "
+            "by weather input, best first (mean absolute error in brackets)"
         ),
-        x_title="Midday error minus RTE's, GW (negative: closer to measured solar than RTE)",
+        x_title=X_TITLE_C,
         reference_label="same error as RTE",
     )
     if monday_toy > 0 and monday_rte > 0:
@@ -1389,22 +1554,27 @@ def part_c_figure(*, data_dir: Path) -> Figure:
         "France, Monday 7 and Tuesday 8 December 2026, hourly, in gigawatts (GW), for daylight "
         "hours only. Our toy solar forecast is a gradient-boosted tree model fitted to each "
         "region's solar output, built for this study and given only weather forecasts issued two "
-        f"days ahead. Measured solar is ENTSO-E's. At midday on Monday (hours starting 10:00 "
-        f"to 14:00 UTC), "
-        f"RTE's forecast was {monday_rte:.1f} GW above measured solar and our toy forecast "
-        f"{monday_toy:.1f} GW above; on Tuesday, {tuesday_rte:.1f} GW and {tuesday_toy:.1f} GW. "
-        f"On normal winter days our toy forecast's midday error is {primary_mae:.2f} GW against "
+        "days ahead, as the mean of IFS, ICON-EU, ARPEGE, AIFS, and GFS. "
+        f"{SOLAR_GLOSSARY} Measured solar is ENTSO-E's. At midday on Monday (hours starting "
+        "10:00 to 14:00 UTC), "
+        f"RTE's forecast was {side(value_gw=monday_rte)} measured solar and our toy forecast "
+        f"{side(value_gw=monday_toy)} it; on Tuesday, {side(value_gw=tuesday_rte)} and "
+        f"{side(value_gw=tuesday_toy)}. "
+        f"On normal winter days our toy forecast's mean absolute midday error is "
+        f"{primary_mae:.2f} GW against "
         f"{rte_mae:.2f} GW for RTE. A smaller error is better."
     )
     texts = [f"Legend: {line.label}" for line in lines] + [
         "y-axis title: Solar generation (GW)",
         "x-axis title: Hour of the day, UTC (the hour starting at the tick; daylight hours only)",
         (
-            f"Second panel title: Midday error on {n_days} normal winter days, by weather input, "
-            "best first (error in brackets)"
+            f"Second panel title: Mean absolute midday error on {n_days} normal winter days, "
+            f"by weather input, "
+            "best first (mean absolute error in brackets)"
         ),
         (
-            "Second panel x-axis title: Midday error minus RTE's, GW (negative: closer to "
+            "Second panel x-axis title: Mean absolute midday error minus RTE's, GW (negative: "
+            "closer to "
             "measured solar than RTE)"
         ),
         f"Legend: {DOT_LABEL}",
