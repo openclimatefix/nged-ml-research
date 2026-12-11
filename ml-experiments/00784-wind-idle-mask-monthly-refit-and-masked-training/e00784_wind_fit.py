@@ -58,6 +58,8 @@ DATA_DIR: Final[Path] = (
     if "E00784_DATA_DIR" in os.environ
     else ML_EXPERIMENTS_DATA_DIR / SLUG
 )
+MASK_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / SLUG / "masks"
+"""The as-of masks of `e00784_masks.py`; a smoke test's `E00784_DATA_DIR` leaves them in place."""
 ARMS: Final[tuple[ArmType, ...]] = ("R", "Z", "D", "Z210")
 SEEDS: Final[tuple[int, ...]] = tuple(range(100, 120))
 FAILURE_EXIT_CODE: Final[int] = 3
@@ -80,7 +82,7 @@ def mask_path(*, arm: ArmType, refit: datetime) -> Path:
     """Return the mask file that arm trains with at a refit."""
     if arm == "Z210":
         return Path(old.MASK_PATH)
-    return DATA_DIR / "masks" / f"as_of={refit:%Y-%m-%d}" / "mask.parquet"
+    return MASK_DIR / f"as_of={refit:%Y-%m-%d}" / "mask.parquet"
 
 
 def load_cases(*, sites: pl.DataFrame, folder: Path) -> pl.DataFrame:
@@ -126,7 +128,7 @@ def train_rows(*, frame: pl.DataFrame, arm: ArmType, refit: datetime) -> pl.Data
         rows = rows.with_columns(
             actual_clean=pl.when(pl.col("masked")).then(0.0).otherwise(pl.col("actual_norm"))
         )
-    return rows.filter(pl.col("actual_clean").is_finite())
+    return rows.filter(pl.col("actual_clean").is_finite()).sort("site", *old.KEYS)
 
 
 def guarded_main(main: Callable[[], None]) -> None:
