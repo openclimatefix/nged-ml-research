@@ -19,3 +19,11 @@
   farm (2019-09-17 to 2019-12-16). The current power table omits them, which is why a mask built
   from it differs from experiment 210's by 1,855 and 27 rows. Write it up as a cleaning rule,
   never as data loss (maintainer fact, relayed by the manager 2026-12-11).
+
+## Part A review triage (light tier, PASS)
+
+- The mask now stops 5 days before the refit (`ERA5_LAG`); H2 and the 2026-12-01 mask were rerun.
+- Still to fix before quoting: the fallback drops the 09:00 half-hour (use `since_stamp` in (0, 24]),
+  the fallback winds are 15 minutes apart from ERA5's midpoint, and the plan's A3/A5/A6 text must say
+  what ran (leads 9 to 33 h, no M_T, no wind-bin placebo, no year-block intervals on false drop).
+- Verdict file: `data/ml-experiments/00784-.../review_part_a_verdict.md`.

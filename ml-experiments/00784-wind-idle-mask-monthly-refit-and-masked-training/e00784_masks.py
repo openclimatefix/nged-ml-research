@@ -22,7 +22,7 @@ cut at the last half-hour of experiment 210's mask, must equal `mask.parquet` of
 import argparse
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -46,6 +46,8 @@ MASK_210: Final[Path] = (
     ML_EXPERIMENTS_DATA_DIR / "00210-wind-idle-noise-mva-artefact" / "mask.parquet"
 )
 MASK_COLUMNS: Final[tuple[str, ...]] = ("time_series_id", "valid_time", "drop_reason")
+ERA5_LAG: Final[timedelta] = timedelta(days=5)
+"""ERA5 wind reaches the workstation about 5 days after the hour it describes."""
 HALF_HOUR_MINUTES: Final[int] = 30
 
 
@@ -125,7 +127,7 @@ def joined_power_and_wind(*, handover_path: Path, end: datetime | None) -> pl.Da
 
 
 def build_mask(
-    *, joined: pl.DataFrame, as_of: datetime | None
+    *, joined: pl.DataFrame, as_of: datetime | None, era5_lag: timedelta = ERA5_LAG
 ) -> tuple[pl.DataFrame, list[dict[str, object]]]:
     """Fit experiment 210's rule on the half-hours before `as_of` and flag those half-hours.
 
@@ -136,8 +138,10 @@ def build_mask(
 
     Args:
         joined: The table of `joined_power_and_wind`.
-        as_of: The refit time; only half-hours with a `valid_time` before it are used and flagged.
-            None uses every half-hour in `joined`.
+        as_of: The refit time; only half-hours with a `valid_time` before `as_of - era5_lag` are
+            used and flagged, because ERA5 wind for the last `era5_lag` before the refit does not
+            exist yet. None uses every half-hour in `joined`.
+        era5_lag: The delay before ERA5 wind is published.
 
     Returns:
         The mask (`time_series_id`, `valid_time`, `drop_reason`) and one dict of fitted values per
@@ -148,7 +152,7 @@ def build_mask(
     for site in rule.SITES:
         frame = joined.filter(pl.col("site") == site).sort("valid_time")
         if as_of is not None:
-            frame = frame.filter(pl.col("valid_time") < as_of)
+            frame = frame.filter(pl.col("valid_time") < as_of - era5_lag)
         capacity = float(frame["capacity_mw"][0])
         floor = rule.idle_floor(frame=frame)
         bins = rule.bin_table(frame=frame)

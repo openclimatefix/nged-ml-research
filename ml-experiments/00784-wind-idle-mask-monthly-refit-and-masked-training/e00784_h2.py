@@ -1,8 +1,9 @@
 """Compare the mask rebuilt at each monthly refit with the mask built on all the data (H2).
 
 For each monthly refit from 2025-11-01 to 2026-12-01, `e00784_masks.build_mask` fits the idle rule
-on the half-hours before the refit. The reference, M_final, fits the same rule on every half-hour
-up to 2026-11-30, and is cut to the half-hours before the refit. The script reports, per refit and
+on the half-hours before the refit. The refit's mask stops 5 days before the refit, where ERA5
+ends. The reference, M_final, fits the same rule on every half-hour of ERA5 (to 2026-12-05), and is
+cut to the same date as the refit's mask. The script reports, per refit and
 pooled over the three farms, the share of M_final's flagged half-hours that the refit's mask also
 flags, and the share of the refit's flags that M_final also has.
 
@@ -35,7 +36,7 @@ def main() -> int:
     rows = []
     for refit in REFITS:
         as_of, fits = masks.build_mask(joined=joined, as_of=refit)
-        reference = final.filter(pl.col("valid_time") < refit)
+        reference = final.filter(pl.col("valid_time") < refit - masks.ERA5_LAG)
         both = as_of.join(reference, on=KEY, how="inner").height
         rows.append(
             {
