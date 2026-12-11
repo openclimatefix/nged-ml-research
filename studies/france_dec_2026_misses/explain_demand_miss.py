@@ -61,6 +61,7 @@ from france_demand_shared import (
     read_demand_inputs,
 )
 from studies.charts import CONTENT_WIDTH_PX
+from studies.sources import INPUTS_FOLDER, WEATHER_FOLDER
 
 # ---------------------------------------------------------------------------------------------
 # Constants
@@ -369,7 +370,7 @@ def read_solar(*, data_dir: Path) -> pl.DataFrame:
     """
     pieces = []
     for path in sorted(
-        (data_dir / "inputs" / "entsoe").glob("GUI_WIND_SOLAR_GENERATION_FORECAST_SOLAR_*.csv")
+        (data_dir / INPUTS_FOLDER / "entsoe").glob("GUI_WIND_SOLAR_GENERATION_FORECAST_SOLAR_*.csv")
     ):
         raw = pl.read_csv(path, infer_schema_length=0)
         times, _ = utc_times(frame=raw, path=path)
@@ -385,7 +386,7 @@ def read_solar(*, data_dir: Path) -> pl.DataFrame:
             )
         )
     if not pieces:
-        raise FileNotFoundError(f"No ENTSO-E solar file under {data_dir / 'inputs' / 'entsoe'}")
+        raise FileNotFoundError(f"No ENTSO-E solar file under {data_dir / INPUTS_FOLDER / 'entsoe'}")
     return (
         pl.concat(pieces).unique(subset=["time"], keep="first", maintain_order=False).sort("time")
     )
@@ -400,7 +401,7 @@ def read_tempo_calendar(*, data_dir: Path) -> dict[date, int]:
     Returns:
         The colour code of the Tempo day that starts at 06:00 French time on each date.
     """
-    rows = json.loads((data_dir / "inputs" / "tempo_calendar.json").read_text())
+    rows = json.loads((data_dir / INPUTS_FOLDER / "tempo_calendar.json").read_text())
     return {date.fromisoformat(row["dateJour"]): int(row["codeJour"]) for row in rows}
 
 
@@ -2281,14 +2282,16 @@ def read_region_temperature(*, data_dir: Path) -> tuple[pl.DataFrame, pl.DataFra
         region's stations, then ARPEGE's day-ahead (`_previous_day1`) forecast at the region point.
     """
     stations = (
-        pl.scan_parquet(data_dir / "inputs" / "station_temperature_history.parquet")
+        pl.scan_parquet(data_dir / INPUTS_FOLDER / "station_temperature_history.parquet")
         .filter(pl.col("T").is_not_null())
         .group_by("region", "time")
         .agg(((pl.col("T") * pl.col("weight")).sum() / pl.col("weight").sum()).alias("temperature"))
         .sort("region", "time")
         .collect()
     )
-    paths = sorted((data_dir / "inputs" / "weather").glob(f"{ARPEGE}_[0-9][0-9]_*.parquet"))
+    paths = sorted(
+        (data_dir / INPUTS_FOLDER / WEATHER_FOLDER).glob(f"{ARPEGE}_[0-9][0-9]_*.parquet")
+    )
     forecast = (
         pl.concat([pl.read_parquet(path) for path in paths], how="diagonal_relaxed")
         .unique(subset=["region", "time"], keep="first", maintain_order=False)
@@ -2333,7 +2336,7 @@ def d7_regions(*, context: Context) -> None:
         udate=pl.col("time").dt.date(), hour=pl.col("time").dt.hour()
     )
     population = (
-        pl.read_parquet(data_dir / "inputs" / "communes.parquet")
+        pl.read_parquet(data_dir / INPUTS_FOLDER / "communes.parquet")
         .group_by("region")
         .agg(pl.col("population").sum())
     )

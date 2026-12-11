@@ -32,6 +32,7 @@ import polars as pl
 import xgboost as xgb
 from fetch_data import INPUTS_DIR, MODELS, REGIONS, STUDY_DIR
 from france_demand_shared import CONS_DEF_STAMP_SHIFT, MEASURED_COLUMNS, RTE_FORECAST_COLUMNS
+from studies.sources import WEATHER_FOLDER
 
 SEEDS: Final[tuple[int, ...]] = (0, 1)
 HYPER_PARAMETERS: Final[dict] = {
@@ -163,7 +164,9 @@ def hourly_regional_power(*, regional: pl.DataFrame, label_offset_hours: int) ->
 
 def read_weather() -> pl.DataFrame:
     """Read every cached weather file into one long table keyed by source, region, and time."""
-    frames = [pl.read_parquet(path) for path in sorted((INPUTS_DIR / "weather").glob("*.parquet"))]
+    frames = [
+        pl.read_parquet(path) for path in sorted((INPUTS_DIR / WEATHER_FOLDER).glob("*.parquet"))
+    ]
     return (
         pl.concat(frames)
         .filter(pl.col("source") != "era5")

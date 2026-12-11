@@ -52,6 +52,7 @@ from fetch_extra import (
     _write_parquet,
     _write_text,
 )
+from studies.sources import WEATHER_FOLDER
 
 PartType = Literal["temperature", "forecast", "prices", "probe", "all"]
 
@@ -585,7 +586,7 @@ def _check_lead_time(*, frame: pl.DataFrame, study_inputs: Path) -> dict[str, fl
     day1 = pl.concat(
         [
             pl.read_parquet(f, columns=["region", "time", "temperature_2m"])
-            for f in sorted((study_inputs / "weather").glob("ecmwf_ifs025_*.parquet"))
+            for f in sorted((study_inputs / WEATHER_FOLDER).glob("ecmwf_ifs025_*.parquet"))
         ]
     ).select("region", "time", day1="temperature_2m")
     joined = forecast.join(day1, on=["region", "time"], how="inner").drop_nulls()

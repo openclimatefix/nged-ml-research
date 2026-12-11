@@ -718,6 +718,14 @@ def study_dir_for(*, study: str) -> Path:
     return PER_STUDY_DIR / study
 
 
+INPUTS_FOLDER: Final[str] = "inputs"
+"""The name of a study folder's subfolder of downloaded inputs, for a script whose study folder is
+an argument rather than a constant here (the France December 2026 study's scripts)."""
+
+WEATHER_FOLDER: Final[str] = "weather"
+"""The name of the weather subfolder inside a study's `INPUTS_FOLDER`, for the same scripts."""
+
+
 STUDY_DATA_DIR: Final[Path] = study_dir_for(study="beam_diffuse_split")
 """Where everything this study builds from its inputs lives: each arm's results and the figures."""
 

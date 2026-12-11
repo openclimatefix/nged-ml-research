@@ -915,7 +915,9 @@ response = httpx.get(
     params={
         "where": "date_heure>=date'2026-01-01T00:00:00Z' AND date_heure<date'2026-02-01T00:00:00Z'",
         "select": "date_heure,consommation,eolien,solaire,prevision_j1,prevision_j",
-        "order_by": "date_heure", "delimiter": ",", "timezone": "UTC",
+        "order_by": "date_heure",
+        "delimiter": ",",
+        "timezone": "UTC",
     },
     timeout=120,
 )
@@ -931,11 +933,15 @@ import httpx
 
 params = {
     "securityToken": os.environ["ENTSOE_API_TOKEN"],
-    "periodStart": "202612062300", "periodEnd": "202612072300",  # the French day of 7 December
+    "periodStart": "202612062300",
+    "periodEnd": "202612072300",  # the French day of 7 December
 }
 FRANCE = "10YFR-RTE------C"
-actual_load = httpx.get("https://web-api.tp.entsoe.eu/api", timeout=120, params={
-    **params, "documentType": "A65", "processType": "A16", "outBiddingZone_Domain": FRANCE}).text
+actual_load = httpx.get(
+    "https://web-api.tp.entsoe.eu/api",
+    timeout=120,
+    params={**params, "documentType": "A65", "processType": "A16", "outBiddingZone_Domain": FRANCE},
+).text
 # Day-ahead load: processType A01. Solar forecast: documentType A69, processType A01,
 # psrType B16, in_Domain FRANCE. Imbalance prices: documentType A85, controlArea_Domain FRANCE.
 ```
@@ -946,11 +952,19 @@ a mean over the hour ending at the label; temperature is the value at the label.
 ```python
 import httpx
 
-hourly = httpx.get("https://previous-runs-api.open-meteo.com/v1/forecast", params={
-    "latitude": 48.7, "longitude": 2.5, "start_date": "2026-12-05", "end_date": "2026-12-08",
-    "timezone": "GMT", "models": "meteofrance_arpege_europe",
-    "hourly": "shortwave_radiation_previous_day2,temperature_2m_previous_day2",
-}, timeout=120).json()["hourly"]
+hourly = httpx.get(
+    "https://previous-runs-api.open-meteo.com/v1/forecast",
+    params={
+        "latitude": 48.7,
+        "longitude": 2.5,
+        "start_date": "2026-12-05",
+        "end_date": "2026-12-08",
+        "timezone": "GMT",
+        "models": "meteofrance_arpege_europe",
+        "hourly": "shortwave_radiation_previous_day2,temperature_2m_previous_day2",
+    },
+    timeout=120,
+).json()["hourly"]
 ```
 
 **Satellite radiation (SARAH-3) through Open-Meteo.** Ask for the retrieval by name, because the
@@ -959,10 +973,19 @@ default blends in a forecast.
 ```python
 import httpx
 
-hourly = httpx.get("https://satellite-api.open-meteo.com/v1/archive", params={
-    "latitude": 48.7, "longitude": 2.5, "start_date": "2026-12-05", "end_date": "2026-12-08",
-    "timezone": "GMT", "models": "eumetsat_sarah3", "hourly": "shortwave_radiation",
-}, timeout=120).json()["hourly"]
+hourly = httpx.get(
+    "https://satellite-api.open-meteo.com/v1/archive",
+    params={
+        "latitude": 48.7,
+        "longitude": 2.5,
+        "start_date": "2026-12-05",
+        "end_date": "2026-12-08",
+        "timezone": "GMT",
+        "models": "eumetsat_sarah3",
+        "hourly": "shortwave_radiation",
+    },
+    timeout=120,
+).json()["hourly"]
 ```
 
 **Météo-France hourly stations** (one compressed file per département; `T` is the temperature in
@@ -972,8 +995,10 @@ hourly = httpx.get("https://satellite-api.open-meteo.com/v1/archive", params={
 import gzip
 import httpx
 
-url = ("https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/"
-       "H_75_latest-2025-2026.csv.gz")
+url = (
+    "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/"
+    "H_75_latest-2025-2026.csv.gz"
+)
 text = gzip.decompress(httpx.get(url, timeout=120).content).decode("utf-8")  # ';'-separated
 ```
 
@@ -982,9 +1007,11 @@ text = gzip.decompress(httpx.get(url, timeout=120).content).decode("utf-8")  # '
 ```python
 import httpx
 
-payload = httpx.get("https://api.energy-charts.info/price",
-                    params={"bzn": "FR", "start": "2026-12-01", "end": "2026-12-09"},
-                    timeout=120).json()  # keys "unix_seconds" and "price"
+payload = httpx.get(
+    "https://api.energy-charts.info/price",
+    params={"bzn": "FR", "start": "2026-12-01", "end": "2026-12-09"},
+    timeout=120,
+).json()  # keys "unix_seconds" and "price"
 ```
 
 **NASA GIBS satellite images.** A blank image of about 14 KB means the layer has no data that day.
@@ -992,12 +1019,22 @@ payload = httpx.get("https://api.energy-charts.info/price",
 ```python
 import httpx
 
-image = httpx.get("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi", params={
-    "SERVICE": "WMS", "VERSION": "1.1.1", "REQUEST": "GetMap",
-    "LAYERS": "VIIRS_NOAA20_CorrectedReflectance_TrueColor", "SRS": "EPSG:4326",
-    "BBOX": "-5.5,41,10,51.5", "WIDTH": 1550, "HEIGHT": 1050, "FORMAT": "image/jpeg",
-    "TIME": "2026-12-07",
-}, timeout=120).content
+image = httpx.get(
+    "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+    params={
+        "SERVICE": "WMS",
+        "VERSION": "1.1.1",
+        "REQUEST": "GetMap",
+        "LAYERS": "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
+        "SRS": "EPSG:4326",
+        "BBOX": "-5.5,41,10,51.5",
+        "WIDTH": 1550,
+        "HEIGHT": 1050,
+        "FORMAT": "image/jpeg",
+        "TIME": "2026-12-07",
+    },
+    timeout=120,
+).content
 ```
 
 **Tempo calendar, school holidays, and population.**
@@ -1005,14 +1042,21 @@ image = httpx.get("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi", p
 ```python
 import httpx
 
-tempo = httpx.get("https://www.api-couleur-tempo.fr/api/joursTempo",
-                  params={"periode": "2026-2027"}, timeout=60).json()  # libCouleur: Rouge, ...
-holidays = httpx.get("https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/"
-                     "fr-en-calendrier-scolaire/exports/csv",
-                     params={"delimiter": ";"}, follow_redirects=True, timeout=120).text
-communes = httpx.get("https://geo.api.gouv.fr/communes",
-                     params={"fields": "code,population,centre,codeRegion", "format": "json"},
-                     timeout=120).json()
+tempo = httpx.get(
+    "https://www.api-couleur-tempo.fr/api/joursTempo", params={"periode": "2026-2027"}, timeout=60
+).json()  # libCouleur: Rouge, ...
+holidays = httpx.get(
+    "https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/"
+    "fr-en-calendrier-scolaire/exports/csv",
+    params={"delimiter": ";"},
+    follow_redirects=True,
+    timeout=120,
+).text
+communes = httpx.get(
+    "https://geo.api.gouv.fr/communes",
+    params={"fields": "code,population,centre,codeRegion", "format": "json"},
+    timeout=120,
+).json()
 ```
 
 ## Reproducing the figures

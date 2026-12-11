@@ -27,10 +27,10 @@ from typing import Final
 
 import httpx
 import polars as pl
-from studies.sources import study_dir_for
+from studies.sources import INPUTS_FOLDER, WEATHER_FOLDER, study_dir_for
 
 STUDY_DIR: Final[Path] = study_dir_for(study="france_dec_2026_misses")
-INPUTS_DIR: Final[Path] = STUDY_DIR / "inputs"
+INPUTS_DIR: Final[Path] = STUDY_DIR / INPUTS_FOLDER
 
 FIRST_DAY: Final[date] = date(2024, 1, 25)
 """Open-Meteo's `_previous_day1` forecasts of the ICON models start on 19 January 2024, and the
@@ -158,7 +158,9 @@ def fetch_weather_chunk(
     *, client: httpx.Client, source: str, region: str, first: date, last: date
 ) -> Path:
     """Fetch the weather of one region over one date range, from the ERA5 archive or one model."""
-    path = INPUTS_DIR / "weather" / f"{source}_{region}_{first:%Y-%m-%d}_{last:%Y-%m-%d}.parquet"
+    path = (
+        INPUTS_DIR / WEATHER_FOLDER / f"{source}_{region}_{first:%Y-%m-%d}_{last:%Y-%m-%d}.parquet"
+    )
     if path.exists():
         return path
     _, latitude, longitude = REGIONS[region]

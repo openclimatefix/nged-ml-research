@@ -54,6 +54,7 @@ from france_demand_shared import (
     shift_cons_def_stamps,
 )
 from studies.pv_physics import solar_position
+from studies.sources import WEATHER_FOLDER
 
 NO_D2_COLUMNS: Final[frozenset[tuple[str, str]]] = frozenset(
     {
@@ -981,7 +982,7 @@ def forecast_long(*, model: str, lead: str) -> pl.DataFrame | None:
     temperature_name, radiation_name = f"temperature_2m{suffix}", f"shortwave_radiation{suffix}"
     pieces: list[pl.DataFrame] = []
     if lead == "d1" and model in ("ecmwf_ifs025", "icon_eu", "meteofrance_arpege_europe"):
-        frame = read_region_chunks(directory=INPUTS_DIR / "weather", source=model)
+        frame = read_region_chunks(directory=INPUTS_DIR / WEATHER_FOLDER, source=model)
         if frame is not None:
             pieces.append(
                 frame.select(
@@ -1075,8 +1076,8 @@ def region_analysis_and_satellite() -> tuple[pl.DataFrame, pl.DataFrame]:
     (correlation 0.977 with LSA SAF where both are positive, and 10 W/m2 lower on a mean of 330
     W/m2), and one product for every year avoids a change of basis.
     """
-    analysis = read_region_chunks(directory=INPUTS_DIR / "weather", source="analysis")
-    satellite = read_region_chunks(directory=INPUTS_DIR / "weather", source="satellite_sarah3")
+    analysis = read_region_chunks(directory=INPUTS_DIR / WEATHER_FOLDER, source="analysis")
+    satellite = read_region_chunks(directory=INPUTS_DIR / WEATHER_FOLDER, source="satellite_sarah3")
     if analysis is None or satellite is None:
         raise FileNotFoundError("inputs/weather lacks the analysis or the SARAH-3 satellite files")
     return (

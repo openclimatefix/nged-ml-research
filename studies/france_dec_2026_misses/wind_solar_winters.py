@@ -30,6 +30,7 @@ import entsoe_check
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.charts import CONTENT_WIDTH_PX
+from studies.sources import INPUTS_FOLDER
 
 SOURCES: Final[tuple[str, ...]] = ("solar", "onshore", "offshore")
 SOURCE_FILE_KEYS: Final[dict[str, str]] = {
@@ -628,7 +629,7 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, required=True, help="The study's data folder.")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
-    if (args.data_dir / "inputs" / "entsoe").resolve() != entsoe_check.ENTSOE_DIR.resolve():
+    if (args.data_dir / INPUTS_FOLDER / "entsoe").resolve() != entsoe_check.ENTSOE_DIR.resolve():
         raise ValueError(
             f"--data-dir names {args.data_dir}, but entsoe_check reads {entsoe_check.ENTSOE_DIR}; "
             "set DATA_PATH_INTERNAL to match."

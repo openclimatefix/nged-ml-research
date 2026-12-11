@@ -29,6 +29,7 @@ import altair as alt
 import plotting.ocf_theme as ocf
 import polars as pl
 from studies.charts import CONTENT_WIDTH_PX
+from studies.sources import INPUTS_FOLDER
 
 LOCAL_TIMEZONE: Final[str] = "Europe/Paris"
 FIRST_DAY: Final[date] = date(2026, 12, 1)
@@ -113,7 +114,7 @@ def read_day_ahead(*, data_dir: Path) -> pl.DataFrame:
     Raises:
         ValueError: If any row from the reference window onward is not a 15-minute price.
     """
-    frame = pl.read_parquet(data_dir / "inputs" / "prices" / "day_ahead_fr.parquet")
+    frame = pl.read_parquet(data_dir / INPUTS_FOLDER / "prices" / "day_ahead_fr.parquet")
     coarse = frame.filter(
         pl.col("time_utc") >= _naive_utc(year=2026, month=11, day=22),
         pl.col("resolution_minutes") != QUARTER_MINUTES,
@@ -139,7 +140,7 @@ def read_imbalance(*, data_dir: Path) -> pl.DataFrame:
         ValueError: If the file name's stamp is unexpected, a price is neither a number nor "-", or
             any row's label differs from its UTC-derived French local time.
     """
-    path = data_dir / "inputs" / "entsoe_prices" / IMBALANCE_FILE
+    path = data_dir / INPUTS_FOLDER / "entsoe_prices" / IMBALANCE_FILE
     raw = pl.read_csv(path, infer_schema=False)
     stamp = re.search(r"IMBALANCE_(\d{12})-", path.name)
     if stamp is None or stamp.group(1) != FILE_STAMP:
