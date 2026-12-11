@@ -530,7 +530,8 @@ excess.** ARPEGE's anomaly rose from about 0.1 °C overnight to {TBD: smoke run 
 temperature error, and {TBD: smoke run 3.4 to 4.4 GW} from the toy model's sensitivity, against an
 excess of {TBD: smoke run 6.3 GW}. The shapes correlate at {TBD: smoke run 0.91} from 08:00 to
 18:00 UTC, but the excess lies inside the implied band in {TBD: smoke run 0} of 11 hours, so the
-rule fixed in advance says the implied curve does not track the excess. A temperature error
+rule fixed in advance says the temperature error does not account for the excess: it matches the
+shape but not the size. A temperature error
 smoothed over 6 hours, a stand-in for buildings cooling slowly, carries only
 {TBD: smoke run 1.1 GW} into the evening, against an evening excess of {TBD: smoke run 4.4 GW}.
 
@@ -711,7 +712,7 @@ warning sign; this page has not tested that.
 fog predicts RTE's demand miss.** This study learned that Monday's temperature anomaly had the
 right shape but explained only part of the size, and that the answer hinges on how fast demand
 follows temperature. The follow-up would ask: on fog days since 2024, does the hour-by-hour
-temperature-forecast anomaly, passed through a response with a fitted time lag, track RTE's demand
+temperature-forecast anomaly, passed through a response with a fitted time lag, account for the size of RTE's demand
 miss? The follow-up would also re-read Monday once the consolidated éCO2mix data for December 2026
 are published. Rough cost: about a day of agent time, a few megabytes of download, no spend. The
 case for the follow-up is that it turns one episode into a test across many days; the case against
