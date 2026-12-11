@@ -33,6 +33,7 @@ the figure export. Writes `report_explain_demand.md`, the `table_explain_*.csv` 
 import argparse
 import json
 import math
+import re
 import subprocess
 import textwrap
 from collections.abc import Mapping
@@ -3041,6 +3042,7 @@ def save_figure(*, chart: alt.TopLevelMixin, output_dir: Path, name: str) -> Non
     """
     svg = output_dir / f"{name}.svg"
     chart.save(svg)  # ty: ignore[missing-attribute]
+    svg.write_text(re.sub(r"(?<! )</tspan>(?=<tspan)", " </tspan>", svg.read_text()))
     subprocess.run(
         ["npx", "svgo@4", "--multipass", "--precision=1", "--final-newline", str(svg)],
         check=True,
