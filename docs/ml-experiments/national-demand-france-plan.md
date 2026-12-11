@@ -310,6 +310,15 @@ forecast separates the value of the regions from the value of recalibrating on p
   population-weighted mean;
 - each ENS member passed through the network one at a time, against the mean and spread.
 
+**A follow-on series for Great Britain is proposed, not planned.** The target would be NESO's
+national demand, and the benchmark NESO's day-ahead forecast. In place of France's 12 regions, the
+network would read about 14 regional series, each the sum of the grid supply points in one GSP
+group. The series would assume that NESO shares its grid supply point data live, because the
+public copy published by Elexon arrives too late to serve as a lag. Regional solar output from
+Sheffield Solar's PV_Live could be a second target. The ENS forecasts for Great Britain are already
+on disk. The code of this series is written so that a settings file for Great Britain can reuse
+it.
+
 ## Reviews, compute, and stop lines
 
 **Each part is a new fit, so each runs at the full review tier.** Opus writes the code of each part,
