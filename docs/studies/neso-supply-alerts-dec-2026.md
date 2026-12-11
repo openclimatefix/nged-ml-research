@@ -95,7 +95,7 @@ shown in Figure 5 is the finding.
 
 > **How this page was made.** The research question came from a human. Everything else — the code
 > behind every result, the analysis, the figures, and the text — was written by Claude, Anthropic's
-> AI model (for this page, Claude Opus 5.5, Claude Sonnet 5, and Claude Sonnet 5.5). Several
+> AI model (for this page, Claude Sonnet 5.5). Several
 > independent Claude reviewers have checked the method, the evidence, and the prose adversarially.
 
 <!-- Sources for the Summary (results/report.md unless stated): "Part B (exploratory): change in
