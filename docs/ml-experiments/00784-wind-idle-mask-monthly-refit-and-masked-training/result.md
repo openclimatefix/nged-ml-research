@@ -150,16 +150,15 @@ production_status: candidate
 adopted_in: none
 code: ml-experiments/00784-wind-idle-mask-monthly-refit-and-masked-training/
 ---
-
-**We asked whether the wind forecast improves when the idle half-hours of the three metered wind
+ **We asked whether the wind forecast improves when the idle half-hours of the three metered wind
 farms are treated differently in training, and how the idle mask can be rebuilt at every monthly
 refit.** A wind farm reports near-zero, noisy power while its turbines are idle. A wind-speed rule
 flags those half-hours. We refitted the same wind neural network three ways: on the raw readings
 (arm R), with the flagged half-hours' target set to zero (arm Z), and with the flagged half-hours
-removed (arm D). We scored 8 monthly refits and 5 seeds each on 301,194 rows (one per forecast run and valid time), and rebuilt the
-mask as of each refit date. **No arm passed the pre-registered rule, so the choice between training
-on raw power and training on masked power is not settled by this data, and the mask rebuild is the
-usable output.**
+removed (arm D). We scored 8 monthly refits and 5 seeds each on 301,194 rows (one per forecast run
+and valid time), and rebuilt the mask as of each refit date. **No arm passed the pre-registered
+rule, so the choice between training on raw power and training on masked power is not settled by
+this data, and the mask rebuild is the usable output.**
 
 **Verdict: `inconclusive` for arm Z, `not supported` for arm D, so no arm passes.** The sealed block
 (valid times 2026-07-01 to 2026-11-15, 20 seeds) was not run, because the plan opens it only after
@@ -188,17 +187,18 @@ target that the cleaned-zero rows score, so the flagged part of the cleaned-zero
 two farms' intervals include zero. The share of flagged half-hours with a q05 near zero rises from
 75% (arm R) to 95% (arm Z), and 44% in arm D.
 
-**Arm Z raises the share of raw readings above q99 from 1.5% to 2.1%.** The plan's limit is 1.5%, which arm R already exceeds (1.53%)
-([experiment 429](../00429-unified-forecaster-wind-ablations/result.md)). Arm Z's pinball loss at q99
-on raw rows is +0.0480 above arm R's, with a one-sided 95% upper bound of +0.0831, so the harm
-guard (at most 0.05) fails. Arm D shows no q99 harm.
+**Arm Z raises the share of raw readings above q99 from 1.5% to 2.1%.** The plan's limit is 1.5%,
+which arm R already exceeds (1.53%) ([experiment
+429](../00429-unified-forecaster-wind-ablations/result.md)). Arm Z's pinball loss at q99 on raw rows
+is +0.0480 above arm R's, with a one-sided 95% upper bound of +0.0831, so the harm guard (at most
+0.05) fails. Arm D shows no q99 harm.
 
-**Arm D forecasts generating-level power on the flagged half-hours.** Arm D never sees an idle half-hour in
-training, so it forecasts generating-level power there and scores +0.5487 [+0.4587, +0.6487]
-points of capacity worse than arm R on the flagged half-hours (+0.6701 [+0.5647, +0.7835] on the
-flagged part of the cleaned-zero rows). Its unflagged rows improve (-0.0469 [-0.0919, -0.0040]), which is
-the only one of the six decision contrasts whose interval excludes zero on the better side for real
-output, and it does not pass the cleaned-zero gate.
+**Arm D forecasts generating-level power on the flagged half-hours.** Arm D never sees an idle
+half-hour in training, so it forecasts generating-level power there and scores +0.5487 [+0.4587,
++0.6487] points of capacity worse than arm R on the flagged half-hours (+0.6701 [+0.5647, +0.7835]
+on the flagged part of the cleaned-zero rows). Its unflagged rows improve (-0.0469 [-0.0919,
+-0.0040]), which is the only one of the six decision contrasts whose interval excludes zero on the
+better side for real output, and it does not pass the cleaned-zero gate.
 
 **Five seeds do not settle a gain of 0.03 points.** Arm Z minus arm R on the cleaned-zero rows runs
 from -0.0327 to +0.0146 over the five seeds (-0.0327, -0.0100, +0.0146, -0.0144, -0.0213 for seeds
@@ -221,13 +221,14 @@ ERA5 ends. `e00784_masks.py --as-of <date>` writes the mask and the fitted thres
 as of 2026-12-01 ends at 2026-11-25 23:30 UTC. The production refit of 2026-12-01 therefore trains
 on a mask that covers its whole 62-day stopping window apart from the last 5 days.
 
-- **A stale mask costs flagged half-hours.** Experiment 210's mask stops on 2026-09-13 at 17:30
-  UTC. At the 2026-12-01 refit it leaves 226 flagged gradient half-hours unmasked (17 gradient days
-  and all 62 stopping days), and at the 2027-01-01 refit 569.
+- **A stale mask costs flagged half-hours.** Experiment 210's mask stops on 2026-09-13 at 17:30 UTC.
+  At the 2026-12-01 refit it leaves 226 flagged gradient half-hours unmasked (17 gradient days and
+  all 62 stopping days), and at the 2027-01-01 refit 569.
 - **H2 (agreement of the rebuilt mask with the mask on all the data).** The share of M_final's
-  flagged half-hours that the as-of mask flags is 88.6% to 88.8% at the refits of 2025-11-01 to 2026-03-01,
-  rises to 93% by mid-2026, and reaches 100% from 2026-11-01. The prediction (at least 95%) fails
-  for 10 of 14 refits, because the fitted wind-speed threshold rises as data accumulate (one farm's threshold goes from 4.2 to 4.6 m/s), and every as-of mask is a subset of M_final.
+  flagged half-hours that the as-of mask flags is 88.6% to 88.8% at the refits of 2025-11-01 to
+  2026-03-01, rises to 93% by mid-2026, and reaches 100% from 2026-11-01. The prediction (at least
+  95%) fails for 10 of 14 refits, because the fitted wind-speed threshold rises as data accumulate
+  (one farm's threshold goes from 4.2 to 4.6 m/s), and every as-of mask is a subset of M_final.
 - **The fallback for the last 5 days.** The ensemble mean wind speed from the latest run published
   before each half-hour (true leads of 9 to 33 hours) passed through the same threshold agrees with
   ERA5's flags on 92% to 95% of half-hours at every lead band and farm, which meets the 90%
@@ -239,9 +240,9 @@ on a mask that covers its whole 62-day stopping window apart from the last 5 day
   rate on synthetic low output is high (13% to 99%), because a wind rule drops low output at low
   wind by design. The production rule is therefore R0 as of the refit.
 - **What pseudo-labels cannot show.** They cannot show whether a flagged half-hour at moderate or
-  high wind is a whole-farm outage or an error in the ERA5 wind. A hand-labelled set would
-  add that: `e00784_labels.py` draws 300 farm-days (four strata, no flags shown, no calendar date)
-  that a person can label in about 5 hours.
+  high wind is a whole-farm outage or an error in the ERA5 wind. A hand-labelled set would add that:
+  `e00784_labels.py` draws 300 farm-days (four strata, no flags shown, no calendar date) that a
+  person can label in about 5 hours.
 
 ## How the predictions came out
 
@@ -263,39 +264,40 @@ on a mask that covers its whole 62-day stopping window apart from the last 5 day
 
 ## Checks
 
-- **Median minus mean forecast.** The scorer does not compute the mean forecast, so the check is
-  not made. The mean absolute error of the median on raw rows is 14.122 (arm R), 14.104 (arm Z),
-  and 14.112 (arm D), and arm Z minus arm R on the cleaned-zero rows is -0.0560 [upper bound
-  -0.0049], the same direction as the quantile-score contrast.
+- **Median minus mean forecast.** The scorer does not compute the mean forecast, so the check is not
+  made. The mean absolute error of the median on raw rows is 14.122 (arm R), 14.104 (arm Z), and
+  14.112 (arm D), and arm Z minus arm R on the cleaned-zero rows is -0.0560 [upper bound -0.0049],
+  the same direction as the quantile-score contrast.
 - **Audit triggers.** Trigger 3 (the quantile-score contrast and the median-error contrast point in
   different directions) fired in three places, all with intervals that include zero: arm Z on raw
   rows (+0.0051 on the quantile score, -0.0186 on the median error), arm D on cleaned-zero rows
-  (+0.0036, -0.0236), and arm D on raw rows (+0.0010, -0.0099). Trigger 2 (a result contradicts
-  its own prediction) fired: the cleaned-zero gain of arm Z (0.0128) is below the predicted 0.02 to
+  (+0.0036, -0.0236), and arm D on raw rows (+0.0010, -0.0099). Trigger 2 (a result contradicts its
+  own prediction) fired: the cleaned-zero gain of arm Z (0.0128) is below the predicted 0.02 to
   0.05, and H2 failed. Trigger 5 did not fire, and no control moved by more than its interval.
-  Experiment 745's stored WS20 fit (arm Z with experiment 210's mask) scores -0.0105
-  [-0.0324, +0.0103] on the cleaned-zero rows, like arm Z. No audit was run, because every
-  contrast that triggered 3 has an interval that includes zero and no later experiment depends on
-  these numbers, and the page does not draw a conclusion from the three contrasts.
+  Experiment 745's stored WS20 fit (arm Z with experiment 210's mask) scores -0.0105 [-0.0324,
+  +0.0103] on the cleaned-zero rows, like arm Z. No audit was run, because every contrast that
+  triggered 3 has an interval that includes zero and no later experiment depends on these numbers,
+  and the page does not draw a conclusion from the three contrasts.
 - **Reference to experiment 745's stored WS20 fit.** A same-day rerun of experiment 745's own script
-  differs from its stored file by up to 10.8% of capacity (0.7% on average) at refit 2025-11-01, seed 100. Today's inputs give
-  exactly the stored mean, standard deviation, and target constant, and the stored network
-  reproduces the stored forecast to 4.5e-5 MW on today's inputs, so the inputs did not change. The
-  lock upgrade on 2026-12-08 changed torch from 2.14.1 to 2.15.0 (CUDA build) and numpy from 2.5.4
-  to 2.5.5 after experiment 745 trained, and the cause is not isolated between them. Every fit of
-  this experiment ran under torch 2.15.0, numpy 2.5.5, and polars 2.2.0, and a rerun of experiment
-  745's script under that stack is bit-identical to arm Z210 (experiment 210's mask).
+  differs from its stored file by up to 10.8% of capacity (0.7% on average) at refit 2025-11-01,
+  seed 100. Today's inputs give exactly the stored mean, standard deviation, and target constant,
+  and the stored network reproduces the stored forecast to 4.5e-5 MW on today's inputs, so the
+  inputs did not change. The lock upgrade on 2026-12-08 changed torch from 2.14.1 to 2.15.0 (CUDA
+  build) and numpy from 2.5.4 to 2.5.5 after experiment 745 trained, and the cause is not isolated
+  between them. Every fit of this experiment ran under torch 2.15.0, numpy 2.5.5, and polars 2.2.0,
+  and a rerun of experiment 745's script under that stack is bit-identical to arm Z210 (experiment
+  210's mask).
 - **Data bugs found.** The stored power table lacks 4,320 half-hours per farm from 2019-09-17 to
   2019-12-16 (a production cleaning rule flags them), so the mask rebuilt on today's power differs
   from experiment 210's stored mask by 1,855 and 27 rows (detected by the reproduction gate; the
   gate uses experiment 210's own `joined.parquet`). Fixed: the ERA5 handover file had no builder,
   and `e00784_build_handover.py` rebuilds it to within 1.9e-6 m/s. The first as-of mask used ERA5
   from the 5 days before the refit that do not exist on the refit day (detected by the review;
-  corrected, and the masks and H2 rerun). The fallback script omits the 09:00 UTC half-hour of
-  each day (about 2% of half-hours; not corrected, because Part B does not use the fallback).
+  corrected, and the masks and H2 rerun). The fallback script omits the 09:00 UTC half-hour of each
+  day (about 2% of half-hours; not corrected, because Part B does not use the fallback).
 - **What was not done.** There is no climatology row, no mean-forecast check, and no largest
-  forecast against largest reading comparison. The sealed block and the exploratory arm ZT were
-  not run. The last 5 days before each refit stay unflagged in training.
+  forecast against largest reading comparison. The sealed block and the exploratory arm ZT were not
+  run. The last 5 days before each refit stay unflagged in training.
 
 ## What the next experiment should answer
 
@@ -363,16 +365,16 @@ changes listed below.
   threshold drops 8.9%, 9.9%, and 15.2% of the half-hours at the three farms and still misses about
   60% of the half-hours in the idle band (the 5% to 95% range of power at ERA5 wind below 2 m/s).
   Its data script reads `data/handover/era5_wind_at_nged_wind_farms_anonymised.parquet`.
-- **The handover file has no builder in either repository.** The file holds hourly ERA5 10 m and
-  100 m wind (speeds, directions, and components) at the ERA5 cell nearest each farm, 61,835 rows
-  per farm from 2019-09-01 to 2026-09-20. Experiment 210 interpolates it in time to each
-  half-hour's midpoint, not in space. Its README says it joins two ERA5 downloads at 2024-01-01.
+- **The handover file has no builder in either repository.** The file holds hourly ERA5 10 m and 100
+  m wind (speeds, directions, and components) at the ERA5 cell nearest each farm, 61,835 rows per
+  farm from 2019-09-01 to 2026-09-20. Experiment 210 interpolates it in time to each half-hour's
+  midpoint, not in space. Its README says it joins two ERA5 downloads at 2024-01-01.
   `studies/weather_downloads/fetch_era5_wind.py` (2024-01 to 2026-09) and
   `fetch_era5_wind_2019_2023.py` (2019-09 to 2023-12) fetch the downloads as 3 by 3 blocks of cells
   around each farm. No script combines them, picks the nearest cell, computes the speeds, drops the
-  coordinates, and writes the anonymised file. We searched `studies/`, `ml-experiments/`, and
-  `src/` of this repository, and `src/`, `scripts/`, `packages/`, `studies/`, and `ml-experiments/`
-  of `nged-substation-forecast`, and ran `git log -S` for the file name in both repositories. Only
+  coordinates, and writes the anonymised file. We searched `studies/`, `ml-experiments/`, and `src/`
+  of this repository, and `src/`, `scripts/`, `packages/`, `studies/`, and `ml-experiments/` of
+  `nged-substation-forecast`, and ran `git log -S` for the file name in both repositories. Only
   experiment 210's script reads the file.
 - **The recipe of experiments 666 and 745 already sets idle-mask rows to zero in training.**
   [Experiment 745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md)'s wind fit
@@ -384,17 +386,17 @@ changes listed below.
 - **Texture rules did not beat the wind-speed mask.** [Experiment
   431](../00431-wind-idle-data-look/result.md) found a texture statistic with a level-matched area
   under the receiver operating characteristic curve (AUC) of 0.79 at Farm B and 0.76 at Farm C, and
-  none testable at Farm A. [Experiment 444](../00444-wind-idle-detectors-label-free-bake-off/result.md)
-  built detectors on those statistics. The detectors found injected idle blocks of 12 hours or more
-  (recall 0.74 to 0.90) and missed blocks of 3 hours (0.08 to 0.33). Experiment 210's mask recalled
-  every injected block of 12 hours or more, at false-drop rates of 0.07, 0.20, and 0.44. Neither
-  family passed the gate, and experiment 444 says that only hand labels or outage records can
-  settle the moderate-wind cases.
+  none testable at Farm A. [Experiment
+  444](../00444-wind-idle-detectors-label-free-bake-off/result.md) built detectors on those
+  statistics. The detectors found injected idle blocks of 12 hours or more (recall 0.74 to 0.90) and
+  missed blocks of 3 hours (0.08 to 0.33). Experiment 210's mask recalled every injected block of 12
+  hours or more, at false-drop rates of 0.07, 0.20, and 0.44. Neither family passed the gate, and
+  experiment 444 says that only hand labels or outage records can settle the moderate-wind cases.
 - **A stale mask costs little for the 2026-12-01 refit and more later.** A refit trains on rows
-  whose run stamp and valid time precede the refit by at least 62 days (experiment 666's fit), so
-  at the 2026-12-01 refit the gradient rows end on 2026-09-30, and 17 days of them lie after the
-  mask ends. The 62 days of stopping rows are all unmasked. At the 2027-01-01 refit, 48 days of
-  gradient rows are unmasked. Part A measures these shares.
+  whose run stamp and valid time precede the refit by at least 62 days (experiment 666's fit), so at
+  the 2026-12-01 refit the gradient rows end on 2026-09-30, and 17 days of them lie after the mask
+  ends. The 62 days of stopping rows are all unmasked. At the 2027-01-01 refit, 48 days of gradient
+  rows are unmasked. Part A measures these shares.
 
 ### Does any earlier experiment show that idle noise hurts the forecast?
 
@@ -408,15 +410,16 @@ mask that defines the kept rows also decides which rows the winning arm trained 
   [Experiment 340](../00340-wind-research-default-1-constant-shift-then-low-wind-drop/result.md)
   then found that a constant upward shift of the quantiles explains most of that gain: after the
   shift the gain fell to 0.036 and the idle rows scored 0.16 worse.
-- [Experiment 429](../00429-unified-forecaster-wind-ablations/result.md): training on the idle
-  band scored 0.16 to 0.20 points worse on kept rows, 1.74 points better on idle-band rows, and tied
-  on all rows with idle half-hours scored as zero (+0.011 at true days 1 to 10).
-- [Experiment 276](../00276-wind-xgboost-vs-physics-gap-diagnostics/result.md): training without
-  the idle rows improved the ensemble-weather fits by 0.062 to 0.075 points on kept rows, and
-  changed the ERA5 fits by under 0.015.
-- [Experiment 659](../00659-simple-shared-network-with-fixed-physics-lite-power-wind-and-solar/result.md):
-  the simple wind network beat Wind farms research default 2 by 0.082 points on idle-zeroed rows
-  but only 0.036 on all rows, which the page attributes mostly to the default scoring badly on idle
+- [Experiment 429](../00429-unified-forecaster-wind-ablations/result.md): training on the idle band
+  scored 0.16 to 0.20 points worse on kept rows, 1.74 points better on idle-band rows, and tied on
+  all rows with idle half-hours scored as zero (+0.011 at true days 1 to 10).
+- [Experiment 276](../00276-wind-xgboost-vs-physics-gap-diagnostics/result.md): training without the
+  idle rows improved the ensemble-weather fits by 0.062 to 0.075 points on kept rows, and changed
+  the ERA5 fits by under 0.015.
+- [Experiment
+  659](../00659-simple-shared-network-with-fixed-physics-lite-power-wind-and-solar/result.md): the
+  simple wind network beat Wind farms research default 2 by 0.082 points on idle-zeroed rows but
+  only 0.036 on all rows, which the page attributes mostly to the default scoring badly on idle
   readings set to zero.
 
 The plan therefore decides on row sets that separate flagged rows from unflagged rows and puts a
@@ -430,8 +433,8 @@ guard on the raw rows (see the decision rule). We searched `docs/ml-experiments/
 scores candidate rules on hand-checked half-hours.** Part A needs no GPU, and Part B does not wait
 for the hand labels.
 
-- **A1. Handover file.** `e00784_build_handover.py` reads the two cached ERA5 tables, takes the
-  cell nearest each farm, computes the 10 m and 100 m speeds, directions, and components, applies
+- **A1. Handover file.** `e00784_build_handover.py` reads the two cached ERA5 tables, takes the cell
+  nearest each farm, computes the 10 m and 100 m speeds, directions, and components, applies
   `studies.anonymise` for the identifiers, and writes the internal and the anonymised files. The
   gate is that it reproduces the stored file to 1e-6 m/s on 2019-09-01 to 2026-09-20 with exactly
   61,835 rows per farm. `fetch_era5_wind.py` stops at `LAST_DATE = (2026, 9)` and lives outside the
@@ -444,46 +447,44 @@ for the hand labels.
   threshold is refitted on half-hours before the refit, and the outage rule needs an unbroken
   in-band run of at least 12 hours at ERA5 above 1.5 times cut-in. D4 and D1 are experiment 444's
   texture rules, and D1 and D3 together are its low-false-drop flag. M_T is R0 together with D4.
-  **M_final is R0 fitted on all the data to the end of each fold, and the training rule of Part B
-  is R0 as of the refit.** Both are fixed before any score is read.
+  **M_final is R0 fitted on all the data to the end of each fold, and the training rule of Part B is
+  R0 as of the refit.** Both are fixed before any score is read.
 - **A3. The last 5 days.** ERA5 arrives about 5 days late, so a refit has no ERA5 for its final 5
   days. Those days lie inside the 62-day stopping window and never in a gradient step, so the gap
   affects only the stopping loss, and arm Z's stopping loss uses the target with flagged rows set to
   zero, so the fallback's flags do enter model selection. The fallback is the 100 m wind speed
   (`speed100_mean`, the mean of the 51 members' speeds) from the leads of the latest published 00
-  UTC ensemble run published before each half-hour (true leads of 9 to 33 hours), passed through
-  the same threshold. The same-day 00 UTC run (leads of 0 to 24 hours) is a possible alternative
-  that A3 does not score. Experiment 307 found the ensemble wind too slow by about 1.1 m/s from day 0,
+  UTC ensemble run published before each half-hour (true leads of 9 to 33 hours), passed through the
+  same threshold. The same-day 00 UTC run (leads of 0 to 24 hours) is a possible alternative that A3
+  does not score. Experiment 307 found the ensemble wind too slow by about 1.1 m/s from day 0,
   growing with lead, so the fallback flags too many half-hours. A3 measures, on every half-hour
   where both exist, the agreement of the fallback's flags with ERA5's (share and Cohen's kappa) per
   lead band. A3 also reports the share of gradient rows and of stopping rows that a stale mask
-  leaves unmasked at the refits of
-  2026-12-01 and 2027-01-01.
+  leaves unmasked at the refits of 2026-12-01 and 2027-01-01.
 - **A4. Pseudo-labels now, hand labels as an optional follow-up.** No hand-labelled set exists, and
   none is made in this experiment. Part A scores every rule on experiment 444's pseudo-labels
   (injected idle blocks, sure-generating rows, and synthetic low output) and on rule-based checks:
-  each rule's flag rate by ERA5 wind bin, the agreement of each pair of rules, the flag rate of
-  each rule on rows with power above 10% of capacity at ERA5 above 1.5 times cut-in (which should
-  be near zero), and the flag rate by wind bin, which shows where in the wind range each rule
-  flags. **Pseudo-labels
-  alone cannot show whether a flagged half-hour at moderate or high wind is a whole-farm outage or
-  an error in the ERA5 wind, and the verdict of Part A says so.**
-  The optional hand-label task is 300 farm-days (100 per farm, the width that experiment 444
-  computed), in four strata: flagged by R0 only, flagged by a texture rule only, flagged by both,
-  and flagged by neither. Each farm-day is a plot of power and ERA5 wind with no flags shown, so the
-  labels are not anchored to the rules under test, with farm labels from `studies.anonymise` and the
-  hours of the day on the axis and no calendar date. The labeller marks each idle span. One
-  farm-day takes about 1 minute, so the task takes about 5 hours. The labels would be private, and
-  recall and false-drop estimates would reweight the strata by their sampling fractions. The
-  plot-drawing script is committed so that the maintainer can pick the task up later. An outage
-  record from the network operator would serve the same purpose.
+  each rule's flag rate by ERA5 wind bin, the agreement of each pair of rules, the flag rate of each
+  rule on rows with power above 10% of capacity at ERA5 above 1.5 times cut-in (which should be near
+  zero), and the flag rate by wind bin, which shows where in the wind range each rule flags.
+  **Pseudo-labels alone cannot show whether a flagged half-hour at moderate or high wind is a
+  whole-farm outage or an error in the ERA5 wind, and the verdict of Part A says so.** The optional
+  hand-label task is 300 farm-days (100 per farm, the width that experiment 444 computed), in four
+  strata: flagged by R0 only, flagged by a texture rule only, flagged by both, and flagged by
+  neither. Each farm-day is a plot of power and ERA5 wind with no flags shown, so the labels are not
+  anchored to the rules under test, with farm labels from `studies.anonymise` and the hours of the
+  day on the axis and no calendar date. The labeller marks each idle span. One farm-day takes about
+  1 minute, so the task takes about 5 hours. The labels would be private, and recall and false-drop
+  estimates would reweight the strata by their sampling fractions. The plot-drawing script is
+  committed so that the maintainer can pick the task up later. An outage record from the network
+  operator would serve the same purpose.
 - **A5. Scores and the production rule.** For each rule, Part A reports recall on injected idle
   blocks and the false-drop rate on sure-generating and synthetic low-output rows (experiment 444's
-  definitions), with year-block bootstrap intervals, and the same shares on hand-checked
-  half-hours if the optional labels exist. The production monthly refit runs R0 as of the refit
-  unless another rule flags a larger share of injected idle blocks at no higher false-drop rate,
-  with a paired interval that excludes zero. R0 stays the default even where its own false-drop
-  rate exceeds 5% (experiment 444 measured 0.07 to 0.44), and the page reports that rate.
+  definitions), with year-block bootstrap intervals, and the same shares on hand-checked half-hours
+  if the optional labels exist. The production monthly refit runs R0 as of the refit unless another
+  rule flags a larger share of injected idle blocks at no higher false-drop rate, with a paired
+  interval that excludes zero. R0 stays the default even where its own false-drop rate exceeds 5%
+  (experiment 444 measured 0.07 to 0.44), and the page reports that rate.
 - **A6. A deliverable before the next refit.** A1 and R0 as of the refit are a deliverable of their
   own, ahead of Part B, so that a refit does not train on a mask that stops before its training
   window ends. The manager chooses the mask of the 2026-12-01 refit. The plan reports what a stale
@@ -612,12 +613,12 @@ following month.
     - `e00784_wind_fit.py` refits arms R, Z, D, and Z210; `e00784_run_screen.sh` runs the
       development screen; `e00784_drift_check.py` explains the difference from experiment 745's
       stored file; `e00784_score.py` scores the arms; `e00784_charts.py` draws the figures.
-- `data/ml-experiments/00784-wind-idle-mask-monthly-refit-and-masked-training/` (private, written
-  by the scripts, never committed): `era5/` and `handover/` (the ERA5 extension and the rebuilt
-  handover file), `masks/` (one mask and fit record per refit, `m_final/`, and `h2_agreement.parquet`),
-  `fallback/`, `pseudo/`, `fits/<arm>/` (one table of 11 quantiles in MW and one loss history per
-  refit and seed), `models/<arm>/` (network state files), `scores/` (the scorer's report),
-  `time_log.csv`, and the review verdict files.
+- `data/ml-experiments/00784-wind-idle-mask-monthly-refit-and-masked-training/` (private, written by
+  the scripts, never committed): `era5/` and `handover/` (the ERA5 extension and the rebuilt
+  handover file), `masks/` (one mask and fit record per refit, `m_final/`, and
+  `h2_agreement.parquet`), `fallback/`, `pseudo/`, `fits/<arm>/` (one table of 11 quantiles in MW
+  and one loss history per refit and seed), `models/<arm>/` (network state files), `scores/` (the
+  scorer's report), `time_log.csv`, and the review verdict files.
 - Read, from earlier experiments: experiment 745's `wind_features/WS` and `fits/WS20`, experiment
   210's `mask.parquet` and `joined.parquet`, experiment 444's `gate.parquet` and
   `oof_flags_private.parquet`, and experiment 666's wind member files.
