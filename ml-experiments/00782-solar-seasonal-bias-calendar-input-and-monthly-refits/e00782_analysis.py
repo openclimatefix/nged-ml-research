@@ -529,7 +529,7 @@ def descriptive(*, part: str, arms: tuple[str, ...]) -> dict[str, Any]:
         frame = read_cells(triples=arm_cells(arm=arm, months=months), part=part)
         up = frame.filter(pl.col("elevation_deg") >= paths.MIN_ELEVATION_DEG)
         by_month = lambda f, expr: {  # noqa: E731 - a one-line table builder
-            f"{k[0]:%Y-%m}": float(v)
+            f"{k:%Y-%m}": float(v)
             for k, v in f.group_by("month").agg(expr.alias("v")).sort("month").iter_rows()
         }
         weight = np.sin(np.radians(frame["elevation_deg"].to_numpy()))

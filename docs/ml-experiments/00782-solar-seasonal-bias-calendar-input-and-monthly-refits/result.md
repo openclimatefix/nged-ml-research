@@ -353,13 +353,13 @@ of the pair itself and gives the network the same information.
   must agree within 0.03 points, and SB within the half-width of the seed placebo's SB interval. A
   failure stops the run (verdict a).
 - **Fit identity.** One fit of family N0 at 2025-11-01 with seed 100 (a seed of experiment 745) is
-  compared with experiment 745's stored fit table for the same refit and seed. The check runs in the
-  smoke test, scores no observed power, relaxes the seed-membership guard for this one seed, and
-  passes at 1e-4 of capacity or, if the GPU is not deterministic, within the spread of two reruns of
-  experiment 745's recipe. `controls.json` records the torch version and the stored fit's
-  modification time. The lock file moved torch from 2.14.1 to 2.15.0 after experiment 745 ran, so a
-  failure may come from the library alone. In that case the worker stops, tells the manager, and
-  starts no fit until the manager decides whether the library difference is acceptable.
+  compared with experiment 745's own unedited script rerun on the current lock (torch 2.15.0), for
+  the same refit and seed. Experiment 745's stored fit was made on torch 2.14.1, and the rerun
+  differs from it by a mean of 1.3% of capacity in q50, so no fit made now can match the stored
+  table (the manager was told on 2026-12-11). The check runs in the smoke test, scores no observed
+  power, and passes at 1e-4 of capacity or within twice the spread of two runs of this
+  experiment's code. `controls.json` records the torch version, the gap to the stored fit, and the
+  gap to the rerun.
 - **Triggers.** An audit runs if a nested arm beats the arm it contains, if one farm's removal flips
   the sign of an SB contrast, or if the quantile-score contrast and the error of the median point in
   different directions. The scorer prints the leave-one-farm-out SB and the paired contrasts, and

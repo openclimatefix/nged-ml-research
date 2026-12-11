@@ -88,7 +88,7 @@ ORIGIN_MONTHS: Final[tuple[date, ...]] = tuple(
     for k in range(2 if SMOKE else 12)
 )
 """The 12 origin months scored, 2025-11 to 2026-10."""
-AGES: Final[tuple[int, ...]] = (0, 1, 2)
+AGES: Final[tuple[int, ...]] = (0,) if SMOKE else (0, 1, 2)
 
 DEV_FIRST_ORIGIN: Final[date] = date(2025, 9, 1) if SMOKE else date(2025, 11, 1)
 DEV_LAST_ORIGIN: Final[date] = date(2025, 10, 31) if SMOKE else date(2026, 6, 16)

@@ -232,6 +232,8 @@ def window_rows(*, arm: str, month: date, farm: int) -> pl.DataFrame:
         & (pl.col("origin_date") >= date(month.year, month.month, 8))
         & (pl.col("origin_date") < date(month.year, month.month, 15))
     )
+    if frame.height == 0:
+        return frame
     start = frame["time"].min()
     return frame.with_columns(
         day=1.0 + (pl.col("time") - start).dt.total_minutes() / 1440.0, arm=pl.lit(ARM_NAMES[arm])
