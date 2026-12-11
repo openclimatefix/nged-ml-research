@@ -23,10 +23,12 @@ hours after the run, so no input is later than the run's own forecast.
   prints the largest relative difference from experiment 745's stored rows of those runs, per input
   column, and the number of rows whose `actual` differs.
 
-    export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00743-<slug>:\
-ml-experiments/00745-<slug> uv run --no-sync python e00785_extend_inputs.py
-[--check-overlap|--merge]
+```bash
+export DATA_PATH_INTERNAL=PATH_TO_THE_INTERNAL_DATA_FOLDER
+PYTHONPATH=ml-experiments/00666-SLUG:ml-experiments/00742-SLUG:ml-experiments/00743-SLUG:\
+ml-experiments/00745-SLUG uv run --no-sync python e00785_extend_inputs.py \
+    [--check-overlap|--merge FOLDER]
+```
 """
 
 import argparse

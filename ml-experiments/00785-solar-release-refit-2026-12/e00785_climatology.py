@@ -16,9 +16,11 @@ zero readings included) and writes two files beside the refit's fits:
   experiment 666's `capacity_before`, with the farm's stored effective capacity `old_mw` and
   their ratio.
 
-    export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=ml-experiments/00666-<slug> uv run --no-sync python e00785_climatology.py \
-        --refit 2026-12-01
+```bash
+export DATA_PATH_INTERNAL=PATH_TO_THE_INTERNAL_DATA_FOLDER
+PYTHONPATH=ml-experiments/00666-SLUG uv run --no-sync python e00785_climatology.py \
+    --refit 2026-12-01
+```
 """
 
 import argparse

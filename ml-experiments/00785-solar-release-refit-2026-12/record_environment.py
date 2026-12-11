@@ -1,6 +1,6 @@
 """Write `environment.json` into a run folder: the versions of the software that made its fits.
 
-python record_environment.py <run folder> <uv.lock>
+`python record_environment.py RUN_FOLDER UV_LOCK_PATH`
 """
 
 import hashlib
