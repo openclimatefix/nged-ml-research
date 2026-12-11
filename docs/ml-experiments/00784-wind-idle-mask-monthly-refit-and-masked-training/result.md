@@ -92,7 +92,8 @@ best_arm: >-
 headline: >-
   Training the wind forecast on raw power (arm R), with the flagged idle half-hours set to zero
   (arm Z), or with them dropped (arm D) did not give a clear winner on the development screen of 8
-  monthly refits, 5 seeds, and 301,194 scored rows (one per forecast run and valid time). Arm Z beat arm R on the cleaned-zero rows
+  monthly refits, 5 seeds, and 301,194 scored rows (one per forecast run and valid time). Arm Z
+  beat arm R on the cleaned-zero rows
   by 0.0128 points of capacity, with an interval that includes zero ([-0.0331, +0.0060]) and a
   point estimate short of the -0.03 gate. Almost all of the gain is on the flagged half-hours, which
   arm Z trains to the target that the cleaned-zero rows score (-0.33 on the flagged part of the
@@ -136,8 +137,8 @@ advice:
     raised the share of raw readings above q99 from 1.5% to 2.1% (guard on q99 pinball; Checks).
   - >-
     Do not drop the idle half-hours from the wind forecast's training rows, because arm D forecast
-    idle noise on the flagged half-hours, scoring +0.5487 [+0.4587, +0.6487] points of capacity worse than arm R on the flagged rows
-    (flagged-row split).
+    generating-level power on the flagged half-hours, scoring +0.5487 [+0.4587, +0.6487] points of
+    capacity worse than arm R on the flagged rows (flagged-row split).
   - >-
     Rebuild the idle mask at each monthly refit with experiment 210's rule R0 fitted on the
     half-hours before the refit, stopping 5 days earlier, because it reproduces experiment 210's
