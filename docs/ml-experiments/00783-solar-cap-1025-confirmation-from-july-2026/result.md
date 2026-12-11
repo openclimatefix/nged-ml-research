@@ -45,8 +45,9 @@ decision_rule: >-
   of the six farms with valid time from 2026-07-01 to 2026-11-08 23:30 UTC, at leads of 0 to 14
   days, from the 00 UTC runs of 2026-07-01 to 2026-10-31, each served by its own refit: 2026-05-01
   for runs before 2026-08-01, and 2026-08-01 from then on (a test asserts this). B and T are scored
-  on the forecast-clear day-ahead farm-days that experiment 775's rule defines on these runs, which
-  read the inputs and not the observed power. Raising a cap can only raise quantiles, so a
+  on the eligible forecast-clear day-ahead farm-days (a farm-day is eligible when at least 90% of its
+  daylight half-hours are observed) that experiment 775's rule defines on these runs, as experiment
+  777 scored them; the clear flag reads the inputs and not the observed power. Raising a cap can only raise quantiles, so a
   farm-day can leave B and none can enter. The sign of the B contrast is therefore fixed, and the
   deciding quantity is its size. Two deciding intervals (PB minus R0 in B and in daylight CRPS)
   form the Bonferroni family, so every interval is 97.5% (1 - 0.05/2), from 40,000 joint
@@ -124,6 +125,10 @@ points in that share on the 477 farm-days of [experiment
   `refuted` for a significant rise of 0.00004 points, which no tolerance of the plan supports.
   The change is made before any full-seed scoring and is disclosed here. The smoke run's numbers
   are not quoted.
+
+- **T is scored on the eligible forecast-clear farm-days, as in experiment 777.** The Opus code review
+  noted that experiment 775's own scorer applies no eligibility filter to T. Experiment 777, whose
+  arm PB this experiment confirms, defines T on the eligible farm-days only, and so does this plan.
 
 ## Planned code
 
