@@ -60,6 +60,7 @@ nav:
       - "How well can a primary substation's half-hourly flow reveal an unmetered battery?": studies/unmetered-battery-capacity.md
       - "How well can an embedded battery's output be forecast, and how many of NGED's batteries have a published plan?": studies/embedded-battery-forecast.md
       - "Do INDDEM and INDGEN line up with the GSP groups of NGED's licence areas?": studies/indgen-inddem-and-gsp-take.md
+      - "Why did France's demand and solar forecasts miss on 7 and 8 December 2026?": studies/france-wind-solar-demand-misses-dec-2026.md
       - Past weather:
           - Overview: studies/past-weather/index.md
           - Methods shared by the past-weather studies: studies/past-weather/methods.md
