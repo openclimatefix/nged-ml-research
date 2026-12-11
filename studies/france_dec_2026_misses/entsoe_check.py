@@ -22,10 +22,10 @@ from typing import Final
 import numpy as np
 import polars as pl
 from fetch_data import INPUTS_DIR, STUDY_DIR
+from france_demand_shared import NORMAL_DAYS_END
 
 ENTSOE_DIR: Final[Path] = INPUTS_DIR / "entsoe"
 EVENT_DAYS: Final[tuple[date, ...]] = (date(2026, 12, 7), date(2026, 12, 8))
-LAST_NORMAL_DAY: Final[date] = date(2026, 12, 6)
 WINTER_MONTHS: Final[tuple[int, ...]] = (1, 2, 11, 12)
 """Months of 2026 that are winter and complete or nearly complete: January, February, November, and
 the first days of December."""
@@ -561,7 +561,7 @@ def main() -> None:
     normal_filter = (
         complete
         & pl.col("date").dt.month().is_in(WINTER_MONTHS)
-        & (pl.col("date") <= LAST_NORMAL_DAY)
+        & (pl.col("date") < NORMAL_DAYS_END)
     )
     daily = daily.with_columns(
         normal_day=normal_filter,
@@ -649,7 +649,7 @@ def main() -> None:
     ]
     monthly = (
         daily.filter(
-            complete & (pl.col("date").dt.weekday() <= 5) & (pl.col("date") <= LAST_NORMAL_DAY)
+            complete & (pl.col("date").dt.weekday() <= 5) & (pl.col("date") < NORMAL_DAYS_END)
         )
         .with_columns(month=pl.col("date").dt.strftime("%Y-%m"))
         .group_by("month")

@@ -37,6 +37,7 @@ import polars as pl
 from france_demand_shared import (
     EVENT_DATES,
     MIDDAY_HOURS,
+    NORMAL_DAYS_END,
     missing_rte_load_days,
     missing_rte_solar_days,
 )
@@ -50,8 +51,6 @@ leave the solar normal-day set (the same date as `fit_solar.RTE_SOLAR_ALIGNED_FR
 ARPEGE_D1_COLUMN: Final[str] = "d1__meteofrance_arpege_europe__temperature"
 """ARPEGE's temperature forecast from the day before, at the 12 region points, weighted by
 population."""
-LAST_NORMAL_DAY: Final[date] = date(2026, 12, 6)
-"""The last day of the normal-day sets: the day before the event days."""
 ENTSOE_TARGET: Final[str] = "entsoe"
 ENTSOE_FORECAST: Final[str] = "entsoe_day_ahead"
 MIN_NORMAL_DAYS_PER_HOUR: Final[int] = 10
@@ -293,7 +292,7 @@ def headline_sources(
     """Build each headline panel's hourly series and its normal-day and all-day errors.
 
     The error is measured minus forecast, in gigawatts, for all three panels. The normal days are
-    the normal winter weekdays of the study's demand inputs up to `LAST_NORMAL_DAY`, so the event
+    the normal winter weekdays of the study's demand inputs up to `NORMAL_DAYS_END`, so the event
     days and the days after them stay out. The demand set keeps the days whose measured demand
     and RTE's forecast both come from ENTSO-E, and drops the days on which RTE's load forecast is
     missing. The solar and wind sets keep the same days from `RTE_SOLAR_ALIGNED_FROM` on, because
@@ -309,7 +308,7 @@ def headline_sources(
     """
     normal = demand_inputs.filter(
         pl.col("normal_winter_weekday")
-        & (pl.col("paris_date") <= LAST_NORMAL_DAY)
+        & (pl.col("paris_date") < NORMAL_DAYS_END)
         & (pl.col("target_source") == ENTSOE_TARGET)
         & (pl.col("rte_source") == ENTSOE_FORECAST)
     )
@@ -330,7 +329,7 @@ def headline_sources(
     generation_normal = generation.filter(
         pl.col("normal_winter_weekday").fill_null(value=False)
         & (pl.col("paris_date") >= RTE_SOLAR_ALIGNED_FROM)
-        & (pl.col("paris_date") <= LAST_NORMAL_DAY)
+        & (pl.col("paris_date") < NORMAL_DAYS_END)
         & ~pl.col("time").dt.date().is_in(dropped_solar)
     )
     sources: dict[PanelKind, PanelSource] = {}

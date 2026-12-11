@@ -1792,8 +1792,11 @@ def temperature_part_range_lines(*, table: pl.DataFrame) -> list[str]:
         lines.append(
             f"- Lead `{lead}`, setting `{setting}`, {day}: across the {rows.height} weather "
             f"models with a temperature-only arm, the temperature part's excess runs from "
-            f"{low['temperature_part_excess_gw']:+.2f} GW (`{low['model']}`) to "
-            f"{high['temperature_part_excess_gw']:+.2f} GW (`{high['model']}`)."
+            f"{low['temperature_part_excess_gw']:+.2f} GW (`{low['model']}`, "
+            f"{low['normal_n_days']} normal days) to "
+            f"{high['temperature_part_excess_gw']:+.2f} GW (`{high['model']}`, "
+            f"{high['normal_n_days']} normal days). Each weather model's excess is measured "
+            "from its own normal days."
         )
     return lines
 
@@ -1845,6 +1848,19 @@ def analyse_part_a_d2(*, frame: pl.DataFrame) -> list[str]:
             f"{int(reproduced['n_rows'][0])} rows."
         ),
         "",
+        *(
+            [
+                (
+                    "**WARNING: the `d2` refit does not reproduce the `d1` observed-weather "
+                    "models, "
+                    "so the `d1` and `d2` rows of the temperature-part table come from different "
+                    "fits.**"
+                ),
+                "",
+            ]
+            if float(reproduced["max_abs_diff_gw"][0]) > 1e-3
+            else []
+        ),
     ]
     averaged_d2 = seed_average(predictions=predictions_d2)
     averaged_d1 = seed_average(predictions=predictions_d1)
@@ -2786,7 +2802,6 @@ def december_sensitivity(*, days: pl.DataFrame) -> pl.DataFrame:
     parts = []
     for label, dropped in (
         ("headline", []),
-        ("without 6 December", [date(2026, 12, 6)]),
         ("without 1 to 6 December", [date(2026, 12, day) for day in range(1, 7)]),
     ):
         scored = score_table(days=without_days(wide=days, days=dropped)).filter(
@@ -3376,7 +3391,8 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             "(`normal_n_days_entsoe` days); `error_minus_normal_mean_gw` is the same for our "
             "forecast. The columns `miss_vs_<set>_gw` and `rte_miss_vs_<set>_gw` give the miss "
             "relative to the mean error on three normal-day sets: `all` (every normal winter "
-            "weekday up to 4 December 2026), `y2026` (the 2026 normal days up to 4 December), and "
+            "weekday that the tier scores, up to 4 December 2026; `n_days_all` days), `y2026` "
+            "(the 2026 normal days up to 4 December), and "
             "`dec2026` (the December 2026 normal days up to 4 December). `n_days_<set>`, "
             "`bias_<set>_gw` (our forecast's mean error on the set), and `rte_bias_<set>_gw` give "
             "each set's day count and mean biases. No normal-day set holds 6 December 2026 or any "
