@@ -1,18 +1,14 @@
-"""Download the extra weather forecasts and the fog observations for the France December 2026 study.
+"""Download the extra weather forecasts and station observations for the France December 2026 study.
 
-Run: `uv run --with dynamical-catalog --with xarray --with zarr --with icechunk python
-studies/france_dec_2026_misses/fetch_extra.py`, with `studies/france_dec_2026_misses` on
-`PYTHONPATH`.
+Run: `uv run python studies/france_dec_2026_misses/fetch_extra.py`, with
+`studies/france_dec_2026_misses` on `PYTHONPATH`.
 
-Seven sources, all free and keyless:
+Six sources, all free and keyless:
 
 - Open-Meteo's Previous Runs API: the day-ahead (`_previous_day1`) forecasts of six more weather
   models at the study's twelve region points, with radiation, temperature, 100 m wind, total cloud
   cover, and visibility where the weather model serves it, plus the two-day-ahead
   (`_previous_day2`) radiation of all nine weather models.
-- Google DeepMind's WeatherNext 3 ensemble mean, read from dynamical.org's archive at a lead of
-  exactly 24 hours, for the daylight hours of 16 chosen days only, because every read pulls one
-  global field of about 22 MB.
 - Météo-France's open hourly station files (Licence Ouverte 2.0), one per département, cut to 15
   November to 10 December 2026.
 - Open-Meteo's satellite radiation (LSA SAF and SARAH-3) at every Météo-France station that measures
@@ -20,10 +16,10 @@ Seven sources, all free and keyless:
 - Open-Meteo's day-ahead 2 m temperature of all nine weather models, and ECMWF IFS's freshest run,
   at up to 20 temperature stations per region, so the temperature forecasts behind the demand
   forecast can be checked against measured temperature.
-- The Iowa Environmental Mesonet's archive of airport weather reports (METAR) for the French
-  airports in its `FR__ASOS` network, 15 November to 10 December 2026.
-- NASA GIBS true-colour images of all of France from three instruments on polar-orbiting
-  satellites, for 6 to 8 December 2026.
+- The government's geo API (`geo.api.gouv.fr`): the population and centre of every commune, which
+  weight the temperature stations of each region.
+- The `api-couleur-tempo.fr` service: EDF's Tempo tariff calendar, one colour (blue, white, or red)
+  for each day of four winter seasons.
 
 Every request is cached under the study's `inputs/` folder, so a rerun sends no request for a file
 already on disk. The script ends by writing `lineage_extra.json` and a `README_extra.md` that
@@ -39,7 +35,6 @@ from pathlib import Path
 from typing import Final
 
 import httpx
-import numpy as np
 import polars as pl
 from fetch_data import (
     HISTORICAL_FORECAST_URL,
@@ -64,6 +59,8 @@ EXTRA_MODELS: Final[tuple[str, ...]] = (
 """Weather models whose `_previous_day1` radiation Open-Meteo serves over France from November
 2025. AROME France's high-resolution variant and the AIFS ensemble are left out, because their
 day-ahead radiation is null."""
+TEMPO_SEASONS: Final[tuple[str, ...]] = ("2023-2024", "2024-2025", "2025-2026", "2026-2027")
+TEMPO_URL: Final[str] = "https://www.api-couleur-tempo.fr/api/joursTempo"
 NATIVE_STEP_HOURS: Final[dict[str, int]] = {
     "icon_d2": 1,
     "meteofrance_arome_france": 1,
@@ -83,33 +80,6 @@ DAY1_VARIABLES: Final[tuple[str, ...]] = (
 )
 EXTRA_FIRST_DAY: Final[date] = date(2025, 11, 1)
 LAST_DAY: Final[date] = date(2026, 12, 10)
-
-WN3_DATASET: Final[str] = "google-weathernext3-forecast-48-hour-0-1-degree-virtual"
-WN3_LEAD: Final[np.timedelta64] = np.timedelta64(24, "h")
-WN3_EVENT_DAYS: Final[tuple[date, ...]] = tuple(date(2026, 12, d) for d in range(4, 10))
-WN3_NORMAL_DAYS: Final[tuple[date, ...]] = (
-    *(date(2026, 11, d) for d in (3, 6, 10, 13, 17, 20, 24, 27)),
-    date(2026, 12, 1),
-    date(2026, 12, 2),
-)
-"""A sample of ordinary days, fixed by a rule before any WeatherNext 3 value was read: every Tuesday
-and Friday of November 2026, and 1 and 2 December. The last event day is 9 December, so every hour
-read is more than a day old and falls under WeatherNext 3's historical-data licence (CC BY 4.0)."""
-WN3_DAYLIGHT_HOURS: Final[range] = range(9, 18)
-"""Valid hours (UTC, hour-end label) read from WeatherNext 3. The radiation is a mean over the hour
-before the label, so 09 to 17 covers 08:00 to 17:00 UTC, every hour of useful daylight in France in
-late November and December."""
-WN3_VARIABLES_ALL_DAYS: Final[dict[str, str]] = {
-    "shortwave_radiation": "downward_short_wave_radiation_flux_surface",
-}
-WN3_VARIABLES_EVENT_DAYS: Final[dict[str, str]] = {
-    "cloud_cover_low": "cloud_cover_low",
-}
-"""Low cloud is read on the event days only (6 to 9 December), to keep the transfer to a few GB.
-Temperature is not read: the solar mapping takes ECMWF IFS's day-ahead temperature for the
-WeatherNext 3 forecast, and the page says so."""
-WN3_LOW_CLOUD_DAYS: Final[tuple[date, ...]] = tuple(date(2026, 12, d) for d in range(6, 10))
-WN3_MAX_OFFSET_DEGREES: Final[float] = 0.051
 
 OBS_FIRST_DAY: Final[date] = date(2026, 11, 15)
 MF_URL: Final[str] = (
@@ -171,23 +141,6 @@ COMMUNES_URL: Final[str] = "https://geo.api.gouv.fr/communes"
 MAX_STATION_ALTITUDE_M: Final[float] = 800.0
 """Stations above this altitude are left out: few people heat homes there, and Open-Meteo's fixed
 lapse-rate correction is furthest from the truth there under a winter inversion."""
-IEM_NETWORK_URL: Final[str] = "https://mesonet.agron.iastate.edu/geojson/network/FR__ASOS.geojson"
-IEM_ASOS_URL: Final[str] = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
-FEET_TO_METRES: Final[float] = 0.3048
-MILES_TO_METRES: Final[float] = 1609.344
-GIBS_URL: Final[str] = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
-GIBS_LAYERS: Final[tuple[str, ...]] = (
-    "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
-    "VIIRS_NOAA21_CorrectedReflectance_TrueColor",
-    "MODIS_Aqua_CorrectedReflectance_TrueColor",
-)
-"""Three instruments on polar-orbiting satellites. Each daily image is a mosaic of the day's passes,
-which can leave a gap between swaths, so the page shows whichever layer covers all of France."""
-GIBS_DAYS: Final[tuple[date, ...]] = (date(2026, 12, 6), date(2026, 12, 7), date(2026, 12, 8))
-GIBS_BBOX: Final[str] = "-5.5,41,10,51.5"
-"""Longitude −5.5 to 10 and latitude 41 to 51.5: all of mainland France and Corsica."""
-GIBS_MIN_BYTES: Final[int] = 50_000
-"""GIBS returns a blank image of about 14 KB for a layer without data, so smaller files fail."""
 
 
 def _write_parquet(*, frame: pl.DataFrame, path: Path) -> None:
@@ -291,84 +244,6 @@ def fetch_model_chunk(
             },
         }
     ).with_columns(source=pl.lit(model), region=pl.lit(region))
-    _write_parquet(frame=frame, path=path)
-    return path
-
-
-def _wn3_read(
-    *,
-    dataset: object,
-    variable: str,
-    init: np.datetime64,
-    latitudes: list[float],
-    longitudes: list[float],
-) -> np.ndarray:
-    """Read one WeatherNext 3 ensemble-mean field at the region points, checking cell and value."""
-    import xarray as xr
-
-    field = (
-        dataset[variable]  # ty: ignore[not-subscriptable]
-        .sel(statistic="mean", init_time=init, lead_time=WN3_LEAD)
-        .sel(
-            y=xr.DataArray(latitudes, dims="point"),
-            x=xr.DataArray(longitudes, dims="point"),
-            method="nearest",
-        )
-        .compute()
-    )
-    dx = (np.asarray(field["x"].values) - np.asarray(longitudes) + 180) % 360 - 180
-    dy = np.asarray(field["y"].values) - np.asarray(latitudes)
-    if max(np.abs(dx).max(), np.abs(dy).max()) > WN3_MAX_OFFSET_DEGREES:
-        raise RuntimeError(f"WeatherNext 3 nearest cell is off target at init {init}")
-    values = np.asarray(field.values, dtype=float)
-    if not np.isfinite(values).all():
-        raise RuntimeError(f"WeatherNext 3 {variable} is NaN at init {init}: not yet published")
-    return values
-
-
-def fetch_weathernext3_day(*, dataset: object, day: date) -> Path:
-    """Read WeatherNext 3's ensemble-mean forecast at a 24-hour lead for one day's daylight hours.
-
-    For each valid hour the initialisation time is exactly 24 hours earlier, because the archive
-    holds a run every hour. The grid's longitudes run from 0 to 360 degrees, so each region's
-    longitude is wrapped into that range before the nearest cell is picked.
-    """
-    path = INPUTS_DIR / "weathernext3" / f"wn3_{day:%Y-%m-%d}.parquet"
-    if path.exists():
-        return path
-    latitudes = [latitude for _, latitude, _ in REGIONS.values()]
-    longitudes = [longitude % 360 for _, _, longitude in REGIONS.values()]
-    variables = dict(WN3_VARIABLES_ALL_DAYS)
-    if day in WN3_LOW_CLOUD_DAYS:
-        variables |= WN3_VARIABLES_EVENT_DAYS
-    rows: list[dict[str, object]] = []
-    for hour in WN3_DAYLIGHT_HOURS:
-        valid = datetime(day.year, day.month, day.day, hour)  # noqa: DTZ001 UTC
-        init = np.datetime64(valid) - WN3_LEAD
-        values = {
-            name: _wn3_read(
-                dataset=dataset,
-                variable=variable,
-                init=init,
-                latitudes=latitudes,
-                longitudes=longitudes,
-            )
-            for name, variable in variables.items()
-        }
-        rows.extend(
-            {
-                "time": valid,
-                "region": region,
-                "shortwave_radiation": float(values["shortwave_radiation"][i]),
-                "cloud_cover_low": float(values["cloud_cover_low"][i])
-                if "cloud_cover_low" in values
-                else None,
-            }
-            for i, region in enumerate(REGIONS)
-        )
-    frame = pl.DataFrame(rows, schema_overrides={"cloud_cover_low": pl.Float64}).with_columns(
-        source=pl.lit("weathernext3")
-    )
     _write_parquet(frame=frame, path=path)
     return path
 
@@ -478,6 +353,28 @@ def fetch_communes(*, client: httpx.Client) -> Path:
         ]
     )
     _write_parquet(frame=frame, path=path)
+    return path
+
+
+def fetch_tempo_calendar(*, client: httpx.Client) -> Path:
+    """Fetch EDF's Tempo tariff colour of every day, one request per winter season.
+
+    Args:
+        client: The HTTP client to send the requests with.
+
+    Returns:
+        The path of the cached JSON file, which holds one record per day. The request is skipped
+        where the file already exists.
+    """
+    path = INPUTS_DIR / "tempo_calendar.json"
+    if path.exists():
+        return path
+    rows = []
+    for season in TEMPO_SEASONS:
+        response = client.get(TEMPO_URL, params={"periode": season}, timeout=60.0)
+        response.raise_for_status()
+        rows.extend(response.json())
+    _write_text(text=json.dumps(rows), path=path)
     return path
 
 
@@ -604,120 +501,15 @@ def fetch_temperature_at_stations(*, client: httpx.Client, source: str) -> Path:
     return path
 
 
-def fetch_metar(*, client: httpx.Client) -> Path:
-    """Fetch every routine and special report of the French airports in the IEM archive."""
-    path = INPUTS_DIR / "metar" / "metar_fr.parquet"
-    if path.exists():
-        return path
-    network = _get(client=client, url=IEM_NETWORK_URL, params={}).json()
-    stations = pl.DataFrame(
-        [
-            {
-                "station": feature["properties"]["sid"],
-                "name": feature["properties"]["sname"],
-                "lon": feature["geometry"]["coordinates"][0],
-                "lat": feature["geometry"]["coordinates"][1],
-            }
-            for feature in network["features"]
-        ]
-    )
-    end = LAST_DAY + timedelta(days=1)
-    params: list[tuple[str, str | int]] = [
-        *(("station", station) for station in stations["station"]),
-        *(
-            ("data", name)
-            for name in (
-                "vsby",
-                "wxcodes",
-                "skyc1",
-                "skyl1",
-                "skyc2",
-                "skyl2",
-                "skyc3",
-                "skyl3",
-                "tmpf",
-                "dwpf",
-            )
-        ),
-        ("year1", OBS_FIRST_DAY.year),
-        ("month1", OBS_FIRST_DAY.month),
-        ("day1", OBS_FIRST_DAY.day),
-        ("year2", end.year),
-        ("month2", end.month),
-        ("day2", end.day),
-        ("tz", "Etc/UTC"),
-        ("format", "onlycomma"),
-        ("missing", "null"),
-        ("report_type", 3),
-        ("report_type", 4),
-    ]
-    response = _get(client=client, url=IEM_ASOS_URL, params=params)
-    frame = (
-        pl.read_csv(io.StringIO(response.text), infer_schema_length=0, null_values=["null", "M"])
-        .with_columns(
-            time=pl.col("valid").str.to_datetime("%Y-%m-%d %H:%M"),
-            visibility_m=pl.col("vsby").cast(pl.Float64, strict=False) * MILES_TO_METRES,
-            temperature_c=(pl.col("tmpf").cast(pl.Float64, strict=False) - 32) * 5 / 9,
-            dew_point_c=(pl.col("dwpf").cast(pl.Float64, strict=False) - 32) * 5 / 9,
-            **{
-                f"cloud_base_{i}_m": pl.col(f"skyl{i}").cast(pl.Float64, strict=False)
-                * FEET_TO_METRES
-                for i in (1, 2, 3)
-            },
-            **{f"cloud_cover_{i}": pl.col(f"skyc{i}").str.strip_chars() for i in (1, 2, 3)},
-        )
-        .join(stations, on="station", how="left")
-    )
-    _write_parquet(frame=frame, path=path)
-    return path
-
-
-def fetch_gibs_image(*, client: httpx.Client, layer: str, day: date) -> Path:
-    """Fetch one true-colour image of France from NASA GIBS, refusing a blank image."""
-    path = INPUTS_DIR / "gibs" / f"{layer}_{day:%Y-%m-%d}.jpg"
-    if path.exists():
-        return path
-    response = _get(
-        client=client,
-        url=GIBS_URL,
-        params={
-            "SERVICE": "WMS",
-            "VERSION": "1.1.1",
-            "REQUEST": "GetMap",
-            "LAYERS": layer,
-            "SRS": "EPSG:4326",
-            "BBOX": GIBS_BBOX,
-            "WIDTH": 1550,
-            "HEIGHT": 1050,
-            "FORMAT": "image/jpeg",
-            "TIME": f"{day:%Y-%m-%d}",
-        },
-    )
-    if not response.headers.get("content-type", "").startswith("image/"):
-        raise RuntimeError(
-            f"GIBS returned {response.headers.get('content-type')} for {layer} {day}"
-        )
-    if len(response.content) < GIBS_MIN_BYTES:
-        print(f"GIBS {layer} {day}: {len(response.content)} bytes, no data; skipped", flush=True)
-        return path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_bytes(response.content)
-    tmp.replace(path)
-    return path
-
-
 def write_readme() -> None:
     """Summarise what each fetched source holds, from the files themselves."""
     lines = ["# Extra inputs for the France December 2026 study", ""]
     for folder, label in (
         ("weather_extra", "Open-Meteo day-ahead forecasts, extra weather models"),
         ("weather_day2", "Open-Meteo two-day-ahead radiation, all weather models"),
-        ("weathernext3", "WeatherNext 3 ensemble mean, 24 h lead"),
         ("meteo_france_hourly", "Météo-France hourly stations"),
         ("satellite_at_stations", "Satellite radiation at the stations"),
         ("temperature_at_stations", "Day-ahead 2 m temperature forecasts at the stations"),
-        ("metar", "Airport weather reports (METAR)"),
     ):
         files = sorted((INPUTS_DIR / folder).glob("*.parquet"))
         if not files:
@@ -751,25 +543,12 @@ def write_readme() -> None:
                 ),
                 "",
             ]
-    images = sorted((INPUTS_DIR / "gibs").glob("*.jpg"))
-    lines += [
-        "## NASA GIBS images",
-        "",
-        *(f"- `{p.name}`, {p.stat().st_size // 1000} KB" for p in images),
-        "",
-    ]
     _write_text(text="\n".join(lines), path=INPUTS_DIR / "README_extra.md")
 
 
 def main() -> None:
     """Download every source, then write the lineage note and the README."""
     with httpx.Client() as client:
-        for layer in GIBS_LAYERS:
-            for day in GIBS_DAYS:
-                fetch_gibs_image(client=client, layer=layer, day=day)
-        print("GIBS done", flush=True)
-        fetch_metar(client=client)
-        print("METAR done", flush=True)
         for dept in MF_DEPARTMENTS:
             fetch_meteo_france(client=client, dept=dept)
         print("Météo-France done", flush=True)
@@ -777,6 +556,7 @@ def main() -> None:
             fetch_satellite_at_stations(client=client, source=source)
         print("satellite at stations done", flush=True)
         fetch_communes(client=client)
+        fetch_tempo_calendar(client=client)
         for source in ("analysis", *MODELS, *EXTRA_MODELS):
             fetch_temperature_at_stations(client=client, source=source)
         print("temperature at stations done", flush=True)
@@ -809,13 +589,6 @@ def main() -> None:
                     )
             print(f"Open-Meteo {first} to {last} done", flush=True)
 
-    import dynamical_catalog
-
-    dataset = dynamical_catalog.open(WN3_DATASET, chunks=None)
-    for day in sorted({*WN3_NORMAL_DAYS, *WN3_EVENT_DAYS}):
-        fetch_weathernext3_day(dataset=dataset, day=day)
-        print(f"WeatherNext 3 {day} done", flush=True)
-
     _write_text(
         path=INPUTS_DIR / "lineage_extra.json",
         text=json.dumps(
@@ -824,23 +597,9 @@ def main() -> None:
                 "extra_models": list(EXTRA_MODELS),
                 "native_step_hours": NATIVE_STEP_HOURS,
                 "extra_first_day": EXTRA_FIRST_DAY.isoformat(),
-                "weathernext3": {
-                    "dataset": WN3_DATASET,
-                    "lead_hours": 24,
-                    "days": [d.isoformat() for d in sorted({*WN3_NORMAL_DAYS, *WN3_EVENT_DAYS})],
-                    "low_cloud_days": [d.isoformat() for d in WN3_LOW_CLOUD_DAYS],
-                    "valid_hours_utc_hour_end": list(WN3_DAYLIGHT_HOURS),
-                    "statistic": "mean",
-                    "licence": (
-                        "CC BY 4.0 (historical data); experimental, not validated "
-                        "for real-world use"
-                    ),
-                },
                 "meteo_france_url": MF_URL,
                 "observations_first_day": OBS_FIRST_DAY.isoformat(),
                 "last_day": LAST_DAY.isoformat(),
-                "gibs_layers": list(GIBS_LAYERS),
-                "gibs_bbox": GIBS_BBOX,
             },
             indent=2,
         ),

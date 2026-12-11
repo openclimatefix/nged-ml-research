@@ -1,20 +1,19 @@
 """Compare RTE's own day-ahead forecasts with settled output, from ENTSO-E's Transparency Platform.
 
-Run after `analyse.py`: `uv run python studies/france_dec_2026_misses/entsoe_check.py`.
+Run: `uv run python studies/france_dec_2026_misses/entsoe_check.py`.
 
 The four CSV files are exports of the Transparency Platform for the French bidding zone, 1 January
 to 10 December 2026, saved by hand under the study's `inputs/entsoe/` folder: the day-ahead total
 load forecast with actual total load (15-minute steps), and the day-ahead, intraday, and actual
 generation of solar, onshore wind, and offshore wind (hourly steps). Every timestamp is UTC and is
-the start of the interval. Sign convention, as in `analyse.py`: solar and wind error is forecast
-minus actual (positive: the forecast promised more than arrived), and demand error is actual minus
-forecast (positive: demand exceeded the forecast).
+the start of the interval. Sign convention, as in `build_eco2mix_hourly.py`: solar and wind error is
+forecast minus actual (positive: the forecast promised more than arrived), and demand error is
+actual minus forecast (positive: demand exceeded the forecast).
 
 Writes `report_entsoe.md`, `entsoe_hourly.parquet`, `entsoe_daily.parquet`, and
 `entsoe_event_table.csv` under the study's data folder.
 """
 
-import functools
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -23,10 +22,10 @@ from typing import Final
 import numpy as np
 import polars as pl
 from fetch_data import INPUTS_DIR, STUDY_DIR
+from france_demand_shared import NORMAL_DAYS_END, markdown_table
 
 ENTSOE_DIR: Final[Path] = INPUTS_DIR / "entsoe"
 EVENT_DAYS: Final[tuple[date, ...]] = (date(2026, 12, 7), date(2026, 12, 8))
-LAST_NORMAL_DAY: Final[date] = date(2026, 12, 6)
 WINTER_MONTHS: Final[tuple[int, ...]] = (1, 2, 11, 12)
 """Months of 2026 that are winter and complete or nearly complete: January, February, November, and
 the first days of December."""
@@ -467,12 +466,6 @@ def survey_lags() -> pl.DataFrame:
     return pl.concat(pieces)
 
 
-@functools.cache
-def detected_windows() -> pl.DataFrame:
-    """Return the shifted windows found by `survey_lags`, computed once per process."""
-    return survey_lags()
-
-
 ENTSOE_SOLAR_ACTUAL_LATE: Final[tuple[date, date]] = (date(2023, 8, 25), date(2024, 4, 1))
 """UTC days whose ENTSO-E actual solar is stamped one hour late, found by solar-noon symmetry (no
 reference needed): intermittent from 25 August to 14 September 2023, every day from 15 September
@@ -568,7 +561,7 @@ def main() -> None:
     normal_filter = (
         complete
         & pl.col("date").dt.month().is_in(WINTER_MONTHS)
-        & (pl.col("date") <= LAST_NORMAL_DAY)
+        & (pl.col("date") < NORMAL_DAYS_END)
     )
     daily = daily.with_columns(
         normal_day=normal_filter,
@@ -613,12 +606,11 @@ def main() -> None:
         ),
         (
             "minus actual. Demand: actual minus forecast. Normal days: January, February, "
-            "November, "
-            "and 1 to 6 December 2026"
+            "November, and 1 to 5 December 2026"
         ),
         "(weekdays only for demand).",
         "",
-        table.to_pandas().to_markdown(index=False, floatfmt=".2f"),
+        table.pipe(lambda frame: markdown_table(frame=frame)),
         "",
     ]
     worst = daily.filter(pl.col("date").is_in(list(EVENT_DAYS))).select(
@@ -633,7 +625,7 @@ def main() -> None:
     lines += [
         "## Worst hour of each event day (GW)",
         "",
-        worst.to_pandas().to_markdown(index=False, floatfmt=".2f"),
+        worst.pipe(lambda frame: markdown_table(frame=frame)),
         "",
         (
             f"Normal winter weekdays, largest hourly sum of the three day-ahead errors: p95 "
@@ -656,7 +648,7 @@ def main() -> None:
     ]
     monthly = (
         daily.filter(
-            complete & (pl.col("date").dt.weekday() <= 5) & (pl.col("date") <= LAST_NORMAL_DAY)
+            complete & (pl.col("date").dt.weekday() <= 5) & (pl.col("date") < NORMAL_DAYS_END)
         )
         .with_columns(month=pl.col("date").dt.strftime("%Y-%m"))
         .group_by("month")
@@ -671,7 +663,7 @@ def main() -> None:
     lines += [
         "## Monthly mean day-ahead errors on weekdays, 2026 (GW)",
         "",
-        monthly.to_pandas().to_markdown(index=False, floatfmt=".2f"),
+        monthly.pipe(lambda frame: markdown_table(frame=frame)),
         "",
     ]
     peak_hours = (
@@ -690,9 +682,7 @@ def main() -> None:
             "total_da_gw",
             "solar_error_id_gw",
             "wind_error_id_gw",
-        )
-        .to_pandas()
-        .to_markdown(index=False, floatfmt=".2f"),
+        ).pipe(lambda frame: markdown_table(frame=frame)),
         "",
         "## Hourly values on the event days (GW)",
         "",
@@ -707,8 +697,7 @@ def main() -> None:
             "demand_da_gw",
             "demand_actual_gw",
         )
-        .to_pandas()
-        .to_markdown(index=False, floatfmt=".2f"),
+        .pipe(lambda frame: markdown_table(frame=frame)),
         "",
     ]
     (STUDY_DIR / "report_entsoe.md").write_text("\n".join(lines))

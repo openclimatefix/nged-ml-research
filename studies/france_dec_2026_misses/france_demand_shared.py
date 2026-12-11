@@ -65,6 +65,10 @@ def shift_cons_def_stamps(*, stamps: pl.Expr, file_name: str) -> pl.Expr:
 MIDDAY_HOURS: Final[tuple[int, int]] = (10, 14)
 EVENT_DATES: Final[tuple[date, date]] = (date(2026, 12, 7), date(2026, 12, 8))
 """Monday 7 and Tuesday 8 December 2026, the two event days."""
+NORMAL_DAYS_END: Final[date] = date(2026, 12, 6)
+"""The first day that is not a normal day. 6 December 2026 and every later day are excluded from
+every normal-day set, as the page's definition of a normal day says, so 9 December 2026 (after the
+event) is never a normal day."""
 ISSUE_HOUR_UTC: Final[int] = 8
 """RTE's day-ahead forecast is assumed issued at 08:00 UTC on the day before day D."""
 GW: Final[float] = 1000.0
@@ -241,7 +245,7 @@ def make_regressor(
 
 
 HEATING_THRESHOLD_C: Final[float] = 15.0
-"""The heating-degree threshold of the linear base under the trees (plan v4, item 24)."""
+"""The heating-degree threshold of the linear base under the trees (plan item 24)."""
 
 
 class HeatingBaseModel:
@@ -456,10 +460,63 @@ def pinball_loss(*, actual: np.ndarray, predicted: np.ndarray, level: float) -> 
     return np.maximum(level * difference, (level - 1.0) * difference)
 
 
-def midday_mask(*, hours: pl.Expr | None = None) -> pl.Expr:
-    """Return the expression that is true on the hours starting 10:00 to 14:00 UTC."""
-    hour = hours if hours is not None else pl.col("time").dt.hour()
-    return hour.is_between(*MIDDAY_HOURS)
+def read_power_files(*, national: bool) -> pl.DataFrame:
+    """Read the cached eCO2mix files of one level, with the consolidated archive taking precedence.
+
+    The measured columns of a consolidated file (`MEASURED_COLUMNS`) are moved 30 minutes earlier.
+    RTE's forecast columns (`RTE_FORECAST_COLUMNS`) are on time in both archives and keep their
+    stamps. The shift runs after all files are concatenated, so a row of one month's file and a row
+    of the next month's file never collide in the deduplication.
+
+    Args:
+        national: True for the national files, False for the regional files.
+
+    Returns:
+        One row per stamp (and region), with the measured columns and, for the national level, the
+        forecast columns.
+    """
+    frames = []
+    for path in sorted((INPUTS_DIR / "eco2mix").glob("*.parquet")):
+        if ("_national_" in path.name) != national:
+            continue
+        frame = pl.read_parquet(path)
+        if not frame.width:
+            continue
+        frames.append(
+            frame.with_columns(
+                pl.col("date_heure")
+                .cast(pl.String)
+                .str.to_datetime(time_zone="UTC")
+                .dt.replace_time_zone(None),
+                # The regional files hold the string "-" for a missing value at one stamp.
+                *[pl.col(name).cast(pl.Float64, strict=False) for name in MEASURED_COLUMNS],
+                pl.lit(0 if "cons-def" in path.name else 1).alias("priority"),
+            )
+        )
+    frame = pl.concat(frames, how="diagonal_relaxed")
+    keys = ["date_heure"] if national else ["date_heure", "code_insee_region"]
+    forecasts = [name for name in RTE_FORECAST_COLUMNS if name in frame.columns]
+    measured = (
+        frame.drop(forecasts)
+        .filter(pl.any_horizontal(pl.col(name).is_not_null() for name in MEASURED_COLUMNS))
+        .with_columns(
+            date_heure=pl.when(pl.col("priority") == 0)
+            .then(pl.col("date_heure") - CONS_DEF_STAMP_SHIFT)
+            .otherwise(pl.col("date_heure"))
+        )
+        .sort([*keys, "priority"])
+        .unique(subset=keys, keep="first", maintain_order=True)
+    )
+    if not forecasts:
+        return measured
+    forecast = (
+        frame.select(*keys, *forecasts, "priority")
+        .filter(pl.any_horizontal(pl.col(name).is_not_null() for name in forecasts))
+        .sort([*keys, "priority"])
+        .unique(subset=keys, keep="first", maintain_order=True)
+        .drop("priority")
+    )
+    return measured.join(forecast, on=keys, how="full", coalesce=True).sort(keys)
 
 
 def read_demand_inputs(*, path: Path = DEMAND_INPUTS_PATH) -> pl.DataFrame:
@@ -482,14 +539,3 @@ def read_demand_inputs(*, path: Path = DEMAND_INPUTS_PATH) -> pl.DataFrame:
     modified = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
     print(f"Reading {path}, modified {modified:%Y-%m-%d %H:%M} UTC.", flush=True)
     return pl.read_parquet(path).sort("time")
-
-
-__all__ = [
-    "BOOTSTRAP_SEED",
-    "DEMAND_INPUTS_PATH",
-    "DEMAND_MODELS",
-    "EVENT_DATES",
-    "INPUTS_DIR",
-    "STUDY_DIR",
-    "WEATHER_VARIABLES",
-]

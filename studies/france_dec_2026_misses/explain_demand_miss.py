@@ -184,6 +184,20 @@ TEMPERATURE_MODELS: Final[tuple[tuple[str, str], ...]] = (
     (AROME, "d1"),
 )
 """The seven model and lead pairs of the D1b midday-anomaly contrasts."""
+AIFS: Final[str] = "ecmwf_aifs025_single"
+GFS: Final[str] = "gfs_seamless"
+UKMO: Final[str] = "ukmo_global_deterministic_10km"
+TABLE_ONLY_TEMPERATURE_MODELS: Final[tuple[tuple[str, str], ...]] = (
+    (AIFS, "d1"),
+    (AIFS, "d2"),
+    (GFS, "d1"),
+    (GFS, "d2"),
+    (UKMO, "d1"),
+    (UKMO, "d2"),
+)
+"""The model and lead pairs that the D1b midday table lists beside `TEMPERATURE_MODELS`, so the
+table covers every weather model that has a `d2` temperature forecast. These pairs add no contrast
+and no hourly row: the plan's list of contrasts (`EXPECTED_CONTRASTS`) is unchanged."""
 
 # The one place that holds the ENTSO-E timestamp windows (from the re-review of the ENTSO-E
 # timestamps). `entsoe_check.corrected_generation` is not used, because its fixes are pending and
@@ -255,7 +269,6 @@ DASHED: Final[list[int]] = [6, 4]
 DOTTED: Final[list[int]] = [2, 3]
 DOT_GREY: Final[str] = "#8C8C8C"
 """A neutral grey for the days that are not the subject of a chart."""
-EXPLORATORY: Final[str] = "Exploratory, planned after the event."
 
 
 # ---------------------------------------------------------------------------------------------
@@ -994,10 +1007,11 @@ def add_temperature_errors(*, frame: pl.DataFrame) -> pl.DataFrame:
         frame: The hourly frame.
 
     Returns:
-        The frame with one `terr__...` column per combination of `TEMPERATURE_MODELS` and weighting.
+        The frame with one `terr__...` column per combination of `TEMPERATURE_MODELS` or
+        `TABLE_ONLY_TEMPERATURE_MODELS` and weighting.
     """
     expressions = []
-    for model, lead in TEMPERATURE_MODELS:
+    for model, lead in (*TEMPERATURE_MODELS, *TABLE_ONLY_TEMPERATURE_MODELS):
         for weighting, measured in (("pop", "temperature"), ("cons", "temperature_cw")):
             column = forecast_column(
                 lead=lead,
@@ -1094,7 +1108,7 @@ def d1b_temperature(*, context: Context) -> None:  # noqa: PLR0915
 
     anomaly_rows: list[dict[str, object]] = []
     midday_rows: list[dict[str, object]] = []
-    for model, lead in TEMPERATURE_MODELS:
+    for model, lead in (*TEMPERATURE_MODELS, *TABLE_ONLY_TEMPERATURE_MODELS):
         for weighting in ("pop", "cons"):
             column = f"terr__{model}__{lead}__{weighting}"
             matrix = day_hour_matrix(frame=frame, column=column, days=r1.dates)
@@ -1124,7 +1138,7 @@ def d1b_temperature(*, context: Context) -> None:  # noqa: PLR0915
                 row[f"{tag}_percentile_among_cold_dull_days"] = percentile_of(
                     values=midday_analogue, value=midday
                 )
-                if weighting == "pop":
+                if weighting == "pop" and (model, lead) in TEMPERATURE_MODELS:
                     for hour in range(HOURS_PER_DAY):
                         anomaly_rows.append(  # noqa: PERF401
                             {
@@ -2737,7 +2751,10 @@ def write_report(*, context: Context, output_dir: Path) -> None:
         "",
         (
             "ENTSO-E's solar and load figures appear to leave out solar output used on site (our "
-            "inference from the data; RTE's own eCO2mix figures include it). Route C's capacity "
+            "inference from the data; RTE's consolidated eCO2mix figures include it). ENTSO-E's "
+            "own data definitions ask for gross generation at a site that both generates and "
+            "consumes, which would put self-consumed output inside ENTSO-E's load, so the "
+            "inference rests on the data alone. Route C's capacity "
             "ratio is RTE's: 5.4 GW of self-consumption capacity against 25.0 GW of "
             "grid-metered capacity at the end of 2025. Route C's energy ratio is this study's "
             "inference from ENTSO-E solar running at about 0.88 times eCO2mix solar, and the "
@@ -2916,6 +2933,19 @@ def main() -> None:
 
 FIGURE_TEXT: Final[list[str]] = []
 """Every piece of figure text, collected as the figures are built."""
+NORMAL_WEEKDAYS: Final[str] = (
+    "Normal winter weekdays are Monday-to-Friday days from December to February, from January "
+    "2024 to 4 December 2026, outside public holidays, bridge days, and 24 December to 1 January."
+)
+RED_DAY: Final[str] = (
+    "Monday and Tuesday were red days of the Tempo retail tariff of EDF (Électricité de France), "
+    "whose day colours RTE sets: "
+    "on a red day, Tempo customers pay the tariff's highest price from 06:00 to 22:00 French "
+    "time."
+)
+EXCESS_AXIS: Final[str] = "GW above the normal mean at that hour"
+SOLAR_AXIS: Final[str] = "GW (negative: below forecast)"
+ANOMALY_AXIS: Final[str] = "Temperature anomaly (°C)"
 
 
 def _wrap(*, text: str, width: int) -> list[str]:
@@ -3065,7 +3095,7 @@ def figure_hourly_excess(*, context: Context, output_dir: Path) -> None:  # noqa
     )
     last = lines_long.group_by("series").agg(pl.all().last()).with_columns(pl.col("x") + 1)
     lines_long = pl.concat([lines_long, last.select(lines_long.columns)])
-    band_label = f"Middle 80% of the {n_baseline} normal weekdays"
+    band_label = f"Middle 80% (10th to 90th percentile) of the {n_baseline} normal winter weekdays"
     band = hourly.select(
         "x",
         pl.col("excess_vs_weekdays_p10_gw").alias("low"),
@@ -3078,7 +3108,7 @@ def figure_hourly_excess(*, context: Context, output_dir: Path) -> None:  # noqa
         .mark_area(interpolate="step-after", opacity=0.9)
         .encode(
             x=x,
-            y=alt.Y("low:Q", title="GW above the normal mean at that hour"),
+            y=alt.Y("low:Q", title=EXCESS_AXIS),
             y2="high:Q",
             fill=alt.Fill(
                 "band:N",
@@ -3087,6 +3117,7 @@ def figure_hourly_excess(*, context: Context, output_dir: Path) -> None:  # noqa
             ),
         )
     )
+    _record(figure=name, kind="top panel y-axis title", text=EXCESS_AXIS)
     _record(figure=name, kind="legend", text=band_label)
     _record(figure=name, kind="legend", text=day_ahead)
     _record(figure=name, kind="legend", text=same_day)
@@ -3102,7 +3133,7 @@ def figure_hourly_excess(*, context: Context, output_dir: Path) -> None:  # noqa
         )
     )
     rules_rows = []
-    peak_edges = "Edges of the red-day peak-price hours (06:00, 22:00 French time)"
+    peak_edges = "Start and end of the red-day peak-price hours (06:00 and 22:00 French time)"
     midnight = "French midnight, where the next day-ahead forecast begins"
     rules_rows.extend(
         {"x": day_index * HOURS_PER_DAY + hour, "mark": peak_edges}
@@ -3144,9 +3175,7 @@ def figure_hourly_excess(*, context: Context, output_dir: Path) -> None:  # noqa
     top = top.resolve_scale(color="independent", fill="independent", strokeDash="independent")
 
     solar_event = "Solar output minus RTE's day-ahead solar forecast"
-    solar_normal = (
-        f"Same, mean of the {n_solar} normal winter weekdays with correctly stamped solar data"
-    )
+    solar_normal = f"Same, mean of the {n_solar} normal winter weekdays with well-timed solar data"
     solar_series = {solar_event: (ocf.DATA_PURPLE, SOLID), solar_normal: (ocf.BLACK_1, DASHED)}
     solar_colour, solar_dash = _line_scales(series=solar_series)
     solar_legend = _legend(y=stacked_y(counts=[2])[0])
@@ -3161,6 +3190,7 @@ def figure_hourly_excess(*, context: Context, output_dir: Path) -> None:  # noqa
     )
     last = solar_rows.group_by("series").agg(pl.all().last()).with_columns(pl.col("x") + 1)
     solar_rows = pl.concat([solar_rows, last.select(solar_rows.columns)]).sort("series", "x")
+    _record(figure=name, kind="bottom panel y-axis title", text=SOLAR_AXIS)
     _record(figure=name, kind="legend", text=solar_event)
     _record(figure=name, kind="legend", text=solar_normal)
     bottom = (
@@ -3168,10 +3198,7 @@ def figure_hourly_excess(*, context: Context, output_dir: Path) -> None:  # noqa
         .mark_line(interpolate="step-after", strokeWidth=2.5, aria=False)
         .encode(
             x=x,
-            y=alt.Y(
-                "value:Q",
-                title="GW (negative = less than forecast)",
-            ),
+            y=alt.Y("value:Q", title=SOLAR_AXIS),
             color=alt.Color("series:N", scale=solar_colour, legend=solar_legend),
             strokeDash=alt.StrokeDash("series:N", scale=solar_dash, legend=solar_legend),
         )
@@ -3185,19 +3212,21 @@ def figure_hourly_excess(*, context: Context, output_dir: Path) -> None:  # noqa
         .item()
     )
     title = (
-        f"Demand ran above RTE's day-ahead forecast by up to {peak:.1f} GW on Monday 7 December, "
-        f"and was still about {evening:.0f} GW above it after dark"
+        "On Monday 7 December 2026, demand's gap above RTE's day-ahead forecast ran up to "
+        f"{peak:.1f} GW above its normal size, and was still about {evening:.0f} GW above normal "
+        "after dark"
     )
     subtitle = (
-        "Top panel: demand minus RTE's forecast, as a difference from its average at the same hour "
-        "of the day on normal winter weekdays (December to February, 2024 to 2026). RTE is "
-        "France's high-voltage grid operator. A step line shows each hour. Bottom panel: how far "
-        "solar output fell below the solar forecast, from ENTSO-E (the European network of "
-        "transmission system operators for electricity). Saturday and Sunday are compared with "
-        "the weekday average, not with other weekends. The hours are in UTC (coordinated "
-        "universal time). The thin vertical lines mark Monday's and Tuesday's red-day "
-        "peak-price hours, from EDF's Tempo tariff, and French midnight. Exploratory, "
-        "planned after the event."
+        "France, 5 to 8 December 2026, hourly, in UTC (coordinated universal time). Top panel: "
+        "demand minus the day-ahead forecast of RTE (France's transmission system operator), "
+        "minus that gap's mean at the same hour on normal winter weekdays, so zero is a normal "
+        f"hour. {NORMAL_WEEKDAYS} Saturday and Sunday are compared with the weekday mean, not "
+        "with other weekends. Bottom panel: solar output minus RTE's solar forecast, from "
+        "ENTSO-E (the European Network of Transmission System Operators for Electricity). The "
+        "bottom panel's dashed line leaves out the days on which ENTSO-E's solar timestamps are "
+        "wrong and "
+        f"cannot be corrected. {RED_DAY} The dotted lines mark the start and end of Monday's "
+        "and Tuesday's peak-price hours. Exploratory, planned after the event."
     )
     chart = (
         alt.vconcat(top, bottom, spacing=legend_block_px(rows=2) + 16)  # ty: ignore[missing-attribute, invalid-argument-type]
@@ -3266,8 +3295,10 @@ def figure_temperature_anomaly(*, context: Context, output_dir: Path) -> None:
     )
     for label in series:
         _record(figure=name, kind="legend", text=label)
-    interval_label = "95% interval of the ARPEGE curve above"
-    thermo_label = f"ARPEGE's anomaly at Part A's {lo:.1f} to {hi:.1f} GW per °C"
+    interval_label = "95% interval of the ARPEGE fitted-slope curve"
+    thermo_label = (
+        f"Implied by ARPEGE's anomaly at the toy demand model's {lo:.1f} to {hi:.1f} GW per °C"
+    )
     bands = pl.concat(
         [
             _step_rows(
@@ -3290,6 +3321,7 @@ def figure_temperature_anomaly(*, context: Context, output_dir: Path) -> None:
             ),
         ]
     )
+    _record(figure=name, kind="top panel y-axis title", text=EXCESS_AXIS)
     _record(figure=name, kind="legend", text=interval_label)
     _record(figure=name, kind="legend", text=thermo_label)
     band_chart = (
@@ -3297,7 +3329,7 @@ def figure_temperature_anomaly(*, context: Context, output_dir: Path) -> None:
         .mark_area(interpolate="step-after", opacity=0.5)
         .encode(
             x=x,
-            y=alt.Y("low:Q", title="GW above the normal mean at that hour"),
+            y=alt.Y("low:Q", title=EXCESS_AXIS),
             y2="high:Q",
             fill=alt.Fill(
                 "band:N",
@@ -3342,6 +3374,7 @@ def figure_temperature_anomaly(*, context: Context, output_dir: Path) -> None:
     anomaly_colour = alt.Scale(
         domain=["ARPEGE", "ECMWF IFS"], range=[ocf.DATA_BLUE, ocf.DATA_PURPLE]
     )
+    _record(figure=name, kind="bottom panel y-axis title", text=ANOMALY_AXIS)
     _record(figure=name, kind="legend", text="ARPEGE")
     _record(figure=name, kind="legend", text="ECMWF IFS")
     bottom = (
@@ -3349,10 +3382,7 @@ def figure_temperature_anomaly(*, context: Context, output_dir: Path) -> None:
         .mark_line(interpolate="step-after", strokeWidth=2.5, aria=False)
         .encode(
             x=x,
-            y=alt.Y(
-                "value:Q",
-                title="Forecast error above its usual (°C)",
-            ),
+            y=alt.Y("value:Q", title=ANOMALY_AXIS),
             color=alt.Color(
                 "series:N", scale=anomaly_colour, legend=_legend(y=stacked_y(counts=[2])[0])
             ),
@@ -3360,24 +3390,35 @@ def figure_temperature_anomaly(*, context: Context, output_dir: Path) -> None:
         .properties(width=WIDTH, height=130)
     )
     title = (
-        "On Monday 7 December the day-ahead temperature forecasts were warmer than usual for "
-        "their own bias, in a daytime shape like the excess demand, but the implied gigawatts "
-        "are smaller than the excess"
+        "On Monday 7 December 2026 two day-ahead temperature forecasts erred warmer than usual, "
+        "in a daytime shape like the extra demand, but the extra demand they imply "
+        "is smaller than the extra demand observed"
     )
     tracking = context.extras["tracking"]
     correlation, in_band, n_hours, _ = tracking  # ty: ignore[not-iterable]
+    n_baseline = len(context.row_sets["R1"].dates)
     subtitle = (
-        "Top: the gigawatts of extra demand that each weather model's temperature error would "
-        "imply, compared with the extra demand observed, hour by hour. ARPEGE (Météo-France) and "
-        "IFS (the European Centre for Medium-Range Weather Forecasts) are two weather models; "
-        "neither is claimed to be an input of RTE's forecast. Bottom: forecast minus measured "
-        "temperature, minus the model's own average error at that hour on normal winter weekdays "
-        "(December to February, 2024 to 2026). The fitted slope is the day-to-day slope of "
-        "RTE's error on the temperature error at each hour. "
-        f"From 08 to 18 UTC the correlation of the ARPEGE fitted-slope curve with the observed "
-        f"curve is {correlation:.2f}, and the observed curve lies between the ARPEGE "
-        f"fitted-slope curve and the top of the orange band in {in_band} of {n_hours} hours. "
-        "Exploratory, planned after the event."
+        "France, Monday 7 December 2026, hourly, in UTC (French time is UTC plus 1 hour). A "
+        "temperature anomaly is a weather model's forecast minus the measured temperature "
+        "(Météo-France's stations, weighted by population), minus that error's mean at the same "
+        "hour on normal winter weekdays. A positive anomaly means the forecast ran warmer than "
+        "usual. "
+        f"{NORMAL_WEEKDAYS} Bottom: the anomaly of the forecasts issued one day earlier by "
+        "ARPEGE (Météo-France's global weather model) and IFS (the global weather model of the "
+        "European Centre for Medium-Range Weather Forecasts). Neither weather forecast is claimed "
+        "to be an input of RTE's forecast. Top: the extra demand observed (demand minus the "
+        "day-ahead forecast "
+        "of RTE, France's transmission system operator, above its normal size) beside the extra "
+        "demand each anomaly implies. The fitted slope is the slope of RTE's error on the "
+        "temperature error at each hour, across the normal winter weekdays that have that "
+        f"weather model's forecast (at most {n_baseline} days). The "
+        f"orange band applies the toy demand model's own temperature slope, {lo:.1f} to "
+        f"{hi:.1f} GW per °C, to ARPEGE's anomaly. From "
+        f"08:00 to 18:00 UTC the ARPEGE fitted-slope curve correlates with the observed curve at "
+        f"{correlation:.2f}, but the observed curve lies outside the range from that curve to "
+        f"the top of the toy-model-slope band in {n_hours - in_band} of {n_hours} hours. "
+        "Exploratory, "
+        "planned after the event."
     )
     chart = (
         alt.vconcat(top, bottom, spacing=legend_block_px(rows=2) + 16)  # ty: ignore[missing-attribute]
@@ -3405,11 +3446,13 @@ def figure_solar_scatter(*, context: Context, output_dir: Path) -> None:
     )
     routes = context.tables["d2_routes"]
     normal = scatter.filter(pl.col("kind") == "baseline")
-    slope, intercept = np.polyfit(
-        normal["solar_error_gw"].to_numpy(), normal["load_error_gw"].to_numpy(), 1
-    )
-    plain = "Normal winter weekdays"
-    fit = "Straight line through the normal weekdays (no year or weekday effects)"
+    no_control = routes.filter(pl.col("route") == "A: no temperature control")
+    slope = float(no_control["slope_gw_per_gw"].item())
+    centre_x = float(normal["solar_error_gw"].mean())  # ty: ignore[invalid-argument-type]
+    centre_y = float(normal["load_error_gw"].mean())  # ty: ignore[invalid-argument-type]
+    intercept = centre_y - slope * centre_x
+    plain = f"Normal winter weekdays ({normal.height} days)"
+    fit = f"Fitted slope, {-slope:.2f} GW per GW, through the normal weekdays' mean"
     mon = "Monday 7 December"
     tue = "Tuesday 8 December"
     dates = scatter["date"].to_list()
@@ -3419,10 +3462,11 @@ def figure_solar_scatter(*, context: Context, output_dir: Path) -> None:
     for label in colours:
         _record(figure=name, kind="legend", text=label)
     x_min = float(scatter["solar_error_gw"].min())  # ty: ignore[invalid-argument-type]
+    x_max = float(scatter["solar_error_gw"].max())  # ty: ignore[invalid-argument-type]
     line_rows = pl.DataFrame(
         {
-            "x": [x_min, 0.0],
-            "y": [slope * x_min + intercept, intercept],
+            "x": [x_min, x_max],
+            "y": [slope * x_min + intercept, slope * x_max + intercept],
             "series": [fit, fit],
         }
     )
@@ -3471,26 +3515,40 @@ def figure_solar_scatter(*, context: Context, output_dir: Path) -> None:
     chart = (
         alt.layer(dots, line).resolve_scale(color="independent").properties(width=WIDTH, height=300)  # ty: ignore[missing-attribute]
     )
-    no_control = routes.filter(pl.col("route") == "A: no temperature control")
     arpege = routes.filter(pl.col("route") == "A: with ARPEGE d1 temperature error")
     route_c = routes.filter(pl.col("route").str.contains("capacity ratio"))
+    route_c_energy = routes.filter(pl.col("route").str.starts_with("C: energy ratio"))
+    route_b = routes.filter(pl.col("route").str.starts_with("B: gap"))
     title = (
-        "On weekdays when solar output fell short of its forecast, demand tended to run above "
-        "RTE's forecast; Monday had the largest shortfall of both"
+        "On normal winter weekdays when solar output fell short of its forecast, demand tended "
+        "to run above RTE's forecast; Monday 7 December 2026 had both the largest solar shortfall "
+        "and the largest demand excess of the days drawn"
     )
     subtitle = (
-        f"Each dot is one day. With year and weekday effects, the slope is "
+        "France. Each dot is one day: a normal winter weekday or one of the two event days. "
+        f"{NORMAL_WEEKDAYS} Both axes are means over 06:00 to 18:00 UTC of measured value minus "
+        "the day-ahead forecast of RTE, France's transmission system operator. "
+        f"Allowing for year and weekday effects, the slope is "
         f"{-no_control['slope_gw_per_gw'].item():.2f} GW of extra demand per GW of missing solar "
         f"output (95% interval {-no_control['slope_high'].item():.2f} to "
-        f"{-no_control['slope_low'].item():.2f}), and {-arpege['slope_gw_per_gw'].item():.2f} "
-        f"({-arpege['slope_high'].item():.2f} to {-arpege['slope_low'].item():.2f}) when "
-        "ARPEGE's temperature error is also controlled. ENTSO-E's solar and load figures appear "
-        "to leave out solar output used on site (our inference from the data; RTE's own eCO2mix "
-        "figures include it). Scaling Monday's midday shortfall by RTE's estimate of "
-        "self-consumption capacity (5.4 of 30.4 GW at the end of 2025) gives up to about "
-        f"{route_c['implied_at_monday_midday_gw'].item():.1f} GW, so most of the slope is "
-        "lighting or other causes that this chart cannot separate. Exploratory, planned after "
-        "the event."
+        f"{-no_control['slope_low'].item():.2f}). Allowing also for the error of ARPEGE's "
+        f"temperature forecast, the slope is {-arpege['slope_gw_per_gw'].item():.2f} GW per GW "
+        f"(95% interval {-arpege['slope_high'].item():.2f} to "
+        f"{-arpege['slope_low'].item():.2f}). ENTSO-E's solar and load figures appear to leave "
+        "out solar output used on site, which RTE's consolidated éCO2mix figures include. That "
+        "reading is our inference from the data and contradicts ENTSO-E's own definitions, which "
+        "ask for gross generation at such sites. If ENTSO-E's figures do leave that output out, "
+        "self-consumed solar output missing on Monday added to measured demand over the hours "
+        "starting 10:00 to "
+        "14:00 UTC, by three estimates: about "
+        f"{route_c['implied_at_monday_midday_gw'].item():.1f} GW from scaling Monday's solar "
+        "shortfall by RTE's ratio of self-consumption capacity to grid-metered capacity (5.4 to "
+        "25.0 GW at the end of 2025); "
+        f"{route_b['implied_at_monday_midday_gw'].item():.1f} GW from the slope of the gap "
+        "between éCO2mix's and ENTSO-E's consumption on solar output; and "
+        f"{route_c_energy['implied_at_monday_midday_gw'].item():.1f} GW from the ratio of "
+        "ENTSO-E's to éCO2mix's solar output. The rest of the slope may be lighting or other "
+        "causes that this chart cannot separate. Exploratory, planned after the event."
     )
     chart = (
         chart.properties(title=_title(figure=name, title=title, subtitle=subtitle, offset=0))
@@ -3498,6 +3556,21 @@ def figure_solar_scatter(*, context: Context, output_dir: Path) -> None:
         .configure_axis(labelFontSize=11, titleFontSize=12)
     )
     save_figure(chart=chart, output_dir=output_dir, name=name)
+
+
+def _larger_than(*, rank: int, n: int) -> str:
+    """Say how an event day's excess compares with its `n` nearest normal days, given its rank.
+
+    Args:
+        rank: The event day's rank among itself and its `n` nearest days, 1 for the largest.
+        n: How many nearest days the event day is compared with.
+
+    Returns:
+        A phrase such as "larger than on any of its 10" or "larger than on all but 1 of its 10".
+    """
+    if rank == 1:
+        return f"larger than on any of its {n}"
+    return f"larger than on all but {rank - 1} of its {n}"
 
 
 def figure_analogues(*, context: Context, output_dir: Path) -> None:
@@ -3592,19 +3665,26 @@ def figure_analogues(*, context: Context, output_dir: Path) -> None:
         panels.append((panel, rank, len(order)))
     ranks = context.extras["analogue_contrasts"]
     assert isinstance(ranks, dict)
+    monday_rank, monday_n, _ = ranks[MONDAY]
+    tuesday_rank, tuesday_n, _ = ranks[TUESDAY]
     title = (
-        f"At midday, demand's excess over RTE's forecast ranked {ranks[MONDAY][0]} of "  # ty: ignore[invalid-argument-type]
-        f"{ranks[MONDAY][1] + 1} for Monday 7 December among its 10 most similar normal winter "
-        f"weekdays, and {ranks[TUESDAY][0]} of {ranks[TUESDAY][1] + 1} for Tuesday 8 December "  # ty: ignore[invalid-argument-type]
-        "among its own"
+        "At midday, demand's excess over RTE's forecast on Monday 7 December 2026 was "
+        f"{_larger_than(rank=monday_rank, n=monday_n)} most similar normal winter weekdays, "
+        f"and on Tuesday 8 December {_larger_than(rank=tuesday_rank, n=tuesday_n)}"
     )
+    n_pool = len(context.row_sets["R4"].dates)
     subtitle = (
-        "Each dot is one day. Similar means close on five features of the weather: midday "
+        "France. Each dot is one day. The excess is demand minus the day-ahead forecast of RTE, "
+        "France's transmission system operator, averaged over the hours starting 10:00 to 14:00 "
+        "UTC, minus its mean on all normal winter weekdays. "
+        f"{NORMAL_WEEKDAYS} The pool is the {n_pool} normal winter weekdays from 25 January "
+        "2024, when the satellite sunshine data begin. Neither event day is in the pool. Similar "
+        "means close on "
+        "five features, each scaled to a standard deviation of one and weighted equally: midday "
         "temperature, the day's temperature range, midday sunshine (satellite radiation), the "
-        "temperature averaged over the previous 72 hours, and how much warmer than its own usual "
-        "bias ARPEGE's day-ahead forecast was at midday. The pool is normal winter weekdays "
-        "(December to February) that have satellite radiation data. Rank 1 is the largest. "
-        "Exploratory, planned after the event."
+        "temperature averaged over the previous 72 hours, and ARPEGE's midday temperature "
+        "anomaly (its forecast from one day earlier minus the measured temperature, minus that "
+        "error's usual value). Rank 1 is the largest. Exploratory, planned after the event."
     )
     chart = (
         alt.vconcat(*[panel for panel, _, _ in panels], spacing=legend_block_px(rows=3) + 16)  # ty: ignore[missing-attribute]

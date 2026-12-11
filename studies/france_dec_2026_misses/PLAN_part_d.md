@@ -126,7 +126,7 @@ and Tuesday's rank of RTE's midday excess among the 10 nearest normal days. Sens
 thresholded set (midday ≤ 5 °C, radiation below the winter median; about 5 days). 2024 has null
 radiation and drops out.
 
-### D4. Tempo, revised (colour by date from `tempo_check.read_tempo_calendar`, never `max()` of the hourly column)
+### D4. Tempo, revised (colour by date from `fetch_extra.fetch_tempo_calendar`, never `max()` of the hourly column)
 
 All cold analogues are red, so red-versus-white on analogues is impossible. Instead: (a) excess
 steps at 05 UTC (red day starts), 21 UTC (red peak ends), and 23 UTC (forecast day ends) on Monday,
@@ -175,7 +175,7 @@ second round after fixes before the full run (plan item 21).
 - `$S/inputs/entsoe/GUI_WIND_SOLAR_GENERATION_FORECAST_SOLAR_*.csv` via
   `entsoe_check.read_generation` (raw), with the window table above applied by the script's own
   constants.
-- `$S/inputs/tempo_calendar.json` via `tempo_check.read_tempo_calendar`.
+- `$S/inputs/tempo_calendar.json` via `fetch_extra.fetch_tempo_calendar`.
 - `$S/hourly_demand_regional.parquet`; `$S/inputs/station_temperature_history.parquet` (by `region`,
   with `weight`); `$S/inputs/weather/meteofrance_arpege_europe_*` region-point files (`d1`
   temperature).

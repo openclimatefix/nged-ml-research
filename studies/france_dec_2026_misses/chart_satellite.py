@@ -4,12 +4,17 @@ Run (the final run writes to the study's `figures` folder):
 
 ```bash
 uv run python studies/france_dec_2026_misses/chart_satellite.py \
-    --data-dir "$S/inputs/satellite" --output-dir "$S/figures"
+    --data-dir "$S/inputs/satellite" --entsoe-hourly "$S/entsoe_hourly.parquet" \
+    --output-dir "$S/figures"
 ```
 
 The images come from `fetch_satellite.py`, which writes the JPEG files, the country outlines, and
-`lineage_satellite.json` into `--data-dir`. The figure is a photographic image grid, so it is drawn
-with Matplotlib rather than Altair, which cannot place raster images well. It is drawn
+`lineage_satellite.json` into `--data-dir`. The solar output above each image is the mean, over the
+page's midday hours (`MIDDAY_HOURS`, the hours starting 10:00 to 14:00 UTC), of the ENTSO-E
+Transparency Platform's copy of RTE's day-ahead forecast and measured output, read from
+`--entsoe-hourly`, so the figure's numbers match the headline figure's. The figure is a
+photographic image grid, so it is drawn with Matplotlib rather than Altair, which cannot place
+raster images well. It is drawn
 `CONTENT_WIDTH_PX` wide at 100 pixels per inch, then written as a preview PNG at twice that
 resolution and as a JPEG for committing: the PNG of four photographs is far over the 500 KB limit
 that `check-added-large-files` enforces, so only the JPEG (under 400 KB) is committed.
@@ -27,6 +32,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import polars as pl
+from france_demand_shared import MIDDAY_HOURS
 from matplotlib.figure import Figure
 from matplotlib.image import imread
 from matplotlib.lines import Line2D
@@ -48,7 +55,6 @@ ROW_GAP_IN: Final[float] = 0.08
 TITLE_BLOCK_IN: Final[float] = 1.4
 LEGEND_BLOCK_IN: Final[float] = 0.28
 CREDIT_BLOCK_IN: Final[float] = 0.55
-MW_PER_GW: Final[int] = 1000
 FRANCE_LINE_WIDTH: Final[float] = 1.2
 NEIGHBOUR_LINE_WIDTH: Final[float] = 0.7
 NEIGHBOUR_ALPHA: Final[float] = 0.7
@@ -61,24 +67,25 @@ TITLE: Final[str] = (
 SUBTITLE: Final[str] = (
     "True-colour photographs of mainland France and Corsica from a polar-orbiting satellite. "
     "White is cloud; snow on the Alps and Pyrenees is white too. Each image is the mosaic of "
-    "that day's passes, mostly in the early afternoon (about 12:30 to 14:00 UTC). The clear day "
-    "is the day with the highest mean solar output in the 14 days before 6 December. The "
-    "forecast is RTE's day-ahead forecast of national solar output, published the day before; the "
-    "measured value is RTE's eCO2mix real-time figure."
+    "that day's passes, mostly in the early afternoon (about 12:30 to 14:00 UTC, Coordinated "
+    "Universal Time). The clearer day is the day, of the 14 before 6 December, with the largest "
+    "mean national solar output over the whole day in RTE's real-time éCO2mix data. Above each "
+    "image: "
+    "RTE's day-ahead forecast of national solar output, published the day before, and the measured "
+    "output, both as means of the hours starting 10:00 to 14:00 UTC."
 )
 PANEL_NOTE: Final[str] = "RTE day-ahead forecast {forecast:.1f} GW, measured {measured:.1f} GW"
-PANEL_NOTE_WINDOW: Final[str] = "(mean of 11:00\u201314:00 UTC)"
-CONTRAST_NOTE: Final[str] = "Clear late-November day, for contrast"
+PANEL_NOTE_WINDOW: Final[str] = "(mean of the hours starting 10:00 to 14:00 UTC)"
+CONTRAST_NOTE: Final[str] = "Clearer late-November day, for contrast"
 CREDIT_TEMPLATE: Final[str] = (
     "Imagery: NASA Global Imagery Browse Services (GIBS), {instrument}. Country outlines: Natural "
-    "Earth. Solar output: RTE eCO2mix, real-time national data (measured); RTE's day-ahead "
-    "forecast via the ENTSO-E Transparency Platform. Both are means of the hours starting 11, "
-    "12, and 13 UTC."
+    "Earth. Solar output: RTE's day-ahead forecast and measured output, via the ENTSO-E "
+    "(European Network of Transmission System Operators for Electricity) Transparency Platform."
 )
 INSTRUMENTS: Final[dict[str, str]] = {
-    "VIIRS_NOAA20": "VIIRS on NOAA-20",
-    "VIIRS_NOAA21": "VIIRS on NOAA-21",
-    "VIIRS_SNPP": "VIIRS on Suomi NPP",
+    "VIIRS_NOAA20": "the Visible Infrared Imaging Radiometer Suite (VIIRS) on NOAA-20",
+    "VIIRS_NOAA21": "the Visible Infrared Imaging Radiometer Suite (VIIRS) on NOAA-21",
+    "VIIRS_SNPP": "the Visible Infrared Imaging Radiometer Suite (VIIRS) on Suomi NPP",
     "MODIS_Terra": "MODIS on Terra",
     "MODIS_Aqua": "MODIS on Aqua",
 }
@@ -92,14 +99,35 @@ def instrument_name(*, layer: str) -> str:
     raise ValueError(f"unknown layer {layer}")
 
 
-def panel_title(*, record: dict) -> tuple[str, str, str]:
+def midday_solar(*, entsoe_hourly: Path) -> dict[date, tuple[float, float]]:
+    """Each day's midday mean of RTE's day-ahead solar forecast and of measured solar output (GW).
+
+    Args:
+        entsoe_hourly: The hourly ENTSO-E table, with columns `time` (naive UTC, hour start),
+            `solar_da_gw`, and `solar_actual_gw`.
+
+    Returns:
+        For each UTC date, the mean forecast and the mean measured output over `MIDDAY_HOURS`.
+    """
+    daily = (
+        pl.read_parquet(entsoe_hourly)
+        .filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))
+        .group_by(pl.col("time").dt.date().alias("day"))
+        .agg(pl.col("solar_da_gw").mean(), pl.col("solar_actual_gw").mean(), pl.len().alias("n"))
+    )
+    return {
+        row["day"]: (row["solar_da_gw"], row["solar_actual_gw"])
+        for row in daily.iter_rows(named=True)
+        if row["n"] == MIDDAY_HOURS[1] - MIDDAY_HOURS[0] + 1
+    }
+
+
+def panel_title(*, record: dict, solar: dict[date, tuple[float, float]]) -> tuple[str, str, str]:
     """The bold date line, the forecast-and-measured line, and the contrast line above one image."""
     day = date.fromisoformat(record["day"])
     date_line = f"{day:%A} {day.day} {day:%B %Y}"
-    note = PANEL_NOTE.format(
-        forecast=record["solar_midday_day_ahead_mw"] / MW_PER_GW,
-        measured=record["solar_midday_measured_mw"] / MW_PER_GW,
-    )
+    forecast, measured = solar[day]
+    note = PANEL_NOTE.format(forecast=forecast, measured=measured)
     contrast = CONTRAST_NOTE if record["role"] != "event" else ""
     return date_line, note, contrast
 
@@ -120,7 +148,7 @@ def draw_outlines(*, ax: plt.Axes, outline: dict) -> None:
             )
 
 
-def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
+def draw_figure(*, lineage: dict, data_dir: Path, solar: dict[date, tuple[float, float]]) -> Figure:
     """Lay out the title, key, four image panels, and credit line."""
     if not lineage["complete"]:
         raise ValueError("the lineage file says the fetch is incomplete")
@@ -198,7 +226,7 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
         row, column = divmod(index, 2)
         left = MARGIN_IN + column * (panel_width + PANEL_GAP_IN)
         top = TITLE_BLOCK_IN + LEGEND_BLOCK_IN + row * (LABEL_HEIGHT_IN + panel_height + ROW_GAP_IN)
-        date_line, note, contrast = panel_title(record=record)
+        date_line, note, contrast = panel_title(record=record, solar=solar)
         fig.text(
             left / FIGURE_WIDTH_IN,
             fraction_y(top + 0.03),
@@ -305,10 +333,15 @@ def main() -> None:
     """Read the fetched images and write the figure."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--data-dir", type=Path, required=True)
+    parser.add_argument("--entsoe-hourly", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     lineage = json.loads((args.data_dir / "lineage_satellite.json").read_text())
-    fig = draw_figure(lineage=lineage, data_dir=args.data_dir)
+    solar = midday_solar(entsoe_hourly=args.entsoe_hourly)
+    for day, (forecast, measured) in sorted(solar.items()):
+        if day.isoformat() in {record["day"] for record in lineage["images"]}:
+            print(f"{day}: forecast {forecast:.2f} GW, measured {measured:.2f} GW")
+    fig = draw_figure(lineage=lineage, data_dir=args.data_dir, solar=solar)
     for path in write_figure(fig=fig, output_dir=args.output_dir):
         print(f"{path}: {path.stat().st_size / 1000:.0f} KB")
 

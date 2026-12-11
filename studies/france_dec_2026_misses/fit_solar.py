@@ -6,18 +6,17 @@ python studies/france_dec_2026_misses/fit_solar.py`. Options: `--months winter|a
 months of 2026; `winter` is January, February, and December, which hold every planned score),
 `--analyse-only`, `--quick` (one seed and the primary setting), and `--device cuda|cpu`.
 
-The recipe of `build_and_fit.py` is kept, apart from the capacity of the training rows: one XGBoost
-model per region, fitted to the region's solar output as a fraction of its capacity, on one weather
-model's own day-ahead forecasts (the `_own` arms there). A training row's capacity is the 99.5th
+The fit is one XGBoost model per region, fitted to the region's solar output as a fraction of its
+capacity, on one weather model's own day-ahead forecasts. A training row's capacity is the 99.5th
 percentile of the output over 365 days centred on the row's day, from hours up to the cutoff
 (`centred_capacity`); a test row's capacity is the trailing proxy of `with_capacity`, and the
 predicted fraction is multiplied by it.
 
 Each region's model reads four columns: forecast radiation, forecast temperature, the UTC hour of
-the label, and the sun's elevation at the hour's midpoint (the recipe of `build_and_fit.py` reads
-the day of the year there; the elevation replaces it so that both groups share one calendar
-column). The regional forecasts are summed to a national forecast and scored against ENTSO-E's
-actual solar generation for France, beside RTE's own day-ahead forecast on the same hours.
+the label, and the sun's elevation at the hour's midpoint (the elevation replaces the day of the
+year, so that both groups share one calendar column). The regional forecasts are summed to a
+national forecast and scored against ENTSO-E's actual solar generation for France, beside RTE's own
+day-ahead forecast on the same hours.
 
 Scoring is an expanding window: each month is predicted by models fitted on the days that ended
 before the month's issue time. The best two weather models are chosen on October and November 2025
@@ -44,13 +43,6 @@ from typing import Final, NamedTuple
 
 import numpy as np
 import polars as pl
-from build_and_fit import (
-    CAPACITY_QUANTILE,
-    CAPACITY_WINDOW,
-    MIN_CAPACITY_HOURS,
-    read_power_files,
-    with_capacity,
-)
 from build_demand_inputs import forecast_long
 from entsoe_check import read_generation
 from fetch_data import REGIONS
@@ -62,6 +54,7 @@ from france_demand_shared import (
     IFS_WITH_ICON_EU,
     METEO_FRANCE_PAIR,
     MIDDAY_HOURS,
+    NORMAL_DAYS_END,
     ORIGINAL_MODELS,
     SEEDS,
     SETTINGS,
@@ -73,6 +66,7 @@ from france_demand_shared import (
     markdown_table,
     missing_rte_solar_days,
     percentile_among,
+    read_power_files,
 )
 from studies.pv_physics import solar_position
 
@@ -86,7 +80,49 @@ def output_path(*, name: str) -> Path:
     return OUTPUT_DIR / name
 
 
-ENTSOE_HOURLY_PATH: Final = STUDY_DIR / "entsoe_hourly.parquet"
+POWER_COLUMN: Final[dict[str, str]] = {"solar": "solaire", "wind": "eolien"}
+CAPACITY_WINDOW: Final[str] = "365d"
+CAPACITY_QUANTILE: Final[float] = 0.995
+MIN_CAPACITY_HOURS: Final[int] = 24 * 60
+
+
+def with_capacity(*, power: pl.DataFrame, kind: str) -> pl.DataFrame:
+    """Add each region's capacity proxy.
+
+    The proxy is the trailing 365-day 99.5th percentile, as of the day before. It is computed from
+    the hourly output and then taken from the previous day's last value, so an hour never
+    contributes to its own normaliser.
+    """
+    column = POWER_COLUMN[kind]
+    frames = []
+    for (region,), region_power in power.group_by("code_insee_region", maintain_order=True):
+        group = region_power.filter(pl.col(column).is_not_null()).sort("time")
+        rolled = group.with_columns(
+            capacity=pl.col(column).rolling_quantile_by(
+                "time",
+                window_size=CAPACITY_WINDOW,
+                quantile=CAPACITY_QUANTILE,
+                min_samples=MIN_CAPACITY_HOURS,
+            )
+        )
+        daily = (
+            rolled.with_columns(day=pl.col("time").dt.date())
+            .group_by("day")
+            .agg(pl.col("capacity").drop_nulls().last())
+            .with_columns(day=pl.col("day") + pl.duration(days=1))
+        )
+        frames.append(
+            rolled.drop("capacity")
+            .with_columns(day=pl.col("time").dt.date())
+            .join(daily, on="day", how="left")
+            .with_columns(pl.lit(region).alias("region"), pl.lit(kind).alias("kind"))
+            .rename({column: "power_mw"})
+            .select("region", "kind", "time", "power_mw", "capacity")
+            .filter(pl.col("capacity").is_not_null() & (pl.col("capacity") > 0))
+        )
+    return pl.concat(frames)
+
+
 PRIMARY: Final[dict[str, str]] = {
     "group": "all",
     "lead": "d2",
@@ -190,7 +226,7 @@ def solar_columns(*, source: str, calendar: str = "day_of_year") -> tuple[str, s
 
     Args:
         source: A weather model or a combination.
-        calendar: `day_of_year`, the recipe of `build_and_fit.py`'s `SOLAR_COLUMNS`, or `elevation`,
+        calendar: `day_of_year` or `elevation`,
             which replaces the day of the year with the sun's elevation where a training history
             does not cover every day of the year.
 
@@ -554,7 +590,7 @@ def fit_predict_region(
     seed: int,
     device: str,
 ) -> np.ndarray | None:
-    """Fit one region's model on every hour, as `build_and_fit.py` does, and predict megawatts.
+    """Fit one region's model on every hour, and predict megawatts.
 
     The model learns `power_mw / capacity` of the training rows, whose `capacity` is the centred
     capacity that `run_arms` sets, and its fraction is multiplied by the test rows' trailing
@@ -734,8 +770,9 @@ def day_scores(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
 
     A day is a UTC date of the hour's start. Midday is the hours whose start is 10:00 to 14:00 UTC,
     which are the labels 11:00 to 15:00. `normal_winter_day` is a December, January, or February
-    day that is not an event day and has all 24 hours of ENTSO-E actual, RTE forecast, and our
-    forecast.
+    day that is not an event day, is before `NORMAL_DAYS_END`, and has all 24 hours of ENTSO-E
+    actual, RTE forecast, and our forecast. `normal_winter_day_to_10_dec` is the same without the
+    `NORMAL_DAYS_END` limit, for the sensitivity row only.
 
     Args:
         national: The output of `national_table`.
@@ -791,13 +828,17 @@ def day_scores(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
         midday.join(complete, on=[*keys, "day"])
         .join(hourly, on=[*keys, "day"])
         .with_columns(
-            normal_winter_day=(pl.col("n_hours") == 24)
+            normal_winter_day_to_10_dec=(pl.col("n_hours") == 24)
             & pl.col("day").dt.month().is_in(WINTER_MONTHS)
             & ~pl.col("day").is_in(list(EVENT_DATES))
             & ~pl.col("day").is_in(dropped_days)
             & (pl.col("day") >= RTE_SOLAR_ALIGNED_FROM)
             & (pl.col("purpose") == "test"),
             is_event_day=pl.col("day").is_in(list(EVENT_DATES)),
+        )
+        .with_columns(
+            normal_winter_day=pl.col("normal_winter_day_to_10_dec")
+            & (pl.col("day") < NORMAL_DAYS_END)
         )
         .drop("n_midday", "n_hours")
     )
@@ -952,14 +993,14 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
     return pl.DataFrame(records).sort("group", "lead", "setting", "date", "error_gw")
 
 
-SENSITIVITY_DAY_SETS: Final[dict[str, list[date]]] = {
-    "all normal winter days": [],
-    "without 6 December": [date(2026, 12, 6)],
-    "without 1 to 6 December": [date(2026, 12, day) for day in range(1, 7)],
+SENSITIVITY_DAY_SETS: Final[dict[str, tuple[list[date], bool]]] = {
+    "normal winter days up to 5 December (the page's set)": ([], False),
+    "without 1 to 5 December": ([date(2026, 12, day) for day in range(1, 6)], False),
+    "sensitivity only, not normal days: also 6 to 10 December, event days still out": ([], True),
 }
-"""Plan item 30: the normal-day sets with and without the days at the start of the December 2026
-episode, which are part of the forecasts' own scored history only in the later days of an expanding
-window."""
+"""Plan item 30: each day set's label, the days to drop from the normal winter days, and whether the
+set also keeps the days from 6 to 10 December (`normal_winter_day_to_10_dec`), which are not normal
+days and appear only in the row that says so."""
 
 
 def december_sensitivity(*, days: pl.DataFrame) -> pl.DataFrame:
@@ -973,10 +1014,9 @@ def december_sensitivity(*, days: pl.DataFrame) -> pl.DataFrame:
         difference.
     """
     pieces = []
-    for label, dropped in SENSITIVITY_DAY_SETS.items():
-        masked = days.with_columns(
-            normal_winter_day=pl.col("normal_winter_day") & ~pl.col("day").is_in(dropped)
-        )
+    for label, (dropped, with_late_days) in SENSITIVITY_DAY_SETS.items():
+        base = "normal_winter_day_to_10_dec" if with_late_days else "normal_winter_day"
+        masked = days.with_columns(normal_winter_day=pl.col(base) & ~pl.col("day").is_in(dropped))
         table = score_table(days=masked).filter(pl.col("scope") == "all scored days")
         if table.height == 0:
             continue
@@ -1824,7 +1864,7 @@ def analyse() -> list[str]:
             "elevation at the "
             "hour's midpoint, in both groups and in the ICON-D2 comparison. The elevation replaces "
             "the day "
-            "of the year of `build_and_fit.py`, because the `all` group's training history lacks "
+            "of the year, because the `all` group's training history lacks "
             "some days "
             "of the year that a January test month has, and one calendar column in both groups "
             "keeps a "
@@ -1953,12 +1993,13 @@ def analyse() -> list[str]:
         "",
         markdown_table(frame=events, digits=2),
         "",
-        "## Six December sensitivity: the primary forecast with and without early December days",
+        "## December sensitivity: the primary forecast on other normal-day sets",
         "",
         (
-            "The primary forecast's scores on the normal winter days, with and without the first "
-            "days of "
-            "December 2026, show how much of the result they carry. `n_iso_weeks` counts the "
+            "The primary forecast's scores on the normal winter days up to 5 December 2026 (the "
+            "page's set), without 1 to 5 December, and, in the one row marked as a sensitivity "
+            "only, with 6 to 10 December added back (those days are not normal days). "
+            "`n_iso_weeks` counts the "
             "ISO-week blocks "
             "that the bootstrap resamples; an interval needs at least "
             f"{MIN_INTERVAL_WEEKS} blocks and is blank below that."
