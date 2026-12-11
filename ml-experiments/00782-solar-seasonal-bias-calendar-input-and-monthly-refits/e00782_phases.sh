@@ -5,7 +5,7 @@
 #   ml-experiments/00782-*/e00782_phases.sh [--smoke] [phase ...]
 #
 # The phases, in order: checks, smoke, identity, fits, cells_dev, analysis_dev, charts_dev, cells_conf,
-# analysis_conf, charts_conf. Marker files live in <data folder>/review_markers/<name>.ok:
+# analysis_conf, analysis_conf_post_hoc, charts_conf. Marker files live in <data folder>/review_markers/<name>.ok:
 #
 #   checks         no marker
 #   smoke          code_review          (an Opus review of the new code, before any phase runs)
@@ -197,6 +197,12 @@ if want analysis_conf; then
     PHASE=analysis_conf
     need development
     run_phase analysis_conf CPU scoped "$ANALYSIS_CAP" "$PY" "$HERE/e00782_analysis.py" --part conf
+fi
+if want analysis_conf_post_hoc; then
+    PHASE=analysis_conf_post_hoc
+    need development
+    run_phase analysis_conf_post_hoc CPU scoped "$ANALYSIS_CAP" "$PY" "$HERE/e00782_analysis.py" \
+        --part conf --post-hoc-all-arms
 fi
 if want charts_conf; then
     PHASE=charts_conf

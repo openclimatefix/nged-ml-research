@@ -678,8 +678,13 @@ def main() -> None:
     """Score a part and write its facts and report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--part", choices=("dev", "conf"), required=True)
+    parser.add_argument(
+        "--post-hoc-all-arms",
+        action="store_true",
+        help="Score every arm in the confirmatory block when no arm lowered SB in development.",
+    )
     args = parser.parse_args()
-    out_dir = paths.SCORE_DIR / args.part
+    out_dir = paths.SCORE_DIR / (args.part + ("_post_hoc" if args.post_hoc_all_arms else ""))
     out_dir.mkdir(parents=True, exist_ok=True)
     started = datetime.now(tz=UTC)
     if args.part == "dev":
@@ -712,6 +717,15 @@ def main() -> None:
         paths.require_marker(name="development")
         dev = json.loads((paths.SCORE_DIR / "dev" / "facts.json").read_text())
         best = dev["verdict_state"]["best_arm"]
+        if best is None and args.post_hoc_all_arms:
+            facts = score_part(part="conf", arms=ARMS, level=paths.CONF_LEVEL)
+            facts["post_hoc"] = "every arm scored in the confirmatory block; decides nothing"
+            facts["strata"] = strata_check(part="conf")
+            facts["descriptive"] = descriptive(part="conf", arms=ARMS)
+            facts["written"] = f"{started}"
+            (out_dir / "facts.json").write_text(json.dumps(facts, indent=2, default=float))
+            print(json.dumps(facts, indent=2, default=float))
+            return
         if best is None:
             print(f"development state {dev['verdict_state']['dev_state']}: no confirmatory block")
             return
