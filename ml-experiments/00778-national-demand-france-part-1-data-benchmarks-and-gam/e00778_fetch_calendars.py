@@ -276,7 +276,9 @@ def run_tempo(*, client: httpx.Client, out_dir: Path, france_study_dir: Path) ->
     api = _tempo_frame(records=api_records)
     study_path = france_study_dir / "inputs" / "tempo_calendar.json"
     study = _tempo_frame(records=json.loads(study_path.read_text()))
-    return validate_tempo(rte=rte, api=api, study=study)
+    summary = validate_tempo(rte=rte, api=api, study=study)
+    summary["overridden_days"] = dict(TEMPO_OVERRIDES)
+    return summary
 
 
 def validate_tempo(
