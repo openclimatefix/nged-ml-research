@@ -6,14 +6,18 @@ studies/france_dec_2026_misses/fit_solar.py`. Options: `--months winter|all` (th
 2026; `winter` is January, February, and December, which hold every planned score),
 `--analyse-only`, `--quick` (one seed and the primary setting), and `--device cuda|cpu`.
 
-The recipe of `build_and_fit.py` is kept: one XGBoost model per region, fitted to the region's solar
-output as a fraction of its trailing capacity, on one weather model's own day-ahead forecasts (the
-`_own` arms there). Each region's model reads four columns: forecast radiation, forecast
-temperature, the UTC hour of the label, and the sun's elevation at the hour's midpoint (the recipe of
-`build_and_fit.py` reads the day of the year there; the elevation replaces it so that both groups
-share one calendar column). The
-regional forecasts are summed to a national forecast and scored against ENTSO-E's actual solar
-generation for France, beside RTE's own day-ahead forecast on the same hours.
+The recipe of `build_and_fit.py` is kept, apart from the capacity of the training rows: one XGBoost
+model per region, fitted to the region's solar output as a fraction of its capacity, on one weather
+model's own day-ahead forecasts (the `_own` arms there). A training row's capacity is the 99.5th
+percentile of the output over 365 days centred on the row's day, from hours up to the cutoff
+(`centred_capacity`); a test row's capacity is the trailing proxy of `with_capacity`, and the
+predicted fraction is multiplied by it.
+
+Each region's model reads four columns: forecast radiation, forecast temperature, the UTC hour of
+the label, and the sun's elevation at the hour's midpoint (the recipe of `build_and_fit.py` reads
+the day of the year there; the elevation replaces it so that both groups share one calendar
+column). The regional forecasts are summed to a national forecast and scored against ENTSO-E's
+actual solar generation for France, beside RTE's own day-ahead forecast on the same hours.
 
 Scoring is an expanding window: each month is predicted by models fitted on the days that ended
 before the month's issue time. The best two weather models are chosen on October and November 2025 (the only months before
@@ -39,7 +43,13 @@ from typing import Final, NamedTuple
 
 import numpy as np
 import polars as pl
-from build_and_fit import read_power_files, with_capacity
+from build_and_fit import (
+    CAPACITY_QUANTILE,
+    CAPACITY_WINDOW,
+    MIN_CAPACITY_HOURS,
+    read_power_files,
+    with_capacity,
+)
 from build_demand_inputs import forecast_long
 from entsoe_check import read_generation
 from fetch_data import REGIONS
@@ -124,6 +134,12 @@ MIN_INTERVAL_WEEKS: Final[int] = 6
 """A paired interval needs at least this many ISO-week blocks; with fewer, the interval is null."""
 MIN_TRAIN_ROWS: Final[int] = 500
 """A region needs this many training rows to be fitted."""
+CENTRED_HALF_WINDOW: Final[timedelta] = timedelta(days=182)
+"""A training row's capacity is the trailing `CAPACITY_WINDOW` capacity this long after the row's
+day, which centres the 365-day window on that day (`centred_capacity`)."""
+TRAINING_CAPACITY: Final[str] = "centred_365d_to_cutoff"
+"""The label of the training rows' normaliser, saved in every prediction row so that a file fitted
+with another normaliser is refused (`check_saved_options`)."""
 SELECTION_MONTHS: Final[dict[str, tuple[date, ...]]] = {
     "orig": (date(2025, 10, 1), date(2025, 11, 1)),
     "all": (date(2025, 10, 1), date(2025, 11, 1)),
@@ -458,6 +474,74 @@ def valid_mask(*, frame: pl.DataFrame, sources: list[str]) -> pl.Expr:
     )
 
 
+def centred_capacity(*, actuals: pl.DataFrame, cutoff: date) -> pl.DataFrame:
+    """Return each region's capacity proxy on a window centred on each day, from hours to `cutoff`.
+
+    The trailing proxy of `with_capacity` (the `CAPACITY_QUANTILE` quantile of the hourly output
+    over the trailing `CAPACITY_WINDOW`) lags the growth of the fleet, so a spring hour divided by it
+    carries a fraction inflated by the growth since the last summer. Here a day's capacity is the
+    trailing proxy at the end of the day `CENTRED_HALF_WINDOW` later, which centres the window on
+    the day. Only hours up to `cutoff` enter, so a day within `CENTRED_HALF_WINDOW` of `cutoff`
+    takes the proxy at `cutoff`, and a day whose later proxy is missing takes the latest earlier
+    one.
+
+    Args:
+        actuals: The output of `read_actuals`.
+        cutoff: The last day of the training rows.
+
+    Returns:
+        Columns `region`, `day` (the date the capacity is shifted onto), and `centred_capacity`,
+        sorted by `day`, for `join_asof` with the backward strategy.
+    """
+    trailing = (
+        actuals.filter(pl.col("time").dt.date() <= cutoff)
+        .sort("region", "time")
+        .with_columns(
+            capacity=pl.col("power_mw")
+            .rolling_quantile_by(
+                "time",
+                window_size=CAPACITY_WINDOW,
+                quantile=CAPACITY_QUANTILE,
+                min_samples=MIN_CAPACITY_HOURS,
+            )
+            .over("region")
+        )
+    )
+    return (
+        trailing.group_by("region", day=pl.col("time").dt.date())
+        .agg(centred_capacity=pl.col("capacity").drop_nulls().last())
+        .drop_nulls("centred_capacity")
+        .with_columns(day=pl.col("day") - CENTRED_HALF_WINDOW)
+        .sort("day")
+    )
+
+
+def with_centred_capacity(*, train: pl.DataFrame, capacity: pl.DataFrame) -> pl.DataFrame:
+    """Replace the training rows' `capacity` with the centred capacity of `centred_capacity`.
+
+    Args:
+        train: Training rows with `region`, `time`, and `capacity`.
+        capacity: The output of `centred_capacity` for the training rows' cutoff.
+
+    Returns:
+        `train` with `capacity` replaced, in `train`'s row order.
+
+    Raises:
+        RuntimeError: If a training row has no centred capacity.
+    """
+    joined = (
+        train.with_row_index(name="row")
+        .with_columns(day=pl.col("time").dt.date())
+        .sort("day")
+        # Both sides are sorted by `day`, so each region's rows are too.
+        .join_asof(capacity, on="day", by="region", strategy="backward", check_sortedness=False)
+        .sort("row")
+    )
+    if joined["centred_capacity"].null_count():
+        raise RuntimeError("A training row has no centred capacity.")
+    return joined.with_columns(capacity=pl.col("centred_capacity")).select(train.columns)
+
+
 def fit_predict_region(
     *,
     train: pl.DataFrame,
@@ -470,7 +554,9 @@ def fit_predict_region(
 ) -> np.ndarray | None:
     """Fit one region's model on every hour, as `build_and_fit.py` does, and predict megawatts.
 
-    Predictions are clipped to between 0 and 1.5 times the region's capacity.
+    The model learns `power_mw / capacity` of the training rows, whose `capacity` is the centred
+    capacity that `run_arms` sets, and its fraction is multiplied by the test rows' trailing
+    capacity. Predictions are clipped to between 0 and 1.5 times the region's capacity.
 
     Args:
         train: The region's training rows.
@@ -498,6 +584,7 @@ def fit_predict_region(
 
 def run_arms(
     *,
+    actuals: pl.DataFrame,
     arms: list[SolarArm],
     frames: dict[str, pl.DataFrame],
     months: tuple[date, ...],
@@ -509,7 +596,11 @@ def run_arms(
 ) -> pl.DataFrame:
     """Fit every arm for every month and region, and return the predictions.
 
+    The training rows of a month are normalised by the centred capacity (`centred_capacity`), from
+    the hours up to that month's cutoff; the test rows keep their trailing capacity.
+
     Args:
+        actuals: The output of `read_actuals`, from which the centred capacity is computed.
         arms: The arms to fit. `frames` holds one frame per lead, keyed by lead; an arm trained on
             another lead reads that lead's frame for its training rows.
         frames: The frames, already limited to the rows that every arm of the lead can use.
@@ -528,6 +619,7 @@ def run_arms(
     for month in months:
         month_end = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
         cutoff = month - timedelta(days=2)
+        capacity = centred_capacity(actuals=actuals, cutoff=cutoff)
         for arm in arms:
             test_frame = frames[arm.test_key]
             train_frame = frames[arm.train_key]
@@ -539,6 +631,7 @@ def run_arms(
             train_rows = train_frame.filter(pl.col("time").dt.date() <= cutoff)
             if exact_basis_only:
                 train_rows = train_rows.filter(pl.col("time") > ROBUST_TRAIN_START)
+            train_rows = with_centred_capacity(train=train_rows, capacity=capacity)
             for region in REGIONS:
                 region_test = test_month.filter(pl.col("region") == region)
                 region_train = train_rows.filter(pl.col("region") == region)
@@ -589,6 +682,7 @@ def run_arms(
                                 pl.lit(f"{month:%Y-%m}").alias("month"),
                                 pl.lit(purpose).alias("purpose"),
                                 "target_basis",
+                                pl.lit(TRAINING_CAPACITY).alias("training_capacity"),
                             )
                         )
         print(f"Part C {purpose} {month:%Y-%m}", flush=True)
@@ -1272,10 +1366,17 @@ def check_saved_options(
             file that has no such arms (ICON-D2).
 
     Raises:
-        RuntimeError: If the settings, seeds, test months, or `d1`-trained arms differ.
+        RuntimeError: If the settings, seeds, test months, `d1`-trained arms, or the training
+            rows' normaliser (`TRAINING_CAPACITY`) differ.
     """
+    if "training_capacity" not in pl.read_parquet_schema(path):
+        raise RuntimeError(
+            f"{path} has no training_capacity column, so its training rows were not normalised by "
+            f"{TRAINING_CAPACITY}; delete it to refit."
+        )
     saved = pl.read_parquet(
-        path, columns=["setting", "seed", "month", "purpose", "lead", "train_lead"]
+        path,
+        columns=["setting", "seed", "month", "purpose", "lead", "train_lead", "training_capacity"],
     )
     saved_months = set(saved.filter(pl.col("purpose") == "test")["month"].unique())
     has_d1_trained = (
@@ -1286,9 +1387,11 @@ def check_saved_options(
         or set(saved["seed"].unique()) != set(seeds)
         or saved_months != {f"{month:%Y-%m}" for month in test_months}
         or (include_d1_trained_d2 is not None and has_d1_trained != include_d1_trained_d2)
+        or set(saved["training_capacity"].unique()) != {TRAINING_CAPACITY}
     ):
         raise RuntimeError(
-            f"{path} was written with other settings, seeds, months, or d1-trained arms; "
+            f"{path} was written with other settings, seeds, months, d1-trained arms, or training "
+            "normaliser; "
             "delete it to refit."
         )
 
@@ -1334,6 +1437,7 @@ def run_group(
     )
     selection_arms = [arm for arm in arms if arm.source in group.leads[arm.lead]]
     selection = run_arms(
+        actuals=actuals,
         arms=selection_arms,
         frames=frames,
         months=SELECTION_MONTHS[group.name],
@@ -1349,6 +1453,7 @@ def run_group(
         group=group,
     )
     test = run_arms(
+        actuals=actuals,
         arms=[*arms, *new_arms],
         frames=frames,
         months=test_months,
@@ -1386,6 +1491,7 @@ def run_group(
         print("WARNING: the primary arm is missing, so the robustness row is skipped.", flush=True)
     if group.name == PRIMARY["group"] and date(2026, 12, 1) in test_months and primary_arm:
         robust = run_arms(
+            actuals=actuals,
             arms=[primary_arm._replace(group="robust_exact")],
             frames=frames,
             months=(date(2026, 12, 1),),
@@ -1497,6 +1603,7 @@ def icon_d2_run(
     frame = frame.filter(pl.col("region").is_in(covered))
     frame = frame.filter(valid_mask(frame=frame, sources=["icon_d2", "mean_all"]))
     return run_arms(
+        actuals=actuals,
         arms=[
             SolarArm("icon", "d1", source, "d1", "icon_d1", "icon_d1", "elevation")
             for source in ("icon_d2", "mean_all")
@@ -1706,6 +1813,19 @@ def analyse() -> list[str]:
         *(
             f"- group `{group}`, `{arm}`: {', '.join(solar_columns(source=arm, calendar=calendars.get(group, 'elevation')))}"
             for arm, group in arms
+        ),
+        "",
+        "## Capacity that normalises the training rows",
+        "",
+        (
+            "Each region model learns the region's output as a fraction of a capacity proxy, the "
+            "99.5th percentile of the region's hourly output over 365 days. The proxy of a test "
+            "row is the trailing one, as of the day before, and the predicted fraction is "
+            "multiplied by it. The proxy of a training row is centred on the row's day, from the "
+            "hours up to the test month's cutoff: a day within 182 days of the cutoff takes the "
+            "proxy at the cutoff. A trailing proxy lags the growth of the solar fleet, so spring "
+            "hours divided by it would carry fractions inflated by the growth since the previous "
+            "summer, and the region models would carry that inflation into the winter test months."
         ),
         "",
         "## Weather models chosen as `best_two`",
