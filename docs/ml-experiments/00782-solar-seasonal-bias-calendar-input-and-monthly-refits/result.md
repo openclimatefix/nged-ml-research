@@ -298,10 +298,12 @@ present, and that no training row's valid time reaches the refit date.
   GPU-process-hours. The smoke test adds about 0.05 GPU-process-hours.
 - **Stop line.** 9 GPU-process-hours. A script stops before the next fit at the line (exit code 8)
   and the worker asks the manager.
-- **Parallelism.** Four single-thread processes, each under a 16 GB memory cap, one slice of refits
-  each, sharing the GPU (experiment 745 measured a peak under 12 GB per process). The wall time is
-  about 1.9 hours. The worker sends the manager a "fits starting" line with the fit count, the
-  projected GPU-process-hours, the caps, and the cores.
+- **Parallelism.** The manager's slot is the GPU and cores 24 to 31, with at most three
+  single-thread processes, each in a `systemd-run` scope with `MemorySwapMax=0` and `MemoryMax` set
+  to the measured peak plus 20% (the machine has 61 GB and an ENS download holds 8 GB). Experiment
+  745 measured a GPU peak under 12 GB per process. The wall time is about 2.5 hours. The worker
+  sends the manager a "fits starting" line with the fit count, the projected GPU-process-hours, the
+  caps, and the cores.
 - **Scoring memory.** The scorer streams one refit and one arm at a time. A fit table holds about
   180,000 rows by 11 quantiles in float64 (16 MB), 20 seeds for a refit are 0.3 GB, and the
   per-block sums are small, so the expected peak is under 4 GB. The worker records the measured
@@ -390,12 +392,19 @@ from the earlier experiment's own review marker, and writes a verdict file endin
 5. The write-up with the plots, an Opus review against the printed report, an audit if a trigger
    fires, a Sonnet prose review, and the experiment pull request, left as a draft for the manager.
 
-## Questions for the manager
+## Decisions of the manager (2026-12-11)
 
-- **Does the 2026-12 exception for scoring valid times after 2026-07-01 apply to this experiment?**
-  Without it the autumn months, which hold the largest bias, are not scored.
-- **Which slot?** The plan needs four single-thread processes and a share of the GPU for about 1.9
-  hours of wall time and 7.0 GPU-process-hours, with a stop line of 9.
+- **Confirmatory block.** Origins from 2026-07-01 on are scored once, after the arms, the success
+  rule, and the analysis (this page) are fixed in the plan pull request and before the first fit.
+  Nothing is tuned, rerun, or re-chosen after the scores are seen, and the autumn months are
+  reported apart.
+- **Scope against experiment 783.** Experiment 783 (the solar quantile cap of 1.025 on target times
+  from 2026-07-01) uses the same stored forecast period for a different question. Experiment 782
+  does not choose the cap, and experiment 783 does not choose the calendar input; the write-up
+  says so.
+- **Margin-free analysis.** The analysis uses no cap, margin, or clip: the stored quantiles are
+  scored as the fit writes them, capped at the network's own capacity scale.
+- **Start.** The fits start only after the three Opus review markers exist.
 
 ## Method
 
