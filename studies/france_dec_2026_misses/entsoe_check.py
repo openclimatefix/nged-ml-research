@@ -1,14 +1,14 @@
 """Compare RTE's own day-ahead forecasts with settled output, from ENTSO-E's Transparency Platform.
 
-Run after `analyse.py`: `uv run python studies/france_dec_2026_misses/entsoe_check.py`.
+Run: `uv run python studies/france_dec_2026_misses/entsoe_check.py`.
 
 The four CSV files are exports of the Transparency Platform for the French bidding zone, 1 January
 to 10 December 2026, saved by hand under the study's `inputs/entsoe/` folder: the day-ahead total
 load forecast with actual total load (15-minute steps), and the day-ahead, intraday, and actual
 generation of solar, onshore wind, and offshore wind (hourly steps). Every timestamp is UTC and is
-the start of the interval. Sign convention, as in `analyse.py`: solar and wind error is forecast
-minus actual (positive: the forecast promised more than arrived), and demand error is actual minus
-forecast (positive: demand exceeded the forecast).
+the start of the interval. Sign convention, as in `build_eco2mix_hourly.py`: solar and wind error is
+forecast minus actual (positive: the forecast promised more than arrived), and demand error is
+actual minus forecast (positive: demand exceeded the forecast).
 
 Writes `report_entsoe.md`, `entsoe_hourly.parquet`, `entsoe_daily.parquet`, and
 `entsoe_event_table.csv` under the study's data folder.

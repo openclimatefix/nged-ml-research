@@ -184,6 +184,20 @@ TEMPERATURE_MODELS: Final[tuple[tuple[str, str], ...]] = (
     (AROME, "d1"),
 )
 """The seven model and lead pairs of the D1b midday-anomaly contrasts."""
+AIFS: Final[str] = "ecmwf_aifs025_single"
+GFS: Final[str] = "gfs_seamless"
+UKMO: Final[str] = "ukmo_global_deterministic_10km"
+TABLE_ONLY_TEMPERATURE_MODELS: Final[tuple[tuple[str, str], ...]] = (
+    (AIFS, "d1"),
+    (AIFS, "d2"),
+    (GFS, "d1"),
+    (GFS, "d2"),
+    (UKMO, "d1"),
+    (UKMO, "d2"),
+)
+"""The model and lead pairs that the D1b midday table lists beside `TEMPERATURE_MODELS`, so the
+table covers every weather model that has a `d2` temperature forecast. These pairs add no contrast
+and no hourly row: the plan's list of contrasts (`EXPECTED_CONTRASTS`) is unchanged."""
 
 # The one place that holds the ENTSO-E timestamp windows (from the re-review of the ENTSO-E
 # timestamps). `entsoe_check.corrected_generation` is not used, because its fixes are pending and
@@ -993,10 +1007,11 @@ def add_temperature_errors(*, frame: pl.DataFrame) -> pl.DataFrame:
         frame: The hourly frame.
 
     Returns:
-        The frame with one `terr__...` column per combination of `TEMPERATURE_MODELS` and weighting.
+        The frame with one `terr__...` column per combination of `TEMPERATURE_MODELS` or
+        `TABLE_ONLY_TEMPERATURE_MODELS` and weighting.
     """
     expressions = []
-    for model, lead in TEMPERATURE_MODELS:
+    for model, lead in (*TEMPERATURE_MODELS, *TABLE_ONLY_TEMPERATURE_MODELS):
         for weighting, measured in (("pop", "temperature"), ("cons", "temperature_cw")):
             column = forecast_column(
                 lead=lead,
@@ -1093,7 +1108,7 @@ def d1b_temperature(*, context: Context) -> None:  # noqa: PLR0915
 
     anomaly_rows: list[dict[str, object]] = []
     midday_rows: list[dict[str, object]] = []
-    for model, lead in TEMPERATURE_MODELS:
+    for model, lead in (*TEMPERATURE_MODELS, *TABLE_ONLY_TEMPERATURE_MODELS):
         for weighting in ("pop", "cons"):
             column = f"terr__{model}__{lead}__{weighting}"
             matrix = day_hour_matrix(frame=frame, column=column, days=r1.dates)
@@ -1123,7 +1138,7 @@ def d1b_temperature(*, context: Context) -> None:  # noqa: PLR0915
                 row[f"{tag}_percentile_among_cold_dull_days"] = percentile_of(
                     values=midday_analogue, value=midday
                 )
-                if weighting == "pop":
+                if weighting == "pop" and (model, lead) in TEMPERATURE_MODELS:
                     for hour in range(HOURS_PER_DAY):
                         anomaly_rows.append(  # noqa: PERF401
                             {

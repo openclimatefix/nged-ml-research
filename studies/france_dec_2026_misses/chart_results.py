@@ -1152,10 +1152,14 @@ def part_a_figure(*, data_dir: Path) -> Figure:
     base_mae = float_cell(table=base_gate, where=where, column="observed_mae_gw")
     original_mae = float_cell(table=original_gate, where=where, column="observed_mae_gw")
     monday_rte = float_cell(
-        table=own_error, where={"date": "2026-12-07", "series": "rte"}, column="event_error_gw"
+        table=own_error,
+        where={"scope": "all normal winter weekdays", "date": "2026-12-07", "series": "rte"},
+        column="event_error_gw",
     )
     monday_base = float_cell(
-        table=own_error, where={"date": "2026-12-07", "series": "observed"}, column="event_error_gw"
+        table=own_error,
+        where={"scope": "all normal winter weekdays", "date": "2026-12-07", "series": "observed"},
+        column="event_error_gw",
     )
     base_midday = midday_error(frame=frame, value="base_gw")
     original_midday = midday_error(frame=frame, value="as_planned_gw")

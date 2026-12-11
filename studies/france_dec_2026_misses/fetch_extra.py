@@ -3,7 +3,7 @@
 Run: `uv run python studies/france_dec_2026_misses/fetch_extra.py`, with
 `studies/france_dec_2026_misses` on `PYTHONPATH`.
 
-Four sources, all free and keyless:
+Six sources, all free and keyless:
 
 - Open-Meteo's Previous Runs API: the day-ahead (`_previous_day1`) forecasts of six more weather
   models at the study's twelve region points, with radiation, temperature, 100 m wind, total cloud
@@ -16,6 +16,10 @@ Four sources, all free and keyless:
 - Open-Meteo's day-ahead 2 m temperature of all nine weather models, and ECMWF IFS's freshest run,
   at up to 20 temperature stations per region, so the temperature forecasts behind the demand
   forecast can be checked against measured temperature.
+- The government's geo API (`geo.api.gouv.fr`): the population and centre of every commune, which
+  weight the temperature stations of each region.
+- The `api-couleur-tempo.fr` service: EDF's Tempo tariff calendar, one colour (blue, white, or red)
+  for each day of four winter seasons.
 
 Every request is cached under the study's `inputs/` folder, so a rerun sends no request for a file
 already on disk. The script ends by writing `lineage_extra.json` and a `README_extra.md` that
@@ -55,6 +59,8 @@ EXTRA_MODELS: Final[tuple[str, ...]] = (
 """Weather models whose `_previous_day1` radiation Open-Meteo serves over France from November
 2025. AROME France's high-resolution variant and the AIFS ensemble are left out, because their
 day-ahead radiation is null."""
+TEMPO_SEASONS: Final[tuple[str, ...]] = ("2023-2024", "2024-2025", "2025-2026", "2026-2027")
+TEMPO_URL: Final[str] = "https://www.api-couleur-tempo.fr/api/joursTempo"
 NATIVE_STEP_HOURS: Final[dict[str, int]] = {
     "icon_d2": 1,
     "meteofrance_arome_france": 1,
@@ -350,6 +356,28 @@ def fetch_communes(*, client: httpx.Client) -> Path:
     return path
 
 
+def fetch_tempo_calendar(*, client: httpx.Client) -> Path:
+    """Fetch EDF's Tempo tariff colour of every day, one request per winter season.
+
+    Args:
+        client: The HTTP client to send the requests with.
+
+    Returns:
+        The path of the cached JSON file, which holds one record per day. The request is skipped
+        where the file already exists.
+    """
+    path = INPUTS_DIR / "tempo_calendar.json"
+    if path.exists():
+        return path
+    rows = []
+    for season in TEMPO_SEASONS:
+        response = client.get(TEMPO_URL, params={"periode": season}, timeout=60.0)
+        response.raise_for_status()
+        rows.extend(response.json())
+    _write_text(text=json.dumps(rows), path=path)
+    return path
+
+
 def _station_population(*, communes: pl.DataFrame, stations: pl.DataFrame) -> pl.DataFrame:
     """Sum the population of the communes nearer to each station than to any other in its region."""
     return (
@@ -528,6 +556,7 @@ def main() -> None:
             fetch_satellite_at_stations(client=client, source=source)
         print("satellite at stations done", flush=True)
         fetch_communes(client=client)
+        fetch_tempo_calendar(client=client)
         for source in ("analysis", *MODELS, *EXTRA_MODELS):
             fetch_temperature_at_stations(client=client, source=source)
         print("temperature at stations done", flush=True)

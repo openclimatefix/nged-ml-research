@@ -39,6 +39,7 @@ from france_demand_shared import (
     IFS_WITH_ICON_EU,
     METEO_FRANCE_PAIR,
     MIDDAY_HOURS,
+    NORMAL_DAYS_END,
     ORIGINAL_MODELS,
     QUANTILE_LEVELS,
     SEEDS,
@@ -203,7 +204,7 @@ def part_a_arms() -> list[ArmSpec]:
     return arms
 
 
-def part_a_columns(*, arm: ArmSpec, variant: Variant) -> tuple[str, ...]:
+def part_a_columns(*, arm: ArmSpec, variant: Variant, lead: str = "d1") -> tuple[str, ...]:
     """Return an arm's feature columns: four weather columns, then the variant's calendar columns.
 
     Every arm of one variant has the same length and the same column order, so the model trained
@@ -212,6 +213,8 @@ def part_a_columns(*, arm: ArmSpec, variant: Variant) -> tuple[str, ...]:
     Args:
         arm: The arm.
         variant: The variant of the observed-weather model.
+        lead: `d1` or `d2`, the lead of every forecast column of the arm. An arm's `observed`
+            sources ignore it.
 
     Returns:
         The column names.
@@ -219,7 +222,7 @@ def part_a_columns(*, arm: ArmSpec, variant: Variant) -> tuple[str, ...]:
     weather = weather_columns(
         temperature_source=arm.temperature_source,
         radiation_source=arm.radiation_source,
-        lead="d1",
+        lead=lead,
         weighting=variant.weighting,  # ty: ignore[invalid-argument-type]
     )
     return (*weather, *variant.base)
@@ -295,7 +298,9 @@ def prepare_frame(*, frame: pl.DataFrame) -> pl.DataFrame:
     # Item 29: a day with no RTE load forecast leaves every normal-day set, for every arm.
     dropped = missing_rte_load_days(frame=frame)
     frame = frame.with_columns(
-        normal_winter_weekday=pl.col("normal_winter_weekday") & ~pl.col("paris_date").is_in(dropped)
+        normal_winter_weekday=pl.col("normal_winter_weekday")
+        & ~pl.col("paris_date").is_in(dropped)
+        & (pl.col("paris_date") < NORMAL_DAYS_END)
     )
     DROPPED_DAYS.clear()
     DROPPED_DAYS.extend(dropped)
@@ -430,13 +435,28 @@ def entsoe_month(*, frame: pl.DataFrame, month: date | None) -> bool:
     return window.height >= MIN_TEST_HOURS
 
 
-def run_part_a(*, frame: pl.DataFrame, device: str, quick: bool) -> None:  # noqa: PLR0912, PLR0915
+PART_A_D2_VARIANTS: Final[tuple[str, ...]] = ("base",)
+"""The variants that the `d2` run refits: the base variant, whose swap arms are contrast (a)."""
+PART_A_D2_FILE: Final[str] = "predictions_demand_a_d2.parquet"
+"""The out-of-fold predictions of the `d2` swap arms, beside the `d1` file that stays unchanged."""
+
+
+def run_part_a(  # noqa: PLR0912, PLR0915
+    *, frame: pl.DataFrame, device: str, quick: bool, lead: str = "d1"
+) -> None:
     """Fit Part A's models fold by fold, and save every out-of-fold prediction and the slopes.
+
+    With `lead="d1"`, this writes `predictions_demand_a.parquet` and `sensitivity_demand_a.parquet`
+    for every variant. With `lead="d2"`, it refits the same observed-weather models of the base
+    variant with the same folds, seeds, and settings, and gives the swap arms the two-day-ahead
+    forecasts. It writes only `PART_A_D2_FILE` and leaves the `d1` files untouched. The `observed`
+    arm is predicted again, so the analysis can check that the refit reproduced the `d1` file.
 
     Args:
         frame: The prepared frame.
         device: The XGBoost device.
         quick: If true, use one seed and the primary setting only.
+        lead: `d1` or `d2`, the lead of the swap arms' forecasts.
     """
     arms = part_a_arms()
     seeds = SEEDS[:1] if quick else SEEDS
@@ -473,6 +493,8 @@ def run_part_a(*, frame: pl.DataFrame, device: str, quick: bool) -> None:  # noq
             test_rows = dates >= FIRST_EVENT_MONTH
             training_rows = dates < FIRST_EVENT_MONTH
         for variant in PART_A_VARIANTS.values():
+            if lead == "d2" and variant.name not in PART_A_D2_VARIANTS:
+                continue
             for setting_name, setting in settings.items():
                 if setting_name == "sensitivity" and variant.name not in SENSITIVITY_VARIANTS:
                     continue
@@ -521,7 +543,7 @@ def run_part_a(*, frame: pl.DataFrame, device: str, quick: bool) -> None:  # noq
                         heating_base=variant.heating_base,
                     )
                     for arm in variant_arms:
-                        columns = part_a_columns(arm=arm, variant=variant)
+                        columns = part_a_columns(arm=arm, variant=variant, lead=lead)
                         usable = test_all.filter(valid_rows(frame=test_all, columns=columns))
                         if usable.height == 0:
                             continue
@@ -543,7 +565,7 @@ def run_part_a(*, frame: pl.DataFrame, device: str, quick: bool) -> None:  # noq
                                 "target_source",
                             )
                         )
-                    if variant.name in SLOPE_VARIANTS:
+                    if lead == "d1" and variant.name in SLOPE_VARIANTS:
                         slopes += temperature_slopes(
                             model=model,
                             test=test_all,
@@ -556,6 +578,9 @@ def run_part_a(*, frame: pl.DataFrame, device: str, quick: bool) -> None:  # noq
                             cold=cold,
                         )
         print("Part A fold", fold_name, flush=True)
+    if lead == "d2":
+        pl.concat(predictions).write_parquet(output_path(name=PART_A_D2_FILE), compression="zstd")
+        return
     pl.concat(predictions).write_parquet(
         output_path(name="predictions_demand_a.parquet"), compression="zstd"
     )
@@ -711,7 +736,45 @@ def normal_summary(*, normal: np.ndarray, value: float) -> dict[str, float]:
     }
 
 
-def identity_table(*, wide: pl.DataFrame, setting: str, variant: str) -> pl.DataFrame:
+BIAS_REFERENCE_LAST_DAY: Final[date] = date(2026, 12, 4)
+"""The last normal day that a bias reference uses: the Friday before the weekend that precedes the
+event."""
+ALL_NORMAL_SCOPE: Final[str] = "all normal winter weekdays"
+"""The scope of `own_error_table` rows that use the plan's normal-day set."""
+NORMAL_2026_SCOPE: Final[str] = "2026 normal winter weekdays"
+"""The scope of `own_error_table` rows that use only the normal days of 2026 up to
+`BIAS_REFERENCE_LAST_DAY`."""
+BIAS_REFERENCES: Final[tuple[str, ...]] = ("all", "y2026", "dec2026")
+"""The three normal-day sets that a day's bias-adjusted miss is measured from: every normal day up
+to `BIAS_REFERENCE_LAST_DAY`, the 2026 normal days up to it, and the December 2026 normal days up
+to it."""
+
+
+def bias_reference_sets(*, normal: pl.DataFrame) -> dict[str, pl.DataFrame]:
+    """Split the normal days into the three sets that a bias is measured from.
+
+    Args:
+        normal: The normal winter weekdays, with a `paris_date` column.
+
+    Returns:
+        The days of each set of `BIAS_REFERENCES`, none later than `BIAS_REFERENCE_LAST_DAY`.
+    """
+    up_to_last = normal.filter(pl.col("paris_date") <= BIAS_REFERENCE_LAST_DAY)
+    in_2026 = up_to_last.filter(pl.col("paris_date").dt.year() == EVENT_DATES[0].year)
+    return {
+        "all": up_to_last,
+        "y2026": in_2026,
+        "dec2026": in_2026.filter(pl.col("paris_date").dt.month() == EVENT_DATES[0].month),
+    }
+
+
+def identity_table(
+    *,
+    wide: pl.DataFrame,
+    setting: str,
+    variant: str,
+    models_by_row_set: dict[str, tuple[str, ...]] | None = None,
+) -> pl.DataFrame:
     """Compute contrast (a): our day-ahead error split into the weather part and the remainder.
 
     In the actual-minus-forecast convention, `error = weather_part + remainder`, where
@@ -719,34 +782,36 @@ def identity_table(*, wide: pl.DataFrame, setting: str, variant: str) -> pl.Data
     The temperature part, the sunshine part, and the interaction split the weather part. The
     primary number is `weather_part_excess_gw`: the event day's weather part minus its mean over
     normal winter weekdays, which removes the standing difference between forecast and measured
-    weather. Each weather model is scored on two row sets: `all8` (hours where all eight weather
-    models have a forecast, from November 2025) and, for the three older weather models, `long3`
-    (from 2024).
+    weather. By default each weather model is scored on two row sets: `all8` (hours where all
+    eight weather models have a forecast, from November 2025) and, for the three older weather
+    models, `long3` (from 2024).
 
     Args:
         wide: The wide predictions with the truth.
         setting: The setting name, for the output column.
         variant: The variant name, for the output column.
+        models_by_row_set: The weather models of each row set, where a row set is the hours at
+            which `observed` and every listed model's three arms have a prediction. Defaults to
+            `all8` and `long3`. The `d2` analysis passes the models that have `d2` arms.
 
     Returns:
         One row per row set, weather model, and event day.
     """
+    if models_by_row_set is None:
+        models_by_row_set = {"all8": DEMAND_MODELS, "long3": ORIGINAL_MODELS}
     row_sets = {
-        "all8": [
+        row_set: [
             "observed",
-            *(name for model in DEMAND_MODELS for name in _model_arm_names(model=model)),
-        ],
-        "long3": [
-            "observed",
-            *(name for model in ORIGINAL_MODELS for name in _model_arm_names(model=model)),
-        ],
+            *(name for model in models for name in _model_arm_names(model=model)),
+        ]
+        for row_set, models in models_by_row_set.items()
     }
     records = []
     for row_set, required in row_sets.items():
         if any(name not in wide.columns for name in required):
             continue
         rows = wide.drop_nulls(required)
-        for model in DEMAND_MODELS if row_set == "all8" else ORIGINAL_MODELS:
+        for model in models_by_row_set[row_set]:
             full, temperature_only, radiation_only = _model_arm_names(model=model)
             components = rows.with_columns(
                 our_error_gw=pl.col("demand_gw") - pl.col(full),
@@ -989,44 +1054,65 @@ def full_arm_identity(*, wide: pl.DataFrame, setting: str, variant: str) -> pl.D
 
 
 def own_error_table(*, wide: pl.DataFrame) -> pl.DataFrame:
-    """Compute contrast (c): the observed arm's and RTE's midday error on the event days."""
+    """Compute contrast (c): the observed arm's and RTE's midday error on the event days.
+
+    The table has one block of rows for each scope. `all normal winter weekdays` is the plan's
+    normal-day set. `2026 normal winter weekdays` keeps the normal days of 2026 up to
+    `BIAS_REFERENCE_LAST_DAY`, with its own day count, mean bias, and the event day's miss measured
+    from that bias (`event_error_minus_normal_mean_gw`).
+
+    Args:
+        wide: The wide base-variant, primary-setting predictions with the truth.
+
+    Returns:
+        One row per scope, event day, and series.
+    """
     rows = wide.drop_nulls(["observed"]).with_columns(
         observed_error_gw=pl.col("demand_gw") - pl.col("observed"),
         rte_error_gw=pl.col("demand_gw") - pl.col("rte_da_gw"),
     )
     daily = daily_midday(frame=rows, columns=["observed_error_gw", "rte_error_gw"])
-    normal = daily.filter(pl.col("normal_winter_weekday"))
-    # Days where either the target or the RTE forecast is not ENTSO-E's are left out of this scope.
-    normal_entsoe = normal.filter(pl.col("entsoe_day"))
-    normal_mondays = normal.filter(pl.col("day_of_week") == 1)
+    all_normal = daily.filter(pl.col("normal_winter_weekday"))
+    scopes = {
+        ALL_NORMAL_SCOPE: all_normal,
+        NORMAL_2026_SCOPE: bias_reference_sets(normal=all_normal)["y2026"],
+    }
     records = []
-    for day in EVENT_DATES:
-        event = daily.filter(pl.col("paris_date") == day)
-        if event.height == 0:
-            continue
-        for name in ("observed_error_gw", "rte_error_gw"):
-            summary = normal_summary(normal=normal[name].to_numpy(), value=float(event[name][0]))
-            records.append(
-                {
-                    "date": day,
-                    "series": name.removesuffix("_error_gw"),
-                    "event_error_gw": float(event[name][0]),
-                    **summary,
-                    # Raw and relative to the series' usual midday bias on normal winter weekdays.
-                    "event_error_minus_normal_mean_gw": float(event[name][0])
-                    - summary["normal_mean_gw"],
-                    "percentile_among_normal_mondays": percentile_among(
-                        normal=normal_mondays[name].to_numpy(), value=float(event[name][0])
-                    ),
-                    "percentile_among_normal_entsoe": percentile_among(
-                        normal=normal_entsoe[name].to_numpy(), value=float(event[name][0])
-                    )
-                    if normal_entsoe.height
-                    else None,
-                    "normal_n_days_entsoe": normal_entsoe.height,
-                    "normal_n_days": normal.height,
-                }
-            )
+    for scope, normal in scopes.items():
+        # Days where either the target or the RTE forecast is not ENTSO-E's are left out of this
+        # scope's ENTSO-E percentile.
+        normal_entsoe = normal.filter(pl.col("entsoe_day"))
+        normal_mondays = normal.filter(pl.col("day_of_week") == 1)
+        for day in EVENT_DATES:
+            event = daily.filter(pl.col("paris_date") == day)
+            if event.height == 0:
+                continue
+            for name in ("observed_error_gw", "rte_error_gw"):
+                summary = normal_summary(
+                    normal=normal[name].to_numpy(), value=float(event[name][0])
+                )
+                records.append(
+                    {
+                        "scope": scope,
+                        "date": day,
+                        "series": name.removesuffix("_error_gw"),
+                        "event_error_gw": float(event[name][0]),
+                        **summary,
+                        # Raw and relative to the series' usual midday bias on the scope's days.
+                        "event_error_minus_normal_mean_gw": float(event[name][0])
+                        - summary["normal_mean_gw"],
+                        "percentile_among_normal_mondays": percentile_among(
+                            normal=normal_mondays[name].to_numpy(), value=float(event[name][0])
+                        ),
+                        "percentile_among_normal_entsoe": percentile_among(
+                            normal=normal_entsoe[name].to_numpy(), value=float(event[name][0])
+                        )
+                        if normal_entsoe.height
+                        else None,
+                        "normal_n_days_entsoe": normal_entsoe.height,
+                        "normal_n_days": normal.height,
+                    }
+                )
     return pl.DataFrame(records)
 
 
@@ -1222,7 +1308,12 @@ def station_forecast_errors() -> pl.DataFrame:
 
 
 def temperature_bracket(
-    *, frame: pl.DataFrame, identity: pl.DataFrame, sustained_slope: float
+    *,
+    frame: pl.DataFrame,
+    identity: pl.DataFrame,
+    sustained_slope: float,
+    lead: str = "d1",
+    row_set: str = "all8",
 ) -> pl.DataFrame:
     """Bracket the temperature part of contrast (a): its model-specific figure and an upper bound.
 
@@ -1236,15 +1327,17 @@ def temperature_bracket(
         frame: The prepared frame.
         identity: Contrast (a) for the base variant and the primary setting.
         sustained_slope: The mean normal-day slope in GW per degree Celsius.
+        lead: `d1` or `d2`, the lead of the forecast temperature.
+        row_set: The row set of `identity` to bracket.
 
     Returns:
         One row per weather model and event day.
     """
     records = []
     midday = frame.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))
-    for row in identity.filter(pl.col("row_set") == "all8").iter_rows(named=True):
+    for row in identity.filter(pl.col("row_set") == row_set).iter_rows(named=True):
         column = weather_columns(
-            temperature_source=row["model"], radiation_source=row["model"], lead="d1"
+            temperature_source=row["model"], radiation_source=row["model"], lead=lead
         )[0]
         daily = (
             midday.filter(pl.col(column).is_not_null() & pl.col("temperature").is_not_null())
@@ -1501,7 +1594,11 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
         ]
     own = tables["own_error"]
     rte_normal_bias = (
-        float(own.filter(pl.col("series") == "rte")["normal_mean_gw"].mean())  # ty: ignore[invalid-argument-type]
+        float(
+            own.filter((pl.col("series") == "rte") & (pl.col("scope") == ALL_NORMAL_SCOPE))[
+                "normal_mean_gw"
+            ].mean()  # ty: ignore[invalid-argument-type]
+        )
         if own.height
         else float("nan")
     )
@@ -1518,6 +1615,14 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
         ),
         "",
         markdown_table(frame=tables["own_error"], digits=2),
+        "",
+        (
+            f"The rows with scope `{NORMAL_2026_SCOPE}` measure the same errors from the normal "
+            "winter weekdays of 2026 up to 4 December only, with their own day count "
+            "(`normal_n_days`), mean bias (`normal_mean_gw`), and the miss from that bias "
+            "(`event_error_minus_normal_mean_gw`). No normal-day set holds 6 December 2026 or any "
+            "later day."
+        ),
         "",
         "### Contrast (b): midday temperature slope in GW per degree Celsius",
         "",
@@ -1613,6 +1718,217 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
             else tables["robustness"],
             digits=2,
         ),
+        "",
+    ]
+    return lines
+
+
+def temperature_part_table(*, wide: pl.DataFrame, lead: str, setting: str) -> pl.DataFrame:
+    """Compute the temperature part of contrast (a) for every weather model with a swap arm.
+
+    The temperature part is `pred(observed) - pred(temperature-only arm)`, the midday mean over
+    each Paris day. Each weather model is scored on its own rows, so a model with a shorter record
+    or no `d2` radiation still has a row. The excess is the event day's temperature part minus its
+    mean over normal winter weekdays.
+
+    Args:
+        wide: The wide base-variant predictions with the truth, for one setting.
+        lead: `d1` or `d2`, the lead of the swap arms' forecasts, for the output column.
+        setting: The setting name, for the output column.
+
+    Returns:
+        One row per weather model with a temperature-only arm, and event day.
+    """
+    records = []
+    for model in DEMAND_MODELS:
+        arm = f"{model}_temperature_only"
+        if arm not in wide.columns or "observed" not in wide.columns:
+            continue
+        rows = wide.drop_nulls(["observed", arm]).with_columns(
+            temperature_part_gw=pl.col("observed") - pl.col(arm)
+        )
+        daily = daily_midday(frame=rows, columns=["temperature_part_gw"])
+        normal = daily.filter(pl.col("normal_winter_weekday"))
+        for day in EVENT_DATES:
+            event = daily.filter(pl.col("paris_date") == day)
+            if event.height == 0 or normal.height == 0:
+                continue
+            summary = normal_summary(
+                normal=normal["temperature_part_gw"].to_numpy(),
+                value=float(event["temperature_part_gw"][0]),
+            )
+            records.append(
+                {
+                    "lead": lead,
+                    "setting": setting,
+                    "model": model,
+                    "date": day,
+                    "normal_n_days": normal.height,
+                    "temperature_part_gw": float(event["temperature_part_gw"][0]),
+                    "temperature_part_normal_mean_gw": summary["normal_mean_gw"],
+                    "temperature_part_excess_gw": float(event["temperature_part_gw"][0])
+                    - summary["normal_mean_gw"],
+                    "temperature_part_percentile": summary["percentile_among_normal"],
+                }
+            )
+    return pl.DataFrame(records)
+
+
+def temperature_part_range_lines(*, table: pl.DataFrame) -> list[str]:
+    """Return report lines that give the range of the temperature part across weather models.
+
+    Args:
+        table: The concatenated `temperature_part_table` output for both leads.
+
+    Returns:
+        One line per lead, setting, and event day, naming the models at each end of the range.
+    """
+    lines = []
+    for (lead, setting, day), rows in table.sort("lead", "setting", "date").group_by(
+        ["lead", "setting", "date"], maintain_order=True
+    ):
+        low = rows.sort("temperature_part_excess_gw").row(0, named=True)
+        high = rows.sort("temperature_part_excess_gw").row(-1, named=True)
+        lines.append(
+            f"- Lead `{lead}`, setting `{setting}`, {day}: across the {rows.height} weather "
+            f"models with a temperature-only arm, the temperature part's excess runs from "
+            f"{low['temperature_part_excess_gw']:+.2f} GW (`{low['model']}`) to "
+            f"{high['temperature_part_excess_gw']:+.2f} GW (`{high['model']}`)."
+        )
+    return lines
+
+
+def analyse_part_a_d2(*, frame: pl.DataFrame) -> list[str]:
+    """Build Part A's `d2` tables from the saved `d2` predictions, and return the report lines.
+
+    The tables are `table_demand_a_d2_identity_<setting>.csv`,
+    `table_demand_a_d2_temperature_bracket.csv`, and
+    `table_demand_a_temperature_part_all_models.csv` (both leads, every weather model with a swap
+    arm). The `d1` tables are not touched.
+
+    Args:
+        frame: The prepared frame.
+
+    Returns:
+        The report lines.
+    """
+    predictions_d2 = pl.read_parquet(output_path(name=PART_A_D2_FILE))
+    predictions_d1 = pl.read_parquet(output_path(name="predictions_demand_a.parquet")).filter(
+        pl.col("variant") == "base"
+    )
+    slopes = pl.read_parquet(output_path(name="sensitivity_demand_a.parquet"))
+    truth = truth_frame(frame=frame)
+    keys = ["time", "stage", "fold", "setting", "seed"]
+    reproduced = (
+        predictions_d2.filter(pl.col("arm") == "observed")
+        .select(*keys, pl.col("pred_gw").alias("pred_d2_run_gw"))
+        .join(
+            predictions_d1.filter(pl.col("arm") == "observed").select(*keys, "pred_gw"),
+            on=keys,
+            how="inner",
+        )
+        .select(
+            pl.len().alias("n_rows"),
+            (pl.col("pred_d2_run_gw") - pl.col("pred_gw")).abs().max().alias("max_abs_diff_gw"),
+        )
+    )
+    lines = [
+        "## Part A at lead d2: the swap arms given the two-day-ahead forecasts",
+        "",
+        (
+            "The observed-weather models are refitted with the same folds, seeds, and settings as "
+            "the `d1` run, and each swap arm reads the weather model's `d2` forecast columns. "
+            "AROME France and HARMONIE serve no `d2` forecast, and UKMO serves `d2` temperature "
+            "but no `d2` radiation, so those weather models have no `d2` full arm. Check that the "
+            "refit reproduces the `d1` file: the `observed` arm's predictions in the two runs "
+            f"differ by at most {float(reproduced['max_abs_diff_gw'][0]):.6f} GW over "
+            f"{int(reproduced['n_rows'][0])} rows."
+        ),
+        "",
+    ]
+    averaged_d2 = seed_average(predictions=predictions_d2)
+    averaged_d1 = seed_average(predictions=predictions_d1)
+    sustained = slopes.filter(
+        (pl.col("variant") == "base")
+        & (pl.col("setting") == "primary")
+        & (pl.col("group") == "normal_winter_weekday")
+        & (pl.col("delta") == 1.0)
+    )["slope_gw_per_c"]
+    sustained_slope = float(sustained.mean()) if sustained.len() else float("nan")  # ty: ignore[invalid-argument-type]
+    temperature_parts = []
+    for setting in sorted(averaged_d2["setting"].unique().to_list()):
+        wide_d2 = wide_predictions(
+            averaged=averaged_d2, truth=truth, variant="base", setting=setting
+        )
+        wide_d1 = wide_predictions(
+            averaged=averaged_d1, truth=truth, variant="base", setting=setting
+        )
+        if wide_d2.height == 0 or "observed" not in wide_d2.columns:
+            continue
+        full_models = tuple(
+            model
+            for model in DEMAND_MODELS
+            if all(name in wide_d2.columns for name in _model_arm_names(model=model))
+        )
+        identity = identity_table(
+            wide=wide_d2,
+            setting=setting,
+            variant="base",
+            models_by_row_set={
+                "d2_models_with_full_arms": full_models,
+                "long3": ORIGINAL_MODELS,
+            },
+        )
+        identity.write_csv(output_path(name=f"table_demand_a_d2_identity_{setting}.csv"))
+        lines += [
+            f"### Contrast (a) at lead d2, setting `{setting}`",
+            "",
+            (
+                f"The row set `d2_models_with_full_arms` holds the hours at which "
+                f"{', '.join(f'`{model}`' for model in full_models)} all have `d2` forecasts."
+            ),
+            "",
+            markdown_table(frame=identity, digits=2),
+            "",
+        ]
+        if setting == "primary":
+            bracket = temperature_bracket(
+                frame=frame,
+                identity=identity,
+                sustained_slope=sustained_slope,
+                lead="d2",
+                row_set="d2_models_with_full_arms",
+            )
+            bracket.write_csv(output_path(name="table_demand_a_d2_temperature_bracket.csv"))
+            lines += [
+                "### The temperature part at lead d2 as a range",
+                "",
+                (
+                    "As the `d1` bracket: the lower figure is the temperature part's excess, the "
+                    f"upper figure is the sustained slope ({sustained_slope:.2f} GW per degree "
+                    "Celsius) times the `d2` forecast's excess temperature."
+                ),
+                "",
+                markdown_table(frame=bracket, digits=2),
+                "",
+            ]
+        for lead, wide in (("d1", wide_d1), ("d2", wide_d2)):
+            temperature_parts.append(temperature_part_table(wide=wide, lead=lead, setting=setting))
+    all_models = pl.concat([table for table in temperature_parts if table.height])
+    all_models.write_csv(output_path(name="table_demand_a_temperature_part_all_models.csv"))
+    lines += [
+        "### The temperature part for every weather model with a swap arm, at both leads",
+        "",
+        (
+            "Each weather model is scored on its own rows (`temperature_part_gw` is "
+            "`pred(observed) - pred(temperature-only arm)`, the midday mean of the day), so the "
+            "rows are not the common row set of contrast (a). `normal_n_days` differs between "
+            "weather models for that reason."
+        ),
+        "",
+        markdown_table(frame=all_models, digits=2),
+        "",
+        *temperature_part_range_lines(table=all_models),
         "",
     ]
     return lines
@@ -2317,11 +2633,40 @@ def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def bias_columns(
+    *, name: str, normal: pl.DataFrame, event_error: float, event_rte_error: float
+) -> dict[str, float | int]:
+    """Measure an event day's miss from one normal-day set's mean bias, for the arm and for RTE.
+
+    Args:
+        name: The set's name in `BIAS_REFERENCES`, used as the column suffix.
+        normal: The set's days, with `error_gw` and `rte_error_gw` columns.
+        event_error: The arm's signed midday error (actual minus forecast) on the event day.
+        event_rte_error: RTE's signed midday error on the event day.
+
+    Returns:
+        The set's day count, the arm's and RTE's mean bias on the set, and the event day's miss
+        relative to each bias.
+    """
+    bias = float(normal["error_gw"].mean()) if normal.height else float("nan")  # ty: ignore[invalid-argument-type]
+    rte_bias = float(normal["rte_error_gw"].mean()) if normal.height else float("nan")  # ty: ignore[invalid-argument-type]
+    return {
+        f"n_days_{name}": normal.height,
+        f"bias_{name}_gw": bias,
+        f"rte_bias_{name}_gw": rte_bias,
+        f"miss_vs_{name}_gw": event_error - bias,
+        f"rte_miss_vs_{name}_gw": event_rte_error - rte_bias,
+    }
+
+
 def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
     """Compute the planned scores (f): each arm's and RTE's midday error on the event days.
 
     The error is actual minus forecast, averaged over the midday hours. The percentile places the
     event day's signed error among normal winter weekdays of the same arm, and among normal Mondays.
+    The columns `miss_vs_<set>_gw` and `rte_miss_vs_<set>_gw` are the event day's error minus the
+    mean error of the arm and of RTE on three normal-day sets (`BIAS_REFERENCES`), with each set's
+    day count in `n_days_<set>` and its mean biases in `bias_<set>_gw` and `rte_bias_<set>_gw`.
 
     Args:
         days: The day scores.
@@ -2336,6 +2681,7 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
         normal_entsoe = normal.filter(pl.col("entsoe_day"))
         mondays = normal.filter(pl.col("day_of_week") == 1)
         reference = normal_entsoe if normal_entsoe.height else normal
+        references = bias_reference_sets(normal=normal)
         rte_normal_mean = reference["rte_error_gw"].mean()
         own_normal_mean = reference["error_gw"].mean()
         for day in EVENT_DATES:
@@ -2384,9 +2730,48 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
                     if normal_entsoe.height
                     else None,
                     "normal_n_days": normal.height,
+                    **{
+                        column: value
+                        for name, days_of_set in references.items()
+                        for column, value in bias_columns(
+                            name=name,
+                            normal=days_of_set,
+                            event_error=float(event["error_gw"][0]),
+                            event_rte_error=float(event["rte_error_gw"][0]),
+                        ).items()
+                    },
                 }
             )
     return pl.DataFrame(records).sort("tier", "lead", "date", "abs_error_gw")
+
+
+def bias_reference_lines(*, monday: pl.DataFrame) -> list[str]:
+    """Return report lines that give Monday's miss from each normal-day set, for the primary arm.
+
+    Args:
+        monday: The primary arm's `event_table` row for 7 December.
+
+    Returns:
+        One line per normal-day set, or no lines where `monday` is empty.
+    """
+    if monday.height == 0:
+        return []
+    row = monday.row(0, named=True)
+    return [
+        (
+            f"Monday 7 December, the primary arm (`{row['arm']}`, `{row['lead']}`, "
+            f"`{row['variant']}`) against RTE, measured from each normal-day set:"
+        ),
+        "",
+        *(
+            f"- Set `{name}` ({row[f'n_days_{name}']} days): the arm's mean bias is "
+            f"{row[f'bias_{name}_gw']:+.2f} GW and its miss from that bias is "
+            f"{row[f'miss_vs_{name}_gw']:+.2f} GW. RTE's mean bias is "
+            f"{row[f'rte_bias_{name}_gw']:+.2f} GW and its miss from that bias is "
+            f"{row[f'rte_miss_vs_{name}_gw']:+.2f} GW."
+            for name in BIAS_REFERENCES
+        ),
+    ]
 
 
 def december_sensitivity(*, days: pl.DataFrame) -> pl.DataFrame:
@@ -2771,10 +3156,17 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
     scores = score_table(days=days)
     # Both leads of a tier read the same normal days, so their percentiles share one denominator.
     events = event_table(days=common_days(days=days))
-    rte_bias_b = (
-        float((events["rte_error_gw"] - events["rte_error_minus_normal_mean_gw"]).mean())  # ty: ignore[invalid-argument-type]
-        if events.height
-        else float("nan")
+    shown_events = events.filter(
+        (pl.col("tier") == 2)
+        & (pl.col("setting") == "primary")
+        & (pl.col("weighting") == "unweighted")
+        & pl.col("variant").is_in(["no_tempo", "as_planned"])
+    )
+    primary_monday = shown_events.filter(
+        (pl.col("lead") == PRIMARY_LEAD)
+        & (pl.col("arm") == PRIMARY_ARM)
+        & (pl.col("variant") == "no_tempo")
+        & (pl.col("date") == EVENT_DATES[0])
     )
     ranking = ranking_table(scores=scores, events=events)
     agreement = agreement_table(scores=score_table(days=common_days(days=days)))
@@ -2980,23 +3372,21 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         "",
         (
             "`rte_error_gw` is RTE's raw error and `rte_error_minus_normal_mean_gw` is RTE's error "
-            "relative "
-            "to its usual midday bias on the ENTSO-E normal winter weekdays (RTE's mean midday "
-            "error on those "
-            f"days is {rte_bias_b:+.2f} GW, actual minus forecast); `error_minus_normal_mean_gw` "
-            f"is the same for our forecast. "
-            "Quote both. The settled value of 7 December is a real-time estimate. Tier 2 only."
+            "relative to its mean midday error on the ENTSO-E normal winter weekdays of the tier "
+            "(`normal_n_days_entsoe` days); `error_minus_normal_mean_gw` is the same for our "
+            "forecast. The columns `miss_vs_<set>_gw` and `rte_miss_vs_<set>_gw` give the miss "
+            "relative to the mean error on three normal-day sets: `all` (every normal winter "
+            "weekday up to 4 December 2026), `y2026` (the 2026 normal days up to 4 December), and "
+            "`dec2026` (the December 2026 normal days up to 4 December). `n_days_<set>`, "
+            "`bias_<set>_gw` (our forecast's mean error on the set), and `rte_bias_<set>_gw` give "
+            "each set's day count and mean biases. No normal-day set holds 6 December 2026 or any "
+            "later day. Quote both. The settled value of 7 December is a real-time estimate. "
+            "Tier 2 only."
         ),
         "",
-        markdown_table(
-            frame=events.filter(
-                (pl.col("tier") == 2)
-                & (pl.col("setting") == "primary")
-                & (pl.col("weighting") == "unweighted")
-                & pl.col("variant").is_in(["no_tempo", "as_planned"])
-            ),
-            digits=2,
-        ),
+        *bias_reference_lines(monday=primary_monday),
+        "",
+        markdown_table(frame=shown_events, digits=2),
         "",
         (
             "No weather input stood out on 7 December: the arms of one tier lie within about the "
@@ -3125,7 +3515,7 @@ def write_report(*, sections: dict[str, list[str]], inputs_path: Path) -> None:
             "\n".join([f"*Input frame of this part: `{inputs_path}`.*", "", *lines])
         )
     parts = []
-    for name in ("a", "b"):
+    for name in ("a", "a_d2", "b"):
         path = output_path(name=f"report_demand_part_{name}.md")
         if path.exists():
             parts.append(path.read_text())
@@ -3190,6 +3580,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--part", choices=("a", "b", "all"), default="all")
     parser.add_argument("--analyse-only", action="store_true")
+    parser.add_argument(
+        "--part-a-d2",
+        action="store_true",
+        help=(
+            "run only Part A at lead d2: refit the base variant's observed-weather models and "
+            f"write {PART_A_D2_FILE}, or with --analyse-only rebuild the d2 tables from that file"
+        ),
+    )
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     parser.add_argument(
@@ -3217,6 +3615,12 @@ def main() -> None:
     selftest()
     frame = prepare_frame(frame=read_demand_inputs(path=arguments.inputs))
     sections: dict[str, list[str]] = {}
+    if arguments.part_a_d2:
+        if not arguments.analyse_only:
+            run_part_a(frame=frame, device=arguments.device, quick=arguments.quick, lead="d2")
+        sections["a_d2"] = analyse_part_a_d2(frame=frame)
+        write_report(sections=sections, inputs_path=arguments.inputs)
+        return
     if arguments.part in ("a", "all"):
         if not arguments.analyse_only:
             run_part_a(frame=frame, device=arguments.device, quick=arguments.quick)

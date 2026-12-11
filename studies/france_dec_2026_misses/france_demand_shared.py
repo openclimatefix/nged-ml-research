@@ -65,6 +65,10 @@ def shift_cons_def_stamps(*, stamps: pl.Expr, file_name: str) -> pl.Expr:
 MIDDAY_HOURS: Final[tuple[int, int]] = (10, 14)
 EVENT_DATES: Final[tuple[date, date]] = (date(2026, 12, 7), date(2026, 12, 8))
 """Monday 7 and Tuesday 8 December 2026, the two event days."""
+NORMAL_DAYS_END: Final[date] = date(2026, 12, 6)
+"""The first day that is not a normal day. 6 December 2026 and every later day are excluded from
+every normal-day set, as the page's definition of a normal day says, so 9 December 2026 (after the
+event) is never a normal day."""
 ISSUE_HOUR_UTC: Final[int] = 8
 """RTE's day-ahead forecast is assumed issued at 08:00 UTC on the day before day D."""
 GW: Final[float] = 1000.0
