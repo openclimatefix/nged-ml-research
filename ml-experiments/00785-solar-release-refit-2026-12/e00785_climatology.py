@@ -13,7 +13,8 @@ zero readings included) and writes two files beside the refit's fits:
   is the fallback that a stale run uses beyond the networks' trained lead of 348 hours.
 - **`capacity_scales_refit=<date>.json`**: each farm's per-refit capacity scale `new_mw`, the
   99.9th percentile of cleaned power over the 730 days before the refit, computed by
-  experiment 666's `capacity_before`, with the farm's stored effective capacity `old_mw` and their ratio.
+  experiment 666's `capacity_before`, with the farm's stored effective capacity `old_mw` and
+  their ratio.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-<slug> uv run --no-sync python e00785_climatology.py \
