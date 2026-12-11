@@ -103,8 +103,11 @@ each input from 12:00 on D-1 to the notice cutoff", rows N14 and N16 (lolp_dm_mi
 n_above_all 91 of 91; tsdf_mean +4,392 and +5,132, n_below_all 93 and 94 of 95, n_above_near 0 of
 40; ndf_mean +753 and 0; windfor_mean -431 and +40; implied_mel_tsdf_mean -1,543 and -2,661, with
 band_median_all 1,740 and 2,051); "Part B (post hoc): the indicated margin against scheduled
-exports", "Issue-to-issue regression" (n_pairs 436294, d_melngc coef_d_exports -0.9241, d_lolp_dm
-r_squared 0.009367); the signed and absolute error ranks, "Part C (exploratory for the absolute
+exports", "Issue-to-issue regression" (n_pairs 428356; d_melngc coef_d_exports -0.926, coef_d_ndf
+-1.0; d_lolp_dm_aligned coef_d_exports -0.3628, coef_d_ndf -0.9695, r_squared 0.1559); "Part of the
+de-rated margin fall implied by the aligned fit" (N14 -2,051 of lolp_dm_mean change -5,861); "Steps
+... 15:00 to 15:59" (d_melngc_mean -2,187 and -1,895, d_ndf_mean and d_tsdf_mean 0); the signed and
+absolute error ranks, "Part C (exploratory for the absolute
 rows): signed and absolute error ranks" and "Part C, contrasts (a) and (b) (planned)"
 (n_below_near / n_above_near for wind 4/36 and 9/31, wind_abs_err_mean n_below_near 20 and 16,
 ndf_err_mean n_below_near 32 and 20, ndf_abs_err_mean n_below_near 14 and 0); the 32-of-40 bound,
@@ -300,8 +303,9 @@ that reads the gap. The gaps are listed in the data faults below.
 nearest in temperature whether or not a day has the metric, so a set can hold 38 to 40 days with
 the metric. The tables of ranks (Figures 3 and 4) re-select the 40 nearest among the days that have
 the metric.** For wind outturn, the first rule gives 33 of 39 days on 7 December and 32 of 37 on 8
-December, where the second rule gives 34 of 40 on both. The margin comparisons use 91 days, because
-a day lacking a half-hour of a margin series by the cutoff drops out.
+December, where the second rule gives 34 of 40 on both. The day-ahead margin comparisons, and their
+changes after noon, use 91 days, because a day lacking a half-hour of a margin series by 12:00 on
+the day before drops out. At the notice cutoffs (Figure 4) the margins have all 95 days.
 
 ### Planned, exploratory, and post hoc analyses
 
@@ -373,14 +377,15 @@ error on 8 December, 113 MW (the signed mean was -107 MW), was smaller than on e
 comparison days (exploratory).
 
 **Wind outturn is metered output after curtailment, so a low outturn is not proof of weak wind.**
-The metered outturn `AGWS` includes embedded wind and falls when wind farms are told to reduce
-output. `WINDFOR` is within 2% of `AGWS` onshore plus offshore and 12% above `FUELHH` wind, so the
-study pairs `WINDFOR` with `AGWS`. The mean difference between the two series is about 221 MW,
-which the wind error carries, and the page cannot separate a wind forecast miss from curtailment.
-The size of the miss depends on the label offset: with the offset set to 0, the errors are -1,130
-MW and -1,043 MW, so the miss is 1.0 to 1.2 GW. When the nearest 40 days are chosen with the
-temperature forecast issued one day earlier instead of two, the wind error is more negative than on
-30 and 29 of 40.
+The metered outturn `AGWS` is onshore plus offshore wind, includes embedded wind, and falls when
+wind farms are told to reduce output. `WINDFOR` is within 2% of `AGWS` onshore plus offshore and
+12% above `FUELHH` wind, so the study pairs `WINDFOR` with `AGWS`. The mean difference between the
+two series is about 221 MW, which the wind error carries, and the page cannot separate a wind
+forecast miss from curtailment. The size of the miss depends on the label offset, and the offset of
+-1 wins by a small margin: the correlation of hour-to-hour changes is 0.256 at offset -1 and 0.245
+at offset 0. With the offset set to 0, the errors are -1,130 MW and -1,043 MW, so the miss is 1.0
+to 1.2 GW. When the nearest 40 days are chosen with the temperature forecast issued one day earlier
+instead of two, the wind error is more negative than on 30 and 29 of 40.
 
 <!-- Figure 3 and its paragraphs: report.md "Part C, contrasts (a) and (b) (planned)", "Part C
 (exploratory for the absolute rows): signed and absolute error ranks", "Part C, contrast (c) (planned)",
@@ -413,16 +418,17 @@ quarter on 8 December but not on 7 December.
 
 **The pattern holds for the four morning notices only.** N14, N15, N16, and N18 each have a wind
 forecast and de-rated margin smaller than on at least 32 of 40 nearest days, which puts both in the
-lowest fifth of those days. The three evening notices do not fit: for N17, N19, and N20 the wind
+lowest quarter of those days. The three evening notices do not fit: for N17, N19, and N20 the wind
 forecast and the de-rated margin were smaller than on only 13 to 23 of 40 days, so neither was in
 the lowest quarter. When the nearest 40 days are chosen with the temperature forecast issued one
 day earlier instead of two, the first notices' margin and wind forecast were smaller than on at
 least 34 of 40 days.
 
 **The wind and margin readings agree with the notices' purpose, and they do not show cause.** A low
-forecast of wind and of margin is the situation in which NESO says it issues a notice, so the
-comparison confirms the inputs looked tight. The study does not know NESO's threshold, and the
-de-rated margin is a published Elexon series, not necessarily NESO's own calculation.
+forecast margin is the situation in which NESO says it issues a notice, and low wind lowers that
+margin, so the comparison confirms the inputs looked tight. The study does not know NESO's
+threshold, and the de-rated margin is a published Elexon series, not necessarily NESO's own
+calculation.
 
 <!-- Figure 4: report.md "Part B, contrast (f), forecasts and margins (planned)", rows N14 to N20
 (n_below_near counts comparison days with a smaller value, so "smaller than on 36 of 40" is
@@ -445,7 +451,8 @@ margin.](assets/neso-supply-alerts-dec-2026/fig-05-forecast-vintage.svg)
 
 **Between the day-ahead version and the notice cutoff, the de-rated margin fell, and the forecast
 of transmission demand rose, by more than on any of the 39 or 40 comparison days nearest in
-temperature.** This analysis is exploratory, because the plan named no contrast for the change. The
+temperature.** This analysis is exploratory, because the plan named no contrast for the change.
+Because 7 December is a Monday, its after-noon change starts from a Sunday 12:00 forecast. The
 day-ahead version is the 12:00 version on the day before, and the 13:00 version for the de-rated
 margin. The cutoff is the earlier of the notice's stated issue time and its publication time. On 7
 December the lowest half-hour de-rated margin fell from 15,638 MW (13:00 version) to 9,832 MW (a
@@ -462,15 +469,16 @@ and by 0 MW on 8 December, and the wind forecast changed by -431 MW and +40 MW.
 
 **Most of the rise in the transmission demand forecast is in the part that national demand leaves
 out (exports, pumping, and station load), and little of the rise is in national demand.** At 12:00
-the forecast of transmission demand exceeded the forecast of national demand by only 1,341 MW (7
-December) and 604 MW (8 December), and by 4,980 MW and 5,737 MW at the cutoffs of the first
-notices. The difference rose by 3,639 MW and 5,132 MW, while the national demand forecast rose by
-753 MW and 0 MW. On comparison days the transmission demand forecast also rises after noon, by a
-median of +1,931 MW and +1,962 MW over all 95 days and +2,227 MW and +1,975 MW over the nearest 40
-days. The rises of 4,392 MW and 5,132 MW were larger than on 93 and 94 of the 95 comparison days.
-Two days had a larger rise than 7 December: 20 November 2025 (+5,712 MW, 1.0 °C, mean net flow
--3,530 MW) and 5 January 2026 (+4,549 MW, -1.5 °C, -3,033 MW). For 8 December only 20 November 2025
-was larger. Both days were colder days of heavy export, and both lie outside the nearest-40 sets.
+the forecast of transmission demand exceeded the forecast of national demand by 1,341 MW (7
+December) and 604 MW (8 December), against a comparison median of 642 MW, and by 4,980 MW and 5,737
+MW at the cutoffs of the first notices, larger than on 83 and 88 of 95 comparison days. The
+difference rose by 3,639 MW and 5,132 MW, while the national demand forecast rose by 753 MW and 0
+MW. On comparison days the transmission demand forecast also rises after noon, by a median of
++1,931 MW and +1,962 MW over all 95 days and +2,227 MW and +1,975 MW over the nearest 40 days. The
+rises of 4,392 MW and 5,132 MW were larger than on 93 and 94 of the 95 comparison days. Two days
+had a larger rise than 7 December: 20 November 2025 (+5,712 MW, 1.0 °C, mean net flow -3,530 MW)
+and 5 January 2026 (+4,549 MW, -1.5 °C, -3,033 MW). For 8 December only 20 November 2025 was
+larger. Both days were colder days of heavy export, and both lie outside the nearest-40 sets.
 
 **The indicated margin fell by more than on 90 of 91 comparison days for 7 December and more than
 on all 91 for 8 December.** One day, 5 November 2026 (-6,621 MW, 8.9 °C), had a larger fall in the
@@ -555,14 +563,15 @@ December.](assets/neso-supply-alerts-dec-2026/fig-06-issue-timeline.svg)
 de-rated margin follows exports only in part (post hoc).** Scheduled exports here stand for the
 transmission demand forecast minus the national demand forecast, a difference that also holds
 pumping and station load. Over 428,356 pairs of consecutive issues of the indicated margin since 1
-November 2025, the change in the indicated margin equals -0.93 times the change in scheduled
-exports, minus 1.00 times the change in the national demand forecast, with an r² of 0.27. Regressed
-on the two forecasts separately, the change has a coefficient of -0.93 on the transmission demand
-forecast and -0.08 on the national demand forecast. In the 14,224 pairs where the national demand
-forecast did not change and the transmission demand forecast moved by more than 500 MW, the median
-ratio of the change in the indicated margin to the change in the transmission demand forecast is
--1.00. The pairs are not independent, because each issue enters several pairs, so the coefficients
-describe the published data and carry no standard errors.
+November 2025 (pairs whose half-hour also has a de-rated margin issue and a later indicated-margin
+issue), the change in the indicated margin equals -0.93 times the change in scheduled exports,
+minus 1.00 times the change in the national demand forecast, with an r² of 0.27. Regressed on the
+two forecasts separately, the change has a coefficient of -0.93 on the transmission demand forecast
+and -0.08 on the national demand forecast. In the 14,224 pairs where the national demand forecast
+did not change and the transmission demand forecast moved by more than 500 MW, the median ratio of
+the change in the indicated margin to the change in the transmission demand forecast is -1.00. The
+pairs are not independent, because each issue enters several pairs, so the coefficients describe
+the published data and carry no standard errors.
 
 **The de-rated margin responds to an issue of the demand forecasts one pair later, and lined up
 that way it follows exports in part.** The demand forecasts and the indicated margin publish at
@@ -681,9 +690,9 @@ the opposite sign, and the rise is within the comparison range: a larger rise oc
 comparison days. In the second window (17:00 to 18:00), Elia's (Belgium's) net flow changed by -510
 MW, a larger drop than on 244 of 249 comparison days. The change is within 100 MW of 500 MW, but it
 did not rank beyond all comparison days. In the first window Elia's flow rose by 175 MW. The study
-makes 16 group-window tests: 8 groups (all interconnectors together being one) in 2 windows.
-Results near a 2.5% tail are therefore not surprising, because the chance of at least one is about
-1 in 3.
+makes 16 group-window tests: 8 groups (all interconnectors together being one) in 2 windows. The
+rule checks both signs, so a result in either 2.5% tail of at least one test is not surprising: if
+the tests were independent, the chance would be about 1 in 2.
 
 **The test could not have detected a 500 MW drop in 10 of the 16 group-window rows.** In those 10
 rows at least one comparison day's drop exceeds 600 MW, so even an exact 500 MW drop could not rank
@@ -709,7 +718,7 @@ TenneT (window 2) = 9 rows; the report's "Rows ... with a comparison-day drop ab
 where an exact 500 MW drop could not rank beyond every comparison day" both give 10 of 16 (the tenth
 is Elia in window 1: band_min -636, band_max 375, so the column says "yes" because a +500 step could
 pass).
-16 tests = 8 groups x 2 windows; 1 - 0.975^16 = 0.33. -->
+16 tests = 8 groups x 2 windows; 1 - 0.95^16 = 0.56. -->
 
 ### The comparison days are of similar temperature
 
@@ -853,15 +862,16 @@ study does not know the margin NESO saw, because NESO's calculation and the inst
 are not public. Only NESO's control room records the margin it saw and the instructions it issued.
 
 **For NESO, Elexon, and generators, the data are consistent with the notices doing what NESO says
-they are for.** Each notice was cancelled or replaced before its period ended. The shortfall
-stated for 18:00 to 21:00 on 8 December rose from 961 MW to 1,304 MW at the reissue before the
-cancellation, so the margin did not recover steadily. We have no evidence of which market actions
-produced the recovery.
+they are for.** Each notice was cancelled or replaced before its period ended. That fits market
+actions raising the margin, as NESO intends, and fits revised forecasts equally well, and the
+public data cannot tell the two apart. The shortfall stated for 18:00 to 21:00 on 8 December rose
+from 961 MW to 1,304 MW at the reissue before the cancellation, so the margin did not recover
+steadily. We have no evidence of which market actions produced the recovery.
 
 ## Limitations
 
 - **One episode, two days.** Seven notices on 7 and 8 December and 13 in November are not enough to
-  find a pattern, and each rank rests on 38 to 249 comparison days from one to three winters.
+  find a pattern, and each rank rests on 37 to 249 comparison days from one to three winters.
 - **The comparison is ranks, not tests.** There are no confidence intervals, no correction for
   multiple comparisons, and the comparison days share their weather.
 - **Hindsight.** The study chose to examine 7 and 8 December after the notices had been issued.

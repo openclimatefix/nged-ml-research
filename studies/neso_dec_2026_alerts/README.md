@@ -17,7 +17,9 @@ Elexon Limited copyright and database right 2026.*
 - `NDF`, `TSDF`: day-ahead national and transmission demand forecasts, every issue
   (`publish_time`), boundary `N` only.
 - `INDO`, `ITSDO`: initial national and transmission demand outturn.
-- `WINDFOR`: hourly wind forecast of the wind farms metered in the Balancing Mechanism, every issue.
+- `WINDFOR`: hourly wind forecast, every issue. It is within 2% of `AGWS` onshore plus offshore
+  wind and 12% above `FUELHH` wind, so it is not limited to the wind farms metered in the Balancing
+  Mechanism.
 - `FUELHH`: half-hourly generation outturn by fuel type.
 - `AGWS`: actual or estimated wind and solar generation, used for the onshore and offshore split.
   `AGWS` has no data from 27 November 13:30 to 4 December 08:30 UTC, and other half-hours are
@@ -47,9 +49,10 @@ it (`REMIT` covers 1 November to 12 December 2026 exactly). A chunk that ends wi
 `gb_daily_temperature.parquet` holds, for each UTC day, `era5_mean_c` (the ERA5 reanalysis through
 Open-Meteo's archive API), `previous_day1_mean_c`, and `previous_day2_mean_c` (Open-Meteo's
 `temperature_2m_previous_day1` and `temperature_2m_previous_day2`, the forecasts issued one and two
-days earlier, with its default weather model). Each is the weighted mean over eleven GB regions
+days earlier, with its default weather model). Each is the weighted mean over 12 points in 11 GB regions
 (Scotland has two points), weighted by approximate mid-2022 regional populations written in
-`fetch_elexon.py`; check them against ONS before publication. A day with a missing hour at any
+`fetch_elexon.py`. The weights are approximate Office for National Statistics values and were not
+checked against the Office for National Statistics. A day with a missing hour at any
 point is absent, and a chunk whose last day has a missing hour is not cached.
 `_city_cache/` holds the hourly temperature of each point, and `lineage.json` the sources, points,
 and retrieval time. ERA5 values for the last months are
