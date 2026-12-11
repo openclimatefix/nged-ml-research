@@ -122,10 +122,11 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the t
   chosen after the fog episode of 7 December 2026, so the control is also scored on the sealed
   block if K1 or a network built on K1's inputs is the finalist.
 - **Station pre-training control:** K1's three-step recipe, with a first step that pre-trains on
-  station weather from 2015 (the population-weighted temperature, the dew point computed from
-  temperature and humidity, and the global radiation, with the other five ENS variables entering
-  the step-2 mixer only), then the ENS step with frozen encoders, then the fine-tune. The control
-  tests whether a longer measured history adds to 5.7 years of ENS.
+  station weather from 2015 (the population-weighted temperature and the dew point computed from
+  temperature and humidity, with the other six ENS variables entering the step-2 mixer only), then
+  the ENS step with frozen encoders, then the fine-tune. Global radiation is left out because the
+  backfill found only 2 of Auvergne-Rhône-Alpes's 20 stations measuring it on 90% of hours. The
+  control tests whether a longer measured history adds to 5.7 years of ENS.
 
 ### Training regime
 
