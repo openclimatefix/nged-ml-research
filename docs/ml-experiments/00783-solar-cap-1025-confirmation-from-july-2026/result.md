@@ -9,7 +9,7 @@ theme: generator-forecasting
 also_relevant_to:
   - metered-solar-farms
   - calibration-and-uncertainty
-status: planned
+status: finished
 kind: other
 date: 2026-12-11
 size: >-
@@ -47,8 +47,8 @@ decision_rule: >-
   for runs before 2026-08-01, and 2026-08-01 from then on (a test asserts this). B and T are scored
   on the eligible forecast-clear day-ahead farm-days (a farm-day is eligible when at least 90% of its
   daylight half-hours are observed) that experiment 775's rule defines on these runs, as experiment
-  777 scored them; the clear flag reads the inputs and not the observed power. Raising a cap can only raise quantiles, so a
-  farm-day can leave B and none can enter. The sign of the B contrast is therefore fixed, and the
+  777 scored them; the clear flag reads the inputs and not the observed power. Raising a cap can
+  only raise quantiles, so a farm-day can leave B and none can enter. The sign of the B contrast is therefore fixed, and the
   deciding quantity is its size. Two deciding intervals (PB minus R0 in B and in daylight CRPS)
   form the Bonferroni family, so every interval is 97.5% (1 - 0.05/2), from 40,000 joint
   resamples of 14-day blocks of origins and 2,000 paired seed draws, centred on the point
@@ -89,57 +89,249 @@ metric: >-
   on all block rows; q01, q05, q95, and q99 coverage and pinball loss; the share of rows above q99;
   the clip-binding share (rows with q99 within 0.5% of the cap); the median minus the mean of the
   forecast per farm; all in points of the stored effective capacity, except B and the shares.
+verdict: partly supported
+best_arm: >-
+  Arm PB (the stored networks with the cap raised from 1.0 to 1.025) against R0 (the same networks
+  with the cap at 1.0): the believability share B falls from 3.23% to 2.02% (8 to 5 of 248
+  farm-days), a change of -1.21 points [-2.92, +0.13] at 97.5%, and the daylight CRPS changes by
+  +0.0001 points of capacity [+0.0000, +0.0002].
+headline: >-
+  On 248 clear-forecast day-ahead farm-days of the six metered solar farms from 2026-07-01 to
+  2026-10-31, raising the cap of the stored networks from 1.0 to 1.025 turned 3 farm-days from
+  "observed peak above the forecast's largest q99" to "inside it": B fell from 3.23% to 2.02%
+  (-1.21 points, 97.5% interval -2.92 to +0.13) at a CRPS change of +0.0001 points of capacity.
+  The direction held, as it must, and the interval includes zero. All 3 farm-days sit in July,
+  under the refit of 2026-05-01, where the cap binds on 73 of 74 clear farm-days; under the refit of
+  2026-08-01 the cap binds on 34 of 169 and no farm-day changed. The 5 farm-days that still fail
+  are mostly at one farm, and 4 of R0's 8 failing farm-days had a q99 peak below the cap. The
+  block holds no April-type spring.
+lessons: >-
+  The cap helps only while it binds: the believability gain came entirely from July, when the
+  stored networks' q99 sat at the cap on 73 of 74 clear farm-days, and none came after the refit of
+  2026-08-01, when it sat at the cap on 34 of 169. Half of R0's failing farm-days (4 of 8) had a
+  q99 peak below the cap, so a higher cap cannot cure them. R0's own B on this block (3.23%) is half
+  the 6.50% that experiment 777 measured on its block, so there was little left to cut. The gain
+  does not rest on one fortnight here: leaving out the block with most failing farm-days gives -1.40
+  points. Raising the cap does no measurable harm: daylight CRPS +0.0001, the upper-tail loss T
+  +0.0015 (0.3%), the share of rows above q99 0.996% to 0.981%.
+take_home_message: >-
+  Raising the solar forecast's cap by 2.5% did what experiment 777 predicted on four new months
+  (July to October 2026) but by a smaller amount: the share of clear-forecast days on which a
+  farm's observed peak beats the forecast's 99% limit fell from 3.2% to 2.0%, which is 3 days out
+  of 248, and the overall forecast error did not change. The change is safe to port as one constant,
+  and 3 days is too few to prove a gain. It helps only while the cap binds, which it did in July and
+  rarely after the refit of August, and it cannot reach the failing days whose forecast peak is
+  already below the cap, mostly at one farm. A second spring is still unchecked.
+advice:
+  - >-
+    Port the solar cap of 1.025 as a bundle constant if a one-line change is wanted, because it
+    lowered the believability share in the direction predicted and left daylight CRPS within
+    +0.0001 points (K-B and K-CRPS); do not count on a large gain, because 3 of 248 farm-days
+    changed.
+  - >-
+    Check the cap against the second spring (target times from 2027-03-15 to 2027-05-01, refit on
+    2027-02-01) before calling the 1.025 margin confirmed, because this block holds no April-type
+    fortnight, the period that gave experiment 777 three-quarters of its gain (the verdict mapping).
+  - >-
+    Read each refit's cap-binding share beside any cap contrast, because the cap bound on 73 of 74
+    clear farm-days in July and on 34 of 169 under the refit of 2026-08-01, and a cap that does not
+    bind changes nothing (the by-refit table).
+  - >-
+    Look for the cause of the failing farm-days that the cap does not reach, because 4 of R0's 8
+    failing farm-days had a q99 peak below the cap and 5 of the 8 sit at one farm (the by-farm
+    table).
+  - >-
+    Define B's power before a confirmation, because one farm-day is 0.4 points of B on 248 and the
+    sign of a cap contrast is fixed by construction: judge the size and the count of changed
+    farm-days (the pre-registered rule).
+production_status: candidate
+adopted_in: none
 ---
-**Status: planned.** *Plan only: no number exists yet.* We ask whether raising the solar forecast's
-cap by 2.5% (the cap is the largest output that the forecast allows, set from the farm's earlier
-power) still cuts the share of clear-forecast days on which a farm beats the forecast's 99% limit,
-on four months that no earlier experiment used to choose the margin. We run the already-trained
-networks of [experiment 745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md)
-twice on the same weather forecasts, once with the cap at 1.0 and once at 1.025, and compare the two.
-This follows arm PB of [experiment
-777](../00777-solar-effective-capacity-part-2-training-rule/result.md), which found a drop of 4.19
-points in that share on the 477 farm-days of [experiment
-775](../00775-solar-effective-capacity-part-1/result.md), the same farm-days that chose the margin.
+**Status: finished.** **Raising the solar forecast's cap by 2.5% lowered the share of clear-forecast
+days on which a farm beats the forecast's top limit from 3.2% to 2.0% on July to October 2026, which
+is 3 farm-days of 248, with no change in the overall error; the interval includes zero, so the
+pre-registered verdict is `partly supported`.** We asked whether the cap change that experiment
+777's arm PB tested still helps on forecast target times that no earlier experiment used to choose
+the margin. The cap is the largest output the forecast may give, set from the farm's earlier power.
+We ran the stored solar neural networks of [experiment
+745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md) twice on the same weather
+forecasts, once with the cap at 1.0 and once at 1.025 times `capacity_before` (the 99.9th percentile
+of the farm's cleaned power over the 730 days before each refit). We fitted nothing. The
+believability share B is the share of clear-forecast day-ahead farm-days on which the observed daily
+peak beats the day's largest 99% quantile (q99). This confirms arm PB of [experiment
+777](../00777-solar-effective-capacity-part-2-training-rule/result.md), whose 477 farm-days were the
+ones on which [experiment 775](../00775-solar-effective-capacity-part-1/result.md) chose the margin.
 
-## What the plan commits to
+**Take-home message.** The cap change moved B in the predicted direction by a smaller amount, and it
+is safe to port as one constant, but 3 farm-days of 248 are too few to prove a gain. The change
+helps only while the cap binds, which it did in July and rarely after the networks' refit of
+2026-08-01. It cannot reach the failing farm-days whose forecast peak is already below the cap. A
+second spring is unchecked.
 
-- **No fit.** The confirmation reuses the 30 stored networks per refit of experiment 745's arm PM at
-  the refits of 2026-05-01 and 2026-08-01. The refit of 2026-12-01 cannot serve the block, because it
-  trains on power from the block.
-- **Compute.** CPU only, an estimated 0.3 core-hours (experiment 777's equal prediction phase took 638
-  seconds for 3 refits), with a memory cap of 16 GB, streamed one seed at a time.
-- **Data horizon.** The inputs hold 00 UTC runs to 2026-10-31 and the scorer's observed
-  power reaches past 2026-11-08, so the
-  block is 4 months of origins. It holds no April-type spring. A second spring needs target times to
-  2027-05-01, so its data arrive in May 2027.
-- **Origin-time weather.** Every input row passes experiment 775's `assert_origin_time_weather`.
-- **Anonymisation.** Farm labels are shuffled as in experiment 775, no dates appear on axes, and no
-  farm's series is shown with a name or identifier.
-- **Reported beside every metric:** the normalised MAE of the median, the median minus the mean per
-  farm, and the pre-registered triggers of "Audit before merge".
+**Verdict by the pre-registered mapping: `partly supported`.** The harm guard passed on every
+clause, and the B point estimate is -1.21 points, below zero, below the -1.0 floor, and still below
+zero with the largest block left out (-1.40). The upper end of the B interval, +0.13, is not below
+zero, so the mapping gives `partly supported` and not `supported`. The pre-registered predictions
+held: B of R0 between 3% and 8% (3.23%), PB minus R0 in B between -3 and -0.5 points (-1.21), CRPS
+inside ±0.002 points (+0.0001), and a verdict of `partly supported` or `supported`.
+
+| Quantity (n = 248 clear farm-days, or all daylight rows) | R0 (cap 1.0) | PB (cap 1.025) | PB minus R0, 97.5% interval |
+|---|---|---|---|
+| B, share of farm-days above q99 (%) | 3.23 (8 of 248) | 2.02 (5 of 248) | -1.21 [-2.92, +0.13] points |
+| Daylight CRPS (points of capacity) | 3.4181 | 3.4182 | +0.0001 [+0.0000, +0.0002] |
+| MAE of the median (points of capacity) | 13.2158 | 13.2158 | -0.0000 |
+| T, mean of q95 and q99 pinball (points) | 0.4471 | 0.4486 | +0.0015 [+0.0001, +0.0034] |
+| Share of all daylight rows above q99 (%) | 0.996 | 0.981 | -0.0001 (share) |
+| Coverage of q95, q99 (all rows) | 0.9393, 0.9900 | 0.9395, 0.9902 | |
+
+**Every score is of the seed-averaged forecast of 30 networks, in points of the stored effective
+capacity, except B and the shares.** The rows are the daylight half-hours of the six farms with a
+run from 2026-07-01 to 2026-10-31 and an observation, 268,711 rows at leads of 0 to 14 days. B and T
+use the 248 eligible forecast-clear day-ahead farm-days.
+
+![The contrasts](fig1_contrasts.svg)
+
+*Figure 1. PB minus R0 in B (points) and in daylight CRPS (points of capacity) with 97.5% intervals;
+the dashed line is zero.*
+
+![The farm-days that R0 fails](fig2_gallery.svg)
+
+*Figure 2. The 8 farm-days on which the observed peak beats R0's largest q99, chosen on R0 alone, by
+hour of the day. The farms are unlabelled and the axes carry no dates.*
+
+![One 14-day forecast](fig3_horizon.svg)
+
+*Figure 3. The whole 14-day forecast of the run that holds farm-day 1 of Figure 2, against observed
+power. The bands widen with lead, and the two q99 lines differ only where the cap binds.*
+
+**Where the gain sits (post hoc).** Tables from `e00783_report.py`, farms by shuffled labels.
+
+| Group | Clear farm-days | R0 fails | PB fails | R0's q99 peak at the cap |
+|---|---|---|---|---|
+| Refit of 2026-05-01 (July) | 79 | 3 | 0 | 78 |
+| Refit of 2026-08-01 (August to October) | 169 | 5 | 5 | 34 |
+| Solar farm B | 54 | 1 | 0 | 26 |
+| Solar farm C | 50 | 5 | 5 | 25 |
+| Solar farm E | 53 | 2 | 0 | 24 |
+| Farms A, D, and F | 91 | 0 | 0 | 37 |
+
+By calendar month the failing farm-days were July 3 (all removed), August 1, September 1, and
+October 3, and PB changed none after July. Of R0's 8 failing farm-days, 4 had a q99 peak at the cap,
+which is the only kind the cap change can fix. Leaving out the 14-day block that holds the most
+failing farm-days (3 farm-days, none removed) gives -1.40 points [-3.23, +0.15], so the gain does
+not rest on one block here.
+
+## Checks, triggers, and disclosures
+
+- **Median minus the mean of the 11 quantiles, per farm, in points of capacity (R0, then PB):**
+  Solar farm A 0.2789, 0.2758; B 0.3492, 0.3414; C 0.7582, 0.7516; D 0.2537, 0.2479; E 0.0939,
+  0.0865; F 0.0704, 0.0636. The cap change moves each by under 0.01, so it does not shift the
+  forecast's centre.
+- **The error of the median beside the quantile contrast:** the median's MAE is the same to four
+  decimals (13.2158), and the CRPS contrast is +0.0001, so the two do not point in different
+  directions.
+- **Triggers of "Audit before merge":** none fired. R0 reproduces experiment 745's stored tables to
+  4.6e-06 of `capacity_before`; the result agrees with its predictions; no leave-one-out flips a
+  sign; the nested-arm and interval-width triggers do not apply to a two-arm paired contrast.
+- **By construction, the sign of the B contrast cannot be positive**: raising a cap only raises
+  quantiles (the scorer asserts that no PB quantile falls below R0's), so a farm-day can leave B and
+  none can enter. The pre-registered rule therefore judges the size of the change.
+- **Power:** 3 changed farm-days of 248 are 1.2 points of B. 9 blocks of origins hold the farm-days,
+  7 of them clear farm-days that fail or change. The interval's upper end, +0.13, is the same at
+  97.5% and 95% because the resamples can only remove whole farm-days.
+- **The tails:** q01 and q05 coverage (0.0134 and 0.0269 of rows below) is dawn and dusk
+  calibration, which the plan treats as unimportant to NGED. The pinball loss at q01 is unchanged by
+  construction.
+- **Review disclosures.** The first Opus code review ended in `FAIL` on one finding, that T should
+  not filter on eligibility. It was rejected because experiment 777 defines T on the eligible
+  farm-days only, and the re-review ended in `PASS` (`code_verdict_opus.md`). Before any full-seed
+  scoring, a one-seed smoke run on scratch output showed that the harm guard's first CRPS clause
+  (lower end not above zero) would give `refuted` for a rise of 0.00004 points, so the clause moved
+  to +0.005 points ("Amendment"); the smoke run's numbers are not quoted. The Opus plan review's
+  `FAIL` is triaged in `plan_review_opus.md`.
+- **Not done.** The plan's rows carry no climatology row, because the two arms are compared with
+  each other and the climatology of experiment 775 would need its own fit. Blocks count from
+  2026-07-01 (nine blocks), not from 2025-11-01.
+- **A second spring** needs forecast target times from 2027-03-15 to 2027-05-01, whose weather runs
+  and observed power exist from May 2027, with a refit on 2027-02-01 (the schedule of [experiment
+  782](../00782-solar-seasonal-bias-calendar-input-and-monthly-refits/result.md) is the monthly
+  refit cadence). This experiment does not test it.
 
 ## Amendment before the first scored run
 
 - **The harm guard's CRPS lower-end clause moved from zero to +0.005 points.** A one-seed smoke run
   on scratch output showed that the clause as first written (lower end not above zero) would give
-  `refuted` for a significant rise of 0.00004 points, which no tolerance of the plan supports.
-  The change is made before any full-seed scoring and is disclosed here. The smoke run's numbers
-  are not quoted.
+  `refuted` for a significant rise of 0.00004 points, which no tolerance of the plan supports. The
+  change was made before any full-seed scoring and is disclosed here. The smoke run's numbers are
+  not quoted.
+- **T is scored on the eligible forecast-clear farm-days, as in experiment 777.** The Opus code
+  review noted that experiment 775's own scorer applies no eligibility filter to T. Experiment 777,
+  whose arm PB this experiment confirms, defines T on the eligible farm-days only, and so does this
+  plan.
 
-- **T is scored on the eligible forecast-clear farm-days, as in experiment 777.** The Opus code review
-  noted that experiment 775's own scorer applies no eligibility filter to T. Experiment 777, whose
-  arm PB this experiment confirms, defines T on the eligible farm-days only, and so does this plan.
+## Method
 
-## Planned code
+- **Architecture, both arms.** Solar neural network PLP (physics-lite power) of [experiment
+  666](../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md), in experiment 745's
+  arm PM30 with production's smooth interpolation of the weather. The neural network has 18 inputs:
+  the member mean and standard deviation of shortwave radiation, air temperature, 10 m wind speed,
+  the physics-lite power, and the Faiman cell temperature, the ensemble means of relative humidity,
+  longwave radiation, precipitation, and surface pressure, the sun's elevation, the sine and cosine
+  of its azimuth, and the lead from the 00 UTC run. It has two hidden layers of 64 GELU units and a
+  3-component Gaussian mixture over the residual of the target from the physics-lite power. The 11
+  quantiles come from 40 bisection steps, clamped to the cap, and sorted. The six farms are pooled
+  and the network has no farm input.
+- **Difference between the arms.** R0 clamps every quantile to 1.0 times `capacity_before`, and PB
+  clamps to 1.025 times it, through experiment 775's `predict_capped`. Nothing else differs, and the
+  same 30 networks run in both arms.
+- **No leakage from the forecast origin.** Every weather value is the 00 UTC run of the European
+  Centre for Medium-Range Weather Forecasts ensemble on the origin's day, at least 9 hours before
+  the 12:00 UTC origin; each input row passes experiment 775's `assert_origin_time_weather`.
+  `capacity_before` is read from the `new_mw` column of experiment 745's stored table of the same
+  refit and seed, from power before the refit. The networks of the refit of 2026-05-01 serve the
+  runs of July, and those of 2026-08-01 serve the runs from 2026-08-01 (the scorer asserts this for
+  every row). The networks trained on rows before the refit minus one day, and stopped on the last
+  61 days of those rows.
+- **Training regime.** None in this experiment: the 30 networks per refit (seeds 100 to 129) are
+  experiment 745's, trained on six farms pooled with ENS runs from 2024-04-01, AdamW at a learning
+  rate of 0.002, a batch of 2,048, a weight decay of 0.0001, 20 epochs, and the epoch with the
+  lowest stopping-window negative log likelihood kept. The cost of this experiment was no GPU time,
+  about 10 minutes of wall time on two CPU cores to predict, and 14 minutes on one core to score.
+  The refit of 2026-12-01 cannot serve the block because it trains on power from the block.
+- **Measurement.** The rows are the daylight half-hours (sun above the horizon at the half-hour's
+  midpoint) of the six farms with a 00 UTC run from 2026-07-01 to 2026-10-31, valid times to
+  2026-11-08 23:30 UTC, leads of 0 to 14 days, and an observation. Observed power is cleaned power
+  over the stored effective capacity. A farm-day is a farm, a run, and a valid date at day-ahead
+  leads of 12 to 36 hours. It is forecast-clear when the ensemble-mean clear-sky index is at least
+  0.75 and eligible when at least 90% of its daylight half-hours are observed. B is the share of the
+  248 such farm-days whose observed peak beats the largest q99 of the seed-averaged forecast over
+  the day. T is the mean of the q95 and q99 pinball losses on those farm-days' rows. CRPS is the
+  11-level quantile score over all rows.
+- **Intervals.** Experiment 745's joint bootstrap: 2,000 paired seed draws with the same indices for
+  both arms, then 40,000 resamples of the 14-day blocks of origins with the seed deviation inflated
+  by sqrt(30/29), centred on the point estimate. The two deciding intervals (B and CRPS) share a
+  97.5% level (1 - 0.05/2).
+- **Decision rule and vetoes.** As in the front matter: the harm guard (CRPS upper end below +0.02
+  and lower end not above +0.005, T upper end below +5% of R0's T, the share above q99 at least
+  0.5%, no farm with CRPS above +0.05 and an interval wholly above zero), then the B size rule. No
+  threshold changed after the first full-seed score.
 
-- `e00783_rows.py`: the block's rows, forecast-clear farm-days, and 14-day blocks, importing 775's
-  functions with the window moved to 2026-07-01.
-- `e00783_predict.py`: the networks of experiment 745's arm PM30 run at caps 1.0 and 1.025 through
-  `e00775_predict.predict_capped`, with the cap-1.0 table checked against the stored table.
-  Experiment 775's code stops at the
-  refit of
-  2026-05-01, so this folder passes the refit list, the window, and `capacity_before` (read from the
-  `new_mw` column of experiment 745's stored tables) explicitly.
-- `e00783_score.py`: the four contrasts, the harm guard, the verdict, and the printed report, using
-  experiment 745's joint bootstrap.
-- `e00783_charts.py`: the figures, each following the `dataviz` skill.
+## Files
+
+- `ml-experiments/00783-solar-cap-1025-confirmation-from-july-2026/e00783_common.py`: the paths, the
+  refits, the block window, the caps of the two arms, the atomic write, and the failure record.
+- `e00783_predict.py`: runs experiment 745's stored networks at both caps for each refit and seed,
+  checks R0 against the stored table, and writes the 60 tables.
+- `e00783_score.py`: builds the rows and farm-days, the paired bootstrap, the harm guard, and the
+  verdict; writes `scores/verdict.json`, `score_report.txt`, and the private `farm_days.parquet`.
+- `e00783_report.py`: the post-hoc tables of the "Where the gain sits" section and Figures 1 to 3.
+- `plan_review_opus.md` and `code_verdict_opus.md`: the Opus plan review and code verdict.
+- `data/ml-experiments/00783-solar-cap-1025-confirmation-from-july-2026/` (private; written here):
+  `fits/R0/` and `fits/PB/` (per refit and seed, quantiles in MW), `scores/` (`verdict.json`,
+  `score_report.txt`, `report_tables.txt`, `day_arms.parquet`, `labels.json`), `checks/` (the
+  predict logs and `reproduction.json`).
+- Read, not written: experiment 745's `fits/PM30/` and `models/PM30/` ([experiment
+  745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md)), its `solar_inputs/PM/`
+  and `solar_inputs/C/` inputs; experiment 775's code ([experiment
+  775](../00775-solar-effective-capacity-part-1/result.md)) and the shared
+  `series_capacity.parquet`.
