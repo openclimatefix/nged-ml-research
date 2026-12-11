@@ -121,7 +121,8 @@ points in that share on the 477 farm-days of [experiment
 - `e00783_rows.py`: the block's rows, forecast-clear farm-days, and 14-day blocks, importing 775's
   functions with the window moved to 2026-07-01.
 - `e00783_predict.py`: the networks of experiment 745's arm PM30 run at caps 1.0 and 1.025 through
-  `e00775_predict.predict_capped`, with the cap-1.0 table checked against the stored table. Experiment 775's code stops at the
+  `e00775_predict.predict_capped`, with the cap-1.0 table checked against the stored table.
+  Experiment 775's code stops at the
   refit of
   2026-05-01, so this folder passes the refit list, the window, and `capacity_before` (read from the
   `new_mw` column of experiment 745's stored tables) explicitly.
