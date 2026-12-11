@@ -82,8 +82,6 @@ production_status: candidate
 adopted_in: none
 ---
 
-# Solar release refit at 2026-12-01 and a reproduction refit at 2026-05-01
-
 **The solar network that production will ship was refitted on power data to the end of November
 2026, and the same code reproduces the forecasts that were stored for an earlier refit.** We asked
 two questions. Can the solar neural network of [experiment
