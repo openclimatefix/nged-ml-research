@@ -1,4 +1,4 @@
-"""Names, XGBoost settings, scoring helpers, and report helpers that the demand and solar scripts share.
+"""Names, XGBoost settings, scoring helpers, and report helpers for the demand and solar scripts.
 
 The scripts that import this module are `build_demand_inputs.py`, `fit_demand.py`, and
 `fit_solar.py`. Run them with the study's folder on `PYTHONPATH`, as the other scripts of the study
@@ -11,7 +11,8 @@ Conventions used by every script of the demand and solar parts:
 - Day D is the Paris calendar day. The forecast issue time of day D is 08:00 UTC on D minus 1.
 - Demand error is actual minus forecast, and solar error is forecast minus actual, as in
   `entsoe_check.py`.
-- "Midday" is the hours that start 10:00 to 14:00 UTC inclusive, five hours, as in `entsoe_check.py`.
+- "Midday" is the hours that start 10:00 to 14:00 UTC inclusive, five hours, as in
+  `entsoe_check.py`.
 """
 
 from collections.abc import Sequence
@@ -35,11 +36,12 @@ against ENTSO-E correlates at 0.989 unshifted and 0.996 with the stamps moved 30
 (March to August 2026). The real-time (`tr`) files are correct as they stand."""
 
 MEASURED_COLUMNS: Final[tuple[str, ...]] = ("consommation", "eolien", "solaire")
-"""The measured columns of the national eCO2mix files, the ones whose consolidated stamps run late."""
+"""The measured columns of the national eCO2mix files, the ones whose consolidated stamps run
+late."""
 RTE_FORECAST_COLUMNS: Final[tuple[str, ...]] = ("prevision_j1", "prevision_j")
-"""RTE's forecast columns in the national eCO2mix files. Their stamps are on time in the consolidated
-archive too: `prevision_j1` against ENTSO-E's day-ahead load has a mean absolute error of 0.19 GW
-unshifted and 0.89 GW shifted 30 minutes earlier (January to August 2026)."""
+"""RTE's forecast columns in the national eCO2mix files. Their stamps are on time in the
+consolidated archive too: `prevision_j1` against ENTSO-E's day-ahead load has a mean absolute
+error of 0.19 GW unshifted and 0.89 GW shifted 30 minutes earlier (January to August 2026)."""
 
 
 def shift_cons_def_stamps(*, stamps: pl.Expr, file_name: str) -> pl.Expr:
@@ -247,8 +249,8 @@ class HeatingBaseModel:
 
     The base is a least-squares fit of load on a constant, `max(0, 15 - T)`, and `max(0, 15 - T72)`,
     where `T` is the temperature column and `T72` its 72-hour trailing mean. The fit uses only the
-    rows passed to `fit`, so each fold or refit has its own base. The trees fit the residual, and the
-    prediction is the base plus the trees, so the forecast keeps responding below the coldest
+    rows passed to `fit`, so each fold or refit has its own base. The trees fit the residual, and
+    the prediction is the base plus the trees, so the forecast keeps responding below the coldest
     temperatures in the training rows, where a tree is flat.
     """
 

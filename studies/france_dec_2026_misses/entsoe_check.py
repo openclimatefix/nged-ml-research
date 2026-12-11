@@ -2,9 +2,9 @@
 
 Run after `analyse.py`: `uv run python studies/france_dec_2026_misses/entsoe_check.py`.
 
-The four CSV files are exports of the Transparency Platform for the French bidding zone, 1 January to
-10 December 2026, saved by hand under the study's `inputs/entsoe/` folder: the day-ahead total load
-forecast with actual total load (15-minute steps), and the day-ahead, intraday, and actual
+The four CSV files are exports of the Transparency Platform for the French bidding zone, 1 January
+to 10 December 2026, saved by hand under the study's `inputs/entsoe/` folder: the day-ahead total
+load forecast with actual total load (15-minute steps), and the day-ahead, intraday, and actual
 generation of solar, onshore wind, and offshore wind (hourly steps). Every timestamp is UTC and is
 the start of the interval. Sign convention, as in `analyse.py`: solar and wind error is forecast
 minus actual (positive: the forecast promised more than arrived), and demand error is actual minus
@@ -89,7 +89,7 @@ def utc_times(*, frame: pl.DataFrame, path: Path) -> tuple[pl.Series, timedelta]
 
 
 def read_generation(*, kind: str) -> pl.DataFrame:
-    """Read every file of one generation kind as hourly gigawatts: day-ahead, intraday, and actual."""
+    """Read every file of one generation kind as hourly gigawatts (day-ahead, intraday, actual)."""
     pieces = []
     for path in sorted(ENTSOE_DIR.glob(f"GUI_WIND_SOLAR_GENERATION_FORECAST_{kind}_*.csv")):
         frame = pl.read_csv(path, infer_schema_length=0)
@@ -238,10 +238,11 @@ def day_lags(
     """Find, for each UTC day, the lag at which an ENTSO-E series best matches a reference series.
 
     A lag of -1 means the series is stamped one hour late: its value at `t` is the value of
-    `t - 1`, so moving its stamps by -1 hour matches the reference. Each day is scored by the mean absolute difference between the series moved by the
-    lag and the reference. With `use_changes`, the scored quantity is the hour-to-hour change,
-    which ignores a constant offset between two measurements of the same quantity. A day takes a
-    non-zero lag only if that lag's error is below `LAG_RATIO` times the unshifted error.
+    `t - 1`, so moving its stamps by -1 hour matches the reference. Each day is scored by the mean
+    absolute difference between the series moved by the lag and the reference. With `use_changes`,
+    the scored quantity is the hour-to-hour change, which ignores a constant offset between two
+    measurements of the same quantity. A day takes a non-zero lag only if that lag's error is below
+    `LAG_RATIO` times the unshifted error.
 
     Args:
         series: Columns `time` (UTC hour start) and `value`.
@@ -468,23 +469,23 @@ def survey_lags() -> pl.DataFrame:
 
 @functools.cache
 def detected_windows() -> pl.DataFrame:
-    """Return the shifted windows found by `survey_lags`, computed once per process (prints once)."""
+    """Return the shifted windows found by `survey_lags`, computed once per process."""
     return survey_lags()
 
 
 ENTSOE_SOLAR_ACTUAL_LATE: Final[tuple[date, date]] = (date(2023, 8, 25), date(2024, 4, 1))
 """UTC days whose ENTSO-E actual solar is stamped one hour late, found by solar-noon symmetry (no
-reference needed): intermittent from 25 August to 14 September 2023, every day from 15 September 2023
-to 1 April 2024. The survey sees only the part from 1 January 2024, where eCO2mix starts."""
+reference needed): intermittent from 25 August to 14 September 2023, every day from 15 September
+2023 to 1 April 2024. The survey sees only the part from 1 January 2024, where eCO2mix starts."""
 ENTSOE_WIND_ACTUAL_LATE: Final[tuple[date, date]] = (date(2023, 9, 15), date(2024, 4, 1))
 """UTC days whose ENTSO-E onshore wind actual is stamped one hour late. Inferred by analogy with the
-solar window (the survey sees 1 January to 1 April 2024; ENTSO-E's own day-ahead wind suggests a start
-in September 2023, a weak signal). Offshore wind actual shows no shift."""
+solar window (the survey sees 1 January to 1 April 2024; ENTSO-E's own day-ahead wind suggests a
+start in September 2023, a weak signal). Offshore wind actual shows no shift."""
 RTE_SOLAR_FORECAST_LATE: Final[tuple[date, date]] = (date(2025, 7, 4), date(2026, 1, 8))
-"""The one window in which ENTSO-E's copy of RTE's solar forecasts is a clean hour late. From January
-2023 to June 2025 the forecasts are about 30 minutes late, and wind forecasts are 30 to 60 minutes
-late before 2026, which a one-hour shift cannot correct, so those months stay as stamped. From 9
-January 2026 the forecasts are on time."""
+"""The one window in which ENTSO-E's copy of RTE's solar forecasts is a clean hour late. From
+January 2023 to June 2025 the forecasts are about 30 minutes late, and wind forecasts are 30 to 60
+minutes late before 2026, which a one-hour shift cannot correct, so those months stay as stamped.
+From 9 January 2026 the forecasts are on time."""
 
 
 def _fixed_window(*, kind: str, column: str) -> tuple[date, date] | None:
@@ -532,14 +533,15 @@ def applied_windows() -> pl.DataFrame:
 def corrected_generation(*, kind: str) -> pl.DataFrame:
     """Read one generation kind with the established one-hour shifts corrected.
 
-    Call `entsoe_check.corrected_generation(kind="SOLAR")` (or `"ONSHORE"`, `"OFFSHORE"`). The result
-    has the columns of `read_generation` (`time`, `da_gw`, `id_gw`, `actual_gw`; UTC hour starts).
-    Only the fixed windows of `applied_windows` are moved back one hour: the solar actual (25 August
-    2023 to 1 April 2024), the onshore wind actual (15 September 2023 to 1 April 2024, inferred), and
-    the solar day-ahead and intraday forecasts (4 July 2025 to 8 January 2026). Wind forecasts are
-    not corrected. A half-hour offset remains in ENTSO-E's copy of RTE's solar forecasts from 2023 to
-    June 2025 and a 30 to 60 minute offset in its wind forecasts before 2026; a caller that compares
-    forecasts across winters must say so. The last hour of a window becomes null.
+    Call `entsoe_check.corrected_generation(kind="SOLAR")` (or `"ONSHORE"`, `"OFFSHORE"`). The
+    result has the columns of `read_generation` (`time`, `da_gw`, `id_gw`, `actual_gw`; UTC hour
+    starts). Only the fixed windows of `applied_windows` are moved back one hour: the solar actual
+    (25 August 2023 to 1 April 2024), the onshore wind actual (15 September 2023 to 1 April 2024,
+    inferred), and the solar day-ahead and intraday forecasts (4 July 2025 to 8 January 2026). Wind
+    forecasts are not corrected. A half-hour offset remains in ENTSO-E's copy of RTE's solar
+    forecasts from 2023 to June 2025 and a 30 to 60 minute offset in its wind forecasts before 2026;
+    a caller that compares forecasts across winters must say so. The last hour of a window becomes
+    null.
 
     Args:
         kind: `SOLAR`, `ONSHORE`, or `OFFSHORE`.
@@ -562,7 +564,7 @@ def main() -> None:
     hourly = hourly_table()
     hourly.write_parquet(STUDY_DIR / "entsoe_hourly.parquet")
     daily = daily_summary(hourly=hourly)
-    complete = pl.col("n_hours") == 24  # noqa: PLR2004
+    complete = pl.col("n_hours") == 24
     normal_filter = (
         complete
         & pl.col("date").dt.month().is_in(WINTER_MONTHS)
@@ -570,7 +572,7 @@ def main() -> None:
     )
     daily = daily.with_columns(
         normal_day=normal_filter,
-        normal_weekday=normal_filter & (pl.col("date").dt.weekday() <= 5),  # noqa: PLR2004
+        normal_weekday=normal_filter & (pl.col("date").dt.weekday() <= 5),
     )
     daily.write_parquet(STUDY_DIR / "entsoe_daily.parquet")
     lines = ["# ENTSO-E check: RTE's own forecasts, France, 7 and 8 December 2026", ""]
@@ -584,7 +586,7 @@ def main() -> None:
     ):
         condition = (
             normal_filter & (pl.col("date").dt.weekday() <= 5) if weekday_only else normal_filter
-        )  # noqa: PLR2004
+        )
         normal = daily.filter(condition)[column].drop_nulls().to_numpy()
         for event_day in EVENT_DAYS:
             event = daily.filter(pl.col("date") == event_day)[column][0]
@@ -605,8 +607,15 @@ def main() -> None:
     lines += [
         "## Event-day errors against normal winter days (RTE's forecasts, ENTSO-E)",
         "",
-        "Solar and demand: mean over hours starting 10:00 to 14:00 UTC. Wind: whole-day mean. Solar and wind: forecast",
-        "minus actual. Demand: actual minus forecast. Normal days: January, February, November, and 1 to 6 December 2026",
+        (
+            "Solar and demand: mean over hours starting 10:00 to 14:00 UTC. Wind: whole-day mean. "
+            "Solar and wind: forecast"
+        ),
+        (
+            "minus actual. Demand: actual minus forecast. Normal days: January, February, "
+            "November, "
+            "and 1 to 6 December 2026"
+        ),
         "(weekdays only for demand).",
         "",
         table.to_pandas().to_markdown(index=False, floatfmt=".2f"),
@@ -620,22 +629,26 @@ def main() -> None:
         "demand_error_da_gw_max",
         "total_da_gw_max",
     )
-    normal_worst = daily.filter(normal_filter & (pl.col("date").dt.weekday() <= 5))  # noqa: PLR2004
+    normal_worst = daily.filter(normal_filter & (pl.col("date").dt.weekday() <= 5))
     lines += [
         "## Worst hour of each event day (GW)",
         "",
         worst.to_pandas().to_markdown(index=False, floatfmt=".2f"),
         "",
-        f"Normal winter weekdays, largest hourly sum of the three day-ahead errors: p95 "
-        f"{np.percentile(normal_worst['total_da_gw_max'].drop_nulls().to_numpy(), 95):.2f} GW, "
-        f"maximum {normal_worst['total_da_gw_max'].max():.2f} GW over {normal_worst.height} days.",
+        (
+            f"Normal winter weekdays, largest hourly sum of the three day-ahead errors: p95 "
+            f"{np.percentile(normal_worst['total_da_gw_max'].drop_nulls().to_numpy(), 95):.2f} GW, "
+            f"maximum {normal_worst['total_da_gw_max'].max():.2f} GW over {normal_worst.height} "
+            f"days."
+        ),
         "",
     ]
     total_normal = normal_worst["total_da_gw_max"].drop_nulls().to_numpy()
     lines += [
         "Rank of each event day's worst-hour total among those normal weekdays: "
         + ", ".join(
-            f"{row['date']}: {rank(normal=total_normal, value=row['total_da_gw_max']):.0f}th percentile"
+            f"{row['date']}: {rank(normal=total_normal, value=row['total_da_gw_max']):.0f}th "
+            f"percentile"
             for row in worst.iter_rows(named=True)
         )
         + ".",
@@ -644,7 +657,7 @@ def main() -> None:
     monthly = (
         daily.filter(
             complete & (pl.col("date").dt.weekday() <= 5) & (pl.col("date") <= LAST_NORMAL_DAY)
-        )  # noqa: PLR2004
+        )
         .with_columns(month=pl.col("date").dt.strftime("%Y-%m"))
         .group_by("month")
         .agg(

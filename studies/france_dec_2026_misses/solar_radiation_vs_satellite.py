@@ -3,8 +3,9 @@
 For every weather model and lead, the script takes the forecast minus the satellite radiation at the
 12 region points, averaged over the regions and over the midday hours (starting 10 to 14 UTC), per
 day. Each day's excess is turned into a z-score against the same model's days in December, January,
-and February, leaving out 6 to 8 December 2026. The output is `table_solar_radiation_vs_satellite.csv`
-and a Markdown table in `report_solar_radiation_vs_satellite.md`, both in `--output-dir`.
+and February, leaving out 6 to 8 December 2026. The output is
+`table_solar_radiation_vs_satellite.csv` and a Markdown table in
+`report_solar_radiation_vs_satellite.md`, both in `--output-dir`.
 
 Run with the study's folder on `PYTHONPATH`: `PYTHONPATH=studies/france_dec_2026_misses uv run
 --no-sync python studies/france_dec_2026_misses/solar_radiation_vs_satellite.py`.
@@ -121,11 +122,18 @@ def main() -> None:
     lines = [
         "# Forecast radiation against satellite radiation, 6 to 8 December 2026",
         "",
-        "Excess = forecast minus SARAH-3 satellite radiation (W/m2), averaged over the 12 region "
-        "points and over the hours starting 10 to 14 UTC (Open-Meteo labels radiation with the end of the hour, so the labels are moved back one hour first). The z-score compares each day's excess "
-        "with the same model's excess on its December, January, and February days, leaving out 6 "
-        "to 8 December 2026. A positive excess means the forecast promised more sunshine than the "
-        "satellite saw.",
+        (
+            "Excess = forecast minus SARAH-3 satellite radiation (W/m2), averaged over the 12 "
+            "region "
+            "points and over the hours starting 10 to 14 UTC (Open-Meteo labels radiation with the "
+            "end of the hour, so the labels are moved back one hour first). The z-score compares "
+            "each day's excess "
+            "with the same model's excess on its December, January, and February days, leaving out "
+            "6 "
+            "to 8 December 2026. A positive excess means the forecast promised more sunshine than "
+            "the "
+            "satellite saw."
+        ),
         "",
         markdown_table(frame=table, digits=2),
         "",

@@ -558,8 +558,10 @@ def _correction_lines() -> list[str]:
         (
             "`entsoe_check.corrected_generation` moved each series below back one hour in the "
             "windows shown (UTC dates, inclusive). A negative lag means ENTSO-E stamped the series "
-            "one hour late. The solar and onshore wind actuals are late from autumn 2023 to 1 April "
-            "2024, and RTE's solar forecasts are late by a whole hour from 4 July 2025 to 8 January "
+            "one hour late. The solar and onshore wind actuals are late from autumn 2023 to 1 "
+            "April "
+            "2024, and RTE's solar forecasts are late by a whole hour from 4 July 2025 to 8 "
+            "January "
             "2026."
         ),
         "",
@@ -567,7 +569,8 @@ def _correction_lines() -> list[str]:
         "|---|---|---|---|---|",
     ]
     lines += [
-        f"| {row['series']} | {row['lag']} | {row['first_day']} | {row['last_day']} | {row['note']} |"
+        f"| {row['series']} | {row['lag']} | {row['first_day']} | {row['last_day']} | "
+        f"{row['note']} |"
         for row in windows.sort("series", "first_day").iter_rows(named=True)
     ]
     return [
@@ -576,10 +579,13 @@ def _correction_lines() -> list[str]:
         (
             "Two offsets remain in RTE's forecasts as ENTSO-E archives them, and they matter for a "
             "comparison across winters. Its solar forecast is about 30 minutes late from 2023 to "
-            "June 2025, and about 60 minutes late until 8 January 2026 before the correction above. "
-            "Its wind forecasts are 30 to 60 minutes late before 2026 and are not corrected, because a "
+            "June 2025, and about 60 minutes late until 8 January 2026 before the correction "
+            "above. "
+            "Its wind forecasts are 30 to 60 minutes late before 2026 and are not corrected, "
+            "because a "
             "one-hour shift is not supported. Only winter 2026 (from 9 January) is on time, so "
-            "earlier winters' shortfalls carry a timing error of up to half an hour in the forecast."
+            "earlier winters' shortfalls carry a timing error of up to half an hour in the "
+            "forecast."
         ),
         "",
     ]

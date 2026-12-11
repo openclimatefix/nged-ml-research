@@ -12,8 +12,9 @@ its issue time is 08:00 UTC on the day before). The frame holds:
   files are on disk, and elsewhere eCO2mix's consolidated consumption corrected onto the ENTSO-E
   basis. `target_source` says which. RTE's day-ahead forecast (`rte_da_gw`) comes from ENTSO-E where
   it exists and from eCO2mix's `prevision_j1` elsewhere, with `rte_source`.
-- Measured weather: population-weighted station temperature, and SARAH-3 satellite radiation at the 12
-  region points (the plan names LSA SAF, whose 2024 files are empty), with each trailing-mean column. The `_cw` columns use winter-consumption weights.
+- Measured weather: population-weighted station temperature, and SARAH-3 satellite radiation at the
+  12 region points (the plan names LSA SAF, whose 2024 files are empty), with each trailing-mean
+  column. The `_cw` columns use winter-consumption weights.
 - Forecast weather of each weather model at each lead (`d1__<model>__<variable>`), spliced with the
   IFS analysis before the issue time for the two trailing means.
 - The calendar columns, the Tempo colour, the trend, the solar elevation, and three raw demand lags
@@ -74,8 +75,8 @@ def output_path(*, name: str) -> Path:
     return OUTPUT_DIR / name
 
 
-GRID_START: Final[datetime] = datetime(2024, 1, 1)
-GRID_END: Final[datetime] = datetime(2026, 12, 10, 23)
+GRID_START: Final[datetime] = datetime(2024, 1, 1)  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
+GRID_END: Final[datetime] = datetime(2026, 12, 10, 23)  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
 """The first and last demand hour of the frame."""
 TRAILING_WIDTHS: Final[dict[str, tuple[int, int]]] = {
     "temperature_24h": (24, 18),
@@ -200,7 +201,7 @@ def day_structure(*, frame: pl.DataFrame) -> tuple[list[np.ndarray], list[int], 
 
 def issue_time_of(*, day: date) -> datetime:
     """Return the issue time of Paris day `day`: 08:00 UTC on the day before."""
-    return datetime(day.year, day.month, day.day, ISSUE_HOUR_UTC) - timedelta(days=1)
+    return datetime(day.year, day.month, day.day, ISSUE_HOUR_UTC) - timedelta(days=1)  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
 
 
 def add_lags(*, frame: pl.DataFrame, day_rows: list[np.ndarray], dates: list[date]) -> pl.DataFrame:
@@ -308,8 +309,8 @@ def check_splice_on_real_series(
 def selftest() -> None:
     """Prove on synthetic series that the splice and the lags ignore data after the issue time.
 
-    The test perturbs the IFS analysis after one day's issue index, and the forecast at or before it,
-    and requires that the day's three temperature features do not move when only the part of the
+    The test perturbs the IFS analysis after one day's issue index, and the forecast at or before
+    it, and requires that the day's three temperature features do not move when only the part of the
     series that the day must ignore changes. The converse checks that a change in the part the day
     reads does move the features, so the test can fail.
 
@@ -317,7 +318,7 @@ def selftest() -> None:
         AssertionError: If a feature reads the wrong side of the issue time.
     """
     generator = np.random.default_rng(0)
-    times = pl.datetime_range(GRID_START, datetime(2024, 3, 31, 23), interval="1h", eager=True)
+    times = pl.datetime_range(GRID_START, datetime(2024, 3, 31, 23), interval="1h", eager=True)  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
     frame = pl.DataFrame({"time": times}).with_columns(
         paris_date=pl.col("time")
         .dt.replace_time_zone("UTC")
@@ -440,8 +441,8 @@ def read_entsoe_load_raw() -> pl.DataFrame:
 
 
 ENTSOE_LOAD_ONE_HOUR_LATE: Final[tuple[datetime, datetime]] = (
-    datetime(2024, 2, 1),
-    datetime(2024, 3, 31),
+    datetime(2024, 2, 1),  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
+    datetime(2024, 3, 31),  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
 )
 """UTC hours whose ENTSO-E actual load is stamped one hour late: the value at `t` is the load of
 `t - 1`, found against cons-def and RTE's day-ahead forecast (`entsoe_check.survey_lags` prints the
@@ -499,7 +500,8 @@ def read_eco2mix_national() -> pl.DataFrame:
     quarter-hourly) are kept apart, because only the consolidated archive sits above ENTSO-E's load.
 
     Returns:
-        Columns `time`, `cons_def_gw`, `tr_gw`, `eco2mix_solar_gw`, `eco2mix_wind_gw`, and `prevision_j1_gw`.
+        Columns `time`, `cons_def_gw`, `tr_gw`, `eco2mix_solar_gw`, `eco2mix_wind_gw`, and
+        `prevision_j1_gw`.
     """
     frames = []
     for path in sorted((INPUTS_DIR / "eco2mix").glob("eco2mix-national-*_national_*.parquet")):
@@ -670,14 +672,16 @@ def older_entsoe_basis_test(*, merged: pl.DataFrame) -> tuple[bool, list[str]]:
         Whether the test passes, and the lines to print into the report.
     """
     older = merged.filter(
-        (pl.col("time") < datetime(2026, 1, 1))
+        (pl.col("time") < datetime(2026, 1, 1))  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
         & pl.col("entsoe_actual_gw").is_not_null()
         & pl.col("cons_def_gw").is_not_null()
     )
     if older.height < MIN_FIT_ROWS:
         return False, [
-            f"ENTSO-E load for 2024 and 2025: {older.height} hours on disk, so the fallback "
-            "target (cons-def corrected onto the ENTSO-E basis) is used for 2024 and 2025."
+            (
+                f"ENTSO-E load for 2024 and 2025: {older.height} hours on disk, so the fallback "
+                "target (cons-def corrected onto the ENTSO-E basis) is used for 2024 and 2025."
+            )
         ]
     midday = older.filter(pl.col("time").dt.hour().is_between(10, 14)).with_columns(
         gap=pl.col("cons_def_gw") - pl.col("entsoe_actual_gw")
@@ -727,22 +731,26 @@ def build_target(*, grid: pl.DataFrame) -> tuple[pl.DataFrame, list[str]]:
     coefficients = fit_basis_adjustment(rows=fit_rows)
     older_passes, older_lines = older_entsoe_basis_test(merged=merged)
     lines += older_lines
-    lagged = lag_check(merged=merged.filter(pl.col("time") >= datetime(2024, 1, 1)))
+    lagged = lag_check(merged=merged.filter(pl.col("time") >= datetime(2024, 1, 1)))  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
     lines += [
         "",
-        "Timestamp check of ENTSO-E's actual load against cons-def, per month: mean absolute "
-        "difference of the hourly changes (GW) at lag 0 and at lag 1 (cons-def moved one hour "
-        "later). A flagged month has a better fit at lag 1, which means ENTSO-E's stamps are one "
-        f"hour late there. Flagged months: {lagged.filter(pl.col('flagged'))['month'].to_list()}. "
-        f"ENTSO-E's actual load in {ENTSOE_LOAD_ONE_HOUR_LATE[0]:%Y-%m-%d} to "
-        f"{ENTSOE_LOAD_ONE_HOUR_LATE[1]:%Y-%m-%d} was moved one hour earlier before this check.",
+        (
+            "Timestamp check of ENTSO-E's actual load against cons-def, per month: mean absolute "
+            "difference of the hourly changes (GW) at lag 0 and at lag 1 (cons-def moved one hour "
+            "later). A flagged month has a better fit at lag 1, which means ENTSO-E's stamps are "
+            "one "
+            f"hour late there. Flagged months: "
+            f"{lagged.filter(pl.col('flagged'))['month'].to_list()}. "
+            f"ENTSO-E's actual load in {ENTSOE_LOAD_ONE_HOUR_LATE[0]:%Y-%m-%d} to "
+            f"{ENTSOE_LOAD_ONE_HOUR_LATE[1]:%Y-%m-%d} was moved one hour earlier before this check."
+        ),
         "",
         markdown_table(frame=lagged, digits=3),
         "",
     ]
     corrected = merged["cons_def_gw"].to_numpy() - basis_design(frame=merged) @ coefficients
     merged = merged.with_columns(cons_def_corrected_gw=pl.Series(corrected).fill_nan(None))
-    older_entsoe = (pl.col("time") < datetime(2026, 1, 1)) & pl.col(
+    older_entsoe = (pl.col("time") < datetime(2026, 1, 1)) & pl.col(  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
         "entsoe_actual_gw"
     ).is_not_null()
     use_entsoe = (
@@ -781,8 +789,10 @@ def build_target(*, grid: pl.DataFrame) -> tuple[pl.DataFrame, list[str]]:
         )
     lines += [
         "",
-        "Held-out error of the cons-def to ENTSO-E adjustment (January to August 2026, "
-        "gigawatts, against ENTSO-E):",
+        (
+            "Held-out error of the cons-def to ENTSO-E adjustment (January to August 2026, "
+            "gigawatts, against ENTSO-E):"
+        ),
         "",
         markdown_table(frame=errors, digits=3),
         "",
@@ -897,7 +907,8 @@ def clean_radiation(*, column: str) -> pl.Expr:
 
 
 FORECAST_FOLDERS: Final[tuple[str, ...]] = ("weather_day2_temp", "weather_extra", "weather_day2")
-"""Folders that hold earlier-run columns, in order of preference for an hour that more than one holds.
+"""Folders that hold earlier-run columns, in order of preference for an hour that more than one
+holds.
 
 `weather_day2_temp` is the download that covers 2024 onward, `weather_extra` holds the extra models'
 `_previous_day1` columns from 1 November 2025, and `weather_day2` holds the `_previous_day2` columns
@@ -1059,9 +1070,10 @@ def station_national(*, weights: dict[str, float]) -> np.ndarray:
 def region_analysis_and_satellite() -> tuple[pl.DataFrame, pl.DataFrame]:
     """Read the IFS analysis temperature and the SARAH-3 satellite radiation at the region points.
 
-    The plan names LSA SAF, but the LSA SAF files are empty for all of 2024. SARAH-3 is complete from
-    25 January 2024, the start of every measured-weather download, and runs to 8 December 2026 (correlation 0.977 with LSA SAF where both are positive, and
-    10 W/m2 lower on a mean of 330 W/m2), and one product for every year avoids a change of basis.
+    The plan names LSA SAF, but the LSA SAF files are empty for all of 2024. SARAH-3 is complete
+    from 25 January 2024, the start of every measured-weather download, and runs to 8 December 2026
+    (correlation 0.977 with LSA SAF where both are positive, and 10 W/m2 lower on a mean of 330
+    W/m2), and one product for every year avoids a change of basis.
     """
     analysis = read_region_chunks(directory=INPUTS_DIR / "weather", source="analysis")
     satellite = read_region_chunks(directory=INPUTS_DIR / "weather", source="satellite_sarah3")
@@ -1261,7 +1273,7 @@ def tempo_by_hour(*, frame: pl.DataFrame) -> pl.Series:
 
 
 def national_centroid() -> tuple[float, float]:
-    """Return the population-weighted latitude and longitude of the 12 mainland regions' communes."""
+    """Return the population-weighted latitude and longitude of each mainland region."""
     communes = pl.read_parquet(INPUTS_DIR / "communes.parquet").filter(
         pl.col("region").is_in(list(REGIONS))
     )
@@ -1402,7 +1414,7 @@ def rte_anchored_table(*, frame: pl.DataFrame) -> pl.DataFrame:
 
 
 def overlap_table() -> pl.DataFrame:
-    """Return the folder overlaps recorded while the forecasts were read, one row per model and column."""
+    """Return the folder overlaps found while reading the forecasts, per model and column."""
     if not FOLDER_OVERLAPS:
         return pl.DataFrame({"note": ["No hour appears in more than one folder."]})
     return (
@@ -1413,7 +1425,7 @@ def overlap_table() -> pl.DataFrame:
 
 
 def availability_table(*, frame: pl.DataFrame) -> pl.DataFrame:
-    """Summarise, per weather model and lead, the first date and the non-null share of each variable."""
+    """Summarise each weather model and lead's first date and non-null share of each variable."""
     rows = []
     for lead in LEADS:
         for model in DEMAND_MODELS:
@@ -1544,8 +1556,11 @@ def main() -> None:  # noqa: PLR0915
     lines = [
         "# Demand inputs: build report",
         "",
-        f"Rows: {frame.height} hours, {frame.width} columns. Day D is the Paris calendar day; the "
-        "issue time is 08:00 UTC on D minus 1.",
+        (
+            f"Rows: {frame.height} hours, {frame.width} columns. Day D is the Paris calendar day; "
+            f"the "
+            "issue time is 08:00 UTC on D minus 1."
+        ),
         "",
         "## Target and RTE's forecast",
         "",
@@ -1562,30 +1577,44 @@ def main() -> None:  # noqa: PLR0915
         "",
         markdown_table(frame=station_minus_grid.sort("paris_date"), digits=2),
         "",
-        f"Normal winter weekdays (all hours): mean {normal_difference['mean'][0]:.2f} C, "
-        f"standard deviation {normal_difference['std'][0]:.2f} C.",
+        (
+            f"Normal winter weekdays (all hours): mean {normal_difference['mean'][0]:.2f} C, "
+            f"standard deviation {normal_difference['std'][0]:.2f} C."
+        ),
         "",
         "## Measured radiation coverage",
         "",
-        f"Non-null measured `radiation` runs from {radiation_first} to {radiation_last} UTC (SARAH-3 "
-        "satellite radiation, national). A gap at the start or end of this range shortens Part A's "
-        "training and test rows.",
+        (
+            f"Non-null measured `radiation` runs from {radiation_first} to {radiation_last} UTC "
+            f"(SARAH-3 "
+            "satellite radiation, national). A gap at the start or end of this range shortens Part "
+            "A's "
+            "training and test rows."
+        ),
         "",
         markdown_table(frame=radiation_by_year, digits=3),
         "",
         "## Target minus RTE's forecast, midday on weekdays, by month",
         "",
-        "Where ENTSO-E's 2024 and 2025 load is on disk and passes the basis test, it is the target; otherwise the target is cons-def corrected onto the ENTSO-E basis, and the correction has a "
-        "held-out error of about 0.5 to 1 GW at midday. This table anchors the target on RTE's "
-        "forecast: a month whose bias differs from the same month of 2026 (ENTSO-E) is a month where "
-        "the correction is suspect. Gigawatts.",
+        (
+            "Where ENTSO-E's 2024 and 2025 load is on disk and passes the basis test, it is the "
+            "target; otherwise the target is cons-def corrected onto the ENTSO-E basis, and the "
+            "correction has a "
+            "held-out error of about 0.5 to 1 GW at midday. This table anchors the target on RTE's "
+            "forecast: a month whose bias differs from the same month of 2026 (ENTSO-E) is a month "
+            "where "
+            "the correction is suspect. Gigawatts."
+        ),
         "",
         markdown_table(frame=rte_anchor, digits=2),
         "",
         "## Hours that appear in two forecast folders",
         "",
-        "Largest absolute difference between the folders where an hour appears in both. Differences "
-        "should be zero.",
+        (
+            "Largest absolute difference between the folders where an hour appears in both. "
+            "Differences "
+            "should be zero."
+        ),
         "",
         markdown_table(frame=overlap_table()),
         "",
@@ -1593,7 +1622,10 @@ def main() -> None:  # noqa: PLR0915
         "",
         markdown_table(frame=availability),
         "",
-        f"Normal winter weekdays: {frame.filter(pl.col('normal_winter_weekday')).select(pl.col('paris_date').n_unique()).item()}.",
+        (
+            "Normal winter weekdays: "
+            f"{frame.filter(pl.col('normal_winter_weekday')).select(pl.col('paris_date').n_unique()).item()}."
+        ),
         "",
     ]
     output_path(name=DEMAND_INPUTS_REPORT_PATH.name).write_text("\n".join(lines))

@@ -1,9 +1,9 @@
 """Fit and score our own day-ahead solar forecast against RTE's (Part C of the plan).
 
 Run after `build_demand_inputs.py` has been run once (this script reuses its weather readers), with
-the study's folder on `PYTHONPATH`: `PYTHONPATH=studies/france_dec_2026_misses uv run --no-sync python
-studies/france_dec_2026_misses/fit_solar.py`. Options: `--months winter|all` (the scored months of
-2026; `winter` is January, February, and December, which hold every planned score),
+the study's folder on `PYTHONPATH`: `PYTHONPATH=studies/france_dec_2026_misses uv run --no-sync
+python studies/france_dec_2026_misses/fit_solar.py`. Options: `--months winter|all` (the scored
+months of 2026; `winter` is January, February, and December, which hold every planned score),
 `--analyse-only`, `--quick` (one seed and the primary setting), and `--device cuda|cpu`.
 
 The recipe of `build_and_fit.py` is kept, apart from the capacity of the training rows: one XGBoost
@@ -20,18 +20,19 @@ column). The regional forecasts are summed to a national forecast and scored aga
 actual solar generation for France, beside RTE's own day-ahead forecast on the same hours.
 
 Scoring is an expanding window: each month is predicted by models fitted on the days that ended
-before the month's issue time. The best two weather models are chosen on October and November 2025 (the only months before
-December 2025 in which all 12 regions have output and a capacity proxy), on midday hours, against
-the sum of the regions' output scaled onto ENTSO-E's basis, because ENTSO-E's 2025 solar generation
-is not on disk.
+before the month's issue time. The best two weather models are chosen on October and November 2025
+(the only months before December 2025 in which all 12 regions have output and a capacity proxy), on
+midday hours, against the sum of the regions' output scaled onto ENTSO-E's basis, because ENTSO-E's
+2025 solar generation is not on disk.
 
-**The named primary forecast** is the `all` group, `d2`, `mean_all`, fitted on `d2` forecasts, primary
-setting (`PRIMARY`). RTE's solar forecast is published by 18:00 Brussels time on D minus 1, so a
-`d1` forecast (issued at 08:00 UTC on D minus 1) is the advantaged bound: it has the sharper
+**The named primary forecast** is the `all` group, `d2`, `mean_all`, fitted on `d2` forecasts,
+primary setting (`PRIMARY`). RTE's solar forecast is published by 18:00 Brussels time on D minus 1,
+so a `d1` forecast (issued at 08:00 UTC on D minus 1) is the advantaged bound: it has the sharper
 weather information. `d2` is the conservative lead, and `d1` is reported beside it as that bound.
 
-Writes `predictions_solar_<group>.parquet` after each group (a run that stops resumes from the groups
-already written), the `table_solar_*.csv` tables, and `report_solar.md`, all in `--output-dir`.
+Writes `predictions_solar_<group>.parquet` after each group (a run that stops resumes from the
+groups already written), the `table_solar_*.csv` tables, and `report_solar.md`, all in
+`--output-dir`.
 """
 
 import argparse
@@ -94,13 +95,13 @@ PRIMARY: Final[dict[str, str]] = {
     "setting": "primary",
 }
 """The primary forecast, named before any result."""
-BASIS_RATIO_WINDOW: Final[tuple[datetime, datetime]] = (datetime(2026, 3, 1), datetime(2026, 9, 1))
+BASIS_RATIO_WINDOW: Final[tuple[datetime, datetime]] = (datetime(2026, 3, 1), datetime(2026, 9, 1))  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
 """Months that fit the constant ratio of ENTSO-E's solar to the eCO2mix sum. January and February
 2026 stay out, because they are scored and so serve as the held-out check."""
 MIN_RATIO_MW: Final[float] = 300.0
 """An hour enters the ratio only if the regional sum is above this, so a night hour cannot."""
 HELD_OUT_MONTHS: Final[tuple[int, ...]] = (1, 2)
-ROBUST_TRAIN_START: Final[datetime] = datetime(2026, 1, 1)
+ROBUST_TRAIN_START: Final[datetime] = datetime(2026, 1, 1)  # noqa: DTZ001 - naive UTC, as the naive Datetime columns
 """The robustness row trains on 2026 hours only, where the target is real-time output or carries
 ENTSO-E's own hourly level. At night the constant ratio multiplies zero, so those hours share the
 basis."""
@@ -125,8 +126,8 @@ RTE_SOLAR_ALIGNED_FROM: Final[date] = date(2026, 1, 9)
 July 2025 to 8 January 2026 (`entsoe_check.survey_lags` prints the windows, found against eCO2mix's
 measured solar). Days before this one leave every normal-day set, so no comparison with RTE uses
 the misaligned forecast.
-Before July 2025 the forecast is about half an hour late, not on time, from January 2023 to June 2025;
-that offset stays in every comparison and cannot be removed by a one-hour shift."""
+Before July 2025 the forecast is about half an hour late, not on time, from January 2023 to June
+2025; that offset stays in every comparison and cannot be removed by a one-hour shift."""
 SKIPPED: Final[list[dict[str, object]]] = []
 """Every (arm, region, month) that was not fitted for lack of training rows."""
 GATE_G: Final[float] = 1.5
@@ -167,9 +168,9 @@ class SolarArm(NamedTuple):
     """One solar arm: a weather source at a lead, with the frames it is fitted and scored on.
 
     `group` is `orig` (the three weather models with forecasts since March 2024) or `all` (every
-    weather model with forecasts since 1 March 2025, in every region). `test_key` and `train_key` name the frames
-    of `run_arms`: an arm that predicts from `d2` forecasts and trains on `d1` forecasts has a
-    `d2` test key and a `d1_for_d2` train key.
+    weather model with forecasts since 1 March 2025, in every region). `test_key` and `train_key`
+    name the frames of `run_arms`: an arm that predicts from `d2` forecasts and trains on `d1`
+    forecasts has a `d2` test key and a `d1_for_d2` train key.
     """
 
     group: str
@@ -222,18 +223,19 @@ def read_actuals(*, entsoe: pl.DataFrame) -> tuple[pl.DataFrame, float, pl.DataF
     15% above ENTSO-E's actual solar. Its stamps are moved 30 minutes earlier by
     `read_power_files`. Each consolidated hour for which ENTSO-E's solar exists (2024 to 2026) is
     scaled by the hourly ratio of ENTSO-E's national solar to the sum of the 12 regions, and every
-    other consolidated hour by the constant ratio of March to August 2026. The real-time (`tr`) hours are left as they are. An hour that
-    mixes the two bases is dropped. An hour reaches training only for a test month that starts
-    after it, so no future hourly ratio enters a training target; the constant ratio is fitted on
-    March to August 2026, which is later than the January 2026 test month.
+    other consolidated hour by the constant ratio of March to August 2026. The real-time (`tr`)
+    hours are left as they are. An hour that mixes the two bases is dropped. An hour reaches
+    training only for a test month that starts after it, so no future hourly ratio enters a training
+    target; the constant ratio is fitted on March to August 2026, which is later than the January
+    2026 test month.
 
     Args:
         entsoe: The output of `read_entsoe_solar`.
 
     Returns:
         The actuals (columns `region`, `time`, `power_mw`, `capacity`, `target_basis`, `hour`,
-        `day_of_year`, `elevation`), the constant ratio, and a held-out table of the constant ratio's
-        bias and mean absolute error against ENTSO-E in January and February 2026.
+        `day_of_year`, `elevation`), the constant ratio, and a held-out table of the constant
+        ratio's bias and mean absolute error against ENTSO-E in January and February 2026.
     """
     regional = read_power_files(national=False).with_columns(
         code_insee_region=pl.col("code_insee_region").cast(pl.String)
@@ -322,7 +324,7 @@ def read_actuals(*, entsoe: pl.DataFrame) -> tuple[pl.DataFrame, float, pl.DataF
 
 
 def print_basis_change(*, national: pl.DataFrame, ratio: float) -> None:
-    """Print and save how much the hourly ENTSO-E ratio changes the target against the constant ratio.
+    """Print and save how the hourly ENTSO-E ratio changes the target against the constant ratio.
 
     Args:
         national: Hours with `time`, `eco_mw`, and `entsoe_actual_gw`.
@@ -430,7 +432,7 @@ def build_frame(
 def models_with_data(
     *, frame: pl.DataFrame, models: tuple[str, ...], since: date
 ) -> tuple[str, ...]:
-    """Return the models with radiation and temperature in 90% of hours since `since`, in every region.
+    """Return the models with radiation and temperature in 90% of hours since `since`, per region.
 
     The share is taken region by region, so a model that one region lacks entirely cannot pass on
     the strength of the other regions.
@@ -461,7 +463,7 @@ def combinations_of(*, models: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
 
 
 def valid_mask(*, frame: pl.DataFrame, sources: list[str]) -> pl.Expr:
-    """Return the expression for rows where the target, capacity, and every source's columns exist."""
+    """Return the expression for rows with the target, capacity, and every source's columns."""
     columns = [
         column
         for source in sources
@@ -478,8 +480,8 @@ def centred_capacity(*, actuals: pl.DataFrame, cutoff: date) -> pl.DataFrame:
     """Return each region's capacity proxy on a window centred on each day, from hours to `cutoff`.
 
     The trailing proxy of `with_capacity` (the `CAPACITY_QUANTILE` quantile of the hourly output
-    over the trailing `CAPACITY_WINDOW`) lags the growth of the fleet, so a spring hour divided by it
-    carries a fraction inflated by the growth since the last summer. Here a day's capacity is the
+    over the trailing `CAPACITY_WINDOW`) lags the growth of the fleet, so a spring hour divided by
+    it carries a fraction inflated by the growth since the last summer. Here a day's capacity is the
     trailing proxy at the end of the day `CENTRED_HALF_WINDOW` later, which centres the window on
     the day. Only hours up to `cutoff` enter, so a day within `CENTRED_HALF_WINDOW` of `cutoff`
     takes the proxy at `cutoff`, and a day whose later proxy is missing takes the latest earlier
@@ -744,7 +746,8 @@ def day_scores(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
     """
     keys = ["group", "lead", "arm", "train_lead", "setting", "purpose"]
     print(
-        f"Days before {RTE_SOLAR_ALIGNED_FROM} leave the solar normal-day sets (RTE's solar forecast "
+        f"Days before {RTE_SOLAR_ALIGNED_FROM} leave the solar normal-day sets (RTE's solar "
+        f"forecast "
         "on ENTSO-E is stamped one hour late until 8 January 2026)."
     )
     hours = national.select("time").unique().join(entsoe, on="time", how="left")
@@ -1153,7 +1156,7 @@ class Group(NamedTuple):
     leads: dict[str, tuple[str, ...]]
     """The weather models with data at each lead, `d1` and perhaps `d2`."""
     calendar: str
-    """`day_of_year`, or `elevation` where the history misses days of the year that a test month has."""
+    """`day_of_year`, or `elevation` where the history misses days of the year in a test month."""
 
 
 GROUP_SETTINGS: Final[dict[str, tuple[tuple[str, ...], date, str]]] = {
@@ -1295,7 +1298,7 @@ def add_best_two(
     national_selection: pl.DataFrame,
     group: Group,
 ) -> tuple[list[SolarArm], list[dict[str, str]]]:
-    """Choose each (lead, training lead) pair's best two weather models, and add that mean as an arm.
+    """Choose each (lead, training lead) pair's best two weather models, and add their mean.
 
     Args:
         frames: The group's frames, extended in place with `best_two_<train_lead>` columns.
@@ -1656,9 +1659,13 @@ def restrict_to_common_days(*, days: pl.DataFrame) -> tuple[pl.DataFrame, list[s
         & (~pl.col("group").is_in(["orig", "all"]) | pl.col("day").is_in(common.implode()))
     )
     lines = [
-        f"Compared arms: {n_arms} (groups `orig` and `all`, every lead, training lead, and setting). "
-        f"A normal winter day counts only if every one of them has it: {common.len()} days kept, "
-        f"{dropped.height} dropped.",
+        (
+            f"Compared arms: {n_arms} (groups `orig` and `all`, every lead, training lead, and "
+            f"setting). "
+            f"A normal winter day counts only if every one of them has it: {common.len()} days "
+            f"kept, "
+            f"{dropped.height} dropped."
+        ),
     ]
     if lost.height:
         lines += ["", markdown_table(frame=lost)]
@@ -1792,26 +1799,41 @@ def analyse() -> list[str]:
     return [
         "# Our own day-ahead solar forecast against RTE's (Part C)",
         "",
-        "Forecast minus actual, gigawatts; a positive error means the forecast promised more solar than "
-        "arrived. Midday is the hours starting 10 to 14 UTC. Actual is ENTSO-E's generation for France. "
-        f"The primary forecast, named before any result, is `{PRIMARY['arm']}` of group "
-        f"`{PRIMARY['group']}` at `{PRIMARY['lead']}`, fitted on `{PRIMARY['train_lead']}` forecasts, "
-        f"setting `{PRIMARY['setting']}` (`is_primary` in the tables). RTE's solar forecast is "
-        "published by 18:00 Brussels time on D minus 1, so a `d1` forecast (issued at 08:00 UTC on "
-        "D minus 1) is the advantaged bound, with sharper weather information than RTE had at its own "
-        "deadline. `d2` is the conservative lead, and the column `lead_status` labels each row.",
+        (
+            "Forecast minus actual, gigawatts; a positive error means the forecast promised more "
+            "solar than "
+            "arrived. Midday is the hours starting 10 to 14 UTC. Actual is ENTSO-E's generation "
+            "for France. "
+            f"The primary forecast, named before any result, is `{PRIMARY['arm']}` of group "
+            f"`{PRIMARY['group']}` at `{PRIMARY['lead']}`, fitted on `{PRIMARY['train_lead']}` "
+            f"forecasts, "
+            f"setting `{PRIMARY['setting']}` (`is_primary` in the tables). RTE's solar forecast is "
+            "published by 18:00 Brussels time on D minus 1, so a `d1` forecast (issued at 08:00 "
+            "UTC on "
+            "D minus 1) is the advantaged bound, with sharper weather information than RTE had at "
+            "its own "
+            "deadline. `d2` is the conservative lead, and the column `lead_status` labels each row."
+        ),
         "",
         "## Feature columns of every arm",
         "",
-        "Every arm's region model reads four columns, in this order: the weather source's forecast "
-        "radiation, its forecast temperature, the UTC hour of the label, and the sun's elevation at the "
-        "hour's midpoint, in both groups and in the ICON-D2 comparison. The elevation replaces the day "
-        "of the year of `build_and_fit.py`, because the `all` group's training history lacks some days "
-        "of the year that a January test month has, and one calendar column in both groups keeps a "
-        "gap between the groups free of that difference.",
+        (
+            "Every arm's region model reads four columns, in this order: the weather source's "
+            "forecast "
+            "radiation, its forecast temperature, the UTC hour of the label, and the sun's "
+            "elevation at the "
+            "hour's midpoint, in both groups and in the ICON-D2 comparison. The elevation replaces "
+            "the day "
+            "of the year of `build_and_fit.py`, because the `all` group's training history lacks "
+            "some days "
+            "of the year that a January test month has, and one calendar column in both groups "
+            "keeps a "
+            "gap between the groups free of that difference."
+        ),
         "",
         *(
-            f"- group `{group}`, `{arm}`: {', '.join(solar_columns(source=arm, calendar=calendars.get(group, 'elevation')))}"
+            f"- group `{group}`, `{arm}`: "
+            f"{', '.join(solar_columns(source=arm, calendar=calendars.get(group, 'elevation')))}"
             for arm, group in arms
         ),
         "",
@@ -1836,15 +1858,24 @@ def analyse() -> list[str]:
         "",
         "## Target basis: the regional solar output on ENTSO-E's basis",
         "",
-        "The consolidated eCO2mix regional solar (every hour before September 2026) is 10 to 15% "
-        "above ENTSO-E's actual solar, and its stamps are 30 minutes late. The stamps are moved by "
-        "`read_power_files`. Each consolidated hour for which ENTSO-E's solar exists (2024 to 2026) is "
-        "scaled by that hour's ratio of ENTSO-E to the regional sum, and any other hour by one "
-        "constant ratio fitted on March to August 2026. The hourly ratio of an hour uses only that "
-        "hour's output, so no later hour enters a training target. `table_solar_basis_change.csv` "
-        "gives, by year, how much the hourly ratio moves the target against the constant ratio. "
-        "The held-out table is the constant ratio applied to January and February 2026 (bias and "
-        "mean absolute error against ENTSO-E at the midday hours, GW).",
+        (
+            "The consolidated eCO2mix regional solar (every hour before September 2026) is 10 to "
+            "15% "
+            "above ENTSO-E's actual solar, and its stamps are 30 minutes late. The stamps are "
+            "moved by "
+            "`read_power_files`. Each consolidated hour for which ENTSO-E's solar exists (2024 to "
+            "2026) is "
+            "scaled by that hour's ratio of ENTSO-E to the regional sum, and any other hour by one "
+            "constant ratio fitted on March to August 2026. The hourly ratio of an hour uses only "
+            "that "
+            "hour's output, so no later hour enters a training target. "
+            "`table_solar_basis_change.csv` "
+            "gives, by year, how much the hourly ratio moves the target against the constant "
+            "ratio. "
+            "The held-out table is the constant ratio applied to January and February 2026 (bias "
+            "and "
+            "mean absolute error against ENTSO-E at the midday hours, GW)."
+        ),
         "",
         markdown_table(frame=ratio_table, digits=3),
         "",
@@ -1854,11 +1885,17 @@ def analyse() -> list[str]:
         "",
         "## Robustness: December 2026 fitted on 2026 hours only",
         "",
-        "The primary forecast refitted on the hours of 2026, where the target is real-time output or "
-        "carries ENTSO-E's own hourly level (night hours carry the constant ratio, which multiplies "
-        "zero). A gap to the full-history row is the error of the constant ratio. With `--months "
-        "all`, March to August 2026 are scored months, and the constant ratio is fitted on those "
-        "months' ENTSO-E output, so their scores are not held out.",
+        (
+            "The primary forecast refitted on the hours of 2026, where the target is real-time "
+            "output or "
+            "carries ENTSO-E's own hourly level (night hours carry the constant ratio, which "
+            "multiplies "
+            "zero). A gap to the full-history row is the error of the constant ratio. With "
+            "`--months "
+            "all`, March to August 2026 are scored months, and the constant ratio is fitted on "
+            "those "
+            "months' ENTSO-E output, so their scores are not held out."
+        ),
         "",
         markdown_table(frame=robust, digits=3),
         "",
@@ -1866,80 +1903,130 @@ def analyse() -> list[str]:
         "",
         *common_lines,
         "",
-        "ENTSO-E's archive of RTE's solar forecast is stamped one hour late from 4 July 2025 to "
-        "8 January 2026, against eCO2mix's and ENTSO-E's own measured output, so winter 2025-26 is "
-        f"scored from {RTE_SOLAR_ALIGNED_FROM:%-d %B %Y} (`RTE_SOLAR_ALIGNED_FROM`) and December 2025 is "
-        "not scored.",
+        (
+            "ENTSO-E's archive of RTE's solar forecast is stamped one hour late from 4 July 2025 "
+            "to "
+            "8 January 2026, against eCO2mix's and ENTSO-E's own measured output, so winter "
+            "2025-26 is "
+            f"scored from {RTE_SOLAR_ALIGNED_FROM:%-d %B %Y} (`RTE_SOLAR_ALIGNED_FROM`) and "
+            f"December 2025 is "
+            "not scored."
+        ),
         "",
-        "`train_lead` says which lead the region models were fitted on. Difference = our midday "
-        "absolute error minus RTE's, per day, with a 95% ISO-week block bootstrap interval. The two "
-        "seeds are averaged before the bootstrap, not resampled.",
+        (
+            "`train_lead` says which lead the region models were fitted on. Difference = our "
+            "midday "
+            "absolute error minus RTE's, per day, with a 95% ISO-week block bootstrap interval. "
+            "The two "
+            "seeds are averaged before the bootstrap, not resampled."
+        ),
         "",
         markdown_table(frame=scores, digits=3),
         "",
         "## Lead comparison: `d1` and `d2` on the same models",
         "",
-        "Group `all` holds more models at `d1` than at `d2`, because AROME and HARMONIE have no "
-        "`_previous_day2` forecast (and UKMO none for radiation). Compare `mean_d2_members` at `d1` "
-        "(the mean of the models that `d2` holds) with `mean_all` at `d2`, not `mean_all` at `d1`, "
-        "so that the lead is the only difference.",
+        (
+            "Group `all` holds more models at `d1` than at `d2`, because AROME and HARMONIE have "
+            "no "
+            "`_previous_day2` forecast (and UKMO none for radiation). Compare `mean_d2_members` at "
+            "`d1` "
+            "(the mean of the models that `d2` holds) with `mean_all` at `d2`, not `mean_all` at "
+            "`d1`, "
+            "so that the lead is the only difference."
+        ),
         "",
         markdown_table(frame=lead_comparison, digits=3),
         "",
         "## Planned: error on 7 and 8 December, and its percentile among normal winter days",
         "",
-        "Each weather model's result on Monday is one episode, one day of one weather situation, and "
-        "is described as that, not as a ranking of the models. Beside the midday error the table gives the mean absolute error over all "
-        "24 hours of the day (`hourly_mae_gw`, and RTE's `rte_hourly_mae_gw`) and the sum over the "
-        "regions of the absolute midday error, on the regions' own output (`abs_regional_sum_midday_gw`), "
-        "which cannot cancel between regions as the national error can.",
+        (
+            "Each weather model's result on Monday is one episode, one day of one weather "
+            "situation, and "
+            "is described as that, not as a ranking of the models. Beside the midday error the "
+            "table gives the mean absolute error over all "
+            "24 hours of the day (`hourly_mae_gw`, and RTE's `rte_hourly_mae_gw`) and the sum over "
+            "the "
+            "regions of the absolute midday error, on the regions' own output "
+            "(`abs_regional_sum_midday_gw`), "
+            "which cannot cancel between regions as the national error can."
+        ),
         "",
         markdown_table(frame=events, digits=2),
         "",
         "## Six December sensitivity: the primary forecast with and without early December days",
         "",
-        "The primary forecast's scores on the normal winter days, with and without the first days of "
-        "December 2026, show how much of the result they carry. `n_iso_weeks` counts the ISO-week blocks "
-        "that the bootstrap resamples; an interval needs at least "
-        f"{MIN_INTERVAL_WEEKS} blocks and is blank below that.",
+        (
+            "The primary forecast's scores on the normal winter days, with and without the first "
+            "days of "
+            "December 2026, show how much of the result they carry. `n_iso_weeks` counts the "
+            "ISO-week blocks "
+            "that the bootstrap resamples; an interval needs at least "
+            f"{MIN_INTERVAL_WEEKS} blocks and is blank below that."
+        ),
         "",
         markdown_table(frame=sensitivity, digits=3),
         "",
         "## Scored against eCO2mix as well as against ENTSO-E (sensitivity)",
         "",
-        "Our forecast sits on eCO2mix's level and RTE's on ENTSO-E's; in January and February 2026 the "
-        "two measures differ by 0.7 to 1.2 GW at midday, which is most of the gap between the two "
-        "forecasts. The ratio of our error to RTE's is therefore far lower when eCO2mix is the truth. "
-        "The page does not quote the ratio against ENTSO-E without this table.",
+        (
+            "Our forecast sits on eCO2mix's level and RTE's on ENTSO-E's; in January and February "
+            "2026 the "
+            "two measures differ by 0.7 to 1.2 GW at midday, which is most of the gap between the "
+            "two "
+            "forecasts. The ratio of our error to RTE's is therefore far lower when eCO2mix is the "
+            "truth. "
+            "The page does not quote the ratio against ENTSO-E without this table."
+        ),
         "",
         markdown_table(frame=eco_basis, digits=3),
         "",
         "## Standing bias of each forecast",
         "",
-        "`bias_gw` and `rte_bias_gw` in the planned table are the mean midday error (forecast minus "
-        "actual) on the normal winter days. Monday's error is read against that bias: a forecast "
-        "that is 0.5 GW high on every normal day missed by less than its Monday error suggests.",
+        (
+            "`bias_gw` and `rte_bias_gw` in the planned table are the mean midday error (forecast "
+            "minus "
+            "actual) on the normal winter days. Monday's error is read against that bias: a "
+            "forecast "
+            "that is 0.5 GW high on every normal day missed by less than its Monday error suggests."
+        ),
         "",
-        "## ICON-D2 on the regions it covers (day-ahead lead `d1`, absolute error as a share of capacity)",
+        (
+            "## ICON-D2 on the regions it covers (day-ahead lead `d1`, absolute error as a share "
+            "of "
+            "capacity)"
+        ),
         "",
-        "ICON-D2 covers only part of the country and has no national forecast, so there is no "
-        "comparison with RTE. The table compares ICON-D2 with the all-model mean on the same regions "
-        "and the same daytime hours of normal winter days, at the advantaged `d1` lead; it says "
-        "whether ICON-D2's finer grid helps in the regions it covers, and nothing about the nation.",
+        (
+            "ICON-D2 covers only part of the country and has no national forecast, so there is no "
+            "comparison with RTE. The table compares ICON-D2 with the all-model mean on the same "
+            "regions "
+            "and the same daytime hours of normal winter days, at the advantaged `d1` lead; it "
+            "says "
+            "whether ICON-D2's finer grid helps in the regions it covers, and nothing about the "
+            "nation."
+        ),
         "",
         markdown_table(frame=icon, digits=4),
         "",
         "## Radiation against satellite",
         "",
-        "`solar_radiation_vs_satellite.py` writes `table_solar_radiation_vs_satellite.csv`: each weather "
-        "model's midday forecast radiation minus the SARAH-3 satellite radiation on 6 to 8 December "
-        "2026, as a z-score against the same model's December, January, and February days.",
+        (
+            "`solar_radiation_vs_satellite.py` writes `table_solar_radiation_vs_satellite.csv`: "
+            "each weather "
+            "model's midday forecast radiation minus the SARAH-3 satellite radiation on 6 to 8 "
+            "December "
+            "2026, as a z-score against the same model's December, January, and February days."
+        ),
         "",
         "## Numbers from `report.md`",
         "",
-        "The solar numbers in the study's earlier `report.md` are on the raw consolidated eCO2mix "
-        "basis, about 9% above ENTSO-E's generation, so the study page does not quote them. Every "
-        "number here is against ENTSO-E's actual solar generation.",
+        (
+            "The solar numbers in the study's earlier `report.md` are on the raw consolidated "
+            "eCO2mix "
+            "basis, about 9% above ENTSO-E's generation, so the study page does not quote them. "
+            "Every "
+            "number here is against ENTSO-E's actual solar generation."
+        ),
         "",
         "## Fits skipped for lack of training rows (selection months only; a test month raises)",
         "",

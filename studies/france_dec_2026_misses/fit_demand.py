@@ -105,8 +105,8 @@ BASE_FULL_AS_PLANNED: Final[tuple[str, ...]] = (
     *("days_to_holiday_signed" if name == "days_to_holiday" else name for name in BASE_FULL),
     "trend",
 )
-"""The original plan's calendar columns (signed `days_to_holiday`, and `trend`), without a linear base,
-for the labelled `as_planned` row."""
+"""The original plan's calendar columns (signed `days_to_holiday`, and `trend`), without a linear
+base, for the labelled `as_planned` row."""
 BASE_NO_TEMPO_AS_PLANNED: Final[tuple[str, ...]] = tuple(
     name for name in BASE_FULL_AS_PLANNED if name != "tempo"
 )
@@ -138,12 +138,15 @@ class Variant(NamedTuple):
     weighting: str
     placebo: bool
     entsoe_only: bool = False
-    """Train and test only on hours whose target is ENTSO-E's own load (January to November 2026)."""
+    """Train and test only on hours whose target is ENTSO-E's own load (January to November
+    2026)."""
     corrected_target: bool = False
-    """Train on `demand_corrected_gw`, the consolidated series corrected onto the ENTSO-E basis, where it exists, and
-    score against the same `demand_gw` as every other variant (a labelled sensitivity)."""
+    """Train on `demand_corrected_gw`, the consolidated series corrected onto the ENTSO-E basis,
+    where it exists, and score against the same `demand_gw` as every other variant (a labelled
+    sensitivity)."""
     heating_base: bool = True
-    """Whether a linear heating-degree base sits under the trees (version 4); false for `as_planned`."""
+    """Whether a linear heating-degree base sits under the trees (version 4); false for
+    `as_planned`."""
 
 
 PART_A_VARIANTS: Final[dict[str, Variant]] = {
@@ -271,7 +274,8 @@ def add_combination(
 
 
 DROPPED_DAYS: Final[list[date]] = []
-"""The days that `prepare_frame` removed from the normal-day sets because RTE's forecast is missing."""
+"""The days that `prepare_frame` removed from the normal-day sets because RTE's forecast is
+missing."""
 
 
 def prepare_frame(*, frame: pl.DataFrame) -> pl.DataFrame:
@@ -307,7 +311,7 @@ def prepare_frame(*, frame: pl.DataFrame) -> pl.DataFrame:
 
 
 def valid_rows(*, frame: pl.DataFrame, columns: tuple[str, ...]) -> pl.Series:
-    """Return a mask of rows with a target, RTE's forecast, and every non-optional column present."""
+    """Return a mask of rows with a target, RTE's forecast, and every required column."""
     required = [name for name in columns if name not in MAY_BE_NULL]
     return frame.select(
         pl.all_horizontal(
@@ -665,7 +669,7 @@ def seed_average(*, predictions: pl.DataFrame) -> pl.DataFrame:
 
 
 def daily_midday(*, frame: pl.DataFrame, columns: list[str]) -> pl.DataFrame:
-    """Average `columns` over each Paris day's midday hours, keeping only days with all five hours."""
+    """Average `columns` over each Paris day's midday hours, for days with all five hours."""
     midday = frame.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))
     counts = midday.group_by("paris_date").agg(
         pl.len().alias("n_hours"),
@@ -863,7 +867,8 @@ def placebo_table(*, base: pl.DataFrame, placebo: pl.DataFrame, cold: list[date]
         cold: The cold normal winter weekdays.
 
     Returns:
-        One row per arm of the observed and the eight full arms, with errors and the paired interval.
+        One row per arm of the observed and the eight full arms, with errors and the paired
+        interval.
     """
     records = []
     for arm in ("observed", *DEMAND_MODELS):
@@ -1075,7 +1080,8 @@ def regression_slope(*, frame: pl.DataFrame) -> list[str]:
         controlled, *_ = np.linalg.lstsq(design, target, rcond=None)
         lines.append(
             f"- {label}: {-simple[0]:.2f} GW per degree (simple), {-controlled[0]:.2f} GW per "
-            f"degree (with day-of-week dummies and trend), over {daily.height} normal winter weekdays."
+            f"degree (with day-of-week dummies and trend), over {daily.height} normal winter "
+            f"weekdays."
         )
     return lines
 
@@ -1097,8 +1103,10 @@ def distribution_check(*, frame: pl.DataFrame) -> list[str]:
     low = float(midday["temperature"].min())  # ty: ignore[invalid-argument-type]
     event_low = float(event["temperature"].min()) - max(DELTAS)  # ty: ignore[invalid-argument-type]
     return [
-        f"Temperature range check: the lowest midday temperature in the training hours is {low:.1f} C; "
-        f"the lowest midday temperature of 7 December minus {max(DELTAS):.0f} C is {event_low:.1f} C, "
+        f"Temperature range check: the lowest midday temperature in the training hours is "
+        f"{low:.1f} C; "
+        f"the lowest midday temperature of 7 December minus {max(DELTAS):.0f} C is {event_low:.1f} "
+        f"C, "
         + (
             "inside the training range."
             if event_low >= low
@@ -1280,17 +1288,24 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
     cold = cold_days(frame=frame)
     lines = ["## Part A: demand forecast trained on measured weather", ""]
     lines += [
-        "Measured radiation is the SARAH-3 satellite retrieval. The plan names LSA SAF, whose 2024 "
-        "files are empty. The January 2024 fold covers 25 to 31 January only, because the "
-        "measured-weather downloads start on 25 January 2024.",
+        (
+            "Measured radiation is the SARAH-3 satellite retrieval. The plan names LSA SAF, whose "
+            "2024 "
+            "files are empty. The January 2024 fold covers 25 to 31 January only, because the "
+            "measured-weather downloads start on 25 January 2024."
+        ),
         "",
     ]
     arms = part_a_arms()
     lines += [
         "### Feature columns of every arm",
         "",
-        "Every arm of one variant has the same number of columns, in the same order. The first four "
-        "are the weather columns (temperature, its 24-hour and 72-hour trailing means, radiation).",
+        (
+            "Every arm of one variant has the same number of columns, in the same order. The first "
+            "four "
+            "are the weather columns (temperature, its 24-hour and 72-hour trailing means, "
+            "radiation)."
+        ),
         "",
     ]
     for variant in PART_A_VARIANTS.values():
@@ -1298,7 +1313,8 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
             raise RuntimeError(f"Part A's arms of variant {variant.name} differ in column count")
     for variant in PART_A_VARIANTS.values():
         lines.append(
-            f"- Variant `{variant.name}` ({len(part_a_columns(arm=arms[0], variant=variant))} columns):"
+            f"- Variant `{variant.name}` ({len(part_a_columns(arm=arms[0], variant=variant))} "
+            f"columns):"
         )
         for arm in arms:
             if variant.name != "base" and arm.kind in ("temperature_only", "radiation_only"):
@@ -1371,14 +1387,22 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
     lines += [
         "### Specification",
         "",
-        "Version 4 of the demand specification, chosen by a reviewer who had seen Monday's numbers: "
-        "`days_to_holiday` is unsigned and capped at 7, `trend` is dropped, and a linear heating-degree "
-        "base (least squares of load on `max(0, 15 - T)` and `max(0, 15 - T72)`, fitted on each fold's "
-        "training rows only) sits under the trees, which fit its residual. The original specification "
-        "is the variant `as_planned` (signed `days_to_holiday`, `trend`, no base), shown beside "
-        "version 4. Every statement about Monday's measured-weather miss is a range across "
-        "specifications, never one number. Days on which RTE's load forecast is missing leave every "
-        f"normal-day set: {', '.join(str(day) for day in DROPPED_DAYS) or 'none'}.",
+        (
+            "Version 4 of the demand specification, chosen by a reviewer who had seen Monday's "
+            "numbers: "
+            "`days_to_holiday` is unsigned and capped at 7, `trend` is dropped, and a linear "
+            "heating-degree "
+            "base (least squares of load on `max(0, 15 - T)` and `max(0, 15 - T72)`, fitted on "
+            "each fold's "
+            "training rows only) sits under the trees, which fit its residual. The original "
+            "specification "
+            "is the variant `as_planned` (signed `days_to_holiday`, `trend`, no base), shown "
+            "beside "
+            "version 4. Every statement about Monday's measured-weather miss is a range across "
+            "specifications, never one number. Days on which RTE's load forecast is missing leave "
+            "every "
+            f"normal-day set: {', '.join(str(day) for day in DROPPED_DAYS) or 'none'}."
+        ),
         "",
         "### Credibility gate (plan: observed arm's midday MAE at most 1.25 times RTE's)",
         "",
@@ -1394,7 +1418,8 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
             + (", because the two rows disagree." if not gate_rows_agree else ".")
         )
         + " The gate reads the row `ENTSO-E days`, where the target and RTE's forecast both "
-        "come from ENTSO-E in any year, and the row `2026 ENTSO-E days` keeps 2026 only. The row `all normal "
+        "come from ENTSO-E in any year, and the row `2026 ENTSO-E days` keeps 2026 only. The row "
+        "`all normal "
         "winter weekdays` adds days whose target is not ENTSO-E's own load (those with a missing "
         "ENTSO-E hour use the corrected consolidated series), so it is shown for information.",
         "",
@@ -1425,11 +1450,16 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
         if key not in tables or tables[key].height == 0:
             continue
         lines += [
-            f"### Contrast (a): our error = weather part + remainder, setting `{setting}` "
-            "(midday mean over the hours starting 10 to 14 UTC; error = actual minus forecast)",
+            (
+                f"### Contrast (a): our error = weather part + remainder, setting `{setting}` "
+                "(midday mean over the hours starting 10 to 14 UTC; error = actual minus forecast)"
+            ),
             "",
-            "`weather_part_excess_gw` is the planned primary number: the event day's weather part "
-            "minus its mean over normal winter weekdays on the same row set.",
+            (
+                "`weather_part_excess_gw` is the planned primary number: the event day's weather "
+                "part "
+                "minus its mean over normal winter weekdays on the same row set."
+            ),
             "",
             markdown_table(frame=tables[key], digits=2),
             "",
@@ -1438,12 +1468,17 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
         lines += [
             "### Contrast (a): the temperature part as a range",
             "",
-            "The lower figure is contrast (a)'s `temperature_part_excess_gw` for the model. The upper "
-            f"figure is the sustained slope ({sustained_slope:.2f} GW per degree Celsius, the mean over "
-            "normal winter weekdays) times the day's population-weighted forecast excess "
-            "(`forecast_excess_c`). The true value depends on how fast demand responds to "
-            "temperature, which these data cannot pin down, so quote the range and not the lower "
-            "figure alone. The upper figure is a bound, because the 72-hour mean was known.",
+            (
+                "The lower figure is contrast (a)'s `temperature_part_excess_gw` for the model. "
+                "The upper "
+                f"figure is the sustained slope ({sustained_slope:.2f} GW per degree Celsius, the "
+                f"mean over "
+                "normal winter weekdays) times the day's population-weighted forecast excess "
+                "(`forecast_excess_c`). The true value depends on how fast demand responds to "
+                "temperature, which these data cannot pin down, so quote the range and not the "
+                "lower "
+                "figure alone. The upper figure is a bound, because the 72-hour mean was known."
+            ),
             "",
             markdown_table(frame=tables["temperature_bracket"], digits=2),
             "",
@@ -1464,55 +1499,95 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
     lines += [
         "### Contrast (c): Part A's own midday error with measured weather, and RTE's",
         "",
-        "`event_error_gw` is the raw error and `event_error_minus_normal_mean_gw` is the error relative to "
-        "the series' usual midday bias on normal winter weekdays (RTE's mean midday error on those days "
-        f"is {rte_normal_bias:+.2f} GW, actual minus forecast). Quote both. The settled value of 7 December is a real-time estimate.",
+        (
+            "`event_error_gw` is the raw error and `event_error_minus_normal_mean_gw` is the error "
+            "relative to "
+            "the series' usual midday bias on normal winter weekdays (RTE's mean midday error on "
+            "those days "
+            f"is {rte_normal_bias:+.2f} GW, actual minus forecast). Quote both. The settled value "
+            f"of 7 December is a real-time estimate."
+        ),
         "",
         markdown_table(frame=tables["own_error"], digits=2),
         "",
         "### Contrast (b): midday temperature slope in GW per degree Celsius",
         "",
-        "`group` says which days: normal winter weekdays, the coldest third of them, or an event day "
-        "(the final model, trained before 1 December). The spread columns run over the fold models and "
-        "seeds. RTE's published figure is up to "
-        f"{RTE_PUBLISHED_SLOPE_GW_PER_C} GW per degree (an evening-peak figure from the 2018-2019 winter review).",
+        (
+            "`group` says which days: normal winter weekdays, the coldest third of them, or an "
+            "event day "
+            "(the final model, trained before 1 December). The spread columns run over the fold "
+            "models and "
+            "seeds. RTE's published figure is up to "
+            f"{RTE_PUBLISHED_SLOPE_GW_PER_C} GW per degree (an evening-peak figure from the "
+            f"2018-2019 winter review)."
+        ),
         "",
         markdown_table(frame=tables["slopes"], digits=2),
         "",
         *distribution_check(frame=frame),
         "",
-        "Regression cross-check (midday daily mean load against midday daily mean measured temperature):",
+        (
+            "Regression cross-check (midday daily mean load against midday daily mean measured "
+            "temperature):"
+        ),
         "",
         *regression_slope(frame=frame),
         "",
-        "### Contrast (d): day-ahead temperature forecast error at the stations (forecast minus measured, C)",
+        (
+            "### Contrast (d): day-ahead temperature forecast error at the stations (forecast "
+            "minus "
+            "measured, C)"
+        ),
         "",
-        "`analysis_minus_station_excess_c` is the IFS analysis minus the stations (the part that fog "
-        "and inversions near the ground can explain, a matter of where the forecast is read). "
-        "`forecast_minus_analysis_excess_c` is the weather model's own error, the part a weather "
-        "centre can improve. The two sum to `excess_c`.",
+        (
+            "`analysis_minus_station_excess_c` is the IFS analysis minus the stations (the part "
+            "that fog "
+            "and inversions near the ground can explain, a matter of where the forecast is read). "
+            "`forecast_minus_analysis_excess_c` is the weather model's own error, the part a "
+            "weather "
+            "centre can improve. The two sum to `excess_c`."
+        ),
         "",
         markdown_table(frame=tables["station_forecast_errors"], digits=2),
         "",
-        "### Trailing means against the shuffled-day placebo, coldest third of normal winter weekdays",
+        (
+            "### Trailing means against the shuffled-day placebo, coldest third of normal winter "
+            "weekdays"
+        ),
         "",
-        "The plan keeps `temperature_24h` and `temperature_72h` only if the real columns beat the placebo. "
-        "The decisive test, named before the run, is the `observed` row of the coldest third of normal "
-        "winter weekdays with rule `high_gw < 0` (real minus shuffled error; `trailing_means_help`). If the test fails, rerun Part A, and "
-        "Part B for consistency, with `TRAILING_MEANS = False`. The shuffle draws from all seasons, so "
-        "the placebo is a pure no-information control. The tables here are the same whichever way the test comes out. To rerun without the trailing means, "
-        "set `TRAILING_MEANS = False` in this file, which fills both columns with a constant in every arm.",
+        (
+            "The plan keeps `temperature_24h` and `temperature_72h` only if the real columns beat "
+            "the placebo. "
+            "The decisive test, named before the run, is the `observed` row of the coldest third "
+            "of normal "
+            "winter weekdays with rule `high_gw < 0` (real minus shuffled error; "
+            "`trailing_means_help`). If the test fails, rerun Part A, and "
+            "Part B for consistency, with `TRAILING_MEANS = False`. The shuffle draws from all "
+            "seasons, so "
+            "the placebo is a pure no-information control. The tables here are the same whichever "
+            "way the test comes out. To rerun without the trailing means, "
+            "set `TRAILING_MEANS = False` in this file, which fills both columns with a constant "
+            "in every arm."
+        ),
         "",
         markdown_table(frame=tables["placebo"], digits=3) if "placebo" in tables else "(no rows)",
         "",
         "### Robustness variants: weather-part excess of every weather model",
         "",
-        "Variants: `entsoe_only` (trains and tests on hours whose target is ENTSO-E's own load; if its "
-        "slope differs from the `base_2026_folds` slope, which is the base variant's slope on the same 2026 folds, "
-        "by more than the fold spread, the older years shape the slope), `corrected_target` (a labelled sensitivity: "
-        "trains on the consolidated series corrected onto the ENTSO-E basis instead of ENTSO-E's own 2024 and 2025 load), `no_tempo`, `day_of_year` (instead of the school-holiday, Christmas, and solar-elevation "
-        "columns), `consumption_weights` (regions weighted by winter consumption), `placebo_trailing`. "
-        "These are exploratory.",
+        (
+            "Variants: `entsoe_only` (trains and tests on hours whose target is ENTSO-E's own "
+            "load; if its "
+            "slope differs from the `base_2026_folds` slope, which is the base variant's slope on "
+            "the same 2026 folds, "
+            "by more than the fold spread, the older years shape the slope), `corrected_target` (a "
+            "labelled sensitivity: "
+            "trains on the consolidated series corrected onto the ENTSO-E basis instead of "
+            "ENTSO-E's own 2024 and 2025 load), `no_tempo`, `day_of_year` (instead of the "
+            "school-holiday, Christmas, and solar-elevation "
+            "columns), `consumption_weights` (regions weighted by winter consumption), "
+            "`placebo_trailing`. "
+            "These are exploratory."
+        ),
         "",
         markdown_table(
             frame=tables["robustness"]
@@ -1554,8 +1629,8 @@ def part_b_columns(
 ) -> tuple[str, ...]:
     """Return a Part B arm's feature columns: four weather columns, the calendar, and three lags.
 
-    Part B's columns are Part A's without `tempo`, plus the three raw demand lags: 14 columns, and 15
-    in the labelled with-`tempo` row (the `as_planned` row has `trend` as well, 15 columns).
+    Part B's columns are Part A's without `tempo`, plus the three raw demand lags: 14 columns, and
+    15 in the labelled with-`tempo` row (the `as_planned` row has `trend` as well, 15 columns).
 
     Args:
         source: A weather model or a combination.
@@ -1574,7 +1649,7 @@ def part_b_columns(
 
 
 def available_models(*, frame: pl.DataFrame, lead: str, since: date) -> tuple[str, ...]:
-    """Return the weather models with temperature and radiation in at least 90% of hours since `since`."""
+    """Return the weather models with temperature and radiation in 90% of hours since `since`."""
     chosen = []
     window = frame.filter(pl.col("paris_date") >= since)
     for model in DEMAND_MODELS:
@@ -1588,9 +1663,11 @@ def available_models(*, frame: pl.DataFrame, lead: str, since: date) -> tuple[st
 
 
 PLAN_TIER_1_START: Final[date] = date(2025, 11, 1)
-"""The plan's start of tier 1. A weather model that has data from this date on is a tier 1 member."""
+"""The plan's start of tier 1. A weather model that has data from this date on is a tier 1
+member."""
 TIER_1_STARTS: Final[list[dict[str, object]]] = []
-"""For each lead: the members of tier 1 and each member's first date, as `part_b_groups` computed them."""
+"""For each lead: the members of tier 1 and each member's first date, as `part_b_groups` computed
+them."""
 
 
 def first_covered_date(*, frame: pl.DataFrame, lead: str, model: str) -> date | None:
@@ -1696,7 +1773,7 @@ def first_rows_table(*, frame: pl.DataFrame, groups: list[Group]) -> pl.DataFram
 
 
 def part_b_groups(*, frame: pl.DataFrame) -> list[Group]:
-    """Define the four groups: tier 1 (from the data-defined start) and tier 2 (from January 2024), per lead."""
+    """Define the four groups: tier 1 (from the data-defined start) and tier 2 (from 2024)."""
     groups = []
     tier_2_start = date(2024, 1, 8)
     TIER_1_STARTS.clear()
@@ -1979,7 +2056,8 @@ def choose_best_two(*, days: pl.DataFrame, group: Group) -> tuple[tuple[str, str
     the second return value says so.
 
     Args:
-        days: The day scores of the group's single-model arms (primary setting, unweighted, no tempo).
+        days: The day scores of the group's single-model arms (primary setting, unweighted, no
+            tempo).
         group: The group.
 
     Returns:
@@ -2168,8 +2246,9 @@ def run_ifs_ensemble_members() -> None:
 
     The members' data (dynamical.org, event days and a normal-day sample) has not been fetched.
     When it exists, load each member's national temperature and radiation columns in the layout of
-    `forecast_column`, predict with the primary group's IFS-only model for 7 and 8 December, and report
-    the spread of the implied demand and whether any member reaches the settled value. Exploratory.
+    `forecast_column`, predict with the primary group's IFS-only model for 7 and 8 December, and
+    report the spread of the implied demand and whether any member reaches the settled value.
+    Exploratory.
 
     Raises:
         NotImplementedError: Always, until the ensemble data is fetched.
@@ -2182,11 +2261,12 @@ def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
 
     One row per arm, setting, weighting, variant, and scope. The paired difference is the arm's
     minus RTE's midday absolute error per day, with an ISO-week block bootstrap interval.
-    Scopes: `all` (every scored normal winter weekday), `entsoe_days` (days, in any year, whose target and RTE
-    forecast both come from ENTSO-E), `entsoe_2026` (the same days in 2026 only), and `after_selection` (days after the
-    window that chose `best_two`: from 1 March 2026 in tier 1, from 1 December 2025 in tier 2).
-    Tier 1 selects `best_two` on January and February 2026, the same days it scores, so its
-    `best_two` rows are labelled `selected in-sample` in `selection_note`.
+    Scopes: `all` (every scored normal winter weekday), `entsoe_days` (days, in any year, whose
+    target and RTE forecast both come from ENTSO-E), `entsoe_2026` (the same days in 2026 only), and
+    `after_selection` (days after the window that chose `best_two`: from 1 March 2026 in tier 1,
+    from 1 December 2025 in tier 2). Tier 1 selects `best_two` on January and February 2026, the
+    same days it scores, so its `best_two` rows are labelled `selected in-sample` in
+    `selection_note`.
 
     Args:
         days: The day scores.
@@ -2293,7 +2373,8 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
                         normal=normal["abs_error_gw"].to_numpy(),
                         value=float(event["abs_error_gw"][0]),
                     ),
-                    # Raw and relative to the usual midday bias on the ENTSO-E normal days (item 27).
+                    # Raw and relative to the usual midday bias on the ENTSO-E normal days (item
+                    # 27).
                     "rte_error_minus_normal_mean_gw": float(event["rte_error_gw"][0])
                     - float(rte_normal_mean),  # ty: ignore[invalid-argument-type]
                     "error_minus_normal_mean_gw": float(event["error_gw"][0])
@@ -2355,8 +2436,9 @@ def ranking_table(*, scores: pl.DataFrame, events: pl.DataFrame) -> pl.DataFrame
     """Compute (g), exploratory: which input missed least on 7 December, and the normal-day ranking.
 
     A group's ranking is reported only for arms whose normal-day MAE is within 1.5 times RTE's
-    (`gate_g_passed`), on the `entsoe_days` days, where our models and RTE meet the same target. Tier 1's
-    `best_two` is left out, because its selection days are its scored days. The Spearman correlation compares the event-day and normal-day orders.
+    (`gate_g_passed`), on the `entsoe_days` days, where our models and RTE meet the same target.
+    Tier 1's `best_two` is left out, because its selection days are its scored days. The Spearman
+    correlation compares the event-day and normal-day orders.
 
     Args:
         scores: The score table.
@@ -2394,9 +2476,9 @@ def agreement_table(*, scores: pl.DataFrame) -> pl.DataFrame:
 
     A conclusion against RTE is stated only where `d1` (the advantaged bound) and `d2` (the
     primary) agree in sign and significance, and where the
-    primary and sensitivity settings agree. The scores must come from days that both leads share, and
-    the `d1` comparator of `mean_all` is `mean_d2_members` (the models that `d2` holds). `best_two`
-    is left out, because its members differ by lead. Scope `entsoe_days`.
+    primary and sensitivity settings agree. The scores must come from days that both leads share,
+    and the `d1` comparator of `mean_all` is `mean_d2_members` (the models that `d2` holds).
+    `best_two` is left out, because its members differ by lead. Scope `entsoe_days`.
 
     Args:
         scores: The score table, computed on days that both leads of a tier share.
@@ -2497,10 +2579,10 @@ HOUR_GROUPS: Final[dict[str, tuple[int, ...]]] = {
 MIN_RESIDUALS: Final[int] = 30
 """A residual quantile needs at least this many earlier residuals in the hour group."""
 CALIBRATED_COVERAGE: Final[tuple[float, float]] = (0.85, 0.95)
-"""A band's event-day positions are reported only if its 90% coverage at the midday hours of the 2026
-normal days lies here. The gate is on midday hours, the hours whose positions are printed, decided
-before the full run. The midday row holds about 225 hours from 45 days, so its sampling error is about
-0.04, close to the width of the gate."""
+"""A band's event-day positions are reported only if its 90% coverage at the midday hours of the
+2026 normal days lies here. The gate is on midday hours, the hours whose positions are printed,
+decided before the full run. The midday row holds about 225 hours from 45 days, so its sampling
+error is about 0.04, close to the width of the gate."""
 
 
 def residual_band(*, predictions: pl.DataFrame, group: Group) -> pl.DataFrame:
@@ -2546,7 +2628,8 @@ def residual_band(*, predictions: pl.DataFrame, group: Group) -> pl.DataFrame:
     outputs = []
     for month in sorted(point["scored_month"].unique()):
         current = point.filter(pl.col("scored_month") == month)
-        # The forecast is issued at 08:00 UTC the day before, so that day's hours are not settled yet.
+        # The forecast is issued at 08:00 UTC the day before, so that day's hours are not settled
+        # yet.
         month_start = date.fromisoformat(f"{month}-01")
         earlier = point.filter(pl.col("paris_date") < month_start - timedelta(days=1))
         columns = {f"q{level}": np.full(current.height, np.nan) for level in QUANTILE_LEVELS}
@@ -2716,16 +2799,27 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
     lines += [
         "### Tier 1 start (deviation from the plan)",
         "",
-        "The plan fixes the start of tier 1 at 1 November 2025. Here tier 1 starts on the first day "
-        "from which every tier 1 member has data in at least 90% of hours (temperature and radiation), "
-        "computed in code from the coverage. The members are the weather models with data from 1 "
-        "November 2025 on. A model with holes later in the record has a later first day. A day counts "
-        "only if the model has data on it. Both leads start on the later of the two leads' start days. "
-        "Their training rows still differ: tier 1 `d1` needs all of its members' columns, and two of "
-        "its extra members (UKMO and KNMI HARMONIE) have holes at `d1`, so `d1` has fewer rows (second "
-        "table, with the rows before 2026 of each lead). The scores of the two leads are compared on "
-        "the days both leads scored. The first table gives each lead's own start, and the second the "
-        "actual first training row and the rows before 2026 of each group.",
+        (
+            "The plan fixes the start of tier 1 at 1 November 2025. Here tier 1 starts on the "
+            "first day "
+            "from which every tier 1 member has data in at least 90% of hours (temperature and "
+            "radiation), "
+            "computed in code from the coverage. The members are the weather models with data from "
+            "1 "
+            "November 2025 on. A model with holes later in the record has a later first day. A day "
+            "counts "
+            "only if the model has data on it. Both leads start on the later of the two leads' "
+            "start days. "
+            "Their training rows still differ: tier 1 `d1` needs all of its members' columns, and "
+            "two of "
+            "its extra members (UKMO and KNMI HARMONIE) have holes at `d1`, so `d1` has fewer rows "
+            "(second "
+            "table, with the rows before 2026 of each lead). The scores of the two leads are "
+            "compared on "
+            "the days both leads scored. The first table gives each lead's own start, and the "
+            "second the "
+            "actual first training row and the rows before 2026 of each group."
+        ),
         "",
         markdown_table(frame=pl.DataFrame(TIER_1_STARTS)),
         "",
@@ -2735,12 +2829,19 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
     lines += [
         "### Specification",
         "",
-        "Version 4 of the demand specification, chosen by a reviewer who had seen Monday's numbers: "
-        "`days_to_holiday` is unsigned and capped at 7, `trend` is dropped, and a linear heating-degree "
-        "base (fitted on each month's training rows only) sits under the trees. The original "
-        "specification is the arm `mean_all` with variant `as_planned` (signed `days_to_holiday`, "
-        "`trend`, no base, one more column), shown beside version 4 for tier 2. Days on which RTE's "
-        f"load forecast is missing leave every normal-day set: {', '.join(str(day) for day in DROPPED_DAYS) or 'none'}.",
+        (
+            "Version 4 of the demand specification, chosen by a reviewer who had seen Monday's "
+            "numbers: "
+            "`days_to_holiday` is unsigned and capped at 7, `trend` is dropped, and a linear "
+            "heating-degree "
+            "base (fitted on each month's training rows only) sits under the trees. The original "
+            "specification is the arm `mean_all` with variant `as_planned` (signed "
+            "`days_to_holiday`, "
+            "`trend`, no base, one more column), shown beside version 4 for tier 2. Days on which "
+            "RTE's "
+            f"load forecast is missing leave every normal-day set: "
+            f"{', '.join(str(day) for day in DROPPED_DAYS) or 'none'}."
+        ),
         "",
     ]
     lines += ["### Feature columns of every arm", ""]
@@ -2751,10 +2852,14 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             columns = part_b_columns(source=source, lead=group.lead, with_tempo=False)
             lengths.add(len(columns))
             lines.append(
-                f"- tier {group.tier}, `{group.lead}`, `{source}` ({len(columns)} columns): {', '.join(columns)}"
+                f"- tier {group.tier}, `{group.lead}`, `{source}` ({len(columns)} columns): "
+                f"{', '.join(columns)}"
             )
         lines.append(
-            f"- tier {group.tier}, `{group.lead}`, `mean_all` with `tempo`, the labelled with-`tempo` row ({len(part_b_columns(source='mean_all', lead=group.lead, with_tempo=True))} columns): adds `tempo`."
+            f"- tier {group.tier}, `{group.lead}`, `mean_all` with `tempo`, the labelled "
+            f"with-`tempo` row "
+            f"({len(part_b_columns(source='mean_all', lead=group.lead, with_tempo=True))} "
+            f"columns): adds `tempo`."
         )
         lines.append(
             f"    - Members of `mean_all` and the group's arms: {', '.join(group.models)}."
@@ -2762,7 +2867,8 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
     if len(lengths) != 1:
         raise RuntimeError("Part B's arms do not have equal column counts")
     lines.append(
-        f"- the `as_planned` row ({len(part_b_columns(source='mean_all', lead='d2', with_tempo=False, as_planned=True))} "
+        f"- the `as_planned` row "
+        f"({len(part_b_columns(source='mean_all', lead='d2', with_tempo=False, as_planned=True))} "
         "columns): "
         + ", ".join(part_b_columns(source="mean_all", lead="d2", with_tempo=False, as_planned=True))
     )
@@ -2774,20 +2880,35 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         "",
         *duplicate_pair_lines(selection=selection, columns=("tier", "lead")),
         "",
-        "### Scores (e), planned: midday MAE on normal winter weekdays, and the paired difference with RTE",
+        (
+            "### Scores (e), planned: midday MAE on normal winter weekdays, and the paired "
+            "difference "
+            "with RTE"
+        ),
         "",
-        "**The question of Part B is answered from tier 2 only** (two years of history). Tier 1 is "
-        "shown below only as the effect of a short training history. Difference = our midday absolute "
-        "error minus RTE's, per day, with a 95% ISO-week block bootstrap interval (2,000 resamples) "
-        "over seed-averaged forecasts. A negative difference means our forecast is closer to the "
-        "settled demand. Primary setting, unweighted, no `tempo`. The headline scope is `entsoe_days`: "
-        "the days whose target and RTE's forecast both come from ENTSO-E, so our models and RTE meet "
-        "the same target, in any year; scope `entsoe_2026` keeps 2026 only. Scope `all` adds days whose "
-        "target is the corrected consolidated series, where an ENTSO-E hour is missing, and is secondary. "
-        "The primary forecast, named before any result, is "
-        f"`{PRIMARY_ARM}` of tier {primary.tier}, `{primary.lead}`: the unweighted mean of "
-        f"{', '.join(primary.models)}, no `tempo`, trained from March 2024. These are simple study "
-        "forecasts, not Open Climate Fix's production forecasts.",
+        (
+            "**The question of Part B is answered from tier 2 only** (two years of history). Tier "
+            "1 is "
+            "shown below only as the effect of a short training history. Difference = our midday "
+            "absolute "
+            "error minus RTE's, per day, with a 95% ISO-week block bootstrap interval (2,000 "
+            "resamples) "
+            "over seed-averaged forecasts. A negative difference means our forecast is closer to "
+            "the "
+            "settled demand. Primary setting, unweighted, no `tempo`. The headline scope is "
+            "`entsoe_days`: "
+            "the days whose target and RTE's forecast both come from ENTSO-E, so our models and "
+            "RTE meet "
+            "the same target, in any year; scope `entsoe_2026` keeps 2026 only. Scope `all` adds "
+            "days whose "
+            "target is the corrected consolidated series, where an ENTSO-E hour is missing, and is "
+            "secondary. "
+            "The primary forecast, named before any result, is "
+            f"`{PRIMARY_ARM}` of tier {primary.tier}, `{primary.lead}`: the unweighted mean of "
+            f"{', '.join(primary.models)}, no `tempo`, trained from March 2024. These are simple "
+            f"study "
+            "forecasts, not Open Climate Fix's production forecasts."
+        ),
         "",
         markdown_table(
             frame=scores.filter(
@@ -2814,7 +2935,11 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             digits=3,
         ),
         "",
-        "### The same scores under the second hyperparameter setting, the other scopes, recency weighting, and the original specification (`as_planned`)",
+        (
+            "### The same scores under the second hyperparameter setting, the other scopes, "
+            "recency "
+            "weighting, and the original specification (`as_planned`)"
+        ),
         "",
         markdown_table(
             frame=scores.filter(
@@ -2831,25 +2956,43 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         "",
         "### Normal-day sensitivity to the first days of December 2026 (plan item 30)",
         "",
-        "Scope `entsoe_days`, tier 2, the primary arm. 6 December 2026 is a Sunday, so it is in no "
-        "weekday set and the first row equals the headline row. The second row also leaves out 1 to 5 "
-        "December.",
+        (
+            "Scope `entsoe_days`, tier 2, the primary arm. 6 December 2026 is a Sunday, so it is "
+            "in no "
+            "weekday set and the first row equals the headline row. The second row also leaves out "
+            "1 to 5 "
+            "December."
+        ),
         "",
         markdown_table(frame=december_sensitivity(days=days), digits=3),
         "",
-        "### Verdicts across lead and setting, tier 2 (a conclusion against RTE needs `d1` and `d2` to agree)",
+        (
+            "### Verdicts across lead and setting, tier 2 (a conclusion against RTE needs `d1` and "
+            "`d2` to agree)"
+        ),
         "",
-        "Scope `entsoe_days`, on the days that both leads of a tier have scored. `best_two` is left out "
-        "because its members differ by lead.",
+        (
+            "Scope `entsoe_days`, on the days that both leads of a tier have scored. `best_two` is "
+            "left out "
+            "because its members differ by lead."
+        ),
         "",
         markdown_table(frame=agreement.filter(pl.col("tier") == 2), digits=3),
         "",
-        "### Scores (f), planned: error on 7 and 8 December (actual minus forecast, GW, midday mean)",
+        (
+            "### Scores (f), planned: error on 7 and 8 December (actual minus forecast, GW, midday "
+            "mean)"
+        ),
         "",
-        "`rte_error_gw` is RTE's raw error and `rte_error_minus_normal_mean_gw` is RTE's error relative "
-        "to its usual midday bias on the ENTSO-E normal winter weekdays (RTE's mean midday error on those "
-        f"days is {rte_bias_b:+.2f} GW, actual minus forecast); `error_minus_normal_mean_gw` is the same for our forecast. "
-        "Quote both. The settled value of 7 December is a real-time estimate. Tier 2 only.",
+        (
+            "`rte_error_gw` is RTE's raw error and `rte_error_minus_normal_mean_gw` is RTE's error "
+            "relative "
+            "to its usual midday bias on the ENTSO-E normal winter weekdays (RTE's mean midday "
+            "error on those "
+            f"days is {rte_bias_b:+.2f} GW, actual minus forecast); `error_minus_normal_mean_gw` "
+            f"is the same for our forecast. "
+            "Quote both. The settled value of 7 December is a real-time estimate. Tier 2 only."
+        ),
         "",
         markdown_table(
             frame=events.filter(
@@ -2861,9 +3004,13 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             digits=2,
         ),
         "",
-        "No weather input stood out on 7 December: the arms of one tier lie within about the seed "
-        "spread of each other, so the inputs are not ranked (`table_demand_b_ranking.csv` keeps the "
-        "exploratory ranking).",
+        (
+            "No weather input stood out on 7 December: the arms of one tier lie within about the "
+            "seed "
+            "spread of each other, so the inputs are not ranked (`table_demand_b_ranking.csv` "
+            "keeps the "
+            "exploratory ranking)."
+        ),
         "",
     ]
     if output_path(name="predictions_demand_b_quantiles.parquet").exists():
@@ -2880,7 +3027,10 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         lines += [
             "### Probabilistic forecast: quantile XGBoost for the primary forecast",
             "",
-            "Coverage of the central 50% (25 to 75%) and 90% (5 to 95%) bands on normal winter weekdays:",
+            (
+                "Coverage of the central 50% (25 to 75%) and 90% (5 to 95%) bands on normal winter "
+                "weekdays:"
+            ),
             "",
             markdown_table(frame=coverage, digits=3),
             "",
@@ -2888,12 +3038,20 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             "",
             markdown_table(frame=pinball, digits=3),
             "",
-            "Where the settled demand of 7 and 8 December falls in the forecast distribution (midday "
-            "hours). The positions are printed only if the band's 90% coverage at the midday hours of the 2026 normal days "
-            f"lies between {CALIBRATED_COVERAGE[0]} and {CALIBRATED_COVERAGE[1]}. The gate is on the "
-            "midday hours, the hours whose positions are printed, decided before the full run; the "
-            "all-hours coverage in the table above is shown beside it. The midday row holds about "
-            "225 hours from 45 days, so its sampling error (about 0.04) is close to the gate's width:",
+            (
+                "Where the settled demand of 7 and 8 December falls in the forecast distribution "
+                "(midday "
+                "hours). The positions are printed only if the band's 90% coverage at the midday "
+                "hours of the 2026 normal days "
+                f"lies between {CALIBRATED_COVERAGE[0]} and {CALIBRATED_COVERAGE[1]}. The gate is "
+                f"on the "
+                "midday hours, the hours whose positions are printed, decided before the full run; "
+                "the "
+                "all-hours coverage in the table above is shown beside it. The midday row holds "
+                "about "
+                "225 hours from 45 days, so its sampling error (about 0.04) is close to the gate's "
+                "width:"
+            ),
             "",
             markdown_table(frame=event_positions, digits=2),
             "",
@@ -2910,13 +3068,21 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         lines += [
             "### Residual band for the primary forecast (added after review, post hoc)",
             "",
-            "The quantile model above does not reach its tails, so this band was added after review. "
-            "It is the primary point forecast plus the quantiles of its own earlier out-of-sample "
-            "residuals (actual minus forecast), with an expanding window: a scored month uses only "
-            "residuals from earlier scored months, split by UTC hour group (night 22 to 5, morning 6 "
-            "to 9, midday 10 to 14, afternoon 15 to 18, evening 19 to 21). A group with fewer than "
-            f"{MIN_RESIDUALS} earlier residuals has no band. The band was not planned, so treat its "
-            "coverage as exploratory. Coverage of the central 50% and 90% bands:",
+            (
+                "The quantile model above does not reach its tails, so this band was added after "
+                "review. "
+                "It is the primary point forecast plus the quantiles of its own earlier "
+                "out-of-sample "
+                "residuals (actual minus forecast), with an expanding window: a scored month uses "
+                "only "
+                "residuals from earlier scored months, split by UTC hour group (night 22 to 5, "
+                "morning 6 "
+                "to 9, midday 10 to 14, afternoon 15 to 18, evening 19 to 21). A group with fewer "
+                "than "
+                f"{MIN_RESIDUALS} earlier residuals has no band. The band was not planned, so "
+                f"treat its "
+                "coverage as exploratory. Coverage of the central 50% and 90% bands:"
+            ),
             "",
             markdown_table(frame=res_coverage, digits=3),
             "",
@@ -2924,13 +3090,21 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
             "",
             markdown_table(frame=res_pinball, digits=3),
             "",
-            "Where the settled demand of 7 and 8 December falls in the residual band (midday hours), "
-            "printed only if the 90% coverage at the midday hours of the 2026 normal days lies between "
-            f"{CALIBRATED_COVERAGE[0]} and {CALIBRATED_COVERAGE[1]} (gate on midday, decided before the "
-            "full run; residual pool unchanged). Each month's residuals leave out the day before the "
-            "month starts, because the forecast for the month's first day is issued at 08:00 UTC on "
-            "that day. The bands rest on residuals measured against ENTSO-E's load of 2024 and 2025. Compare this band with the quantile XGBoost on the 2026 rows "
-            "only, because the all-hours rows of the two bands cover different hours:",
+            (
+                "Where the settled demand of 7 and 8 December falls in the residual band (midday "
+                "hours), "
+                "printed only if the 90% coverage at the midday hours of the 2026 normal days lies "
+                "between "
+                f"{CALIBRATED_COVERAGE[0]} and {CALIBRATED_COVERAGE[1]} (gate on midday, decided "
+                f"before the "
+                "full run; residual pool unchanged). Each month's residuals leave out the day "
+                "before the "
+                "month starts, because the forecast for the month's first day is issued at 08:00 "
+                "UTC on "
+                "that day. The bands rest on residuals measured against ENTSO-E's load of 2024 and "
+                "2025. Compare this band with the quantile XGBoost on the 2026 rows "
+                "only, because the all-hours rows of the two bands cover different hours:"
+            ),
             "",
             markdown_table(frame=res_positions, digits=2),
             "",
@@ -2938,7 +3112,11 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
     lines += [
         "### IFS ENS ensemble members (plan item 12)",
         "",
-        "TODO: not run. The ensemble members have not been fetched; `run_ifs_ensemble_members` is a stub.",
+        (
+            "TODO: not run. The ensemble members have not been fetched; `run_ifs_ensemble_members` "
+            "is "
+            "a stub."
+        ),
         "",
     ]
     return lines
@@ -2970,17 +3148,28 @@ def write_report(*, sections: dict[str, list[str]], inputs_path: Path) -> None:
     header = [
         "# Demand forecasts for France, December 2026: fits and scores",
         "",
-        f"Input frame: `{inputs_path}` (modified {inputs_modified:%Y-%m-%d %H:%M} UTC). "
-        "Target and RTE's forecast: see `report_demand_inputs.md`. Demand error is actual minus forecast. "
-        "Midday means the hours starting 10 to 14 UTC. Every out-of-fold prediction is saved in "
-        "`predictions_demand_a.parquet` and `predictions_demand_b.parquet`.",
+        (
+            f"Input frame: `{inputs_path}` (modified {inputs_modified:%Y-%m-%d %H:%M} UTC). "
+            "Target and RTE's forecast: see `report_demand_inputs.md`. Demand error is actual "
+            "minus forecast. "
+            "Midday means the hours starting 10 to 14 UTC. Every out-of-fold prediction is saved "
+            "in "
+            "`predictions_demand_a.parquet` and `predictions_demand_b.parquet`."
+        ),
         "",
-        "**Limitation: the basis correction looks ahead.** The correction of the 2024 and 2025 target "
-        "(consolidated load to ENTSO-E's load) was fitted on January to August 2026, so a model that scores "
-        "January 2026 trained on a target whose correction used January 2026. What enters the target is the "
-        "size of the gap between the two sources by hour and season, not the January 2026 load, so the effect "
-        "is small. Real ENTSO-E data exist for 2024 and 2025, so a repeat of this forecast would need no "
-        "correction.",
+        (
+            "**Limitation: the basis correction looks ahead.** The correction of the 2024 and 2025 "
+            "target "
+            "(consolidated load to ENTSO-E's load) was fitted on January to August 2026, so a "
+            "model that scores "
+            "January 2026 trained on a target whose correction used January 2026. What enters the "
+            "target is the "
+            "size of the gap between the two sources by hour and season, not the January 2026 "
+            "load, so the effect "
+            "is small. Real ENTSO-E data exist for 2024 and 2025, so a repeat of this forecast "
+            "would need no "
+            "correction."
+        ),
         "",
     ]
     output_path(name="report_demand.md").write_text("\n".join(header) + "\n".join(parts))
