@@ -83,6 +83,8 @@ SCAN_LEAD: Final[timedelta] = timedelta(hours=3)
 EMERGENCY_MW: Final[float] = 500.0
 EMERGENCY_TOLERANCE_MW: Final[float] = 100.0
 MAX_TABLE_ROWS: Final[int] = 100_000
+LONG_TERM_END: Final[date] = date(2030, 1, 1)
+"""A REMIT event that ends on or after this day is a closure or pre-commissioning, not an outage."""
 
 DEC_DAYS: Final[tuple[date, date]] = (date(2026, 12, 7), date(2026, 12, 8))
 NOV_NOTICE_DAYS: Final[tuple[date, ...]] = (
@@ -135,6 +137,7 @@ HALF_HOURLY_SPECS: Final[tuple[tuple[str, str, str], ...]] = (
     ("ndf_abs_err_mean", "ndf_abs_err", "mean"),
     ("tsdf_err_mean", "tsdf_err", "mean"),
     ("tsdf_abs_err_mean", "tsdf_abs_err", "mean"),
+    ("tsdf_minus_ndf_mean", "tsdf_minus_ndf", "mean"),
 )
 HOURLY_SPECS: Final[tuple[tuple[str, str, str], ...]] = (
     ("windfor_mean", "windfor", "mean"),
@@ -162,6 +165,33 @@ FORECAST_LEVEL_METRICS: Final[tuple[str, ...]] = (
     "lolp_dm_min",
     "lolp_dm_mean",
     "lolp_max",
+    "tsdf_minus_ndf_mean",
+)
+PLANNED_F_METRICS: Final[frozenset[str]] = frozenset(
+    {
+        "ndf_mean",
+        "windfor_mean",
+        "melngc_min",
+        "melngc_mean",
+        "lolp_dm_min",
+        "lolp_dm_mean",
+        "lolp_max",
+    }
+)
+"""The inputs that `PLAN.md` names for contrast (f), apart from the REMIT and FOU2T14D rows."""
+POST_HOC_METRICS: Final[frozenset[str]] = frozenset({"tsdf_minus_ndf_mean"})
+METRIC_FIRST_DAY: Final[dict[str, date]] = {"fou:OTHER": date(2026, 11, 1)}
+"""Metrics whose band starts later than the levels band, because the data's category changed."""
+TSDF_LABEL: Final[str] = "transmission demand including exports, pumping and station load"
+WIND_NOTE: Final[str] = (
+    "Wind error is outturn after curtailment minus forecast: `AGWS` is metered output and falls "
+    "when wind is constrained off, so a negative wind error can be curtailment as well as a "
+    "forecast miss. `WINDFOR` also covers only the wind farms metered in the Balancing "
+    "Mechanism. Wind MW is quoted relative to the band median (`value_minus_median_all`)."
+)
+TSDF_NOTE: Final[str] = (
+    f"`tsdf_*` columns and `ITSDO` are {TSDF_LABEL}. They are not comparable with national "
+    "demand (`ndf_*`, `INDO`), so they are exploratory and left out of the demand contrasts."
 )
 OUTTURN_LEVEL_METRICS: Final[tuple[str, ...]] = ("wind_outturn_mean", "indo_mean", "itsdo_mean")
 CHANGE_METRICS: Final[tuple[str, ...]] = (
@@ -304,21 +334,28 @@ def save(*, frame: pl.DataFrame, name: str) -> None:
 # ---------------------------------------------------------------------------------------------
 
 
-def build_notices(*, report: Report) -> tuple[pl.DataFrame, pl.DataFrame]:
+def build_notices(*, report: Report) -> tuple[pl.DataFrame, pl.DataFrame, tuple[date, ...]]:
     """Parse the notices and cancellations, and attach each notice's cutoff and end.
 
-    The cutoff is the earlier of the stated issue time and the publish time. A notice ends at the
+    The cutoff is the earlier of the stated issue time and the publish time. A notice ends at
+    the cutoff of the first later notice for the same period (a reissue); failing that, at the
     cancellation with the same period; failing that, at the first later notice for a shorter
     period inside it (a replacement that no message announces); failing that, at the first later
     cancellation whose period overlaps. The method is recorded in `end_method`.
 
     Returns:
-        The notices with one row per notice, and the cancellations.
+        The notices of 1 November to 11 December 2026 with one row per notice, the
+        cancellations, and the days of any earlier notice found in the warnings of the winters.
     """
     warnings, _ = load(name="SYSWARN")
     notices, cancellations, failures = parse_warnings(df=warnings)
     if failures:
         raise ValueError(f"unparsed notices: {failures}")
+    study_start = utc(day=date(2026, 11, 1))
+    earlier_days = tuple(
+        sorted(set(notices.filter(pl.col("period_start") < study_start)["period_start"].dt.date()))
+    )
+    notices = notices.filter(pl.col("period_start") >= study_start)
     notices = notices.sort("publish_time", "period_start").with_row_index("n", offset=1)
     notices = notices.with_columns(
         notice_id=pl.format("N{}", pl.col("n").cast(pl.String).str.zfill(2)),
@@ -335,6 +372,13 @@ def build_notices(*, report: Report) -> tuple[pl.DataFrame, pl.DataFrame]:
     ends: list[dict[str, object]] = []
     notice_rows = list(notices.iter_rows(named=True))
     for row in notice_rows:
+        reissues = [
+            other
+            for other in notice_rows
+            if other["publish_time"] > row["publish_time"]
+            and (other["period_start"], other["period_end"])
+            == (row["period_start"], row["period_end"])
+        ]
         exact = [
             c
             for c in cancel_list
@@ -364,7 +408,15 @@ def build_notices(*, report: Report) -> tuple[pl.DataFrame, pl.DataFrame]:
             "cancel_published": None,
             "cancel_stated": None,
         }
-        if exact:
+        if reissues:
+            first = min(reissues, key=lambda o: o["cutoff"])
+            end = {
+                "end_time": first["cutoff"],
+                "end_method": "superseded by a reissue for the same period",
+                "cancel_published": None,
+                "cancel_stated": None,
+            }
+        elif exact:
             first = min(exact, key=lambda c: c["cancel_cutoff"])
             end = {
                 "end_time": first["cancel_cutoff"],
@@ -396,16 +448,18 @@ def build_notices(*, report: Report) -> tuple[pl.DataFrame, pl.DataFrame]:
         "cancel_stated": UTC_DATETIME,
     }
     notices = pl.concat([notices, pl.DataFrame(ends, schema=schema)], how="horizontal")
+    superseded = notices.filter(pl.col("end_method").str.starts_with("superseded")).height
     inferred = notices.filter(pl.col("end_method").str.contains("inferred")).height
     none = notices.filter(pl.col("end_method") == "none").height
     report.problem(
         text=(
-            f"`SYSWARN`: {inferred + none} of {notices.height} notices have no cancellation "
-            f"message for exactly their period ({none} have no end at all). A later notice for a "
-            f"shorter period replaces such a notice without a message. The end time of {inferred} "
-            "of them is inferred from the first later shorter notice or the first overlapping "
-            "cancellation (column `end_method`). Part C's changes until the end are exploratory "
-            "for these notices."
+            f"`SYSWARN`: {superseded} of {notices.height} notices are superseded by a later "
+            "notice for the same period, and their end time is that reissue's cutoff. "
+            f"{inferred + none} more have no cancellation message for exactly their period "
+            f"({none} have no end at all). A later notice for a shorter period replaces such a "
+            f"notice without a message. The end time of {inferred} of them is inferred from the "
+            "first later shorter notice or the first overlapping cancellation (column "
+            "`end_method`). Part C's changes until the end are exploratory."
         )
     )
     lag = notices["published_minus_stated_min"]
@@ -417,7 +471,13 @@ def build_notices(*, report: Report) -> tuple[pl.DataFrame, pl.DataFrame]:
             "written is used."
         )
     )
-    return notices, cancellations
+    report.add(
+        "Earlier notices in the warnings of the three winters (found because `SYSWARN` is "
+        "fetched for every winter window): "
+        + (", ".join(str(day) for day in earlier_days) if earlier_days else "none")
+        + ". These days are removed from the comparison days."
+    )
+    return notices, cancellations, earlier_days
 
 
 def part_a(*, report: Report, notices: pl.DataFrame) -> None:
@@ -476,9 +536,12 @@ class DaySets:
     all_days: tuple[date, ...]
 
 
-def build_day_sets(*, notices: pl.DataFrame, report: Report) -> DaySets:
+def build_day_sets(
+    *, notices: pl.DataFrame, earlier_notice_days: Sequence[date], report: Report
+) -> DaySets:
     """Build the comparison-day sets and report how many days each excludes."""
     notice_days = tuple(sorted(set(notices["day"].to_list())))
+    removed_notice_days = set(notice_days) | set(earlier_notice_days)
     candidates: list[date] = []
     for first, last in WINTER_WINDOWS:
         cursor = first
@@ -487,6 +550,7 @@ def build_day_sets(*, notices: pl.DataFrame, report: Report) -> DaySets:
             cursor += timedelta(days=1)
     counts = {"weekdays": 0, "holiday": 0, "christmas": 0, "notice": 0}
     kept: list[date] = []
+    removed: list[date] = []
     for day in candidates:
         if day.weekday() >= 5:
             continue
@@ -498,19 +562,21 @@ def build_day_sets(*, notices: pl.DataFrame, report: Report) -> DaySets:
             counts["holiday"] += 1
         elif in_christmas:
             counts["christmas"] += 1
-        elif day in notice_days:
+        elif day in removed_notice_days:
             counts["notice"] += 1
+            removed.append(day)
         else:
             kept.append(day)
     levels = [day for day in kept if day >= LEVELS_FIRST_DAY]
     report.add(
         f"Weekdays from November to February in the three winters and 1 November to "
-        f"{LAST_BAND_DAY} 2026: {counts['weekdays']}. Excluded: {counts['holiday']} public "
+        f"{LAST_BAND_DAY}: {counts['weekdays']}. Excluded: {counts['holiday']} public "
         f"holidays (England, Wales, or Scotland), {counts['christmas']} days from 24 December "
         f"to 1 January, {counts['notice']} notice days. Forecast-error band: {len(kept)} days. "
         f"Levels band (from {LEVELS_FIRST_DAY}): {len(levels)} days. The holidays excluded: "
         + ", ".join(str(day) for day in sorted(HOLIDAYS))
-        + "."
+        + ". The notice days removed from both bands (7 and 8 December 2026, the five November "
+        "days, and any earlier notice): " + ", ".join(str(day) for day in removed) + "."
     )
     all_days = tuple(sorted(set(kept) | set(notice_days)))
     return DaySets(
@@ -854,7 +920,11 @@ def build_tables(
             ndf_err=pl.col("indo") - pl.col("ndf"),
             tsdf_err=pl.col("itsdo") - pl.col("tsdf"),
         )
-        .with_columns(ndf_abs_err=pl.col("ndf_err").abs(), tsdf_abs_err=pl.col("tsdf_err").abs())
+        .with_columns(
+            ndf_abs_err=pl.col("ndf_err").abs(),
+            tsdf_abs_err=pl.col("tsdf_err").abs(),
+            tsdf_minus_ndf=pl.col("tsdf") - pl.col("ndf"),
+        )
     )
     hourly = asof_forecast(
         forecast=series.windfor, targets=hourly_targets, issue_name="windfor_issue"
@@ -927,7 +997,7 @@ def long_stats(*, wide: pl.DataFrame) -> pl.DataFrame:
 
 
 def load_remit(*, report: Report) -> pl.DataFrame:
-    """Load the REMIT production unavailability messages with a per-asset key."""
+    """Load the REMIT production unavailability messages with a per-message and per-asset key."""
     frame, _ = load(name="REMIT")
     frame = frame.filter(pl.col("event_type") == "Production unavailability")
     frame = frame.with_columns(
@@ -938,7 +1008,17 @@ def load_remit(*, report: Report) -> pl.DataFrame:
             pl.col("affected_unit").fill_null(""),
             separator="|",
         ),
+        asset=pl.concat_str(
+            pl.col("participant_id").fill_null(""),
+            pl.col("asset_id").fill_null(""),
+            pl.col("affected_unit").fill_null(""),
+            separator="|",
+        ),
         fuel=pl.col("fuel_type").fill_null("no fuel stated"),
+        long_term=(
+            (pl.col("event_end_time") >= utc(day=LONG_TERM_END))
+            | pl.col("cause").fill_null("").str.to_lowercase().str.contains("station closure")
+        ),
     )
     report.problem(
         text=(
@@ -946,11 +1026,15 @@ def load_remit(*, report: Report) -> pl.DataFrame:
             "different assets, so a message is keyed on (`mrid`, participant, asset, unit). The "
             "latest revision is the highest `revision_number` among those published at or before "
             "the cutoff. Only `Active` revisions of `Production unavailability` events count. "
-            "Unavailable MW is the `unavailable_capacity` field as published (1,946 rows have "
-            "normal minus available differing from it by more than 1 MW; 38 rows have available "
-            "above normal; 3 have negative capacities), and the outage profile is not used. "
-            "Revisions whose event lies outside the listing window are missing for 49 messages, "
-            "so the latest revision at a cutoff can be an older one."
+            "Events that end on or after 1 January 2030, or whose cause names a station closure, "
+            "are dropped (permanent closures and pre-commissioning, not outages; the MW dropped "
+            "is printed in Part B). Unavailable MW is the `unavailable_capacity` field as "
+            "published (1,946 rows have normal minus available differing from it by more than "
+            "1 MW; 38 rows have available above normal; 3 have negative capacities). Where several "
+            "messages about one asset overlap a half-hour, the largest unavailable MW counts, "
+            "and a window's value is the time-weighted mean of its half-hours. The outage "
+            "profile is not used. Revisions whose event lies outside the listing window are "
+            "missing for 49 messages, so the latest revision at a cutoff can be an older one."
         )
     )
     return frame
@@ -967,15 +1051,40 @@ def remit_state(*, remit: pl.DataFrame, cutoff: datetime) -> pl.DataFrame:
     )
 
 
-def remit_by_fuel(*, state: pl.DataFrame, start: datetime, end: datetime) -> dict[str, float]:
-    """Sum the unavailable MW of the events that overlap [start, end), by fuel and in total."""
-    overlapping = state.filter(
-        (pl.col("event_start_time") < end)
-        & (pl.col("event_end_time").is_null() | (pl.col("event_end_time") > start))
+def remit_by_fuel(
+    *, state: pl.DataFrame, start: datetime, end: datetime, long_term: bool = False
+) -> dict[str, float]:
+    """Return the unavailable MW over [start, end) by fuel and in total.
+
+    For each half-hour, an asset counts its largest unavailable MW among the messages that
+    overlap the half-hour. The value of a window is the mean over its half-hours.
+
+    Args:
+        state: The active messages known at a cutoff.
+        start: The window start.
+        end: The window end.
+        long_term: Whether to keep only the long-term events that the study drops (for the
+            report of what was dropped) instead of only the other events.
+
+    Returns:
+        MW by `remit:<fuel>` and `remit:TOTAL`.
+    """
+    events = state.filter(pl.col("long_term") == long_term).select(
+        "asset", "fuel", "unavailable_capacity", "event_start_time", "event_end_time"
     )
-    by_fuel = overlapping.group_by("fuel").agg(pl.col("unavailable_capacity").sum())
-    values = {f"remit:{row[0]}": float(row[1]) for row in by_fuel.iter_rows()}
-    values["remit:TOTAL"] = float(overlapping["unavailable_capacity"].sum())
+    starts = [start + HALF_HOUR * i for i in range((end - start) // HALF_HOUR)]
+    steps = pl.DataFrame({"h_start": starts}, schema={"h_start": UTC_DATETIME})
+    crossed = events.join(steps, how="cross").filter(
+        (pl.col("event_start_time") < pl.col("h_start") + HALF_HOUR)
+        & (pl.col("event_end_time").is_null() | (pl.col("event_end_time") > pl.col("h_start")))
+    )
+    per_asset = crossed.group_by("h_start", "asset", "fuel").agg(
+        pl.col("unavailable_capacity").max()
+    )
+    by_fuel = per_asset.group_by("fuel").agg(pl.col("unavailable_capacity").sum())
+    n_steps = len(starts)
+    values = {f"remit:{row[0]}": float(row[1]) / n_steps for row in by_fuel.iter_rows()}
+    values["remit:TOTAL"] = float(per_asset["unavailable_capacity"].sum()) / n_steps
     return values
 
 
@@ -1037,14 +1146,21 @@ def fou_long(*, fou: pl.DataFrame, targets: pl.DataFrame) -> tuple[pl.DataFrame,
     by_fuel = selected.group_by("key", "fuel_type").agg(pl.col("output_usable").sum().alias("v"))
     by_fuel = by_fuel.with_columns(
         metric=pl.format("fou:{}", pl.col("fuel_type")), value=pl.col("v").cast(pl.Float64)
-    ).select("key", "metric", "value", is_interconnector=pl.col("fuel_type").str.starts_with("INT"))
+    ).select(
+        "key",
+        "metric",
+        "value",
+        is_interconnector=pl.col("fuel_type").str.starts_with("INT"),
+        in_total=~pl.col("fuel_type").is_in(["WIND", "OTHER"]),
+    )
     totals = (
-        by_fuel.group_by("key", "is_interconnector")
+        by_fuel.filter(pl.col("in_total"))
+        .group_by("key", "is_interconnector")
         .agg(pl.col("value").sum())
         .with_columns(
             metric=pl.when(pl.col("is_interconnector"))
             .then(pl.lit("fou:TOTAL_INTERCONNECTORS"))
-            .otherwise(pl.lit("fou:TOTAL_GENERATION"))
+            .otherwise(pl.lit("fou:TOTAL_EXCL_WIND_OTHER"))
         )
     )
     combined = pl.concat(
@@ -1084,7 +1200,7 @@ def rank_rows(
     allowed = set(band_days)
     values: dict[tuple[str, str], list[tuple[date, float]]] = {}
     for key, window, metric, value in band.filter(pl.col("value").is_not_null()).iter_rows():
-        if key in allowed:
+        if key in allowed and key >= METRIC_FIRST_DAY.get(metric, date.min):
             values.setdefault((window, metric), []).append((key, float(value)))
     rows: list[dict[str, object]] = []
     for subject, window, metric, value in subjects.iter_rows():
@@ -1101,8 +1217,9 @@ def rank_rows(
             rows.append(row)
             continue
         row |= summarise(value=float(value), band=everyone, suffix="all")
+        row["value_minus_median_all"] = float(value) - float(median(everyone))
         temp = subject_temperature.get(subject)
-        if temp is not None:
+        if temp is not None and not metric.startswith("remit:"):
             with_temp = [(d, v) for d, v in band_values if d in band_temperature]
             nearest = sorted(
                 with_temp, key=lambda item: (abs(band_temperature[item[0]] - temp), item[0])
@@ -1117,6 +1234,7 @@ def rank_rows(
         "metric": pl.String,
         "value": pl.Float64,
         "subject_temp_c": pl.Float64,
+        "value_minus_median_all": pl.Float64,
         "n_below_all": pl.Int64,
         "n_above_all": pl.Int64,
         "M_all": pl.Int64,
@@ -1149,12 +1267,20 @@ def summarise(*, value: float, band: Sequence[float], suffix: str) -> dict[str, 
 def split_by_status(
     *, report: Report, title: str, rows: pl.DataFrame, status: pl.Expr, name: str, note: str = ""
 ) -> None:
-    """Write a rank table as one planned table and one exploratory table, and save it whole."""
+    """Write a rank table as one table per status, and save it whole.
+
+    The status is `planned`, `exploratory`, or `post hoc`. The number of rows of each status is
+    printed.
+    """
     rows = rows.with_columns(status=status)
     save(frame=rows, name=name)
     if note:
         report.add(note)
-    for label in ("planned", "exploratory"):
+    counts = rows.group_by("status").len().sort("status")
+    report.add(
+        f"Rows in {title}: " + ", ".join(f"{row[0]} {row[1]}" for row in counts.iter_rows()) + "."
+    )
+    for label in ("planned", "exploratory", "post hoc"):
         part = rows.filter(pl.col("status") == label).drop("status")
         if part.is_empty():
             continue
@@ -1177,6 +1303,7 @@ class Context:
         days: The day sets.
         offset: The `WINDFOR` label offset in half-hours.
         era5: ERA5 daily mean temperature by day.
+        prev1: `previous_day1` daily mean temperature by day.
         prev2: `previous_day2` daily mean temperature by day.
         day_long: Rows `key` (a day), `window`, `metric`, `value` for every day of the day sets
             and every window, at the D-1 12:00 UTC vintage. Forecast levels, outturn levels,
@@ -1189,6 +1316,7 @@ class Context:
     days: DaySets
     offset: int
     era5: dict[date, float]
+    prev1: dict[date, float]
     prev2: dict[date, float]
     day_long: pl.DataFrame
 
@@ -1589,6 +1717,153 @@ def notice_stats(*, ctx: Context, at: str) -> tuple[pl.DataFrame, pl.DataFrame]:
     return pl.concat(wides), half
 
 
+def offset_targets(
+    *, days: Sequence[date], window: Window, step: timedelta, offset: timedelta
+) -> pl.DataFrame:
+    """Return targets over a clock window on each day, read `offset` after 00:00 UTC that day."""
+    rows: list[tuple[date, datetime, datetime, datetime]] = []
+    for day in days:
+        cutoff = utc(day=day) + offset
+        cursor = utc(day=day) + timedelta(minutes=window.start_min)
+        end = utc(day=day) + timedelta(minutes=window.end_min)
+        while cursor < end:
+            rows.append((day, cursor, cutoff, cutoff))
+            cursor += step
+    return pl.DataFrame(
+        rows,
+        schema={
+            "key": pl.Date,
+            "start_time": UTC_DATETIME,
+            "cutoff": UTC_DATETIME,
+            "lolp_cutoff": UTC_DATETIME,
+        },
+        orient="row",
+    )
+
+
+def band_at_offset(
+    *,
+    ctx: Context,
+    remit: pl.DataFrame,
+    fou: pl.DataFrame,
+    offset: timedelta,
+    window: Window,
+    with_fou: bool,
+) -> pl.DataFrame:
+    """Read the forecasts, REMIT, and FOU2T14D of every levels-band day at one clock offset.
+
+    Each levels-band day D is read at `utc(D) + offset` over `window`, so a notice issued at
+    04:15 on its day is compared with the band days as they stood at 04:15 on their own days.
+
+    Args:
+        ctx: The shared context.
+        remit: The REMIT frame.
+        fou: The FOU2T14D frame.
+        offset: The notice's cutoff minus 00:00 UTC of the notice's day.
+        window: The notice's clock window.
+        with_fou: Whether to read FOU2T14D (once per notice day).
+
+    Returns:
+        Long rows `key` (a date), `window`, `metric`, `value`.
+    """
+    days = ctx.days.levels_days
+    half, hourly = build_tables(
+        series=ctx.series,
+        half_hourly_targets=offset_targets(days=days, window=window, step=HALF_HOUR, offset=offset),
+        hourly_targets=offset_targets(days=days, window=window, step=HOUR, offset=offset),
+        offset=ctx.offset,
+    )
+    wide = window_stats(half=half, hourly=hourly, window=window, restrict=False)
+    parts = [long_stats(wide=wide).filter(pl.col("metric").is_in(list(FORECAST_LEVEL_METRICS)))]
+    remit_days = [d for d in days if d >= date(2026, 11, 1)]
+    remit_part = remit_long(
+        remit=remit,
+        subjects=[
+            (
+                str(d),
+                utc(day=d) + offset,
+                utc(day=d) + timedelta(minutes=window.start_min),
+                utc(day=d) + timedelta(minutes=window.end_min),
+                window.key,
+            )
+            for d in remit_days
+        ],
+    ).with_columns(key=pl.col("key").str.to_date())
+    parts.append(remit_part)
+    if with_fou:
+        targets = pl.DataFrame(
+            [(d, d, utc(day=d) + offset) for d in days],
+            schema={"key": pl.Date, "day": pl.Date, "cutoff": UTC_DATETIME},
+            orient="row",
+        )
+        parts.append(fou_long(fou=fou, targets=targets)[0])
+    return pl.concat(
+        [part.select("key", "window", "metric", pl.col("value").cast(pl.Float64)) for part in parts]
+    )
+
+
+def report_remit_drops(*, ctx: Context, remit: pl.DataFrame, first: pl.DataFrame) -> None:
+    """Print the unavailable MW that the REMIT filter drops, by fuel, at each day's first cutoff."""
+    rows: list[dict[str, object]] = []
+    for notice in first.iter_rows(named=True):
+        state = remit_state(remit=remit, cutoff=notice["cutoff"])
+        for long_term, label in ((True, "dropped"), (False, "kept")):
+            values = remit_by_fuel(
+                state=state,
+                start=notice["period_start"],
+                end=notice["period_end"],
+                long_term=long_term,
+            )
+            rows.extend(
+                {
+                    "notice_id": notice["notice_id"],
+                    "window": notice["window"],
+                    "kind": label,
+                    "fuel": metric.removeprefix("remit:"),
+                    "mean_unavailable_mw": value,
+                }
+                for metric, value in sorted(values.items())
+            )
+    report = ctx.report
+    report.table(
+        title=(
+            "REMIT unavailable MW over each notice day's first notice window, kept and dropped "
+            "(closures and events ending on or after 2030-01-01) (descriptive)"
+        ),
+        frame=pl.DataFrame(rows),
+        name="remit_dropped_mw",
+    )
+
+
+def fou_other_by_month(*, ctx: Context) -> None:
+    """Print the monthly size of the FOU2T14D `OTHER` category, which changed in November 2026."""
+    other = (
+        ctx.day_long.filter((pl.col("metric") == "fou:OTHER") & pl.col("value").is_not_null())
+        .with_columns(month=pl.col("key").dt.strftime("%Y-%m"))
+        .group_by("month")
+        .agg(
+            pl.col("value").len().alias("days"),
+            pl.col("value").mean().alias("mean_mw"),
+            pl.col("value").min().alias("min_mw"),
+            pl.col("value").max().alias("max_mw"),
+        )
+        .sort("month")
+    )
+    ctx.report.table(
+        title="FOU2T14D usable output of the OTHER category by month, band and notice days "
+        "(descriptive)",
+        frame=other,
+        name="fou_other_by_month",
+    )
+    ctx.report.add(
+        "`OTHER` rises from about 2,000 MW in the winter of 2025/26 to about 5,000 MW in "
+        "November 2026, which looks like a change in the category's contents. "
+        "The report therefore ranks `fou:OTHER` only against days from 1 November 2026, and "
+        "`fou:TOTAL_EXCL_WIND_OTHER` is the sum of every non-interconnector "
+        "fuel except `WIND` and `OTHER`."
+    )
+
+
 def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFrame:
     """Write Part B and contrast (f): the inputs at each notice's cutoff against the levels band.
 
@@ -1596,15 +1871,17 @@ def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFr
         The wide stats of each notice at its cutoff.
     """
     report = ctx.report
-    report.heading(text="Part B: inputs at each notice's issue cutoff (contrast (f), planned)")
+    report.heading(text="Part B: inputs at each notice's issue cutoff (contrast (f))")
     report.add(
         "Each notice's period is read at the notice's cutoff (the earlier of the stated and "
         "published times). The band is the levels band (weekdays from 1 November 2025 to 4 "
-        "December 2026, without holidays or notice days) read at 12:00 UTC on D-1, over the same "
-        "clock window. A notice's vintage can therefore differ from the band's: a notice issued "
-        "at 04:15 on day D sees newer forecasts than the band's D-1 12:00 vintage. Temperature "
-        "matching uses ERA5 (for 7 and 8 December ERA5 is not yet published, so "
-        "`previous_day2` stands in)."
+        "December 2026, without holidays or notice days) over the same clock window, and every "
+        "band day is read at the same clock offset from 00:00 UTC on its own day as the notice "
+        "(for a notice issued at 04:15 on day D, a band day is read at 04:15 on that band day). "
+        "The band therefore sees the same vintage of forecast as the notice. The column "
+        "`band_offset_h` gives the offset in hours. Temperature matching uses ERA5 (for 7 and 8 "
+        "December ERA5 is not yet published, so `previous_day2` stands in).",
+        TSDF_NOTE,
     )
     levels_t, errors_t = notice_temperatures(ctx=ctx)
     temperature = load_temperature()
@@ -1622,6 +1899,7 @@ def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFr
         "subject", "window", "metric", "value"
     )
     first = ctx.notices.filter(pl.col("cutoff") == pl.col("cutoff").min().over("day"))
+    report_remit_drops(ctx=ctx, remit=remit, first=first)
     remit_subjects = remit_long(
         remit=remit,
         subjects=[
@@ -1648,34 +1926,132 @@ def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFr
     )
     fou_subjects = fou_values.rename({"key": "subject"})
     fou_temps = {f"FOU {r['day']}": levels_t[r["notice_id"]] for r in first.iter_rows(named=True)}
-    combined_t = (levels_t | fou_temps, errors_t)
-    subjects = pl.concat([forecast_subjects, remit_subjects, fou_subjects]).select(
+    first_ids = set(first["notice_id"].to_list())
+    all_subjects = pl.concat([forecast_subjects, remit_subjects, fou_subjects]).select(
         "subject", "window", "metric", "value"
     )
-    ranked = rank_with(ctx=ctx, subjects=subjects, temperatures=combined_t)
+    temps = levels_t | fou_temps
+    parts: list[pl.DataFrame] = []
+    for notice in ctx.notices.iter_rows(named=True):
+        offset = notice["cutoff"] - utc(day=notice["day"])
+        window = window_of(start=notice["period_start"], end=notice["period_end"])
+        with_fou = notice["notice_id"] in first_ids
+        band = band_at_offset(
+            ctx=ctx, remit=remit, fou=fou, offset=offset, window=window, with_fou=with_fou
+        )
+        names = [notice["notice_id"]] + ([f"FOU {notice['day']}"] if with_fou else [])
+        parts.append(
+            rank_rows(
+                subjects=all_subjects.filter(pl.col("subject").is_in(names)),
+                band=band,
+                band_days=ctx.days.levels_days,
+                band_temperature=ctx.era5,
+                subject_temperature=temps,
+            ).with_columns(band_offset_h=pl.lit(offset.total_seconds() / 3600))
+        )
+    ranked = pl.concat(parts, how="diagonal_relaxed")
     ranked = ranked.join(
         ctx.notices.select(pl.col("notice_id").alias("subject"), "day", "shortfall_mw", "cutoff"),
         on="subject",
         how="left",
+    ).with_columns(
+        day=pl.coalesce(
+            "day",
+            pl.when(pl.col("subject").str.starts_with("FOU "))
+            .then(pl.col("subject").str.slice(4).str.to_date(strict=False))
+            .otherwise(None),
+        )
     )
     save(frame=ranked, name="part_b_ranks")
-    for title, mask in (
-        ("Part B, contrast (f), forecasts and margins", ~pl.col("metric").str.contains(":")),
-        (
-            "Part B, contrast (f), REMIT unavailable MW by fuel",
-            pl.col("metric").str.starts_with("remit:"),
-        ),
-        (
-            "Part B, contrast (f), FOU2T14D usable output by fuel",
-            pl.col("metric").str.starts_with("fou:"),
-        ),
-    ):
-        report.table(title=title + " (planned)", frame=ranked.filter(mask).drop("day", "cutoff"))
-    report.add(
-        "REMIT bands hold only the days from 1 November 2026, because the REMIT listing covers "
-        "events that overlap 1 November to 12 December 2026 (earlier winters would show too "
-        "little unavailability). `M_all` shows the count."
+    named_in_plan = (
+        pl.col("metric").is_in(sorted(PLANNED_F_METRICS))
+        | pl.col("metric").str.starts_with("remit:")
+        | pl.col("metric").str.starts_with("fou:")
     )
+    status = (
+        pl.when(pl.col("metric").is_in(sorted(POST_HOC_METRICS)))
+        .then(pl.lit("post hoc"))
+        .when(pl.col("day").is_in(list(DEC_DAYS)) & named_in_plan)
+        .then(pl.lit("planned"))
+        .otherwise(pl.lit("exploratory"))
+    )
+    labelled = ranked.with_columns(status=status)
+    post_hoc_notice = labelled.filter(pl.col("status") == "post hoc").drop("status")
+    for title, mask in (
+        ("forecasts and margins", ~pl.col("metric").str.contains(":")),
+        ("REMIT unavailable MW by fuel", pl.col("metric").str.starts_with("remit:")),
+        ("FOU2T14D usable output by fuel", pl.col("metric").str.starts_with("fou:")),
+    ):
+        split_by_status(
+            report=report,
+            title=f"Part B, contrast (f), {title}",
+            rows=ranked.filter(mask & ~pl.col("metric").is_in(sorted(POST_HOC_METRICS)))
+            .drop("cutoff")
+            .with_columns(status=status),
+            status=pl.col("status"),
+            name=f"part_b_ranks_{title.split()[0].lower()}",
+        )
+    report.add(
+        "Planned rows are the 7 and 8 December notices (N14 to N20) and the inputs that the plan "
+        "names for contrast (f) (the forecasts of national demand and wind, the margins, the "
+        "loss-of-load probability, REMIT, and FOU2T14D). Every other row is exploratory, and "
+        "`tsdf_minus_ndf_mean` is post hoc (below). REMIT bands hold only the days from 1 "
+        "November 2026, because the REMIT listing covers events that overlap 1 November to 12 "
+        "December 2026 (earlier winters would show too little unavailability). REMIT ranks have "
+        "no temperature-matched columns. `M_all` shows the count."
+    )
+    d1 = rank_with(
+        ctx=ctx,
+        subjects=subjects_from_day_long(ctx=ctx, metrics=sorted(POST_HOC_METRICS)),
+        temperatures=(levels_t, errors_t),
+    )
+    post_hoc = pl.concat(
+        [
+            post_hoc_notice.select(
+                "subject",
+                "window",
+                "metric",
+                "value",
+                "n_below_all",
+                "n_above_all",
+                "M_all",
+                "band_median_all",
+                "n_below_near",
+                "n_above_near",
+                "M_near",
+                "band_offset_h",
+            ).with_columns(
+                vintage=pl.lit("notice-time issue; band read at the notice's clock offset")
+            ),
+            d1.select(
+                "subject",
+                "window",
+                "metric",
+                "value",
+                "n_below_all",
+                "n_above_all",
+                "M_all",
+                "band_median_all",
+                "n_below_near",
+                "n_above_near",
+                "M_near",
+            ).with_columns(vintage=pl.lit("12:00 UTC on D-1 issue; band read at 12:00 UTC on D-1")),
+        ],
+        how="diagonal_relaxed",
+    ).sort("subject", "vintage")
+    report.table(
+        title=(
+            "Part B, post hoc: TSDF minus NDF over each notice window (transmission demand "
+            "including exports, pumping and station load, minus national demand), two vintages"
+        ),
+        frame=post_hoc,
+        name="part_b_tsdf_minus_ndf_post_hoc",
+    )
+    report.add(
+        f"Rows in Part B post hoc: {post_hoc.height}. The difference of the two forecasts was "
+        "looked at after the first results, so no plan named it."
+    )
+    fou_other_by_month(ctx=ctx)
     return wide
 
 
@@ -1751,7 +2127,15 @@ def part_c(*, ctx: Context, remit: pl.DataFrame, first_wide: pl.DataFrame) -> No
         for row in change.iter_rows(named=True)
     ]
     change = change.with_columns(
-        moved_at_least_half_the_shortfall=pl.Series(flagged, dtype=pl.String)
+        moved_at_least_half_the_shortfall=pl.Series(flagged, dtype=pl.String).str.replace_all(
+            "tsdf_mean", "tsdf_incl_exports_mean"
+        )
+    ).rename(
+        {
+            name: name.replace("tsdf_mean", "tsdf_incl_exports_mean")
+            for name in change.columns
+            if name.startswith("tsdf_mean")
+        }
     )
     report.add(
         "Each input of each notice is read over the notice's period at the notice's cutoff "
@@ -1759,7 +2143,10 @@ def part_c(*, ctx: Context, remit: pl.DataFrame, first_wide: pl.DataFrame) -> No
         "value. The REMIT columns are total unavailable MW of the events that overlap the "
         "period. `moved_at_least_half_the_shortfall` lists the MW inputs whose absolute change "
         "is at least half the notice's stated shortfall (a rule of thumb, not NESO's "
-        "calculation, which is not public)."
+        "calculation, which is not public). The forecast read at the end time includes half-hours "
+        "of the period that have already started, so a change can reflect observed conditions "
+        "as well as a new forecast. The TSDF columns (`tsdf_incl_exports_*`) are "
+        f"{TSDF_LABEL}, and their changes are exploratory."
     )
     report.table(
         title="Part C, how each input changed between first issue and the end (exploratory)",
@@ -1770,7 +2157,7 @@ def part_c(*, ctx: Context, remit: pl.DataFrame, first_wide: pl.DataFrame) -> No
         pl.col("key").alias("notice_id"),
         "window",
         demand_error_mw=pl.col("ndf_err_mean"),
-        transmission_demand_error_mw=pl.col("tsdf_err_mean"),
+        tsdf_incl_exports_error_mw=pl.col("tsdf_err_mean"),
         wind_error_mw=pl.col("wind_err_mean"),
         wind_outturn_mw=pl.col("wind_outturn_mean"),
         windfor_mw=pl.col("windfor_mean"),
@@ -1797,7 +2184,7 @@ def part_c(*, ctx: Context, remit: pl.DataFrame, first_wide: pl.DataFrame) -> No
         status=pl.when(
             pl.col("subject").is_in(planned_ids)
             & (pl.col("window") == "07:00-12:00")
-            & pl.col("metric").is_in(["ndf_err_mean", "tsdf_err_mean", "wind_err_mean"])
+            & pl.col("metric").is_in(["ndf_err_mean", "wind_err_mean"])
         )
         .then(pl.lit("planned"))
         .otherwise(pl.lit("exploratory")),
@@ -1806,7 +2193,9 @@ def part_c(*, ctx: Context, remit: pl.DataFrame, first_wide: pl.DataFrame) -> No
             "Error is outturn minus forecast (MW), the mean over the notice window. The band is "
             "the forecast-error band at 12:00 UTC on D-1; the temperature is `previous_day2`. "
             "Positive demand error: demand above forecast. Negative wind error: wind below "
-            "forecast. `n_below_all` counts band days with a smaller (more negative) error."
+            "forecast. `n_below_all` counts band days with a smaller (more negative) error. "
+            f"{WIND_NOTE} {TSDF_NOTE} Planned rows are `ndf_err_mean` and `wind_err_mean` "
+            "over 07:00-12:00 on 7 and 8 December; `tsdf_err_*` rows are exploratory."
         ),
     )
     level_subjects = subjects_from_day_long(
@@ -1827,10 +2216,13 @@ def part_c(*, ctx: Context, remit: pl.DataFrame, first_wide: pl.DataFrame) -> No
         name="part_c_outturn_level_ranks",
         note=(
             "Wind outturn is `AGWS` onshore plus offshore (MW, mean over the window, at the "
-            "scanned label offset); demand is `INDO` and `ITSDO`. Contrast (c) compares wind "
-            "outturn with the levels band here and with the November notice days in Part E."
+            "scanned label offset); demand is `INDO` and `ITSDO` (the latter is "
+            f"{TSDF_LABEL}). Contrast (c) compares wind outturn with the levels band here and "
+            "with the November notice days in Part E. Wind MW is quoted relative to the band "
+            "median (`value_minus_median_all`)."
         ),
     )
+    wind_ratio_table(ctx=ctx)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1842,6 +2234,15 @@ EMERGENCY_WINDOWS: Final[tuple[tuple[Window, int], ...]] = (
     (Window(start_min=17 * 60, end_min=18 * 60), 16 * 60 + 30),
 )
 """The two emergency-assistance windows of 7 December and the start of the half-hour before each."""
+
+
+def percentile(*, values: Sequence[float], q: float) -> float:
+    """Return the `q` quantile of `values` by linear interpolation."""
+    ordered = sorted(values)
+    position = q * (len(ordered) - 1)
+    low = math.floor(position)
+    high = math.ceil(position)
+    return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
 
 
 def flow_changes(*, flows: pl.DataFrame, window: Window, base_min: int) -> pl.DataFrame:
@@ -1896,7 +2297,9 @@ def part_d(*, ctx: Context, flows: pl.DataFrame) -> None:
                     "n_above": above,
                     "M": len(values),
                     "band_min": min(values),
+                    "band_p2_5": percentile(values=values, q=0.025),
                     "band_median": float(median(values)),
+                    "band_p97_5": percentile(values=values, q=0.975),
                     "band_max": max(values),
                     "within_100_of_minus_500": abs(value + EMERGENCY_MW) <= EMERGENCY_TOLERANCE_MW,
                     "beyond_all_low": value < min(values),
@@ -1904,18 +2307,44 @@ def part_d(*, ctx: Context, flows: pl.DataFrame) -> None:
                     "beyond_all_high": value > max(values),
                 }
             )
+    low_limit = EMERGENCY_MW + EMERGENCY_TOLERANCE_MW
     table = pl.DataFrame(rows).with_columns(
+        rule_could_pass=pl.when(
+            (pl.col("group") != "ALL")
+            & ((pl.col("band_min") > -low_limit) | (pl.col("band_max") < low_limit))
+        )
+        .then(pl.lit("yes"))
+        .otherwise(pl.lit("no")),
         satisfies_rule=(
             (pl.col("within_100_of_minus_500") & pl.col("beyond_all_low"))
             | (pl.col("within_100_of_plus_500") & pl.col("beyond_all_high"))
         )
-        & (pl.col("group") != "ALL")
+        & (pl.col("group") != "ALL"),
     )
     report.table(
         title="Part D, contrast (d): step of each group on 7 December (planned)",
         frame=table,
         name="part_d_steps",
     )
+    report.add(
+        "`rule_could_pass` is `yes` when the rule can be met at all: a step within 100 MW of "
+        "-500 MW can lie below every comparison day only if the smallest comparison step is "
+        "above -600 MW, and a step within 100 MW of +500 MW can lie above every comparison day "
+        "only if the largest comparison step is below +600 MW. `band_p2_5` and `band_p97_5` are "
+        "the 2.5th and 97.5th percentiles of the comparison steps."
+    )
+    near = table.filter(pl.col("within_100_of_minus_500") | pl.col("within_100_of_plus_500")).sort(
+        "window", "group"
+    )
+    if near.is_empty():
+        report.add("No group has a step within 100 MW of 500 MW in either direction.")
+    for row in near.iter_rows(named=True):
+        report.add(
+            f"In {row['window']}, the {row['group']} step on 7 December was {row['step_mw']:+,.0f} "
+            f"MW. It was larger than {row['n_below']} of {row['M']} comparison days and smaller "
+            f"than {row['n_above']} (comparison range {row['band_min']:+,.0f} to "
+            f"{row['band_max']:+,.0f} MW; rule could pass: {row['rule_could_pass']})."
+        )
     verdicts: list[str] = []
     satisfied: list[set[str]] = []
     for window, _ in EMERGENCY_WINDOWS:
@@ -1969,7 +2398,7 @@ PART_E_METRICS: Final[tuple[str, ...]] = (
     "lolp_max",
     "ndf_err_mean",
     "wind_err_mean",
-    "fou:TOTAL_GENERATION",
+    "fou:TOTAL_EXCL_WIND_OTHER",
     "fou:WIND",
     "fou:CCGT",
     "fou:NUCLEAR",
@@ -2024,6 +2453,8 @@ def part_e(*, ctx: Context) -> None:
                 "value": value,
             }
             if value is not None:
+                if band_values:
+                    row["value_minus_median_band"] = float(value) - float(median(band_values))
                 row |= {
                     "n_below_band": sum(1 for v in band_values if v < value),
                     "n_above_band": sum(1 for v in band_values if v > value),
@@ -2049,9 +2480,213 @@ def part_e(*, ctx: Context) -> None:
         name="part_e",
         note=(
             "Rows for 7 and 8 December are the planned contrast (e); rows for the November "
-            "days are exploratory context."
+            "days are exploratory context. Every day is read at 12:00 UTC on D-1, so these ranks "
+            "are like-for-like across days but not with Part B, which reads each notice at its own "
+            "clock offset. `value_minus_median_band` is the value minus the band median, the way "
+            f"to read wind MW. {WIND_NOTE} {TSDF_NOTE}"
         ),
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Sensitivities
+# ---------------------------------------------------------------------------------------------
+
+
+def hourly_d1(*, ctx: Context, offset: int) -> pl.DataFrame:
+    """Return the hourly D-1 12:00 table (WINDFOR, outturn, wind error) for every day."""
+    _, hourly = build_tables(
+        series=ctx.series,
+        half_hourly_targets=day_targets(days=[DEC_DAYS[0]], step=HALF_HOUR),
+        hourly_targets=day_targets(days=ctx.days.all_days, step=HOUR),
+        offset=offset,
+    )
+    return hourly
+
+
+def wind_ratio_table(*, ctx: Context) -> None:
+    """Print the ratio of metered wind outturn to the WINDFOR forecast by forecast level."""
+    hourly = hourly_d1(ctx=ctx, offset=ctx.offset).filter(
+        pl.col("key").is_in(list(ctx.days.error_days))
+        & pl.col("windfor").is_not_null()
+        & pl.col("wind_outturn").is_not_null()
+        & (pl.col("windfor") > 0)
+    )
+    edges = (2000.0, 5000.0, 10000.0, 15000.0, 20000.0)
+    labels = ("<2,000", "2,000-5,000", "5,000-10,000", "10,000-15,000", "15,000-20,000", ">=20,000")
+    index = pl.lit(len(edges))
+    for position in range(len(edges) - 1, -1, -1):
+        index = pl.when(pl.col("windfor") < edges[position]).then(pl.lit(position)).otherwise(index)
+    table = (
+        hourly.with_columns(bin_index=index)
+        .group_by("bin_index")
+        .agg(
+            pl.len().alias("hours"),
+            (100 * pl.col("wind_outturn").sum() / pl.col("windfor").sum()).alias(
+                "outturn_over_forecast_pct"
+            ),
+            (100 * pl.col("wind_outturn") / pl.col("windfor"))
+            .median()
+            .alias("median_hourly_ratio_pct"),
+            pl.col("wind_err").mean().alias("mean_error_mw"),
+        )
+        .sort("bin_index")
+        .with_columns(windfor_bin_mw=pl.col("bin_index").replace_strict(dict(enumerate(labels))))
+        .select(
+            "windfor_bin_mw",
+            "hours",
+            "outturn_over_forecast_pct",
+            "median_hourly_ratio_pct",
+            "mean_error_mw",
+        )
+    )
+    ctx.report.table(
+        title=(
+            "Metered wind outturn (`AGWS`) divided by the `WINDFOR` forecast, by forecast level, "
+            "forecast-error band days, 12:00 UTC on D-1 (descriptive)"
+        ),
+        frame=table,
+        name="wind_ratio_by_forecast_level",
+    )
+    ctx.report.add(WIND_NOTE)
+
+
+def temperature_bias(*, ctx: Context) -> None:
+    """Print how far the two Previous Runs temperatures sit from ERA5, over the band days."""
+    rows: list[dict[str, object]] = []
+    days = sorted(set(ctx.days.levels_days) | set(ctx.days.error_days))
+    for label, forecast in (
+        ("previous_day2 minus ERA5", ctx.prev2),
+        ("previous_day1 minus ERA5", ctx.prev1),
+    ):
+        diffs = [forecast[d] - ctx.era5[d] for d in days if d in forecast and d in ctx.era5]
+        rows.append(
+            {
+                "difference": label,
+                "days": len(diffs),
+                "mean_c": sum(diffs) / len(diffs),
+                "rms_c": math.sqrt(sum(v * v for v in diffs) / len(diffs)),
+            }
+        )
+    ctx.report.table(
+        title="Previous Runs temperature minus ERA5 over band days (descriptive)",
+        frame=pl.DataFrame(rows),
+        name="temperature_bias",
+    )
+
+
+def prev1_sensitivity(*, ctx: Context) -> None:
+    """Rank the 7 and 8 December notices with temperature from `previous_day1` instead."""
+    dec = ctx.notices.filter(pl.col("day").is_in(list(DEC_DAYS)))
+    metrics = (
+        "ndf_mean",
+        "windfor_mean",
+        "wind_outturn_mean",
+        "melngc_min",
+        "lolp_dm_min",
+        "ndf_err_mean",
+        "wind_err_mean",
+    )
+    subjects = subjects_from_day_long(ctx=ctx, metrics=metrics, notices=dec)
+    default = notice_temperatures(ctx=ctx)
+    swapped = {
+        notice_id: ctx.prev1[day]
+        for notice_id, day in dec.select("notice_id", "day").iter_rows()
+        if day in ctx.prev1
+    }
+    outs: list[pl.DataFrame] = []
+    for label, temps in (
+        ("ERA5 or previous_day2 (levels); previous_day2 (errors)", default),
+        ("previous_day1", (swapped, swapped)),
+    ):
+        outs.append(
+            rank_with(ctx=ctx, subjects=subjects, temperatures=temps).select(
+                pl.lit(label).alias("subject_temperature_source"),
+                "subject",
+                "window",
+                "metric",
+                "value",
+                "subject_temp_c",
+                "n_below_near",
+                "n_above_near",
+                "M_near",
+                "band_median_near",
+                "max_gap_c",
+            )
+        )
+    ctx.report.table(
+        title=(
+            "Sensitivity: nearest-40 ranks of the 7 and 8 December notices with the notice day's "
+            "temperature from `previous_day1` (exploratory)"
+        ),
+        frame=pl.concat(outs).sort("subject", "metric", "subject_temperature_source"),
+        name="sensitivity_previous_day1",
+    )
+
+
+def offset_sensitivity(*, ctx: Context) -> None:
+    """Rank the wind inputs of 7 and 8 December at the scanned label offset and at offset 0."""
+    morning = Window(start_min=7 * 60, end_min=12 * 60)
+    outs: list[pl.DataFrame] = []
+    for offset in (ctx.offset, 0):
+        hourly = hourly_d1(ctx=ctx, offset=offset)
+        half, _ = build_tables(
+            series=ctx.series,
+            half_hourly_targets=day_targets(days=[DEC_DAYS[0]], step=HALF_HOUR),
+            hourly_targets=day_targets(days=[DEC_DAYS[0]], step=HOUR),
+            offset=offset,
+        )
+        wide = window_stats(half=half, hourly=hourly, window=morning, restrict=True)
+        long = long_stats(wide=wide)
+        for metric, days, band_t in (
+            ("wind_err_mean", ctx.days.error_days, ctx.prev2),
+            ("wind_outturn_mean", ctx.days.levels_days, ctx.era5),
+        ):
+            subjects = long.filter(
+                pl.col("key").is_in(list(DEC_DAYS)) & (pl.col("metric") == metric)
+            )
+            subjects = subjects.select(
+                pl.col("key").cast(pl.String).alias("subject"), "window", "metric", "value"
+            )
+            temps = {
+                str(day): value
+                for day in DEC_DAYS
+                if (
+                    value := ctx.era5.get(day, ctx.prev2.get(day))
+                    if metric != "wind_err_mean"
+                    else ctx.prev2.get(day)
+                )
+                is not None
+            }
+            outs.append(
+                rank_rows(
+                    subjects=subjects,
+                    band=long.filter(pl.col("metric") == metric),
+                    band_days=days,
+                    band_temperature=band_t,
+                    subject_temperature=temps,
+                ).with_columns(label_offset_half_hours=pl.lit(offset))
+            )
+    ctx.report.table(
+        title=(
+            "Sensitivity: wind label offset, 7 and 8 December 07:00-12:00, 12:00 UTC on D-1 "
+            "(exploratory)"
+        ),
+        frame=pl.concat(outs, how="diagonal_relaxed"),
+        name="sensitivity_wind_offset",
+    )
+    ctx.report.add(
+        f"The study keeps the offset of {ctx.offset} half-hours on physical grounds; offset 0 is "
+        "shown for comparison. " + WIND_NOTE
+    )
+
+
+def sensitivities(*, ctx: Context) -> None:
+    """Write the sensitivity checks."""
+    ctx.report.heading(text="Sensitivity checks")
+    temperature_bias(ctx=ctx)
+    prev1_sensitivity(ctx=ctx)
+    offset_sensitivity(ctx=ctx)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2078,22 +2713,24 @@ def run() -> None:
         "is UTC. Contains BMRS data © Elexon Limited copyright and database right 2026. "
         "Temperature: Open-Meteo (ERA5 reanalysis and Previous Runs), CC BY 4.0. "
         "Tables headed (planned) are the contrasts (a) to (f) written into the plan before any "
-        "result existed. Tables headed (exploratory) are everything else. There is no "
-        'multiple-comparison correction. A rank reads: "larger than `n_below` of `M` days" and '
+        "result existed. Tables headed (exploratory) are everything else, and tables headed "
+        "(post hoc) hold a comparison chosen after seeing results. There is no "
+        'multiple-comparison correction. "TSDF" and "`ITSDO`" mean '
+        f"{TSDF_LABEL}; they are not national demand and are exploratory throughout. "
+        'A rank reads: "larger than `n_below` of `M` days" and '
         '"smaller than `n_above` of `M` days" (ties count as neither); the band is every '
         "comparison day (`_all`) or the 40 comparison days nearest in daily mean GB temperature "
         "(`_near`, with the largest temperature gap `max_gap_c`). A band day enters a metric's "
         "band only if the day has that metric, so `M` can differ between metrics.",
         "{{PROBLEMS}}",
     )
-    notices, _cancellations = build_notices(report=report)
+    notices, _cancellations, earlier_days = build_notices(report=report)
     notices = add_notice_columns(notices=notices)
     part_a(report=report, notices=notices)
     report.heading(text="Comparison days and forecast selection")
-    sets = build_day_sets(notices=notices, report=report)
+    sets = build_day_sets(notices=notices, earlier_notice_days=earlier_days, report=report)
     temperature = load_temperature()
     era5, prev1, prev2 = temperature_maps(temperature=temperature)
-    del prev1
     series = load_series(report=report)
     offset = scan_wind_offset(series=series, days=sets.error_days, report=report)
     remit = load_remit(report=report)
@@ -2134,6 +2771,7 @@ def run() -> None:
         days=sets,
         offset=offset,
         era5=era5,
+        prev1=prev1,
         prev2=prev2,
         day_long=day_long,
     )
@@ -2141,6 +2779,7 @@ def run() -> None:
     part_c(ctx=ctx, remit=remit, first_wide=first_wide)
     part_d(ctx=ctx, flows=flows)
     part_e(ctx=ctx)
+    sensitivities(ctx=ctx)
     elapsed = time.monotonic() - started
     problems = "\n".join(f"{i}. {text}" for i, text in enumerate(report.problems, start=1))
     text = "\n".join(report.lines).replace(

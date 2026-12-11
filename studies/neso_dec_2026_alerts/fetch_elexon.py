@@ -90,8 +90,9 @@ TEMPERATURE_WINDOWS: Final[tuple[tuple[date, date], ...]] = (
 """The temperature windows. The 2026 window is split so that the days before 5 December, which
 Open-Meteo has completed, are cached on their own."""
 
-NOTICE_WINDOWS: Final[tuple[tuple[date, date], ...]] = ((date(2026, 11, 1), date(2026, 12, 12)),)
-"""The window of the system warnings, inclusive."""
+NOTICE_WINDOWS: Final[tuple[tuple[date, date], ...]] = WINTER_WINDOWS
+"""The windows of the system warnings, inclusive: every winter, so that the days of any earlier
+notice can be left out of the comparison days."""
 
 DEFAULT_LEAD_DAYS: Final[int] = 3
 """Forecasts published up to three days before a day are fetched, for `FOU2T14D` (published

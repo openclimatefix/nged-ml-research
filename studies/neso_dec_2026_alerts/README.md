@@ -12,8 +12,8 @@ Elexon Limited copyright and database right 2026.*
 
 ## Elexon folders
 
-- `SYSWARN`: system warnings (publish time, warning type, free text), 1 November to 12 December
-  2026.
+- `SYSWARN`: system warnings (publish time, warning type, free text), every day of the windows
+  below (so that an earlier notice day can be left out of the comparison days).
 - `NDF`, `TSDF`: day-ahead national and transmission demand forecasts, every issue
   (`publish_time`), boundary `N` only.
 - `INDO`, `ITSDO`: initial national and transmission demand outturn.
@@ -39,7 +39,7 @@ Elexon Limited copyright and database right 2026.*
 
 The days of the winters 2023/24, 2024/25, and 2025/26 (1 November to the end of February), and 1
 November to 12 December 2026. Each range starts three days before the window and ends one day after
-it (`REMIT` and `SYSWARN` cover 1 November to 12 December 2026 exactly). A chunk that ends within
+it (`REMIT` covers 1 November to 12 December 2026 exactly). A chunk that ends within
 24 hours of the run is not fetched, so a re-run after 13 December fills in the last days.
 
 ## `temperature`
