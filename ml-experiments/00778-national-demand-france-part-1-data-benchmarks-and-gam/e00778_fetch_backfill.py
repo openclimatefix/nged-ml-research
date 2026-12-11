@@ -150,6 +150,12 @@ def _get(*, client: httpx.Client, url: str, params: dict[str, str], label: str) 
     Every failure is re-raised as `SecretSafeError` with `label` and the status only, never the
     request URL, because an ENTSO-E URL carries the token.
 
+    Args:
+        client: The HTTP client to send the request with.
+        url: The URL to request.
+        params: The query parameters.
+        label: The chunk's name, for log lines and error messages.
+
     Returns:
         The successful response.
 
@@ -251,6 +257,13 @@ def fetch_entsoe_month(
 ) -> Path:
     """Fetch one month of ENTSO-E load of `kind` (`actual` or `day_ahead`), unless on disk.
 
+    Args:
+        client: The HTTP client to send the request with.
+        token: The ENTSO-E API security token.
+        kind: The series to fetch, `actual` or `day_ahead`.
+        month: The first day of the month to fetch.
+        out_dir: The output folder, under which the month cache lives.
+
     Returns:
         The path of the month's parquet file.
     """
@@ -281,6 +294,11 @@ def fetch_entsoe_month(
 
 def run_entsoe(*, client: httpx.Client, out_dir: Path, smoke: bool) -> dict[str, object]:
     """Fetch every month of both ENTSO-E series, then combine them onto a full hourly grid.
+
+    Args:
+        client: The HTTP client to send the requests with.
+        out_dir: The output folder to write the month cache and the hourly file into.
+        smoke: If true, fetch only the first month.
 
     Returns:
         The validation summary written into the lineage note.
@@ -333,6 +351,10 @@ def run_entsoe(*, client: httpx.Client, out_dir: Path, smoke: bool) -> dict[str,
 def validate_hourly_load(*, frame: pl.DataFrame, columns: tuple[str, ...]) -> dict[str, object]:
     """Count the hours, duplicates, nulls, and implausible values of an hourly load frame.
 
+    Args:
+        frame: The hourly load frame, with a `time` column.
+        columns: The load columns, in MW, to check.
+
     Returns:
         A summary for the lineage note and the README.
     """
@@ -371,6 +393,13 @@ def fetch_eco2mix_month(
 
     The `timezone=UTC` parameter makes ODRÉ return `date_heure` in UTC. The rows are stored in
     the order served, because the clock-change fix in `run_eco2mix` relies on that order.
+
+    Args:
+        client: The HTTP client to send the request with.
+        dataset: The ODRÉ dataset identifier, such as `eco2mix-national-cons-def`.
+        level: The éCO2mix level, `national` or `regional`.
+        month: The first day of the month to fetch.
+        out_dir: The output folder, under which the month cache lives.
 
     Returns:
         The path of the month's parquet file.
@@ -421,6 +450,12 @@ def run_eco2mix(
     holds the previous hour's values. The combine keeps the last copy in served order, which
     matches ENTSO-E's load, and counts the dropped rows. On each autumn clock change the files
     miss the UTC hour 00:00 to 01:00; those rows stay absent and are counted.
+
+    Args:
+        client: The HTTP client to send the requests with.
+        out_dir: The output folder to write the month cache and the combined file into.
+        level: The éCO2mix level, `national` or `regional`.
+        smoke: If true, fetch only the first month.
 
     Returns:
         The validation summary written into the lineage note.
@@ -497,6 +532,10 @@ def run_offsets(*, out_dir: Path) -> dict[str, object]:
     taken over the hours both have. A month whose best shift is not the expected -30 minutes is
     flagged.
 
+    Args:
+        out_dir: The output folder that holds the ENTSO-E and éCO2mix files, and receives the
+            best-shift file.
+
     Returns:
         The per-month best shifts and the flagged months.
     """
@@ -548,6 +587,11 @@ def _filter_station_file(*, gz_path: Path, stations: list[str], kind: str) -> pl
     Every column is read as text and cast afterwards, because the files mix empty strings and
     numbers. The labels are UTC, so `time` is made timezone-aware.
 
+    Args:
+        gz_path: The gzipped station CSV file.
+        stations: The `NUM_POSTE` identifiers of the stations to keep.
+        kind: The file's period, one of `MF_FILE_KINDS`, stored as `file_kind`.
+
     Returns:
         One row per station and hour, with the station value columns as floats.
     """
@@ -584,6 +628,11 @@ def _filter_station_file(*, gz_path: Path, stations: list[str], kind: str) -> pl
 
 def _download(*, client: httpx.Client, url: str, path: Path) -> None:
     """Stream `url` to `path` through a `.partial` file.
+
+    Args:
+        client: The HTTP client to send the request with.
+        url: The URL to download.
+        path: The destination file.
 
     Raises:
         SecretSafeError: On a 4xx status, including a 404 for a file that does not exist, or when
@@ -624,6 +673,12 @@ def fetch_station_department(
 
     A (station, time) row in both files is taken from `previous-2020-2024`.
 
+    Args:
+        client: The HTTP client to send the requests with.
+        out_dir: The output folder, under which the département cache lives.
+        dept: The two-character département code.
+        stations: The `NUM_POSTE` identifiers of the département's selected stations.
+
     Returns:
         The path of the département's parquet file.
     """
@@ -652,6 +707,13 @@ def run_stations(
     *, client: httpx.Client, out_dir: Path, france_study_dir: Path, smoke: bool
 ) -> dict[str, object]:
     """Fetch every département's files, then combine, add the station weights, and validate.
+
+    Args:
+        client: The HTTP client to send the requests with.
+        out_dir: The output folder to write the département cache and the combined file into.
+        france_study_dir: The France study's folder, which holds
+            `inputs/temperature_stations.parquet`.
+        smoke: If true, fetch only the first département.
 
     Returns:
         The validation summary written into the lineage note.
@@ -868,6 +930,14 @@ def run_part(
     *, part: str, client: httpx.Client, out_dir: Path, france_study_dir: Path, smoke: bool
 ) -> dict[str, object]:
     """Run one part and return its validation summary.
+
+    Args:
+        part: The part to run: `entsoe`, `eco2mix-national`, `eco2mix-regional`, `stations`, or
+            `offsets`.
+        client: The HTTP client to send the requests with.
+        out_dir: The output folder.
+        france_study_dir: The France study's folder, read by the `stations` part.
+        smoke: If true, fetch only one chunk.
 
     Returns:
         The part's validation summary.

@@ -148,6 +148,13 @@ def _fetch_cached(
     A 429, a 5xx, or a network error is retried with a growing pause; any other error status
     raises at once.
 
+    Args:
+        client: The HTTP client to send the request with.
+        url: The URL to request.
+        params: The query parameters.
+        path: The cache file.
+        label: The chunk's name, for log lines and error messages.
+
     Returns:
         The response body.
 
@@ -188,6 +195,10 @@ def parse_rte_tempo(*, zip_bytes: bytes, season: str) -> list[dict[str, str | in
 
     The zip holds one tab-separated text file (named `.xls`, UTF-8) with a header line, one
     `YYYY-MM-DD<TAB>COLOUR` line per day, and a closing disclaimer line, which is skipped.
+
+    Args:
+        zip_bytes: The body of RTE's zip download for the season.
+        season: The season, such as `2015-2016`, stored as `periode`.
 
     Returns:
         One record per day with `dateJour`, `codeJour`, `periode`, and `libCouleur`.
@@ -238,6 +249,11 @@ def _tempo_frame(*, records: list[dict[str, str | int]]) -> pl.DataFrame:
 
 def run_tempo(*, client: httpx.Client, out_dir: Path, france_study_dir: Path) -> dict[str, object]:
     """Fetch every Tempo season from RTE, write the combined calendar, and validate it.
+
+    Args:
+        client: The HTTP client to send the requests with.
+        out_dir: The output folder to write the season cache and the combined calendar into.
+        france_study_dir: The France study's folder, which holds `inputs/tempo_calendar.json`.
 
     Returns:
         The validation summary written into the lineage note.
@@ -342,6 +358,10 @@ def validate_tempo(
 def run_school(*, client: httpx.Client, out_dir: Path) -> dict[str, object]:
     """Fetch the ministry's calendar per school year and the daily file, then build and validate.
 
+    Args:
+        client: The HTTP client to send the requests with.
+        out_dir: The output folder to write the year cache and the school-holiday files into.
+
     Returns:
         The validation summary written into the lineage note.
     """
@@ -408,6 +428,10 @@ def ministry_daily_flags(*, ministry: pl.DataFrame, days: list[date]) -> pl.Data
     and a zone on holiday from the date `start_date` up to, but not including, the date
     `end_date` (the day lessons resume).
 
+    Args:
+        ministry: The ministry's school calendar, every column as text.
+        days: The Paris dates to flag.
+
     Returns:
         Columns `paris_date` (Date), `zone_a`, `zone_b`, `zone_c` (Boolean), one row per date.
     """
@@ -441,6 +465,10 @@ def ministry_daily_flags(*, ministry: pl.DataFrame, days: list[date]) -> pl.Data
 def daily_file_flags(*, daily_file: pl.DataFrame, days: list[date]) -> pl.DataFrame:
     """Return the daily file's zone flags on `days`.
 
+    Args:
+        daily_file: The `vacances-scolaires` daily file, every column as text.
+        days: The Paris dates to keep.
+
     Returns:
         Columns `paris_date` (Date), `zone_a`, `zone_b`, `zone_c` (Boolean), one row per date in
         `days` that the daily file covers.
@@ -465,6 +493,12 @@ def validate_school(
     from_daily_file: pl.DataFrame,
 ) -> dict[str, object]:
     """Count rows per year and zone, gaps, and the days on which the two sources disagree.
+
+    Args:
+        ministry: The ministry's school calendar, every column as text.
+        combined: The combined daily flags, one row per Paris date.
+        from_ministry: The daily flags built from the ministry's calendar.
+        from_daily_file: The daily flags taken from the daily file.
 
     Returns:
         The validation summary.

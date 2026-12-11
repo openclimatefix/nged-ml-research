@@ -2,7 +2,7 @@
 
 Run, on the workstation:
 
-```
+```bash
 export DATA_PATH_INTERNAL=<shared data folder> PYTHONUNBUFFERED=1
 export PYTHONPATH=src:studies/weather_downloads
 systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=8-15 \
@@ -220,6 +220,9 @@ def _box(*, data_array: xr.DataArray) -> xr.DataArray:
 def check_store(*, dataset: xr.Dataset) -> None:
     """Fail fast unless every variable exists and the box has the expected leads and cells.
 
+    Args:
+        dataset: The ENS store, as opened by `open_store`.
+
     Raises:
         ValueError: If a variable is missing, or the leads, members, or cells differ from the
             expected 25 leads 3 hours apart, 51 members, and 43 by 63 cells.
@@ -257,6 +260,9 @@ def _init_label(*, init: np.datetime64) -> str:
 def round_values(*, values: np.ndarray) -> np.ndarray:
     """Cast to float32 and round to `NWP_SIGNIFICAND_BITS` significand bits, keeping NaN.
 
+    Args:
+        values: The array to round.
+
     Returns:
         A float32 array of `values`' shape.
     """
@@ -269,6 +275,10 @@ def round_values(*, values: np.ndarray) -> np.ndarray:
 
 def fetch_init(*, dataset: xr.Dataset, init: np.datetime64) -> xr.Dataset:
     """Read the box of every variable for one run, rounded, with its coordinates unrounded.
+
+    Args:
+        dataset: The ENS store, as opened by `open_store`.
+        init: The run's initialisation time.
 
     Returns:
         A dataset of the 8 variables, dims (lead_time, ensemble_member, latitude, longitude),
@@ -324,6 +334,11 @@ def write_store(*, fetched: xr.Dataset, path: Path) -> None:
 def _fetch_with_retries(*, dataset: xr.Dataset, init: np.datetime64, label: str) -> xr.Dataset:
     """Call `fetch_init`, retrying an error `RETRIES` times with a doubling pause, each logged.
 
+    Args:
+        dataset: The ENS store, as opened by `open_store`.
+        init: The run's initialisation time.
+        label: The run's name, for log lines and the error message.
+
     Returns:
         The fetched run.
 
@@ -348,6 +363,13 @@ def process_init(
     *, dataset: xr.Dataset, init: np.datetime64, out_dir: Path, newest_init: np.datetime64
 ) -> InitOutcome:
     """Fetch, classify, and write one run.
+
+    Args:
+        dataset: The ENS store, as opened by `open_store`.
+        init: The run's initialisation time.
+        out_dir: The folder to write the run's Zarr store into.
+        newest_init: The store's newest initialisation time, against which a recent run's unexpected
+            NaNs mark the run incomplete rather than written.
 
     Returns:
         The run's outcome.
@@ -431,6 +453,10 @@ def summarise_written(*, out_dir: Path, labels: list[str]) -> EnsSummary:
     Only metadata are read: the shapes and dtypes come from each array's Zarr metadata, and the
     NaN counts and value ranges from the statistics each store carries, which were computed from
     the rounded values that were written.
+
+    Args:
+        out_dir: The folder holding the runs' Zarr stores.
+        labels: The labels of the runs requested.
 
     Returns:
         The summary written into the lineage note and quoted by the README.
