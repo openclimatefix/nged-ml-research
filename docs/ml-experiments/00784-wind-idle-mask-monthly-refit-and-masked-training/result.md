@@ -197,19 +197,19 @@ for the hand labels.
   affects only the stopping loss, and arm Z's stopping loss uses the target with flagged rows set to
   zero, so the fallback's flags do enter model selection. The fallback is the 100 m wind speed
   (`speed100_mean`, the mean of the 51 members' speeds) from the leads of the latest published 00
-  UTC ensemble run that cover each of the last 5 days (about 9.5 to 130 hours), passed through the
-  same threshold. Experiment 307 found the ensemble wind too slow by about 1.1 m/s from day 0,
+  UTC ensemble run published before each half-hour (true leads of 9 to 33 hours), passed through
+  the same threshold. The same-day 00 UTC run (leads of 0 to 24 hours) is a possible alternative
+  that A3 does not score. Experiment 307 found the ensemble wind too slow by about 1.1 m/s from day 0,
   growing with lead, so the fallback flags too many half-hours. A3 measures, on every half-hour
   where both exist, the agreement of the fallback's flags with ERA5's (share and Cohen's kappa) per
-  lead band. The alternative of leaving those days unflagged is also scored. A3 also reports the
-  share of gradient rows and of stopping rows that a stale mask leaves unmasked at the refits of
+  lead band. A3 also reports the share of gradient rows and of stopping rows that a stale mask leaves unmasked at the refits of
   2026-12-01 and 2027-01-01.
 - **A4. Pseudo-labels now, hand labels as an optional follow-up.** No hand-labelled set exists, and
   none is made in this experiment. Part A scores every rule on experiment 444's pseudo-labels
   (injected idle blocks, sure-generating rows, and synthetic low output) and on rule-based checks:
   each rule's flag rate by ERA5 wind bin, the agreement of each pair of rules, the flag rate of
   each rule on rows with power above 10% of capacity at ERA5 above 1.5 times cut-in (which should
-  be near zero), and the flag rate on a placebo that matches the wind-speed bin. **Pseudo-labels
+  be near zero), and the flag rate by wind bin, which shows where in the wind range each rule flags. **Pseudo-labels
   alone cannot show whether a flagged half-hour at moderate or high wind is a whole-farm outage or
   an error in the ERA5 wind, and the verdict of Part A says so.**
   The optional hand-label task is 300 farm-days (100 per farm, the width that experiment 444
@@ -249,7 +249,7 @@ following month.
 | R (control) | Raw observed power, idle half-hours included |
 | Z (the maintainer's preference) | Idle half-hours' target set to zero; every row stays in training |
 | D | Idle half-hours removed from training and from the stopping loss |
-| ZT (development screen only, exploratory) | As Z, with the mask M_T of Part A |
+| ZT (development screen only, exploratory) | As Z, with the mask M_T of Part A; not run, because M_T is not built as of a refit |
 
 - **Estimand.** Each seed is scored separately, and the contrasts use the score averaged over
   seeds, which estimates the mean score of one fit and not the score of the served 20-seed average.
@@ -287,6 +287,21 @@ following month.
   score and lose on the error of the median. Trigger 5 (a nested arm beats the arm that contains
   it) could fire if arm D beats arm Z. Each is checked before the write-up, and an audit follows
   if one fires.
+
+## Changes after the plan review, before any fit or score
+
+- **The mask stops 5 days before each refit.** The first as-of mask used ERA5 up to the refit date,
+  which does not exist on that day. The rebuilt masks and the H2 comparison were rerun with the lag.
+- **Scoring uses true days 1 to 10 of the wind protocol:** valid times 24 to 240 hours after the
+  weather run's own 00 UTC start.
+- **The last 5 days before a refit stay unflagged in training.** Part B does not apply the ensemble
+  fallback, so arm Z's stopping loss ignores the idle flags of those 5 days. Part A measures the
+  fallback's agreement with ERA5 (9 to 33 hour leads) separately.
+- **Arm ZT is not run, and no climatology row is scored in the first scoring run.** Experiment 745's
+  stored WS20 fits are the reference row. The scorer also reports the flagged and unflagged parts of
+  each cleaned-zero gain.
+- **Scores need the whole block.** The scorer refuses to run unless every refit and seed of the
+  block exists, and asserts that every arm is scored on identical rows.
 
 ## Compute, review gate, and stop line
 
