@@ -10,8 +10,8 @@ also_relevant_to:
 status: finished
 kind: other
 size: >-
-  complex. Stored: a rebuilt ERA5 handover file, per-refit mask tables, 12 or more fitted networks
-  per arm and seed, and scored quantiles, all under
+  complex. Stored: a rebuilt ERA5 handover file, per-refit mask tables, one fitted network per refit,
+  arm, and seed, and scored quantiles, all under
   data/ml-experiments/00784-wind-idle-mask-monthly-refit-and-masked-training/ only. Serving path:
   not touched. Degradation rule: not touched. Designs: more than one is defensible (set the idle
   target to zero, or drop the rows; which detector builds the mask), so the plan fixes the arms and
@@ -73,7 +73,7 @@ decision_rule: >-
 benchmark: >-
   Arm R, the network of experiment 745's arm WS20 refitted on raw observed power, with no mask.
   Reference rows, reported beside it: the stored forecast of experiment 745's arm WS20 (idle mask
-  of experiment 210, 20 seeds) on the development refits, and a climatology row.
+  of experiment 210, 5 of its 20 seeds) on the development refits.
 row_set_id: >-
   Development screen: the half-hours of the 3 wind farms with a valid time from 2025-11-01 to before
   2026-07-01 at the 8 monthly refits from 2025-11-01 to 2026-06-01, the rows of experiment 745's
@@ -92,15 +92,17 @@ best_arm: >-
 headline: >-
   Training the wind forecast on raw power (arm R), with the flagged idle half-hours set to zero
   (arm Z), or with them dropped (arm D) did not give a clear winner on the development screen of 8
-  monthly refits, 5 seeds, and 301,194 scored half-hours. Arm Z beat arm R on the cleaned-zero rows
+  monthly refits, 5 seeds, and 301,194 scored rows (one per forecast run and valid time). Arm Z beat arm R on the cleaned-zero rows
   by 0.0128 points of capacity, with an interval that includes zero ([-0.0331, +0.0060]) and a
   point estimate short of the -0.03 gate. Almost all of the gain is on the flagged half-hours, which
-  arm Z trains to the target that the cleaned-zero rows score (-0.33 on those rows). On the
+  arm Z trains to the target that the cleaned-zero rows score (-0.33 on the flagged part of the
+  cleaned-zero rows). On the
   unflagged rows arm Z scored +0.0114 [-0.0068, +0.0281], so condition (b) failed, and the
   pinball loss at q99 on raw rows rose by +0.0480 (one-sided 95% upper bound +0.0831, against a
   guard of 0.05), because the share of raw readings above q99 rose from 1.5% to 2.1%. Arm D scored
   better on the unflagged rows (-0.0469 [-0.0919, -0.0040]) and much worse on the flagged rows
-  (+0.67), because arm D never sees an idle half-hour and forecasts idle noise there. The verdict
+  (+0.5487 [+0.4587, +0.6487] on the flagged rows against the reading), because arm D never sees
+  an idle half-hour in training and forecasts generating-level power there. The verdict
   map gives `inconclusive` for arm Z and `not supported` for arm D, so no arm passes, and the sealed
   block (20 seeds, valid times 2026-07-01 to 2026-11-15) was not run. Part A rebuilt the idle mask
   as of any refit date: rule R0 refitted on the half-hours before the refit that ERA5 covers
@@ -111,7 +113,7 @@ lessons: >-
   which cleaned-zero scoring then rewards; the part that could be real output, the unflagged rows,
   is slightly worse (+0.0114) at the three metered wind farms, and one farm's unflagged rows are
   clearly worse (+0.0472 [+0.0180, +0.0768]). Dropping the idle rows helps the unflagged rows
-  (-0.0469) but forecasts idle noise on the flagged rows. Seed spread is large: arm Z's cleaned-zero
+  (-0.0469) but forecasts generating-level power on the flagged rows. Seed spread is large: arm Z's cleaned-zero
   difference runs from -0.0327 to +0.0146 over five seeds, so five seeds cannot settle a 0.03 gain.
   A hand-labelled set of idle spells, which this experiment did not have, is the missing evidence
   for whether flagged half-hours at moderate wind are idle turbines or errors in the ERA5 wind.
@@ -125,16 +127,17 @@ take_home_message: >-
   training window ends.
 advice:
   - >-
-    Keep training the wind forecast on raw power, or set a pre-registered gain gate on a larger seed
-    count, because arm Z's cleaned-zero gain was -0.0128 [-0.0331, +0.0060] points of capacity and
-    its seed spread was -0.0327 to +0.0146 over five seeds (C1; seed table).
+    Treat raw-power training and the shipping recipe (flagged targets set to zero, arm Z) as equal
+    in skill until more seeds or hand labels separate them, because arm Z's cleaned-zero gain was
+    -0.0128 [-0.0331, +0.0060] points of capacity and its seed spread was -0.0327 to +0.0146 over
+    five seeds (C1; seed table).
   - >-
     Check the q99 exceedance of any wind arm trained with idle half-hours set to zero, because arm Z
     raised the share of raw readings above q99 from 1.5% to 2.1% (guard on q99 pinball; Checks).
   - >-
     Do not drop the idle half-hours from the wind forecast's training rows, because arm D forecast
-    idle noise on the flagged half-hours, scoring +0.67 points of capacity worse than arm R there
-    (C2; flagged-row split).
+    idle noise on the flagged half-hours, scoring +0.5487 [+0.4587, +0.6487] points of capacity worse than arm R on the flagged rows
+    (flagged-row split).
   - >-
     Rebuild the idle mask at each monthly refit with experiment 210's rule R0 fitted on the
     half-hours before the refit, stopping 5 days earlier, because it reproduces experiment 210's
@@ -153,7 +156,7 @@ farms are treated differently in training, and how the idle mask can be rebuilt 
 refit.** A wind farm reports near-zero, noisy power while its turbines are idle. A wind-speed rule
 flags those half-hours. We refitted the same wind neural network three ways: on the raw readings
 (arm R), with the flagged half-hours' target set to zero (arm Z), and with the flagged half-hours
-removed (arm D). We scored 8 monthly refits and 5 seeds each on 301,194 half-hours, and rebuilt the
+removed (arm D). We scored 8 monthly refits and 5 seeds each on 301,194 rows (one per forecast run and valid time), and rebuilt the
 mask as of each refit date. **No arm passed the pre-registered rule, so the choice between training
 on raw power and training on masked power is not settled by this data, and the mask rebuild is the
 usable output.**
@@ -165,7 +168,7 @@ pinball loss over 11 quantile levels divided by the farm's capacity; smaller is 
 minus arm R, averaged over the 5 seeds, with a block-bootstrap interval over 36 weeks of valid time.
 The six decision contrasts use 99.17% two-sided intervals (a Bonferroni level across six).
 
-| Arm minus arm R | Cleaned-zero rows | Unflagged rows | Raw rows | Pinball at q99, raw rows |
+| Arm minus arm R | Cleaned-zero rows | Unflagged rows | Raw rows | Pinball at q99, raw rows (one-sided 95% upper bound) |
 |---|---|---|---|---|
 | Z (target set to zero) | -0.0128 [-0.0331, +0.0060] | +0.0114 [-0.0068, +0.0281] | +0.0051 [-0.0133, +0.0221] | +0.0480 (upper bound +0.0831) |
 | D (rows dropped) | +0.0036 [-0.0466, +0.0522] | -0.0469 [-0.0919, -0.0040] | +0.0010 [-0.0467, +0.0474] | -0.0024 (upper bound +0.0060) |
@@ -179,20 +182,22 @@ cleaned-zero rows.
 
 **Arm Z's gain is almost all on the flagged half-hours, by construction.** Arm Z trains on the
 target that the cleaned-zero rows score, so the flagged part of the cleaned-zero rows improves by
-0.3311 [0.2569, 0.4049] points. The unflagged part, which could be real output, is slightly worse
+0.3311 [0.2569, 0.4049] points, and arm Z's score on the flagged rows against the reading is
+-0.0672 [-0.1460, +0.0018]. The unflagged part, which could be real output, is slightly worse
 (+0.0114). One farm's unflagged rows are clearly worse (+0.0472 [+0.0180, +0.0768]), and the other
 two farms' intervals include zero. The share of flagged half-hours with a q05 near zero rises from
 75% (arm R) to 95% (arm Z), and 44% in arm D.
 
-**Arm Z raises the share of raw readings above q99 from 1.5% to 2.1%.** The plan's limit is 1.5%
+**Arm Z raises the share of raw readings above q99 from 1.5% to 2.1%.** The plan's limit is 1.5%, which arm R already exceeds (1.53%)
 ([experiment 429](../00429-unified-forecaster-wind-ablations/result.md)). Arm Z's pinball loss at q99
 on raw rows is +0.0480 above arm R's, with a one-sided 95% upper bound of +0.0831, so the harm
 guard (at most 0.05) fails. Arm D shows no q99 harm.
 
-**Arm D forecasts idle noise on the flagged half-hours.** Arm D never sees an idle half-hour in
-training, so it scores 0.67 points of capacity worse than arm R on the flagged half-hours
-(+0.6701 [+0.5647, +0.7835]). Its unflagged rows improve (-0.0469 [-0.0919, -0.0040]), which is
-the only contrast in the experiment whose interval excludes zero on the better side for real
+**Arm D forecasts generating-level power on the flagged half-hours.** Arm D never sees an idle half-hour in
+training, so it forecasts generating-level power there and scores +0.5487 [+0.4587, +0.6487]
+points of capacity worse than arm R on the flagged half-hours (+0.6701 [+0.5647, +0.7835] on the
+flagged part of the cleaned-zero rows). Its unflagged rows improve (-0.0469 [-0.0919, -0.0040]), which is
+the only one of the six decision contrasts whose interval excludes zero on the better side for real
 output, and it does not pass the cleaned-zero gate.
 
 **Five seeds do not settle a gain of 0.03 points.** Arm Z minus arm R on the cleaned-zero rows runs
@@ -220,10 +225,9 @@ on a mask that covers its whole 62-day stopping window apart from the last 5 day
   UTC. At the 2026-12-01 refit it leaves 226 flagged gradient half-hours unmasked (17 gradient days
   and all 62 stopping days), and at the 2027-01-01 refit 569.
 - **H2 (agreement of the rebuilt mask with the mask on all the data).** The share of M_final's
-  flagged half-hours that the as-of mask flags is 88.7% at the refits of 2025-11-01 to 2026-03-01,
+  flagged half-hours that the as-of mask flags is 88.6% to 88.8% at the refits of 2025-11-01 to 2026-03-01,
   rises to 93% by mid-2026, and reaches 100% from 2026-11-01. The prediction (at least 95%) fails
-  for 9 of 14 refits, because the fitted wind-speed threshold rises as data accumulate (the largest
-  farm's threshold goes from 4.2 to 4.6 m/s), and every as-of mask is a subset of M_final.
+  for 10 of 14 refits, because the fitted wind-speed threshold rises as data accumulate (one farm's threshold goes from 4.2 to 4.6 m/s), and every as-of mask is a subset of M_final.
 - **The fallback for the last 5 days.** The ensemble mean wind speed from the latest run published
   before each half-hour (true leads of 9 to 33 hours) passed through the same threshold agrees with
   ERA5's flags on 92% to 95% of half-hours at every lead band and farm, which meets the 90%
@@ -239,19 +243,42 @@ on a mask that covers its whole 62-day stopping window apart from the last 5 day
   add that: `e00784_labels.py` draws 300 farm-days (four strata, no flags shown, no calendar date)
   that a person can label in about 5 hours.
 
+## How the predictions came out
+
+- **H1 gain on the cleaned-zero rows:** predicted 0.02 to 0.05 points for arm Z, measured 0.0128
+  [-0.0331, +0.0060], so the gain is smaller than predicted and its interval includes zero.
+- **Raw rows:** predicted 0.05 to 0.25 points worse for arm Z, measured +0.0051 [-0.0133, +0.0221],
+  so the loss is smaller than predicted.
+- **Arm D:** predicted worse than arm R on the cleaned-zero rows, measured +0.0036
+  [-0.0466, +0.0522], the right direction with an interval that includes zero.
+- **H2:** predicted at least 95% agreement and measured 88.6% to 100%, so the prediction failed for
+  10 of 14 refits. The fallback prediction (at least 90% agreement) held.
+- **Reproduction gate:** arm Z with experiment 210's mask (arm Z210) reproduces a same-day rerun of
+  experiment 745's script exactly, and differs from experiment 745's stored file for the reason
+  under the Checks list. The gate is therefore read against the rerun, and the verdict `invalid`
+  does not apply.
+- **One verdict for two arms:** the decision rule gives a verdict for each arm, and the page reports
+  `inconclusive`, the verdict of the arm the maintainer prefers (arm Z), as the experiment's
+  verdict.
+
 ## Checks
 
 - **Median minus mean forecast.** The scorer does not compute the mean forecast, so the check is
   not made. The mean absolute error of the median on raw rows is 14.122 (arm R), 14.104 (arm Z),
   and 14.112 (arm D), and arm Z minus arm R on the cleaned-zero rows is -0.0560 [upper bound
   -0.0049], the same direction as the quantile-score contrast.
-- **Audit triggers.** Trigger 3 (quantile score and median error point in different directions)
-  did not fire. Trigger 5 (a nested arm beats the arm that contains it) did not fire, and no
-  control moved by more than its interval. A trigger on a result that contradicts an earlier
-  finding did not fire: experiment 745's stored WS20 (arm Z with experiment 210's mask) scores
-  -0.0105 [-0.0324, +0.0103] on the cleaned-zero rows, like arm Z. No audit was run.
+- **Audit triggers.** Trigger 3 (the quantile-score contrast and the median-error contrast point in
+  different directions) fired in three places, all with intervals that include zero: arm Z on raw
+  rows (+0.0051 on the quantile score, -0.0186 on the median error), arm D on cleaned-zero rows
+  (+0.0036, -0.0236), and arm D on raw rows (+0.0010, -0.0099). Trigger 2 (a result contradicts
+  its own prediction) fired: the cleaned-zero gain of arm Z (0.0128) is below the predicted 0.02 to
+  0.05, and H2 failed. Trigger 5 did not fire, and no control moved by more than its interval.
+  Experiment 745's stored WS20 fit (arm Z with experiment 210's mask) scores -0.0105
+  [-0.0324, +0.0103] on the cleaned-zero rows, like arm Z. No audit was run, because every
+  contrast that triggered 3 has an interval that includes zero and no later experiment depends on
+  these numbers, and the page does not draw a conclusion from the three contrasts.
 - **Reference to experiment 745's stored WS20 fit.** A same-day rerun of experiment 745's own script
-  differs from its stored file by up to 2.3 MW at refit 2025-11-01, seed 100. Today's inputs give
+  differs from its stored file by up to 10.8% of capacity (0.7% on average) at refit 2025-11-01, seed 100. Today's inputs give
   exactly the stored mean, standard deviation, and target constant, and the stored network
   reproduces the stored forecast to 4.5e-5 MW on today's inputs, so the inputs did not change. The
   lock upgrade on 2026-12-08 changed torch from 2.14.1 to 2.15.0 (CUDA build) and numpy from 2.5.4
@@ -325,7 +352,7 @@ arm Z is the arm to ship with a q99 check, and the cost is a slightly worse unfl
 The remaining sections of this page are the plan as it stood before the first score, with the
 changes listed below.
 
-### Background
+### Background from earlier pages
 
 ### What the earlier pages already say
 
@@ -529,6 +556,12 @@ following month.
 - **Arm ZT is not run, and no climatology row is scored in the first scoring run.** Experiment 745's
   stored WS20 fits are the reference row. The scorer also reports the flagged and unflagged parts of
   each cleaned-zero gain.
+- **Part A has no hand labels and no wind-matched placebo.** The rules are scored on experiment
+  444's pseudo-labels and by flag rate per wind bin. False-drop shares carry experiment 444's own
+  year-block intervals only where that experiment stored them, and the scorer's memory peak was not
+  recorded (it ran under an 8 GB cap).
+- **The fallback's flags do not enter any Part B fit,** and the manager's choice of the mask for the
+  2026-12-01 refit is not part of this page.
 - **Scores need the whole block.** The scorer refuses to run unless every refit and seed of the
   block exists, and asserts that every arm is scored on identical rows.
 

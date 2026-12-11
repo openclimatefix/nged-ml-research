@@ -740,8 +740,8 @@ def forecast_chart(*, labels: dict[int, str]) -> alt.VConcatChart:
         title=f"One 14-day run of arm R and arm Z at wind farm {farm}",
         subtitle=[
             (
-                f"One run of wind farm {farm}, forecast by arm R and arm Z in the refit that trains"
-                " through the end of February 2026 (seed 100): the median and the 5-95% band of the"
+                f"One run of wind farm {farm}, forecast by arm R and arm Z in one monthly refit"
+                " (seed 100): the median and the 5-95% band of the"
                 " forecast, against the reading, as a percentage of capacity. Half-hours that the"
                 " idle-half-hour rule flagged are marked on the reading. The run is the one of that"
                 " refit with the most flagged half-hours in its first 14 days."
@@ -843,7 +843,7 @@ def loss_chart() -> alt.VConcatChart:
         subtitle=[
             (
                 "Training loss and stopping loss at each epoch of one fit per arm: the refit that"
-                " trains through the end of February 2026, seed 100. Each arm trains and stops on"
+                " trains on data before one monthly refit, seed 100. Each arm trains and stops on"
                 " its own rows, so the arms' losses are not on the same rows. Lower is better; the"
                 " loss is on the scale the fitting code stores."
             ),
