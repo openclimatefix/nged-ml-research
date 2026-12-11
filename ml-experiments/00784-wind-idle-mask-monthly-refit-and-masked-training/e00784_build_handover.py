@@ -244,9 +244,9 @@ def check_report(
     problems = []
     if report["duplicate_keys"]:
         problems.append("duplicate keys")
-    if any(report["nulls_and_nans"].values()):  # ty: ignore[unresolved-attribute]
+    if any(report["nulls_and_nans"].values()):  # ty: ignore[missing-attribute]
         problems.append("nulls or NaNs")
-    if report["rows_per_site"] != {k: int(v) for k, v in report["expected_rows_per_site"].items()}:  # ty: ignore[unresolved-attribute]
+    if report["rows_per_site"] != {k: int(v) for k, v in report["expected_rows_per_site"].items()}:  # ty: ignore[missing-attribute]
         problems.append("a site has gaps or duplicates in its hourly series")
     low, high = report["speed_100m_range"]  # ty: ignore[not-iterable]
     if low < 0 or high > MAX_PLAUSIBLE_SPEED:

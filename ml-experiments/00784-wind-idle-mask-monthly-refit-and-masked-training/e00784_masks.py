@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00210_analysis as rule  # ty: ignore[unresolved-import]  # folder is on PYTHONPATH
+import e00210_analysis as rule  # ty: ignore[import-not-found]  # folder is on PYTHONPATH
 import numpy as np
 import polars as pl
 from studies.power import scan_power
