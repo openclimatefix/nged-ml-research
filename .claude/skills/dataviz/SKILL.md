@@ -153,6 +153,19 @@ size, so a band needs `symbolType="square"` with the band's opacity. These setti
 legend, so a figure that mixes a band, a dashed line, and points needs one legend for each kind of
 mark, placed together above the plot.
 
+**Where even one legend for each kind of mark cannot draw every mark, build the key as a short
+chart of its own above the panels.** The legend symbol settings apply to a whole legend, so a
+figure that mixes a dashed line, a circle, a diamond, a vertical tick, and a shaded swatch cannot
+show all five in one row of Vega-Lite legends at the width of the plot. Lay the glyphs and their
+labels out in rows, and draw each glyph from the same module-level colour, dash, opacity, stroke
+width, and size constants as the mark it explains, so that a change to a mark changes its key.
+`key_row` in `ml-experiments/00775-solar-effective-capacity-part-1/e00775_charts.py` is a working
+version: it takes a list of rows, each a list of `Glyph` entries (`dot`, `diamond`, `line`,
+`vline`, `dotline`, `swatch`, or `text`), and returns a layered chart that `alt.vconcat` stacks
+above the panels. `key_row` estimates each label's width from `KEY_CHAR_PX`, a character width
+measured from a render at `KEY_FONT_PX`, so re-measure `KEY_CHAR_PX` after changing the font or its
+size.
+
 **Render the chart and check each legend glyph against its mark before the chart is finished.** A
 chart that leaves a mark unexplained is not finished.
 
