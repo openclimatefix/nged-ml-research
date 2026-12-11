@@ -3488,6 +3488,8 @@ def figure_solar_scatter(*, context: Context, output_dir: Path) -> None:
     no_control = routes.filter(pl.col("route") == "A: no temperature control")
     arpege = routes.filter(pl.col("route") == "A: with ARPEGE d1 temperature error")
     route_c = routes.filter(pl.col("route").str.contains("capacity ratio"))
+    route_c_energy = routes.filter(pl.col("route").str.starts_with("C: energy ratio"))
+    route_b = routes.filter(pl.col("route").str.starts_with("B: gap"))
     title = (
         "On weekdays when solar output fell short of its forecast, demand tended to run above "
         "RTE's forecast; Monday had the largest shortfall of both"
@@ -3502,9 +3504,11 @@ def figure_solar_scatter(*, context: Context, output_dir: Path) -> None:
         "to leave out solar output used on site (our inference from the data; RTE's own eCO2mix "
         "figures include it). Scaling Monday's midday shortfall by RTE's estimate of "
         "self-consumption capacity (5.4 of 30.4 GW at the end of 2025) gives up to about "
-        f"{route_c['implied_at_monday_midday_gw'].item():.1f} GW, so most of the slope is "
-        "lighting or other causes that this chart cannot separate. Exploratory, planned after "
-        "the event."
+        f"{route_c['implied_at_monday_midday_gw'].item():.1f} GW, and two other estimates "
+        f"give {route_b['implied_at_monday_midday_gw'].item():.1f} and "
+        f"{route_c_energy['implied_at_monday_midday_gw'].item():.1f} GW. The rest of the slope "
+        "may be lighting or other causes that this chart cannot separate. Exploratory, planned "
+        "after the event."
     )
     chart = (
         chart.properties(title=_title(figure=name, title=title, subtitle=subtitle, offset=0))

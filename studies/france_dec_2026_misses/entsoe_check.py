@@ -606,8 +606,7 @@ def main() -> None:
         ),
         (
             "minus actual. Demand: actual minus forecast. Normal days: January, February, "
-            "November, "
-            "and 1 to 6 December 2026"
+            "November, and 1 to 5 December 2026"
         ),
         "(weekdays only for demand).",
         "",
