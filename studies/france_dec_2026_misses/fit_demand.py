@@ -399,6 +399,15 @@ ENTSOE_2026_YEAR: Final[int] = 2026
 def training_target(*, train: pl.DataFrame, variant: Variant) -> np.ndarray:
     """Return the training target: `demand_gw`, or the corrected series for `corrected_target`.
 
+    Args:
+        train: The training rows, with `demand_gw` and, for a corrected variant,
+            `demand_corrected_gw`.
+        variant: The fitted variant; its `corrected_target` flag selects the series.
+
+    Returns:
+        The target in GW, one value per training row; for a corrected variant, a null corrected
+        value falls back to `demand_gw`.
+
     Raises:
         KeyError: If the variant needs `demand_corrected_gw` and the frame lacks it.
     """
