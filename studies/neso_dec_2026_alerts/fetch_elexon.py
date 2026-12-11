@@ -31,8 +31,10 @@ chunks no longer than the API's own limit for the endpoint (1 day for `NDF`, `TS
 **REMIT.** The unavailability messages are listed by event time over 1 November to 12 December
 2026 only (`/remit/list/by-event`, at most 7 days per request, every revision). Their full text is
 then fetched in batches of 200 message IDs (`/remit?messageId=...`) into
-`raw/REMIT/ids_<first>_<last>.parquet`. A re-run reads the `id` column of the existing files and
-fetches only the missing IDs.
+`raw/REMIT/ids_<first>_<last>.parquet`. A revision whose event lies outside the window is missing
+from that listing, so a second pass asks `/remit/revisions?mrid=...` for every revision of every
+`mrid` held, and fetches the revisions not yet held. A re-run reads the `id` column of the existing
+files and fetches only the missing IDs.
 
 **Open-Meteo.** The population-weighted mean temperature of eleven GB regions (Scotland has two
 points) is built from Open-Meteo's ERA5 archive (outturn) and its Previous Runs API
@@ -574,14 +576,60 @@ def fetch_remit_batch(*, batch: list[int]) -> str:
     )
 
 
+def cached_remit_mrids() -> list[str]:
+    """Return the distinct `mrid` values held in `raw/REMIT/ids_*.parquet`."""
+    paths = sorted((RAW_DIR / REMIT_DIR_NAME).glob("ids_*.parquet"))
+    mrids: set[str] = set()
+    for path in paths:
+        frame = pl.read_parquet(path)
+        if "mrid" in frame.columns:
+            mrids |= set(frame["mrid"].drop_nulls().to_list())
+    return sorted(mrids)
+
+
+def list_remit_revision_ids() -> list[int]:
+    """List the ID of every revision of every message whose `mrid` is already cached.
+
+    A revision whose event lies outside `REMIT_WINDOW` is missing from the by-event listing, so
+    `/remit/revisions?mrid=...` asks for all the revisions of each held `mrid`. An `mrid` that
+    unrelated assets share returns the revisions of all those assets.
+    """
+    mrids = cached_remit_mrids()
+    ids: set[int] = set()
+
+    def run(mrid: str) -> set[int]:
+        response = get_with_retries(url=f"{ELEXON_API}/remit/revisions", params={"mrid": mrid})
+        time.sleep(PAUSE_SECONDS)
+        return {message["id"] for message in response.json()["data"]}
+
+    with ThreadPoolExecutor(max_workers=FETCH_THREADS) as pool:
+        for listed in pool.map(run, mrids):
+            ids |= listed
+    print(f"REMIT revisions: {len(ids)} IDs for {len(mrids)} mrids", flush=True)
+    return sorted(ids)
+
+
 def fetch_remit() -> list[str]:
-    """Fetch every REMIT revision by event time, skipping the IDs already cached.
+    """Fetch every REMIT revision by event time, then every other revision of those messages.
+
+    The IDs already cached are skipped.
 
     Returns:
         The descriptions of the failed batches.
     """
     (RAW_DIR / REMIT_DIR_NAME).mkdir(parents=True, exist_ok=True)
     missing = sorted(set(list_remit_ids()) - cached_remit_ids())
+    failures = fetch_remit_batches(missing=missing)
+    missing = sorted(set(list_remit_revision_ids()) - cached_remit_ids())
+    return failures + fetch_remit_batches(missing=missing)
+
+
+def fetch_remit_batches(*, missing: list[int]) -> list[str]:
+    """Fetch the full text of the REMIT messages `missing`, in batches.
+
+    Returns:
+        The descriptions of the failed batches.
+    """
     batches = [
         missing[start : start + REMIT_BATCH_SIZE]
         for start in range(0, len(missing), REMIT_BATCH_SIZE)

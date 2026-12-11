@@ -20,7 +20,8 @@ Elexon Limited copyright and database right 2026.*
 - `WINDFOR`: hourly wind forecast of the wind farms metered in the Balancing Mechanism, every issue.
 - `FUELHH`: half-hourly generation outturn by fuel type.
 - `AGWS`: actual or estimated wind and solar generation, used for the onshore and offshore split.
-  Elexon published no `AGWS` data for 1 to 3 December 2026, so those chunks may be empty or short.
+  `AGWS` has no data from 27 November 13:30 to 4 December 08:30 UTC, and other half-hours are
+  missing too.
 - `interconnectors`: half-hourly flow of each interconnector (`/generation/outturn/interconnectors`),
   kept as a cross-check of `FUELHH`.
 - `MELNGC`: indicated margin, boundary `N` only, every issue.
@@ -29,8 +30,10 @@ Elexon Limited copyright and database right 2026.*
 - `OCNMFD`: demand surplus forecast 2 to 14 days ahead.
 - `REMIT`: every revision of the unavailability messages whose event overlaps 1 November to 12
   December 2026, listed by event time and fetched in batches of 200 message IDs into
-  `ids_<first>_<last>.parquet`. The `outage_profile` column is a JSON string. A re-run fetches only
-  the IDs not yet in the files.
+  `ids_<first>_<last>.parquet`. A second pass adds every other revision of each `mrid` held
+  (`/remit/revisions`), including revisions whose event lies outside the window. An `mrid` that
+  unrelated assets share brings in the revisions of all those assets. The `outage_profile` column
+  is a JSON string. A re-run fetches only the IDs not yet in the files.
 
 ## Windows
 
