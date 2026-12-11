@@ -204,27 +204,35 @@ for the hand labels.
   lead band. The alternative of leaving those days unflagged is also scored. A3 also reports the
   share of gradient rows and of stopping rows that a stale mask leaves unmasked at the refits of
   2026-12-01 and 2027-01-01.
-- **A4. Hand-checked half-hours.** No hand-labelled set exists on disk. The plan draws 300
-  farm-days (100 per farm, the width that experiment 444 computed), stratified in four strata:
-  flagged by R0 only, flagged by a texture rule only, flagged by both, and flagged by neither. Each
-  day is drawn as a plot of power and ERA5 wind with no flags shown, so the labels are not anchored
-  to the rules under test, with farm labels from `studies.anonymise` and the hours of the day on the
-  axis and no calendar date. A human marks each idle span. The set is private, and recall and
-  false-drop estimates reweight the strata by their sampling fractions. **This step needs the
-  maintainer's time or an outage record from the network operator, so the plan asks the manager
-  about both.** Without either, Part A reports experiment 444's pseudo-label scores only (injected
-  blocks, sure-generating rows, and synthetic low output) and says plainly that they cannot show
-  whether a flag at moderate wind is a whole-farm outage or an ERA5 error.
-- **A5. Scores and the production rule.** For each rule, Part A reports the share of hand-checked
-  idle half-hours that it flags and the share of hand-checked generating half-hours that it drops,
-  with year-block bootstrap intervals. The production monthly refit runs R0 as of the refit unless
-  another rule flags a larger share of idle half-hours at no higher false-drop rate, with a paired
-  interval that excludes zero. R0 stays the default even where its own false-drop rate exceeds 5%
-  (experiment 444 measured 0.07 to 0.44), and the page reports that rate.
-- **A6. A deliverable before the next refit.** The next monthly refit after 2026-12-01 is
-  2027-01-01. A1 and R0 as of the refit are therefore a deliverable of their own, ahead of Part B,
-  so that the refit does not train on a mask that stops before its training window ends. The plan
-  asks the manager which mask the 2026-12-01 refit uses meanwhile.
+- **A4. Pseudo-labels now, hand labels as an optional follow-up.** No hand-labelled set exists, and
+  none is made in this experiment. Part A scores every rule on experiment 444's pseudo-labels
+  (injected idle blocks, sure-generating rows, and synthetic low output) and on rule-based checks:
+  each rule's flag rate by ERA5 wind bin, the agreement of each pair of rules, the flag rate of
+  each rule on rows with power above 10% of capacity at ERA5 above 1.5 times cut-in (which should
+  be near zero), and the flag rate on a placebo that matches the wind-speed bin. **Pseudo-labels
+  alone cannot show whether a flagged half-hour at moderate or high wind is a whole-farm outage or
+  an error in the ERA5 wind, and the verdict of Part A says so.**
+  The optional hand-label task is 300 farm-days (100 per farm, the width that experiment 444
+  computed), in four strata: flagged by R0 only, flagged by a texture rule only, flagged by both,
+  and flagged by neither. Each farm-day is a plot of power and ERA5 wind with no flags shown, so the
+  labels are not anchored to the rules under test, with farm labels from `studies.anonymise` and the
+  hours of the day on the axis and no calendar date. The labeller marks each idle span. One
+  farm-day takes about 1 minute, so the task takes about 5 hours. The labels would be private, and
+  recall and false-drop estimates would reweight the strata by their sampling fractions. The
+  plot-drawing script is committed so that the maintainer can pick the task up later. An outage
+  record from the network operator would serve the same purpose.
+- **A5. Scores and the production rule.** For each rule, Part A reports recall on injected idle
+  blocks and the false-drop rate on sure-generating and synthetic low-output rows (experiment 444's
+  definitions), with year-block bootstrap intervals, and the same shares on hand-checked
+  half-hours if the optional labels exist. The production monthly refit runs R0 as of the refit
+  unless another rule flags a larger share of injected idle blocks at no higher false-drop rate,
+  with a paired interval that excludes zero. R0 stays the default even where its own false-drop
+  rate exceeds 5% (experiment 444 measured 0.07 to 0.44), and the page reports that rate.
+- **A6. A deliverable before the next refit.** A1 and R0 as of the refit are a deliverable of their
+  own, ahead of Part B, so that a refit does not train on a mask that stops before its training
+  window ends. The manager chooses the mask of the 2026-12-01 refit. The plan reports what a stale
+  mask costs at each refit: 17 gradient days and all 62 stopping days unmasked at 2026-12-01, and 48
+  gradient days at 2027-01-01.
 
 ## Part B: does training on masked power help?
 
@@ -255,9 +263,14 @@ following month.
   that the verdict map sends forward, at 20 seeds (100 to 119, the seeds of the shipped export).
   Intervals resample blocks of one week of valid time (about 35 blocks on the development screen and
   18 on the sealed block), because 4 monthly blocks would give an interval close to the minimum and
-  maximum of 4 numbers. **The skill reserves valid times from 2026-07-01 for a finalist, and other
-  experiments have scored those months (the demand final test months and experiment 666's
-  backtest), so the plan asks the manager for an explicit waiver before the sealed block opens.**
+  maximum of 4 numbers. **The `ml-experiment` skill reserves valid times from 2026-07-01 for a finalist. The manager has
+waived that rule, on the maintainer's standing rule of 2026-12-05 that new experiments may score
+the months after July 2026.** The terms are: the arms and the success rule are fixed on this
+page before the first fit, the sealed block is scored once, nothing is tuned on it, and the
+write-up states the waiver and its reason. Experiments 782 and 783 score the same months for other
+questions (the solar seasonal bias and the solar cap), and experiment 784 does not choose their
+quantities. Other experiments have scored those months too (the demand final test months and
+experiment 666's backtest), so "sealed" means unopened for this question.
 - **Mask for scoring and for training.** Each refit trains on R0 as of that refit, and the scoring
   row sets use M_final, so every arm is scored on the same rows. Which half-hours M_final flags is
   not a hand-labelled truth, so every score is a score against that rule.
