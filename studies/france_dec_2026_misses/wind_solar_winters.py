@@ -82,7 +82,7 @@ TITLE_LINE: Final[int] = 85
 """Characters that fit one line of the 15 px title at the plot's width."""
 SUBTITLE_LINE: Final[int] = 115
 """Characters that fit one line of the 11 px subtitle at the plot's width."""
-ZERO_NAME: Final[str] = "Settled equals forecast"
+ZERO_NAME: Final[str] = "Measured equals forecast"
 LEFT_MARGIN_PX: Final[int] = 110
 WIDTH: Final[int] = CONTENT_WIDTH_PX - LEFT_MARGIN_PX - 20
 
@@ -249,7 +249,7 @@ def strip_chart(*, daily: pl.DataFrame) -> alt.LayerChart:
     )
     x = alt.X(
         "worst_gw:Q",
-        title="Largest hourly shortfall of the day (GW; closer to zero is better)",
+        title="Measured minus forecast output in the day's worst hour (GW; negative: shortfall)",
         scale=alt.Scale(zero=False),
     )
     base = alt.Chart(data)
@@ -311,7 +311,9 @@ def profile_chart(*, profile: pl.DataFrame) -> alt.LayerChart:
         scale=alt.Scale(domain=[0, 24], nice=False),
         axis=alt.Axis(values=[0, 6, 12, 18, 24]),
     )
-    y = alt.Y("error_gw:Q", title="Settled minus day-ahead (GW)", scale=alt.Scale(zero=True))
+    y = alt.Y(
+        "error_gw:Q", title="Measured minus day-ahead forecast (GW)", scale=alt.Scale(zero=True)
+    )
     colour = alt.Color(
         "source:N",
         title=None,
@@ -332,6 +334,7 @@ def profile_chart(*, profile: pl.DataFrame) -> alt.LayerChart:
             symbolType="stroke",
             symbolStrokeColor="#555555",
             symbolStrokeWidth=2,
+            columns=2,
         ),
     )
     base = alt.Chart(profile)
@@ -661,12 +664,17 @@ def main() -> None:
             f"{trimmed[1]} without winter {BIASED_WINTER}"
         ),
         subtitle=(
-            "Top panel: for each winter day since December 2023, the hour in which settled "
-            "output of solar, onshore wind, and offshore wind fell furthest below RTE's "
-            "day-ahead forecast (GW, three sources added). Bottom panel: each source's "
-            "shortfall by hour on Monday 7 December, against the median of the other winter days. "
-            "RTE's onshore wind forecast ran about 1 GW high in winter 2023-24. "
-            "Source: ENTSO-E Transparency Platform."
+            "France. Top panel: for each winter day (December to February) from 1 December 2023 "
+            "to 9 December 2026, measured output of solar, onshore wind, and offshore wind added "
+            "together, minus the day-ahead forecast of RTE (Réseau de Transport d'Électricité, "
+            "France's transmission system operator), in the hour in which it was lowest; a "
+            "negative value is a shortfall. The second rank leaves out winter 2023-24, because "
+            "RTE's onshore wind forecast ran about 1 GW high on average that winter, which "
+            "deepens its shortfalls. Bottom panel: measured minus forecast output of each source "
+            "by hour on Monday 7 December only, against the median over all the other winter "
+            "days; Tuesday 8 December appears in the top panel only. Source: the ENTSO-E "
+            "(European Network of Transmission System Operators for Electricity) Transparency "
+            "Platform."
         ),
     )
     chart.save(str(args.output_dir / "wind_solar_winters.svg"))

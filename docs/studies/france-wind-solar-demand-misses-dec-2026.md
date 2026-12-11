@@ -2,14 +2,16 @@
 
 ## Summary
 
-**Fog and low cloud made every weather forecast we examined expect too much sun on Monday
-7 December 2026, and too-warm temperature forecasts may explain part, but by our estimates not all,
-of why France's midday electricity demand ran 5.4 GW above the day-ahead forecast of RTE (Réseau de
-Transport d'Électricité, the operator of France's high-voltage electricity network).** For anyone
-forecasting French demand or solar output, Monday shows that one fog episode can mislead every
-public weather forecast at once, so averaging several weather forecasts gave no protection that day.
-RTE's own records of which weather forecast fed its demand forecast, or a test across many past fog
-days, could change the explanation of the demand miss.
+**Fog and low cloud made most of the weather forecasts we examined expect too much sun on Monday 7
+December 2026, and France's midday electricity demand ran 5.4 GW above the day-ahead forecast of RTE
+(Réseau de Transport d'Électricité, the operator of France's high-voltage electricity network).**
+French demand rises steeply in cold weather, because many homes heat with electricity, so a
+temperature forecast that is too warm leads to a demand forecast that is too low. Too-warm
+temperature forecasts may explain part of Monday's demand miss, but by our estimates not all of it.
+For anyone forecasting French demand or solar output, Monday shows that one fog episode can mislead
+most public weather forecasts at once, so averaging several weather forecasts gave little protection
+that day. RTE's own records of which weather forecast fed its demand forecast, or a test across many
+past fog days, could change the explanation of the demand miss.
 
 The demand and solar forecasts that this page builds are **toy models**: deliberately simple
 machine-learning models built from decision trees (XGBoost models), made only to answer this page's
@@ -26,59 +28,85 @@ December.](assets/france-dec-2026/fig-headline.svg)
 three power panels draws one quantity hour by hour across 1 to 9 December: the measured value, RTE's
 day-ahead forecast, and, on weekdays, shading where the measured value lies on nine normal winter
 weekdays in ten (RTE's forecast plus the 5th to 95th percentile of its error at the same hour). A
-normal winter weekday, on this page, is a working day from December to February in 2024 to 2026,
-outside public holidays and the fog episode. Measured demand rose above the shading and measured
-solar output fell below it on Monday and Tuesday, while wind output stayed inside it.
+normal winter weekday, on this page, is a working day from December to February, from January 2024
+to 4 December 2026, outside public holidays and the fog episode; [What a normal winter day means
+here](#what-a-normal-winter-day-means-here) gives the full rule. Measured demand rose above the
+shading and measured solar output fell below it on Monday and Tuesday, while wind output stayed
+inside it.
 
 **The temperature panel compares a weather forecast with measured temperature, and the forecast's
 usual gap matters more than the gap on any one day.** The panel draws the measured temperature at
 Météo-France's weather stations, weighted by population, and the day-ahead forecast of ARPEGE,
 Météo-France's global weather model. At midday on normal winter weekdays, ARPEGE's forecast reads on
 average about 2 °C below the stations, so the page measures Monday's forecast error from that usual
-gap.
+gap. This page calls a forecast's error (forecast minus measured temperature) minus its usual error
+at the same hour the forecast's temperature anomaly: a positive anomaly means the forecast was
+warmer, against the measured temperature, than it usually is. A forecast's lead is how far ahead it
+was issued; this page reads weather forecasts issued one day and two days ahead.
 
 - **How large were the misses?** Larger than on any normal day we compared them with. At midday (the
-  hours starting 10:00 to 14:00 UTC, 11:00 to 16:00 French time), demand ran 5.4 GW (provisional)
+  hours starting 10:00 to 14:00 UTC, Coordinated Universal Time, which are the hours starting 11:00
+  to 15:00 French time; the page labels each hour by its start), demand ran 5.4 GW (provisional)
   above RTE's day-ahead forecast on Monday, more than on any of 162 normal winter weekdays, and
-  solar output fell 3.1 GW (provisional) short of RTE's solar forecast, when on 89 normal days of
-  January, February, November, and 1 to 5 December 2026 nine misses in ten lay between 1.2 GW too
-  low and 1.0 GW too high (Figure 1).
+  solar output fell 3.1 GW (provisional) short of RTE's solar forecast. Both measured values come
+  from ENTSO-E (the European Network of Transmission System Operators for Electricity), whose
+  Transparency Platform republishes RTE's figures. On nine normal winter weekdays in ten, measured
+  midday demand lay between 3.7 GW below and 1.6 GW above RTE's forecast (161 days, the normal
+  winter weekdays with all five midday hours), and measured midday solar output between 0.8 GW below
+  and 1.1 GW above RTE's solar forecast (the 40 normal winter weekdays from 9 January 2026, before
+  which ENTSO-E's copy of RTE's solar forecast is mis-timed) (Figure 1).
 - **How much of the demand miss can colder-than-forecast weather explain?** Part of it, by our
-  estimates, but how much depends on which temperature forecast is assumed. RTE's forecast usually
-  sits 0.95 GW above measured demand at midday, so Monday's miss measured from that usual bias was
-  6.3 GW; passed through our toy demand model, the temperature errors of the weather forecasts we
-  examined account for −1.5 to +3.1 GW of it at one day ahead and −1.3 to +3.9 GW at two days
-  ahead, a revision made after the event.
+  estimates, but how much depends on which temperature forecast is assumed. On the 145 normal winter
+  weekdays of the toy demand model's comparison, RTE's forecast sits on average 0.95 GW above
+  measured demand at midday. This page takes that figure as RTE's usual bias; later sections give
+  alternatives measured on other sets of days, and label them so. Measured from that usual bias,
+  Monday's miss was 6.3 GW. Passed through the revised version of our toy demand model (revised
+  after Monday's numbers were seen; the planned version is described below), the temperature errors
+  of the weather forecasts we examined account for −1.5 to +3.1 GW of it at one day ahead and −1.3
+  to +3.9 GW at two days ahead. A negative figure comes from a weather forecast that was colder than
+  usual on Monday, which would have pushed the demand forecast up rather than down.
 - **Would a simple demand forecast built from public data have missed as badly?** Nearly as badly:
   our toy demand forecast, given weather forecasts issued two days ahead and the previous days'
-  demand, missed Monday's midday demand by 5.8 GW against RTE's 5.4 GW (Figure 4). Measured from
-  each forecast's usual bias, the comparison depends on which normal days set that bias: 4.2 GW for
-  the toy forecast against 6.4 GW for RTE's on 101 normal weekdays, 4.5 against 6.2 GW on the 44 of
-  2026, and 6.3 against 6.1 GW on the only 4 of December 2026.
-- **Why was solar output so far below forecast?** Fog and low cloud: on Monday each of the 8
-  weather models we examined forecast more midday sunshine than a satellite estimated, by 1.2 to
-  4.2 times the usual day-to-day spread of its error (Table 4). Our toy solar forecast, given the
-  mean of five of those weather models' forecasts issued two days ahead, also over-forecast Monday's
-  midday solar output, by 1.85 GW against RTE's 3.08 GW (Figure 10).
-- **What happened to electricity prices?** The imbalance price paid by companies short of
-  electricity averaged 788 euros per megawatt-hour (provisional) on Monday, about 3 times a normal
-  weekday's 271, while the day-ahead price, set before the misses were known, was only 19% above
-  normal (Figure 11). This page does not test what drove the imbalance price.
+  demand, missed Monday's midday demand by 5.8 GW in its revised specification and 6.4 GW in its
+  planned specification, against RTE's 5.4 GW (Figure 4). Measured from each forecast's usual bias,
+  the comparison depends on which normal days set that bias: for the revised toy forecast, 4.2 GW
+  against 6.4 GW for RTE's on 101 normal weekdays, 4.5 against 6.2 GW on the 44 of 2026, and 6.3
+  against 6.1 GW on the 4 of December 2026.
+- **Why was solar output so far below forecast?** Fog and low cloud. On Monday each of the 8 weather
+  models we examined forecast more midday sunshine than a satellite estimated. For 7 of them the
+  excess over the weather model's usual error was 2.1 to 4.2 times the usual day-to-day spread of
+  that error; for the eighth, DWD's ICON-EU, it was 1.2 times, within its usual spread (Table 4).
+  Our toy solar forecast, given the mean of five of those weather models' forecasts issued two days
+  ahead, also over-forecast Monday's midday solar output, by 1.85 GW against RTE's 3.08 GW (Figure
+  10). Built on ICON-EU's forecast alone, the toy solar forecast missed by only 0.03 GW at one day
+  ahead, a forecast that may come from a weather run later than RTE could have used, and by 0.99 GW
+  at two days ahead.
+- **What happened to electricity prices?** The imbalance price that RTE charges a balance
+  responsible party (a company answerable for a group of producers and consumers) whose group was
+  short of electricity averaged 788 euros per megawatt-hour (provisional) over Monday, about 3 times
+  the 271 averaged on 12 other weekdays from 23 November to 10 December. The day-ahead price, set
+  before the misses were known, was only 19% above normal (Figure 11). This page does not test what
+  drove the imbalance price.
 - **What the data and methods can and cannot support.** The data show how large the misses were,
-  when in the day they built up, and that every weather forecast we examined expected too much sun
-  and most expected too much warmth. The data cannot show which weather forecast RTE used, or how
-  RTE's forecast treats rooftop solar output and red Tempo days, so the explanation of the demand
-  miss stays a set of questions for RTE's forecasters, and every analysis in "Why demand ran so far
-  above forecast" below was designed after Monday's numbers were seen.
+  when in the day they built up, and that seven of the eight weather models we examined expected
+  unusually much sun and most expected too much warmth. The data cannot show which weather forecast
+  RTE used, or how RTE's forecast treats rooftop solar output that households use themselves and red
+  Tempo days. A red day of EDF's Tempo retail tariff is one of 22 winter weekdays a year, whose
+  colour RTE sets, on which Tempo customers pay the tariff's highest price from 06:00 to 22:00
+  French time. The explanation of the demand miss therefore stays a set of questions for RTE's
+  forecasters, and every analysis in "Why demand ran so far above forecast" below was designed after
+  Monday's numbers were seen.
 
 Take-home messages, one per use:
 
 - **For anyone forecasting French demand:** on a cold, foggy day, check each temperature forecast
   against its own usual error. Our toy demand forecast's average midday error, ignoring sign, is
-  1.45 times RTE's on normal winter weekdays, so a simple public-data forecast is no substitute for
-  RTE's.
+  1.45 times RTE's on normal winter weekdays in its revised specification and 1.64 times in its
+  planned specification, so a simple public-data forecast is no substitute for RTE's.
 - **For anyone forecasting French solar output:** averaging weather models did not remove Monday's
-  error, because every weather model we examined forecast too much sun in the fog.
+  error, because seven of the eight weather models we examined forecast unusually much sun in the
+  fog. ICON-EU, the exception, stayed within its usual spread, but a toy solar forecast built on
+  ICON-EU's two-day-ahead forecast alone still over-forecast by 0.99 GW.
 - **For RTE's forecasters:** the page ends with six questions that public data cannot answer, among
   them which temperature forecast fed Monday's demand forecast and how that forecast allows for
   self-consumed solar output and red Tempo days.
@@ -90,21 +118,25 @@ Take-home messages, one per use:
 
 ## Key findings
 
-- **ARPEGE's midday temperature forecast for Monday was warmer than its usual error by more than on
-  any normal winter weekday, at both one and two days ahead.** ARPEGE was 2.43 °C warmer than its
-  usual error at one day ahead (145 normal weekdays) and 2.60 °C at two days ahead (148). The
-  forecast from the European Centre for Medium-Range Weather Forecasts' (ECMWF's) Integrated
-  Forecasting System (IFS) was at the 97th percentile at both leads. See [the temperature
+- **ARPEGE's midday temperature anomaly for Monday was larger than on any normal winter weekday, at
+  both leads (one and two days ahead).** ARPEGE's anomaly was 2.43 °C at one day ahead (145 normal
+  weekdays) and 2.60 °C at two days ahead (148). The forecast from the European Centre for
+  Medium-Range Weather Forecasts' (ECMWF's) Integrated Forecasting System (IFS) was at the 97th
+  percentile at both leads. See [the temperature
   forecasts](#five-of-eight-day-ahead-temperature-forecasts-were-unusually-warm-on-monday).
 - **The extra demand lasted after dark, which rooftop solar output cannot explain.** Monday's demand
   ran above RTE's day-ahead forecast by 6.9 to 7.7 GW more than on a normal winter weekday from
   12:00 to 15:00 UTC, and still by 3.1 to 5.2 GW more from 17:00 to 22:00 UTC. That excess then fell
-  to about zero at French midnight, where RTE's forecast for Tuesday takes over. See [the shape of
-  the extra demand](#why-demand-ran-so-far-above-forecast-exploratory-planned-after-the-event).
+  to about zero at French midnight, where RTE's day-ahead forecast for Tuesday, issued on Monday,
+  takes over. See [the shape of the extra
+  demand](#why-demand-ran-so-far-above-forecast-exploratory-planned-after-the-event).
 - **Rooftop solar output that households use themselves may account for 0.3 to 0.7 GW of the midday
-  miss.** ENTSO-E's demand figures appear to leave that output out, so a shortfall in it shows up as
-  extra demand, if RTE's demand forecast assumed the sunny day that RTE's solar forecast assumed.
-  See [self-consumed solar](#why-demand-ran-so-far-above-forecast-exploratory-planned-after-the-event).
+  miss.** Self-consumed output never passes through the grid's meters. Our reading of the data is
+  that ENTSO-E's demand figures leave that output out, so a shortfall in it shows up as extra demand
+  on the grid, if RTE's demand forecast assumed the sunny day that RTE's solar forecast assumed.
+  ENTSO-E's own rule on gross generation at such sites implies that output should be included, so
+  the reading rests on the data alone. See [self-consumed
+  solar](#why-demand-ran-so-far-above-forecast-exploratory-planned-after-the-event).
 - **RTE's same-day forecast values for Monday were much closer to measured demand than its
   day-ahead forecast.** The same-day forecast first differs from the day-ahead forecast in the hour
   starting 09:00 UTC. In the hour starting 12:00 UTC its error was 2.2 GW against the day-ahead
@@ -114,30 +146,29 @@ Take-home messages, one per use:
 - **The fog episode began on Sunday 6 December.** Most weather models already forecast too much
   midday sunshine on Sunday, at 2.6 to 3.3 times the usual spread of their error for 5 of the 8
   weather models. See [Table 4](#all-eight-weather-models-we-examined-forecast-too-much-sunshine).
-- **Whether the red Tempo day played a part is unresolved.** The excess fell sharply where the
-  red day's peak-price hours ended, but not where they began. See [the Tempo
+- **Whether the red Tempo day played a part is unresolved.** The excess fell sharply at 22:00 French
+  time, where the red day's peak-price hours ended, but that fall cannot be separated from the usual
+  evening fall in demand or from the forecast-day boundary at French midnight. Nothing changed at
+  06:00 French time, where the peak-price hours began. See [the Tempo
   boundaries](#why-demand-ran-so-far-above-forecast-exploratory-planned-after-the-event).
 - **Wind output was close to forecast throughout.** RTE's day-ahead wind forecast missed by
   0.3 GW over Monday as a whole, an ordinary day. See [Wind](#wind-output-stayed-close-to-forecast).
-- **A red Tempo day does not explain Monday's imbalance price on its own.** Households on EDF's
-  Tempo tariff pay their highest price on a red day. Two earlier red weekdays, 26 and 30 November,
-  had ordinary imbalance prices. See
+- **A red Tempo day does not explain Monday's imbalance price on its own.** Two earlier red
+  weekdays, 26 and 30 November, had ordinary imbalance prices. See
   [Prices](#the-imbalance-price-rose-to-about-three-times-normal-while-the-day-ahead-price-barely-moved).
 
 ## Introduction
 
 **France's demand forecast and solar forecast both missed by unusual amounts on Monday 7 December
 2026, a cold and foggy weekday.** A high-pressure system held cold air and low cloud over northern
-and central France from Sunday 6 to Tuesday 8 December. Monday and Tuesday were red days on Tempo,
-EDF's electricity tariff under which households pay the highest price on up to 22 winter days a
-year; RTE chooses which days are red. Demand ran above the day-ahead forecast and solar output ran
-below it in the same hours, so the two misses added up: in the hour starting 13:00 UTC on Monday the
-electricity system needed 9.7 GW more from other sources than the day-ahead forecasts had led it to
-expect.
+and central France from Sunday 6 to Tuesday 8 December. Monday and Tuesday were red Tempo days.
+Demand ran above the day-ahead forecast and solar output ran below it in the same hours, so the two
+misses added up: in the hour starting 13:00 UTC on Monday the electricity system needed 9.7 GW more
+from other sources than the day-ahead forecasts had led it to expect.
 
 **RTE forecasts French demand, solar output, and wind output, and the weather forecasts behind
 those forecasts come from Météo-France and other weather centres.** RTE publishes a day-ahead
-forecast each morning for the following day, and a same-day forecast during the day. RTE's own
+forecast on the day before, and a same-day forecast during the day. RTE's own
 weather inputs and forecasting method are not public. This page does not assume that RTE used any
 particular weather model.
 
@@ -171,9 +202,13 @@ of mainland France.** The 8 weather models come from six weather centres: the Eu
 Medium-Range Weather Forecasts (ECMWF), the German weather service (Deutscher Wetterdienst, DWD),
 Météo-France, the US National Oceanic and Atmospheric Administration (NOAA), the Met Office, and the
 Royal Netherlands Meteorological Institute (KNMI). Open-Meteo serves each weather model's forecast
-issued one day ahead and two days ahead. The one-day-ahead forecast for the midday hours may come
-from a run later than RTE could have used, so the page gives the two-day-ahead figure beside it
-wherever it discusses what RTE could have known.
+issued one day ahead and two days ahead. We assume that RTE issues its day-ahead forecast by 08:00
+UTC on the day before. No page we read gives RTE's issue time: ENTSO-E's [data
+description](https://eepublicdownloads.entsoe.eu/clean-documents/mc-documents/transparency-platform/MOP/DetailedDescriptionDocument.pdf)
+requires only that the day-ahead load forecast be published no later than two hours before the
+day-ahead market's gate closure. The one-day-ahead forecast for the midday hours may come from a run
+later than 08:00 UTC, so the page gives the two-day-ahead figure beside it wherever it discusses
+what RTE could have known.
 
 Table 1: data sources.
 
@@ -202,7 +237,9 @@ on ENTSO-E is built on the same basis as ENTSO-E's actual load, which would make
 fairest measure of RTE's forecast; no document we found confirms the assumption. éCO2mix's
 consolidated figures sit on a higher level than ENTSO-E's, for reasons that [the data
 section](#mondays-solar-and-wind-shortfall-and-the-two-measures-of-solar-output) of the results sets
-out, so they are not used as a target.
+out, so they are not used as a target. If RTE's forecast were instead built on éCO2mix's
+consolidated basis, RTE's usual bias and every Monday miss measured from it would shift. The shift
+on Monday cannot be measured until RTE publishes the consolidated éCO2mix data for December 2026.
 
 ### What a normal winter day means here
 
@@ -270,17 +307,21 @@ held-out month. The size of Part A's Monday error shows how much of the miss the
 cannot explain.
 
 **Part B gives the toy demand model only what a forecaster would have known at 08:00 UTC the day
-before.** That is each weather model's forecast issued two days ahead (or one day ahead, which may
-be fresher than RTE could have used), plus the demand on the day before at 06:00 UTC, two days
-before, and a week before. Part B refits every month on everything before it. Part B's main
-forecast, named in the plan before any result, uses the mean of the ECMWF IFS, DWD ICON-EU, and
-Météo-France ARPEGE forecasts at two days ahead.
+before, the issue time we assume for RTE's forecast.** That is each weather model's forecast issued
+two days ahead (or one day ahead, which may be fresher than RTE could have used), plus measured
+demand at 06:00 UTC on the day before, and measured demand at the same hour two days and seven days
+before. Part B refits every month on everything before it. Part B's main forecast, named in the plan
+before any result, uses the mean of the ECMWF IFS, DWD ICON-EU, and Météo-France ARPEGE forecasts at
+two days ahead.
 
-**Each test uses a smaller set of the normal days when the test needs an input that starts
-later.** Part A needs the sunshine estimated from satellite images, which starts on 25 January 2024.
-Part B needs weather-forecast columns, which start in March 2024, and scores a month only with a
-model refitted on the months before it. A test built on one weather model's forecast keeps only the
-days on which that forecast exists. So the counts of normal days below differ from test to test.
+**Each test uses a smaller set of the normal days when the test needs an input that starts later.**
+Part A needs the sunshine estimated from satellite images, which starts on 25 January 2024, so Part
+A uses 145 of the 162 normal winter weekdays. Part B needs weather-forecast columns, which start in
+March 2024, and scores a month only with a model refitted on the months before it, which leaves 102
+days. A comparison measured only on days whose measured demand and RTE forecast both come from
+ENTSO-E drops one more day: 144 in Part A and 101 in Part B. A test built on one weather model's
+forecast keeps only the days on which that forecast exists. So the counts of normal days below
+differ from test to test, and each count names its set.
 
 ### The toy solar model
 
@@ -300,14 +341,15 @@ one hour late before then.** [Data problems we found and
 corrected](#data-problems-we-found-and-corrected) gives the evidence.
 
 **Each regional model learns the region's output as a fraction of a stand-in for the region's
-installed capacity, and the training rows use a stand-in centred on each row's day.** The stand-in
-is the 99.5th percentile of the region's hourly output over 365 days. A stand-in taken over the 365
-days before each day lags the growth of the solar fleet, which grew quickly through 2025. Spring
-2025 output divided by that trailing stand-in gives fractions that are too high, and a toy model
-trained on those fractions forecasts too much winter output. Each training row is therefore divided
-by the 365-day stand-in centred on its own day, using only hours up to the training cutoff before
-the test month; a day within 182 days of that cutoff takes the stand-in at the cutoff. A forecast
-row uses the trailing stand-in as of the day before, which is all a forecaster would know.
+installed capacity: the 99.5th percentile of the region's hourly output over 365 days.** A stand-in
+taken over the 365 days before each day lags the growth of the solar fleet, which grew quickly
+through 2025. Spring 2025 output divided by that trailing stand-in gives fractions that are too
+high, and a toy model trained on those fractions forecasts too much winter output. Each training row
+is therefore divided by the stand-in taken over the 365 days centred on its own day. A centred
+window needs 182 days after the day, and only hours before the training cutoff (the start of the
+test month) may be used, so a training day within 182 days of the cutoff takes the stand-in at the
+cutoff instead. A forecast row uses the trailing stand-in as of the day before, which is all a
+forecaster would know.
 
 ### Planned and exploratory results
 
@@ -335,15 +377,16 @@ week-resampled test covers the day-to-day weather; the test does not cover a cha
 different episode.
 
 **The 41 exploratory results of the section on why demand ran so far above forecast are not
-corrected for multiple comparisons, so some could look real by chance.** An exploratory result with
-no real effect behind it still has a 1 in 20 chance of reaching statistical significance at the 5%
-level. Those results share their weeks, so spurious results would cluster.
+corrected for multiple comparisons, so some could look real by chance.** The study's code lists
+them, numbered 1 to 41, in the table at the top of its `report_explain_demand.md`. An exploratory
+result with no real effect behind it still has a 1 in 20 chance of reaching statistical significance
+at the 5% level. Those results share their weeks, so spurious results would cluster.
 
 ### What RTE's and ENTSO-E's solar and consumption figures include
 
-**RTE documents that éCO2mix solar output includes the output of rooftop panels whose owners use
-the power themselves, and that éCO2mix consumption is gross consumption, which includes that
-self-consumed output.** RTE's [solar data
+**RTE documents that éCO2mix solar output includes the output of rooftop panels whose owners use the
+power themselves, and that gross consumption, as RTE defines it, includes that self-consumed
+output.** RTE's [solar data
 page](https://analysesetdonnees.rte-france.com/en/generation/solar) states that "the values
 displayed include photovoltaic self-consumption". The [Bilan électrique
 2025](https://assets.rte-france.com/analyse-et-donnees/2026-03/BE2025%20-%20Rapport%20Complet.pdf)
@@ -356,8 +399,10 @@ readings completed by estimates. RTE does not publish the estimation method.
 
 **ENTSO-E's [data
 description](https://eepublicdownloads.entsoe.eu/clean-documents/mc-documents/transparency-platform/MOP/DetailedDescriptionDocument.pdf)
-defines actual load as net generation minus exports plus imports minus storage, and says nothing
-about self-consumption.** RTE's French submission is not documented in that text.
+defines actual load as net generation minus exports plus imports minus the energy absorbed by
+storage, and asks for gross generation to be taken at a site where both generation and consumption
+exist.** That instruction would put self-consumed output inside ENTSO-E's actual load. RTE's French
+submission is not documented in that text.
 
 ## Results
 
@@ -463,26 +508,35 @@ forecast.
 output against RTE's day-ahead forecast; Monday 7 December 2026 ranks among the largest, and its
 shortfall came almost entirely from solar output.](assets/france-dec-2026/fig-wind-solar-winters.svg)
 
-**éCO2mix and ENTSO-E describe the same solar output and the same demand on two different
-levels.** In January and February 2026, éCO2mix's consolidated national solar output sat 0.70 and
-1.23 GW above ENTSO-E's at midday. Part of that gap appears on every sunny hour, which fits the
+**éCO2mix and ENTSO-E describe the same solar output and the same demand on two different levels.**
+In January and February 2026, éCO2mix's consolidated national solar output sat 0.70 and 1.23 GW
+above ENTSO-E's at midday. Part of that gap appears on every sunny hour, which fits the
 self-consumed output described in [What RTE's and ENTSO-E's solar and consumption figures
 include](#what-rtes-and-entso-es-solar-and-consumption-figures-include). The ratio of éCO2mix's to
 ENTSO-E's solar output rises by a further 0.05 to 0.1 on hours with a day-ahead price at or below
-zero, which fits output curtailed when prices were negative. éCO2mix's consolidated consumption,
-published to 31 August 2026, sits 0.8 to 1.7 GW above ENTSO-E's load on average.
+zero. That rise fits output curtailed when prices were negative, if one series counts what curtailed
+installations would have produced and the other counts only what reached the grid; RTE does not
+document which. éCO2mix's consolidated consumption, published to 31 August 2026, sits 0.8 to 1.7 GW
+above ENTSO-E's load on average.
 
 **Our inference, from the data rather than from any document, is that ENTSO-E's French load and
-solar figures leave out much of the self-consumed rooftop output that éCO2mix's consolidated
-figures include.** Three measurements point that way. éCO2mix's consolidated consumption sits above
-ENTSO-E's load at 99% of midday hours, and the gap grows with solar output. éCO2mix's consolidated
-solar output sits about 6 to 17% above ENTSO-E's at midday, month by month. éCO2mix's real-time
-series, used from September 2026 onwards, agrees with ENTSO-E's load to about 0.1 GW. RTE estimates
-that 5.4 GW of France's 30.4 GW of solar capacity was in self-consumption at the end of 2025, and
-that about 2.9 TWh was self-consumed in 2025. On normal winter weekdays RTE's forecast sits on
-average 0.95 GW above ENTSO-E's actual load at midday, and part of that gap may be a difference of
-basis rather than a forecast error. Whether RTE's day-ahead demand forecast models self-consumed
-output, and on which basis, is the second question for RTE's forecasters below.
+solar figures leave out much of the self-consumed rooftop output that éCO2mix's consolidated figures
+include.** Two measurements point that way. éCO2mix's consolidated consumption sits above ENTSO-E's
+load at 99% of midday hours, and the gap grows with solar output. éCO2mix's consolidated solar
+output sits about 6 to 17% above ENTSO-E's at midday, month by month. ENTSO-E's own rule on gross
+generation at sites that both generate and consume implies that self-consumed output should be
+included, so the inference could be wrong. RTE estimates that 5.4 GW of France's 30.4 GW of solar
+capacity was in self-consumption at the end of 2025, and that about 2.9 TWh was self-consumed in
+2025. On normal winter weekdays RTE's forecast sits on average 0.95 GW above ENTSO-E's actual load
+at midday, and part of that gap may be a difference of basis rather than a forecast error. Whether
+RTE's day-ahead demand forecast models self-consumed output, and on which basis, is the second
+question for RTE's forecasters below.
+
+**éCO2mix's real-time series, used from September 2026 onwards, sits on ENTSO-E's basis, so its
+agreement with ENTSO-E is not independent evidence about self-consumption.** The sum of éCO2mix's
+regional consumption is 0.994 to 0.997 times ENTSO-E's load from September to December 2026, in the
+real-time series, against 1.014 to 1.039 times from January to August 2026, in the consolidated
+series.
 
 ### Demand
 
@@ -495,11 +549,11 @@ RTE's.](assets/france-dec-2026/fig-demand-part-a.svg)
 
 **Given the measured weather, the revised toy demand model's mean absolute midday error on normal
 winter weekdays is 1.28 times RTE's, and the planned specification's is 1.54 times.** On the 144
-normal winter weekdays whose measured demand and RTE forecast both come from ENTSO-E, the revised
-toy model's mean absolute midday error is 1.77 GW, the planned specification's is 2.13 GW, and
-RTE's is 1.39 GW. The lower panel of Figure 3 draws each specification's mean absolute midday error
-minus RTE's, with its 95% interval; a value below zero would mean closer to measured demand than
-RTE's forecast, and both intervals lie wholly above zero.
+normal winter weekdays whose measured demand and RTE forecast both come from ENTSO-E (Part A's 145
+days less one on which they do not), the revised toy model's mean absolute midday error is 1.77 GW,
+the planned specification's is 2.13 GW, and RTE's is 1.39 GW. The lower panel of Figure 3 draws each
+specification's mean absolute midday error minus RTE's, with its 95% interval; a value below zero
+would mean closer to measured demand than RTE's forecast, and both intervals lie wholly above zero.
 
 **The split of Monday's miss into a weather part and a remainder (contrast a) swaps the measured
 weather for each weather model's day-ahead forecast and measures how much Monday's toy forecast
@@ -511,12 +565,14 @@ is given in a later section.
 **Both specifications fail the accuracy gate that the plan set, on every year and on 2026 alone, so
 the split is indicative only.** The plan counts the split as a planned result only if the model's
 error is at most 1.25 times RTE's on the normal days of every year, and labels the split
-"indicative" if the 2026 days alone disagree. The plan first named the 2026 days as the gate, and
-moved the gate to every year after a quick trial run had been seen. The plan also holds an earlier
-gate, of at most twice RTE's error, which both specifications pass; the history of the plan cannot
-date the two gates. The revised toy model's error is 1.28 times RTE's on every year and 1.79 times
-on 2026 alone; the planned specification's is 1.54 and 1.56 times. The plan drops contrast (a) when
-the gate fails, so this page shows the split as a disclosed departure from the plan.
+"indicative" if the 2026 days alone disagree. The plan's first version set the gate on the 2026 days
+alone; after a quick trial run whose results we had seen, the plan moved the gate to every year. The
+plan also holds a looser gate, of at most twice RTE's error, which both specifications pass, and the
+plan's history does not record which of the two gates was written first. Both specifications fail
+the 1.25 gate whichever set of days is used: the revised toy model's error is 1.28 times RTE's on
+every year and 1.79 times on 2026 alone, and the planned specification's is 1.54 and 1.56 times. The
+plan drops contrast (a) when the gate fails, so this page shows the split as a disclosed departure
+from the plan.
 
 #### Given the measured weather, the toy demand model still missed Monday by 5.1 to 8.2 GW
 
@@ -605,14 +661,17 @@ because that specification takes most of its response to temperature from the 72
 the forecasts barely changed.
 
 **The toy model's figures assume demand reacts to temperature slowly; if demand reacts at once, the
-same errors imply more.** Applying the revised specification's sensitivity of 1.8 to 2.1 GW per °C
-in full to ARPEGE's temperature error gives 4.4 to 5.2 GW at one day ahead, and the sensitivity of
-2.14 GW per °C gives 5.6 GW at two days ahead. The planned specification's sensitivity of 1.4 to
-1.8 GW per °C gives 3.4 to 4.4 GW at one day ahead. Applied to GFS's much larger error at two days
-ahead, the same construction gives 10.3 GW, more than the whole miss, so this way of reading the
-errors overstates them for at least one weather model. ARPEGE serves here as one of the forecasts
-that were unusually warm, not as RTE's input. Which response speed is right, and which forecast RTE
-used, these data cannot settle.
+same errors imply more.** Applying the revised specification's sensitivity in full to ARPEGE's
+temperature anomaly gives 4.4 to 5.2 GW at one day ahead. That sensitivity, 1.81 to 2.14 GW per °C,
+spans the revised specification's mean slope over three groups of days (all normal winter weekdays,
+the coldest third of them, and Monday itself) and both temperature drops, so its low end sits below
+the 2.08 GW per °C above, which covers normal days alone. The top of that range, 2.14 GW per °C,
+gives 5.6 GW at two days ahead. The planned specification's range, built the same way, is 1.40 to
+1.80 GW per °C, and gives 3.4 to 4.4 GW at one day ahead. Applied to GFS's much larger error at two
+days ahead, the same construction gives 10.3 GW, more than the whole miss, so this way of reading
+the errors overstates them for at least one weather model. ARPEGE serves here as one of the
+forecasts that were unusually warm, not as RTE's input. Which response speed is right, and which
+forecast RTE used, these data cannot settle.
 
 #### A simple demand forecast from public data missed Monday by about as much as RTE's
 
@@ -626,9 +685,11 @@ weekdays compared with RTE's.](assets/france-dec-2026/fig-demand-part-b.svg)
 days ahead. Each forecast also has a usual bias on normal days, and measured from that bias the
 comparison depends on which normal days set it:
 
-- on all 101 normal winter weekdays up to 4 December 2026, the toy forecast's usual midday error is
-  +1.56 GW (it runs below measured demand) and RTE's −1.01 GW, so Monday's miss measured from each
-  bias is 4.2 GW for the toy forecast and 6.4 GW for RTE's;
+- on the 101 normal winter weekdays up to 4 December 2026 whose measured demand and RTE forecast
+  both come from ENTSO-E (Figure 4's 102 less one), the toy forecast's usual midday error is
+  +1.56 GW (it runs below measured demand) and RTE's −1.01 GW (it runs above), an alternative to
+  the Summary's 0.95 GW, so Monday's miss measured from each bias is 4.2 GW for the toy forecast and
+  6.4 GW for RTE's;
 - on the 44 normal winter weekdays of 2026, the biases are +1.29 and −0.82 GW, and the misses 4.5
   and 6.2 GW;
 - on the 4 normal weekdays of December 2026, the biases are −0.51 and −0.73 GW, and the misses 6.3
@@ -653,12 +714,12 @@ missed by 5.4, 5.8, and 6.6 GW, and the study does not rank weather inputs on on
 
 **The toy forecast's own uncertainty band missed Monday's demand in the early afternoon.** The
 planned uncertainty forecast, a quantile XGBoost model, held the measured value inside its 90% band
-in only 82.5% of ordinary midday hours, so this band was built after review instead. The shaded
-band in Figure 4 (purple, labelled "Range of our toy forecast's earlier errors") adds the 5th and
+in only 82.5% of ordinary midday hours, so this band was built after review instead. The shaded band
+in Figure 4 (purple, labelled "Our toy forecast's 5th-to-95th-percentile band") adds the 5th and
 95th percentiles of the toy forecast's own earlier errors to the forecast. The band is exploratory,
-and it held the measured value in 93% of ordinary midday hours against a nominal 90%. Monday's
-demand lay above the band's 95% edge at 2 of the 5 midday hours, the hours starting 13:00 and
-14:00 UTC.
+and it held the measured value in 93% of 405 midday hours of normal winter weekdays against a
+nominal 90%. Monday's demand lay above the band's 95% edge at 2 of the 5 midday hours, the hours
+starting 13:00 and 14:00 UTC.
 
 **These data do not show that a longer training history helps the toy demand forecast.** On the 44
 normal winter weekdays of 2026, a version trained only on data from June 2025 onwards had a mean
@@ -669,10 +730,13 @@ March 2024 onwards.
 
 **RTE's same-day forecast first differs from the day-ahead forecast in the hour starting 09:00 UTC
 on Monday, and its values for the rest of the day were much closer to measured demand.** Table 3
-compares the two forecasts' errors against éCO2mix's real-time demand. éCO2mix does not record when
-each same-day value was issued, so an evening value may have been issued after the demand of the
-same morning was measured. The table therefore shows where the same-day forecast still missed, not
-when RTE updated it. The comparison is exploratory.
+compares the two forecasts' errors against éCO2mix's real-time demand, the series that carries the
+same-day forecast. That series sits on ENTSO-E's basis (the sum of its regions is 0.994 to 0.997
+times ENTSO-E's load from September to December 2026), so the day-ahead row is close to the ENTSO-E
+figures elsewhere on this page. éCO2mix does not record when each same-day value was issued, so an
+evening value may have been issued after the demand of the same morning was measured. The table
+therefore shows where the same-day forecast still missed, not when RTE updated it. The comparison is
+exploratory.
 
 Table 3: measured demand minus forecast on Monday 7 December, GW, by hour starting (UTC).
 
@@ -700,14 +764,14 @@ section is read one day ahead.
 forecast's error and, below, solar output minus RTE's solar forecast; Monday's excess built through
 the day, peaked in the afternoon, and lasted after dark.](assets/france-dec-2026/fig-explain-hourly-excess.svg)
 
-**Monday's extra demand built through the morning, peaked at +6.9 to +7.7 GW from 12:00 to
-15:00 UTC, and was still +3.1 to +5.2 GW from 17:00 to 22:00 UTC.** The top panel of Figure 5
-draws demand minus RTE's day-ahead forecast as a difference from its normal mean at the same hour,
-with the same-day forecast's error dashed. The grey shading spans the middle 80% of the 162 normal
-weekdays, a narrower band than Figure 1's 5th to 95th percentile. The excess fell to about zero at
-23:00 UTC, French midnight, where RTE's day-ahead forecast for Tuesday takes over. The lower panel
-draws solar output minus RTE's solar forecast, which fell furthest short at midday on Monday and was
-zero after dark.
+**Monday's extra demand built through the morning, peaked at 6.9 to 7.7 GW above its normal size
+from 12:00 to 15:00 UTC, and was still 3.1 to 5.2 GW above normal from 17:00 to 22:00 UTC.** The top
+panel of Figure 5 draws demand minus RTE's day-ahead forecast as a difference from its normal mean
+at the same hour, with the same-day forecast's error dashed. The grey shading spans the middle 80%
+of the 162 normal weekdays, a narrower band than Figure 1's 5th to 95th percentile. The excess fell
+to about zero at 23:00 UTC, French midnight, where RTE's day-ahead forecast for Tuesday, issued on
+Monday, takes over. The lower panel draws solar output minus RTE's solar forecast, which fell
+furthest short at midday on Monday and was zero after dark.
 
 **The excess may have begun at the weekend, and most of it did not follow sunshine.** Saturday and
 Sunday ran 1.4 and 1.8 GW above their usual weekend error at midday. A cause tied to sunshine
@@ -717,22 +781,23 @@ predicts no excess after dark, so most of the evening excess needs another expla
 day-ahead temperature forecasts' errors against their usual bias, with ARPEGE's and IFS's
 temperature anomalies below.](assets/france-dec-2026/fig-explain-temperature-anomaly.svg)
 
-**Several day-ahead temperature forecasts, ARPEGE's among them, were warmer than their usual error
+**Several day-ahead temperature forecasts, ARPEGE's among them, had a positive temperature anomaly
 on Monday afternoon, in a daytime shape like the extra demand, but the demand they imply is smaller
 than the excess.** The lower panel of Figure 6 draws the anomaly: ARPEGE's rose from 0.1 to 0.3 °C
 overnight to 2.6 to 2.9 °C from 12:00 to 14:00 UTC, and had faded to about zero by 20:00 UTC. The
 upper panel converts each anomaly to demand in two ways. The first fits, across normal days, how
 RTE's error moves with ARPEGE's temperature error; at midday, ARPEGE's anomaly then implies 1.7 GW
-(95% interval 0.9 to 2.7). A slope fitted on an input measured with error comes out too shallow,
-so that 1.7 GW is biased low if RTE's forecast did not use ARPEGE. The second applies the revised
-toy demand model's sensitivity of 1.8 to 2.1 GW per °C, which gives 4.4 to 5.2 GW, against an
-excess of 6.3 GW.
+(95% interval 0.9 to 2.7). That 1.7 GW is biased low if RTE's forecast did not use ARPEGE: ARPEGE is
+then only a stand-in for whichever forecast RTE used, and the scatter between the two weakens the
+fitted link and makes the slope too shallow. The second applies the revised toy demand model's
+sensitivity of 1.81 to 2.14 GW per °C, described under contrast (b), which gives 4.4 to 5.2 GW,
+against an excess of 6.3 GW. Figure 6 draws that second conversion as an orange band.
 
 **By a rule fixed before this test was run, the temperature error matches the shape of the excess
 but not its size.** The rule asked whether the excess lies between the two implied curves (the
-fitted-slope curve and the top of the orange band) in at least 7 of the 11 hours from 08:00 to
-18:00 UTC, and whether the shapes correlate at 0.8 or more. The shapes correlate at 0.91, but the
-excess lies inside that band in 0 of 11 hours.
+fitted-slope curve and the top of Figure 6's orange band) in at least 7 of the 11 hours from 08:00
+to 18:00 UTC, and whether the shapes correlate at 0.8 or more. The shapes correlate at 0.91, but the
+excess lies above the top of the orange band in all 11 hours.
 
 **Letting demand follow temperature slowly carries only 1.1 GW of the temperature error into the
 evening, against an evening excess of 4.4 GW.** That figure smooths ARPEGE's anomaly over about
@@ -742,19 +807,21 @@ evening, against an evening excess of 4.4 GW.** That figure smooths ARPEGE's ano
 to 18:00 UTC means, with Monday and Tuesday marked.](assets/france-dec-2026/fig-explain-solar-scatter.svg)
 
 **On winter weekdays when solar output fell short of its forecast, demand tended to run above RTE's
-forecast, and Monday had the largest shortfall of both.** Figure 7 plots one dot per normal winter
-weekday. Across those days, each gigawatt of missing solar output goes with 0.43 GW (95% interval
-0.00 to 0.92, from 35 weeks) of extra demand, and with 0.15 GW (−0.29 to 0.59) once ARPEGE's
-temperature error is allowed for. The rest of the slope may be lighting or other causes that this
-chart cannot separate.
+forecast, and Monday had both the largest solar shortfall and the largest demand excess of the days
+drawn.** Figure 7 plots one dot per normal winter weekday (161 days). Across those days, in a fit
+with year and weekday effects, each gigawatt of missing solar output goes with 0.43 GW (95% interval
+0.00 to 0.92, from 35 weeks) of extra demand, and with 0.15 GW per GW (−0.29 to 0.59) once ARPEGE's
+temperature error is allowed for; Figure 7 draws the 0.43 slope through the normal weekdays' mean.
+The rest of the slope may be lighting or other causes that this chart cannot separate.
 
-**Self-consumed rooftop solar output may account for 0.3 to 0.7 GW of Monday's 6.3 GW midday
-excess, and only if RTE's demand forecast assumed the sunny day that RTE's solar forecast
-assumed.** Our inference from the data, not a published fact, is that ENTSO-E's solar and load
-figures leave out self-consumed rooftop output; if so, a shortfall in that output shows up as extra
-demand. RTE's capacity figures put the effect at about 0.7 GW of Monday's midday miss, at the
-self-consumed solar capacity of the end of 2025. The ratio of ENTSO-E's to éCO2mix's solar output
-puts it at 0.4 GW, and the gap between éCO2mix's and ENTSO-E's consumption at 0.3 GW.
+**Self-consumed rooftop solar output may account for 0.3 to 0.7 GW of Monday's 6.3 GW midday excess,
+and only if RTE's demand forecast assumed the sunny day that RTE's solar forecast assumed.** Our
+inference from the data, not a published fact, is that ENTSO-E's solar and load figures leave out
+self-consumed rooftop output; if so, a shortfall in that output shows up as extra demand. ENTSO-E's
+own rule on gross generation at such sites implies that output should be included, so the inference
+rests on the data alone. RTE's capacity figures put the effect at about 0.7 GW of Monday's midday
+miss, at the self-consumed solar capacity of the end of 2025. The ratio of ENTSO-E's to éCO2mix's
+solar output puts it at 0.4 GW, and the gap between éCO2mix's and ENTSO-E's consumption at 0.3 GW.
 
 ![Figure 8: RTE's midday demand miss on the 10 normal winter weekdays most similar to Monday, and
 to Tuesday, in temperature, sunshine, and temperature-forecast error.](assets/france-dec-2026/fig-explain-analogues.svg)
@@ -767,13 +834,17 @@ forecast as one dot per day. Days like Monday have not, on this evidence, been r
 RTE's forecast: Monday's midday excess was 6.3 GW, against a mean of 0.9 GW for its 10 nearest
 neighbours.
 
-**The Tempo evidence is mixed: the excess fell sharply where the red day's peak-price hours ended,
-but showed nothing where they began.** The red day's peak-price hours start at 06:00 and end at
-22:00 French time, and a red-day response that did not happen would show as a step in the excess at
-those hours. At 06:00 the excess showed no distinct step: it changed by 0.2 GW less than on the 62
-past red weekdays. At 22:00 the excess fell by 1.0 GW more than on past red weekdays, a larger fall
-than on any of them, then rose again slightly in the next hour. The largest fall came at French
-midnight, where the forecast day ends: the excess fell by 3.0 GW more than on past red weekdays.
+**The Tempo evidence is weak: the excess fell sharply where the red day's peak-price hours ended,
+but that fall coincides with the evening fall in demand, and nothing changed where the hours
+began.** The red day's peak-price hours run from 06:00 to 22:00 French time (05:00 to 21:00 UTC),
+and a red-day response that did not happen would show as a step in the excess at those hours. At
+06:00 French time the excess showed no distinct step: it changed by 0.2 GW less than on the 62 past
+red weekdays. At 22:00 French time the excess fell by 1.0 GW more than on past red weekdays, a
+larger fall than on any of them, then rose again slightly in the next hour. The largest fall came at
+French midnight, where the forecast day ends: the excess fell by 3.0 GW more than on past red
+weekdays. The fall at 22:00 French time cannot be separated from the usual evening fall in demand or
+from that forecast-day boundary an hour later. A missed red-day response is one possible reading of
+it, not the only one.
 
 **RTE's forecast shows no detectable difference between red and white days in general, but that
 test cannot rule out a gap of about 0.8 GW and says nothing about Monday itself.** On days with a
@@ -782,22 +853,29 @@ midday temperature of 4 to 8 °C, RTE's midday miss on 18 red days and 14 white 
 a Tempo effect on its own.
 
 **One open question is whether the red-day signal reached every Tempo customer, and in time.** We
-found no sign that it did not, but the search was small. The colour was public early: on Saturday
-5 December [JeChange](https://www.jechange.fr/energie/electricite/news/jour-rouge-tempo-lundi-7-decembre-3e-hiver-aucun-an-dernier)
+found no sign that it did not, but the search was small. The colour was public early: on Saturday 5
+December
+[JeChange](https://www.jechange.fr/energie/electricite/news/jour-rouge-tempo-lundi-7-decembre-3e-hiver-aucun-an-dernier)
 reported that RTE had classed Monday as a peak day two days ahead, and on Monday [Hello
 Watt](https://www.hellowatt.fr/blog/tempo-rouge-2026-12-07-08/) reported Monday and Tuesday as red
 days. A handful of searches of French websites for reports of failed EDF notifications or failed
 signals to Linky smart meters found none; those searches were not exhaustive. The usual red-day
-response is also far smaller than Monday's excess: [EDF](https://particulier.edf.fr/fr/accueil/gestion-contrat/options/tempo/details.html)
-reports that its Tempo customers cut their consumption by 23% on average on a red day compared with
-a blue day, which EDF puts at 51 GWh a year across all red days, while Monday's midday excess alone
-was 6.3 GW. On those figures, a signal that failed would explain only a small part of the excess.
-The question is listed for RTE's forecasters below.
+response is also far smaller than Monday's excess.
+[EDF](https://particulier.edf.fr/fr/accueil/gestion-contrat/options/tempo/details.html) reports that
+its Tempo customers cut their consumption by 23% on average on red days, which EDF puts at 51 GWh a
+year. EDF's page also gives 22 red days a year and peak-price hours from 06:00 to 22:00, 16 hours a
+day. Spread evenly over those 352 peak-price hours (22 × 16), 51 GWh is about 0.14 GW (51 GWh
+divided by 352 hours), against Monday's midday excess of 6.3 GW. On those figures, a signal that
+failed would explain only a small part of the excess. The question is listed for RTE's forecasters
+below.
 
-**A regional cut does not separate the explanations.** Across the 12 regions, Monday's unexplained
-demand per head correlates with ARPEGE's regional temperature anomaly at 0.76 when the baseline is
-driven by forecast temperature, and at 0.68 when it is driven by measured temperature. With
-12 regions, neither correlation carries an interval.
+**A regional cut does not separate the explanations.** For each of the 12 regions, a straight line
+fitted across normal winter weekdays predicts midday consumption from the midday temperature, the
+72-hour mean temperature, and the day of the week; Monday's consumption minus that prediction, per
+head of population, is the region's unexplained demand. Across the 12 regions, the unexplained
+demand has a rank correlation with ARPEGE's regional temperature anomaly of 0.76 when the line is
+fed ARPEGE's forecast temperature, and of 0.68 when it is fed measured temperature. With 12 regions,
+neither correlation carries an interval.
 
 ### Solar
 
@@ -805,10 +883,11 @@ driven by forecast temperature, and at 0.68 when it is driven by measured temper
 
 **Low cloud covered most of northern and central France from Sunday to Tuesday, while the
 Mediterranean coast stayed clear.** Figure 9 shows true-colour satellite photographs, mostly taken
-in the early afternoon. The late-November day, chosen by rule as the day with the highest mean solar
-output in the 14 days before 6 December, shows how the same country looks with little cloud. Each
-panel gives the mean of RTE's day-ahead solar forecast and of measured solar output over the hours
-starting 11:00, 12:00, and 13:00 UTC, a narrower window than this page's midday.
+in the early afternoon. The late-November day, chosen by rule as the day with the largest whole-day
+mean national solar output in éCO2mix's real-time data in the 14 days before 6 December, shows how
+the same country looks with less cloud. Each panel gives the mean of RTE's day-ahead solar forecast
+and of measured solar output, both from ENTSO-E, over this page's midday, so Monday's gap of 3.1 GW
+matches Figure 1.
 
 ![Figure 9: four satellite images of France: Saturday 28 November 2026, and Sunday 6, Monday 7, and
 Tuesday 8 December 2026, when low cloud covered most of the north and centre of the country and solar
@@ -818,12 +897,13 @@ contrast.](assets/france-dec-2026/fig-satellite.jpg)
 #### All eight weather models we examined forecast too much sunshine
 
 **On Monday every one of the 8 weather models we examined forecast more midday sunshine than the
-SARAH-3 satellite retrieval estimated, by 1.2 to 4.2 standard deviations of its own usual error.**
-Table 4 compares each weather model's day-ahead forecast of sunshine at ground level with the
-satellite, averaged over the 12 regional points and the midday hours, and expresses the excess as a
-z-score: the excess minus the weather model's usual excess on winter days, divided by the usual
-day-to-day spread. Seven of the eight have a z-score above 2 on Monday, and six above 3. No toy
-model sits between the forecast and the satellite in this comparison.
+SARAH-3 satellite retrieval estimated, by 1.2 to 4.2 standard deviations of its own usual error,
+though ICON-EU's excess, at 1.2, lay within its usual spread.** Table 4 compares each weather
+model's day-ahead forecast of sunshine at ground level with the satellite, averaged over the 12
+regional points and the midday hours, and expresses the excess as a z-score: the excess minus the
+weather model's usual excess on winter days, divided by the usual day-to-day spread. Seven of the
+eight have a z-score above 2 on Monday, and six above 3. No toy model sits between the forecast
+and the satellite in this comparison.
 
 Table 4: day-ahead forecast of midday sunshine minus the satellite's measurement, W/m², with its
 z-score against the same weather model's December, January, and February days.
@@ -884,10 +964,11 @@ output sits 0.90 GW above ENTSO-E's at midday. Scored against éCO2mix instead, 
 worse, and the toy forecast's mean absolute midday error is 0.96 times RTE's, because the toy
 forecast's usual bias lies closer to éCO2mix's level.
 
-**The national error hides larger errors region by region.** ICON-EU's one-day-ahead forecast, for
-example, missed Monday's national midday output by only 0.03 GW, while the absolute midday errors of
-its 12 regions sum to 1.69 GW. The one-day-ahead forecasts of some weather models may be fresher
-than RTE could have used, so the conclusions above rest on the two-day-ahead forecasts.
+**The national error hides larger errors region by region.** The toy solar forecast built on
+ICON-EU's one-day-ahead forecast, for example, missed Monday's national midday output by only 0.03
+GW, while the absolute midday errors of its 12 regional forecasts sum to 1.69 GW. The one-day-ahead
+forecasts of some weather models may be fresher than RTE could have used, so the conclusions above
+rest on the two-day-ahead forecasts.
 
 ### Wind output stayed close to forecast
 
@@ -899,24 +980,28 @@ Figure 2 shows that wind added little to Monday's combined shortfall: in the hou
 
 ### The imbalance price rose to about three times normal, while the day-ahead price barely moved
 
-![Figure 11: electricity prices in France from 1 to 10 December 2026: the imbalance price paid by
-companies short of electricity averaged 788 euros per megawatt-hour on Monday 7 December, about three
-times a normal weekday, while the day-ahead price rose by about a fifth.](assets/france-dec-2026/fig-prices.svg)
+![Figure 11: electricity prices in France from 1 to 10 December 2026: the imbalance price charged to
+balance responsible parties short of electricity averaged 788 euros per megawatt-hour on Monday 7
+December, about three times the normal weekdays' average, while the day-ahead price rose by about a
+fifth.](assets/france-dec-2026/fig-prices.svg)
 
 **Figure 11 draws both prices every 15 minutes from 1 to 10 December, then Monday's hourly prices
-against the other weekdays.** In the lower panels, the grey band spans the other weekdays' lowest to
-highest price at each hour, and a dashed line marks their median. On Monday the imbalance price rose
-far above the other weekdays' range from the morning to the early evening, French time, while the
-day-ahead price stayed inside that range.
+against the figure's normal weekdays, the 12 weekdays defined below.** Figure 11 alone among the
+page's figures is in French local time. In the lower panels, the grey band spans the normal
+weekdays' lowest to highest price at each hour, and a dashed line marks their median. On Monday the
+imbalance price rose far above the normal weekdays' range from the morning to the early evening,
+French time, while the day-ahead price stayed inside that range.
 
 **The imbalance price rose sharply at the same time as the misses, while the day-ahead price did
 not; this page does not test what drove the imbalance price.** The imbalance price is what RTE
-charges a company that put less electricity into the grid, or took more out, than it had
-contracted. On Monday that price averaged 788 euros per megawatt-hour and peaked at 4,711, against a
-mean of 271 and a mean daily maximum of 475 on the 12 complete weekdays from 23 November to
-10 December, without 7 and 8 December. The day-ahead price, set in an auction on Sunday before the
-misses were known, averaged 317 euros per megawatt-hour against 268. RTE may still revise the
-December imbalance prices, because ENTSO-E marks the matching imbalance volumes as not yet final.
+charges a balance responsible party, the company answerable for a group of producers and consumers,
+when its group put less electricity into the grid, or took more out, than it had contracted. On
+Monday that price averaged 788 euros per megawatt-hour over the whole French day and peaked at
+4,711, against a mean of 271 and a mean daily maximum of 475 on the 12 complete weekdays from 23
+November to 10 December, without 7 and 8 December. The day-ahead price, set in an auction on Sunday
+before the misses were known, averaged 317 euros per megawatt-hour against 268. RTE may still revise
+the December imbalance prices, because ENTSO-E marks the matching imbalance volumes as not yet
+final.
 
 **A red Tempo day does not explain Monday's imbalance price on its own.** The reference set holds
 two earlier red weekdays, 26 and 30 November, and both had ordinary imbalance prices. Tuesday's
@@ -933,9 +1018,11 @@ on this page run from less than nothing to more than the whole miss. RTE's same-
 were much closer to measured demand, but the data do not record when each value was issued.
 
 **For anyone forecasting French solar output, averaging weather models did not remove Monday's
-error, because every weather model we examined forecast too much sun.** The weather models
-disagreed about how much too much, and the disagreement itself may be a useful warning sign; this
-page has not tested that.
+error, because seven of the eight weather models we examined forecast unusually much sun.** ICON-EU,
+the eighth, stayed within its usual spread, but a toy solar forecast built on ICON-EU's
+two-day-ahead forecast alone still over-forecast by 0.99 GW. The weather models disagreed about how
+much too much, and the disagreement itself may be a useful warning sign; this page has not tested
+that.
 
 **These questions for RTE's forecasters would settle what public data cannot:**
 
@@ -947,8 +1034,8 @@ page has not tested that.
 3. When was each value of Monday's same-day forecast issued, and what moved the forecast from
    09:00 UTC: measured temperatures, a fresh weather forecast, or the day's measured demand?
 4. Will the consolidated éCO2mix data revise Monday's real-time demand, and by how much?
-5. What explains the day-ahead forecast's usual midday position about 0.9 GW above ENTSO-E's
-   actual load on normal winter weekdays?
+5. What explains the day-ahead forecast's usual midday position 0.95 GW above ENTSO-E's actual load
+   on the 145 normal winter weekdays of Part A?
 6. How does the day-ahead demand forecast allow for a red Tempo day, and did Monday's red-day
    response match what the forecast expected? Did the red-day signal reach all Tempo customers, and
    in time? This question comes from the exploratory, post hoc Tempo analysis above.
@@ -1197,7 +1284,7 @@ uv run python studies/france_dec_2026_misses/solar_radiation_vs_satellite.py
 uv run python studies/france_dec_2026_misses/explain_demand_miss.py --data-dir $S --output-dir $S
 uv run python studies/france_dec_2026_misses/wind_solar_winters.py --data-dir $S --output-dir $S/figures
 uv run python studies/france_dec_2026_misses/chart_satellite.py --data-dir $S/inputs/satellite \
-    --output-dir $S/figures
+    --entsoe-hourly $S/entsoe_hourly.parquet --output-dir $S/figures
 uv run python studies/france_dec_2026_misses/chart_prices.py --data-dir $S --output-dir $S/figures
 uv run python studies/france_dec_2026_misses/chart_results.py --data-dir $S \
     --output-dir $S/figures/results

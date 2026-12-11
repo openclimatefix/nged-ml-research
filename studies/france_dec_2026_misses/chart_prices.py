@@ -6,11 +6,11 @@ against the range and median of the other complete weekdays from 23 November to 
 excluding 7 and 8 December. Both prices are in euros per megawatt-hour on French local time.
 
 The day-ahead price is Energy-Charts' copy of the EPEX SPOT auction result. The imbalance price is
-ENTSO-E's published price for the French balancing area, in the column that RTE charges a company
-short of electricity (a negative imbalance). The column for a company with a surplus is about 10%
-lower. The ENTSO-E file is labelled with local
-time (CET/CEST) and holds one row per 15 minutes in file order, so each row's UTC start is the
-start stamp in the file name plus 15 minutes for each row, as in `entsoe_check.utc_times`.
+ENTSO-E's published price for the French balancing area, in the column that RTE charges a balance
+responsible party whose group of producers and consumers is short of electricity (a negative
+imbalance). The column for a party with a surplus is about 10% lower. The ENTSO-E file is labelled
+with local time (CET/CEST) and holds one row per 15 minutes in file order, so each row's UTC start
+is the start stamp in the file name plus 15 minutes for each row, as in `entsoe_check.utc_times`.
 
 Run: `uv run python studies/france_dec_2026_misses/chart_prices.py --data-dir <study data folder>
 --output-dir <output folder>`. Writes `figure_prices.svg`, `figure_prices.png`, and
@@ -66,12 +66,12 @@ QUARTER_MINUTES: Final[int] = 15
 QUARTER: Final[timedelta] = timedelta(minutes=QUARTER_MINUTES)
 
 DAY_AHEAD: Final[str] = "Day-ahead price (agreed the day before)"
-IMBALANCE: Final[str] = "Imbalance price paid by companies short of electricity"
+IMBALANCE: Final[str] = "Imbalance price charged to a party short of electricity"
 MONDAY_BAND: Final[str] = "Monday 7 December"
 MONDAY_DAY_AHEAD: Final[str] = "Monday 7 December, day-ahead price"
 MONDAY_IMBALANCE: Final[str] = "Monday 7 December, imbalance price"
-BAND: Final[str] = "Other weekdays, lowest to highest"
-MEDIAN: Final[str] = "Other weekdays, median"
+BAND: Final[str] = "Normal weekdays, lowest to highest"
+MEDIAN: Final[str] = "Normal weekdays, median"
 PRICE_COLOURS: Final[dict[str, str]] = {DAY_AHEAD: ocf.DATA_BLUE, IMBALANCE: ocf.BRAND_ORANGE}
 MONDAY_COLOURS: Final[dict[str, str]] = {
     MONDAY_DAY_AHEAD: ocf.DATA_BLUE,
@@ -89,13 +89,13 @@ SHADE_GREY: Final[str] = "#D9D9D9"
 MONDAY_SHADE: Final[str] = "#E6E6E6"
 PANEL_NAMES: Final[dict[str, str]] = {
     "day_ahead": "Day-ahead price",
-    "imbalance": "Imbalance price paid by companies short of electricity",
+    "imbalance": "Imbalance price charged to a party short of electricity",
 }
 
 WIDTH: Final[int] = CONTENT_WIDTH_PX - 110
 TITLE_LINE: Final[int] = 100
 """Characters that fit one line of the title at the plot's width."""
-SUBTITLE_LINE: Final[int] = 135
+SUBTITLE_LINE: Final[int] = 125
 """Characters that fit one line of the subtitle at the plot's width."""
 HEIGHT_TOP: Final[int] = 230
 HEIGHT_PROFILE: Final[int] = 150
@@ -532,23 +532,28 @@ def figure_text(
     """
     n = numbers
     title = (
-        f"On Monday 7 December, companies short of electricity paid an imbalance price averaging "
-        f"{n['monday_mean']:.0f} euros per megawatt-hour, about "
-        f"{n['monday_mean'] / n['normal_mean']:.0f} times a normal weekday; the day-ahead price "
-        f"was {100 * (n['monday_da'] / n['normal_da'] - 1):.0f}% above normal"
+        f"On Monday 7 December 2026, the imbalance price for a party short of electricity "
+        f"averaged {n['monday_mean']:.0f} euros per megawatt-hour over the day, about "
+        f"{n['monday_mean'] / n['normal_mean']:.0f} times the normal weekdays' average; the "
+        f"day-ahead price was {100 * (n['monday_da'] / n['normal_da'] - 1):.0f}% above theirs"
     )
     subtitle = (
-        "Euros per megawatt-hour in France, in French local time. Top panel: every 15 minutes; "
-        "lower panels: hourly averages. A higher price means electricity was scarcer. The "
-        "day-ahead price is set in an auction on the day before. The imbalance price is what "
-        "RTE, the operator of the French high-voltage grid, charges a company that put less "
-        "electricity into the grid, or took more out, than it had contracted; a company with a "
-        "surplus is paid about 10% less. RTE may still revise these December prices: ENTSO-E "
+        "Euros per megawatt-hour in France, in French local time (UTC plus 1 hour), unlike the "
+        "page's other figures. Top panel: both prices every 15 minutes; lower panels: hourly "
+        "averages. A higher price means electricity was scarcer. The day-ahead price is set in "
+        "an auction on the day before. The imbalance price is what RTE, the operator of the "
+        "French high-voltage grid, charges a balance responsible party (a company answerable "
+        "for a group of producers and consumers) whose group put less electricity into the "
+        "grid, or took more out, than it had contracted; a party with a surplus is paid about "
+        "10% less. The title's averages cover the whole French day, all 96 quarter-hours, and "
+        "the normal weekdays' average is the mean of their daily means. RTE may still revise "
+        "these December prices: ENTSO-E "
         "(the European Network of Transmission System Operators for Electricity) marks the "
         "matching imbalance volumes as not yet final. "
         f"Normal weekdays are the {reference_count} complete weekdays from {first:%-d %B} to "
         f"{last:%-d %B %Y}, without 7 and 8 December. Monday 7 and Tuesday 8 December were red "
-        "days on RTE's Tempo tariff calendar, the days with the highest tariff."
+        "days of EDF's Tempo retail tariff, whose day colours RTE sets; red days carry Tempo's "
+        "highest price."
     )
     return title, subtitle
 

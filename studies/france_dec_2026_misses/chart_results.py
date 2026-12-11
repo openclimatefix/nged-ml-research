@@ -115,27 +115,38 @@ SOLAR_ARM_LABELS: Final[dict[str, str]] = {
     "gfs_seamless": "GFS",
 }
 WEATHER_GLOSSARY: Final[str] = (
-    "IFS is the European Centre for Medium-Range Weather Forecasts' global weather model, "
-    "ICON-EU is the German weather service's model for Europe, and ARPEGE is Météo-France's "
-    "global weather model."
+    "IFS is the global weather model of the European Centre for Medium-Range Weather Forecasts "
+    "(ECMWF), ICON-EU is the German weather service's model for Europe, and ARPEGE is "
+    "Météo-France's global weather model."
 )
 SOLAR_GLOSSARY: Final[str] = (
     WEATHER_GLOSSARY[:-1]
-    + ". AIFS is the same centre's machine-learning weather model, and GFS is the United States "
+    + ". AIFS is ECMWF's machine-learning weather model, and GFS is the United States "
     "National Weather Service's global weather model."
+)
+LEAD_REASON: Final[str] = (
+    "(not one day ahead, because a one-day-ahead forecast may come from a run later than RTE "
+    "could have used)"
+)
+NORMAL_WEEKDAYS: Final[str] = (
+    "Normal winter weekdays are Monday-to-Friday days from December to February, from January "
+    "2024 to 4 December 2026, outside public holidays, bridge days, and 24 December to 1 January"
+)
+INTERVAL_NOTE: Final[str] = (
+    "Each 95% interval comes from resampling whole calendar weeks of those days 2,000 times."
 )
 
 MEASURED: Final[str] = "Measured (ENTSO-E)"
 RTE_FORECAST: Final[str] = "RTE's day-ahead forecast"
-TOY_DEMAND_V4: Final[str] = "Our toy demand model given measured weather (version 4)"
-TOY_DEMAND_ORIGINAL: Final[str] = "Our toy demand model given measured weather (original)"
+TOY_DEMAND_V4: Final[str] = "Our toy demand model given measured weather (version 4, revised)"
+TOY_DEMAND_ORIGINAL: Final[str] = "Our toy demand model given measured weather (version 3, planned)"
 TOY_DEMAND_DAY_AHEAD: Final[str] = "Our toy demand forecast"
 TOY_SOLAR: Final[str] = "Our toy solar forecast"
 MEASURED_TEMPERATURE: Final[str] = "Measured temperature"
 ARPEGE_TEMPERATURE: Final[str] = "ARPEGE's day-ahead temperature forecast"
 NORMAL_RANGE: Final[str] = "Normal range around RTE's forecast"
-TOY_BAND: Final[str] = "Range of our toy forecast's earlier errors"
-EVENT_SHADE: Final[str] = "7 and 8 December"
+TOY_BAND: Final[str] = "Our toy forecast's 5th-to-95th-percentile band"
+EVENT_SHADE: Final[str] = "Monday 7 and Tuesday 8 December, the days studied"
 
 SOLID: Final[list[int]] = [1, 0]
 DASHED: Final[list[int]] = [6, 4]
@@ -1112,18 +1123,25 @@ def headline_figure(*, data_dir: Path) -> Figure:
         "than RTE's day-ahead forecast expected"
     )
     subtitle = (
-        "Hourly values for France, 1 to 9 December 2026. RTE, France's transmission system "
-        "operator, publishes its day-ahead forecast the day before; measured values are "
-        "ENTSO-E's. At midday (hours starting 10:00 to 14:00 UTC) on Monday, demand was "
-        f"{side(value_gw=demand.monday_gw)} RTE's forecast (normal range over {demand.n_days} "
-        f"weekdays: {side(value_gw=demand.low_gw)} to {side(value_gw=demand.high_gw)}), solar "
-        f"generation was {side(value_gw=solar.monday_gw)} the forecast "
-        f"({side(value_gw=solar.low_gw)} to {side(value_gw=solar.high_gw)}), and wind generation "
-        f"was {side(value_gw=wind.monday_gw)} it ({side(value_gw=wind.low_gw)} to "
-        f"{side(value_gw=wind.high_gw)}). Orange shading is RTE's forecast plus the 5th to 95th "
-        "percentile of its error on those weekdays, left out at the weekend. Temperature is the "
-        "population-weighted mean of Météo-France station readings, as in our toy demand model; "
-        "ARPEGE, Météo-France's global weather model, is shown as issued the day before."
+        "Hourly values for France, 1 to 9 December 2026, in UTC (coordinated universal time; "
+        "French time is UTC plus 1 hour). RTE (Réseau de Transport d'Électricité), France's "
+        "transmission system operator, publishes its day-ahead forecast the day before; measured "
+        "values are from ENTSO-E (the European Network of Transmission System Operators for "
+        "Electricity). Averaged over Monday's midday hours (the hours starting 10:00 to 14:00 "
+        f"UTC), demand was {side(value_gw=demand.monday_gw)} RTE's forecast, solar output "
+        f"{side(value_gw=solar.monday_gw)} RTE's solar forecast, and wind output "
+        f"{side(value_gw=wind.monday_gw)} RTE's wind forecast. On nine normal winter weekdays "
+        "in ten, the measured midday value lay between "
+        f"{side(value_gw=demand.low_gw)} and "
+        f"{side(value_gw=demand.high_gw)} the forecast for demand ({demand.n_days} days), "
+        f"{side(value_gw=solar.low_gw)} and {side(value_gw=solar.high_gw)} for solar, and "
+        f"{side(value_gw=wind.low_gw)} and {side(value_gw=wind.high_gw)} for wind ({solar.n_days} "
+        "days from 9 January 2026, before which ENTSO-E's copy of RTE's solar forecast is "
+        f"mis-timed). {NORMAL_WEEKDAYS}. On each of the three power panels, the orange shading is "
+        "RTE's forecast plus the 5th to 95th percentile of its error at the same hour on those "
+        "days, drawn on weekdays only. Temperature is the mean of Météo-France's station "
+        "readings, weighted by population; ARPEGE is Météo-France's global weather model, shown "
+        "as its forecast from about one day earlier."
     )
     texts += [f"Legend: {line.label}" for line in lines] + [
         f"Legend: {NORMAL_RANGE}",
@@ -1196,8 +1214,9 @@ def part_a_figure(*, data_dir: Path) -> Figure:
     dots = dot_panel(
         rows=rows,
         title=(
-            f"Mean absolute midday error on {n_days} normal winter weekdays, "
-            "compared with RTE's (mean absolute error in brackets)"
+            f"Mean absolute midday error on {n_days} normal winter weekdays, compared with "
+            "RTE's (mean absolute error in brackets); the toy model had the measured weather, "
+            "RTE only weather forecasts"
         ),
         x_title=X_TITLE_A,
         reference_label="same error as RTE",
@@ -1207,25 +1226,27 @@ def part_a_figure(*, data_dir: Path) -> Figure:
         "Monday's measured demand"
     )
     subtitle = (
-        "France, Monday 7 and Tuesday 8 December 2026, hourly, in gigawatts (GW). The toy demand "
-        "model is a simple gradient-boosted tree model of national demand, built for this study. "
-        "It is given the temperature and sunshine that were measured, so its error does not come "
-        "from a weather forecast. Version 4 is the final specification, and the original is the "
-        "specification we planned before seeing the data. At midday on Monday (hours starting "
-        f"10:00 to 14:00 UTC), measured demand was {monday_rte:.1f} GW above RTE's forecast, "
-        f"{monday_base:.1f} GW above our toy model (version 4), and {monday_original:.1f} GW above "
-        "our toy model (original). A smaller gap is better. On normal winter weekdays, the toy "
-        f"model's mean absolute midday error is {base_mae:.2f} GW (version 4) and "
-        f"{original_mae:.2f} GW "
-        f"(original), against {rte_mae:.2f} GW for RTE."
+        "France, Monday 7 and Tuesday 8 December 2026, hourly, in gigawatts (GW), in UTC. The "
+        "toy demand model is a simple gradient-boosted tree model of national demand, built for "
+        "this study. It is given the weather that was measured (temperature at Météo-France's "
+        "stations, weighted by population, and sunshine from the SARAH-3 satellite retrieval), "
+        "while RTE's forecast had only weather forecasts, so the comparison favours the toy "
+        "model. Version 3 is the specification planned before any result; version 4 is a "
+        "revision made after Monday's numbers were seen. Averaged over Monday's midday hours "
+        f"(the hours starting 10:00 to 14:00 UTC), measured demand was {monday_rte:.1f} GW above "
+        f"RTE's forecast, {monday_base:.1f} GW above version 4, and {monday_original:.1f} GW "
+        f"above version 3. {NORMAL_WEEKDAYS}; the lower panel keeps the {n_days} on which "
+        "measured demand and RTE's forecast both come from ENTSO-E (the European Network of "
+        f"Transmission System Operators for Electricity). {INTERVAL_NOTE} A smaller error is "
+        "better."
     )
     texts = [f"Legend: {line.label}" for line in lines] + [
         "y-axis title: Demand (GW)",
         "x-axis title of the top panels: Hour of the day, UTC (the hour starting at the tick)",
         (
             f"Second panel title: Mean absolute midday error on {n_days} normal winter "
-            f"weekdays, compared with "
-            "RTE's (mean absolute error in brackets)"
+            "weekdays, compared with RTE's (mean absolute error in brackets); the toy model had "
+            "the measured weather, RTE only weather forecasts"
         ),
         f"Second panel x-axis title: {X_TITLE_A}",
         f"Legend: {DOT_LABEL}",
@@ -1270,8 +1291,8 @@ def dot_rows_a(
         }
     ]
     for label, table, mae in (
-        (f"Our toy demand model, version 4 ({base_mae:.2f} GW)", base_gate, base_mae),
-        (f"Our toy demand model, original ({original_mae:.2f} GW)", original_gate, original_mae),
+        (f"Toy model, version 4, revised ({base_mae:.2f} GW)", base_gate, base_mae),
+        (f"Toy model, version 3, planned ({original_mae:.2f} GW)", original_gate, original_mae),
     ):
         records.append(
             {
@@ -1368,14 +1389,12 @@ def part_b_figure(*, data_dir: Path) -> Figure:
         & (pl.col("variant") == PRIMARY_B["variant"])
         & (pl.col("scope") == LEADERBOARD_SCOPE)
     )
-    rows, n_days, rte_mae = leaderboard_rows(
+    rows, n_days, _ = leaderboard_rows(
         scores=scores,
         arms=LEADERBOARD_ARMS,
         labels=ARM_LABELS,
         rte_label="RTE's day-ahead forecast",
     )
-    primary = scores.filter(pl.col("arm") == PRIMARY_B["arm"])
-    primary_mae = float(primary["mae_gw"].item())
     events = read_table(data_dir=data_dir, name="table_demand_b_events.csv").filter(
         (pl.col("tier") == PRIMARY_B["tier"])
         & (pl.col("lead") == PRIMARY_B["lead"])
@@ -1391,6 +1410,9 @@ def part_b_figure(*, data_dir: Path) -> Figure:
     coverage = read_table(data_dir=data_dir, name="table_demand_b_residual_band_coverage.csv")
     midday_coverage = float_cell(
         table=coverage, where={"hours": "midday hours"}, column="coverage_90pct_band"
+    )
+    midday_hours = int(
+        float_cell(table=coverage, where={"hours": "midday hours"}, column="n_hours")
     )
     lines = [
         Line(MEASURED, ocf.DATA_BLUE, SOLID, 2.0),
@@ -1410,9 +1432,7 @@ def part_b_figure(*, data_dir: Path) -> Figure:
         band_colour=ocf.DATA_PURPLE_LIGHT,
         y_title="Demand (GW)",
     )
-    x_title = (
-        "Mean absolute midday error minus RTE's, GW (negative: closer to measured demand than RTE)"
-    )
+    x_title = X_TITLE_A
     dots = dot_panel(
         rows=rows,
         title=(
@@ -1427,20 +1447,20 @@ def part_b_figure(*, data_dir: Path) -> Figure:
         "RTE's did, and no weather input beat RTE on normal days"
     )
     subtitle = (
-        "France, Monday 7 and Tuesday 8 December 2026, hourly, in gigawatts (GW). Our toy "
+        "France, Monday 7 and Tuesday 8 December 2026, hourly, in gigawatts (GW), in UTC. Our toy "
         "day-ahead forecast is a gradient-boosted tree model of national demand, built for this "
-        "study and given only weather forecasts issued two days ahead, as the mean of IFS, "
-        "ICON-EU, "
-        f"and ARPEGE. {WEATHER_GLOSSARY} The purple band is our toy forecast plus the 5th and 95th "
-        f"percentile of its own earlier errors; it held the measured value in "
-        f"{100 * midday_coverage:.0f}% "
-        "of midday hours on normal winter weekdays. At midday on Monday (hours starting 10:00 to "
-        f"14:00 UTC), measured demand was {monday_rte:.1f} GW above RTE's forecast and "
-        f"{monday_toy:.1f} GW "
-        f"above our toy forecast; on Tuesday, {tuesday_rte:.1f} GW and {tuesday_toy:.1f} GW. "
-        f"On normal days our toy forecast's mean absolute midday error is {primary_mae:.2f} GW "
-        f"against "
-        f"{rte_mae:.2f} GW for RTE. A smaller error is better."
+        "study and given the previous days' demand and only weather forecasts issued two days "
+        f"ahead {LEAD_REASON}, as the mean of IFS, ICON-EU, and ARPEGE; the top panels draw "
+        f"the leaderboard's row of that name. {WEATHER_GLOSSARY} The purple band is our toy "
+        "forecast plus the 5th and 95th percentiles of its own errors in earlier months, a "
+        f"nominal 90% band; it held the measured value in {100 * midday_coverage:.0f}% of "
+        f"{midday_hours} midday hours of normal winter weekdays. Averaged over Monday's midday "
+        f"hours (the hours starting 10:00 to 14:00 UTC), measured demand was {monday_rte:.1f} GW "
+        f"above RTE's forecast and {monday_toy:.1f} GW above our toy forecast; on Tuesday, "
+        f"{tuesday_rte:.1f} GW and {tuesday_toy:.1f} GW. {NORMAL_WEEKDAYS}; the lower panel "
+        f"keeps the {n_days} that a toy forecast refitted on the months before could score, "
+        f"with RTE's forecast and measured demand from ENTSO-E. {INTERVAL_NOTE} A smaller error "
+        "is better."
     )
     texts = [f"Legend: {line.label}" for line in lines] + [
         f"Legend: {TOY_BAND}",
@@ -1483,14 +1503,12 @@ def part_c_figure(*, data_dir: Path) -> Figure:
     unlabelled = [arm for arm in arms if arm not in SOLAR_ARM_LABELS]
     if unlabelled:
         raise ValueError(f"no label for the solar arms {unlabelled}; add them to SOLAR_ARM_LABELS")
-    rows, n_days, rte_mae = leaderboard_rows(
+    rows, n_days, _ = leaderboard_rows(
         scores=scores,
         arms=arms,
         labels=SOLAR_ARM_LABELS,
         rte_label="RTE's day-ahead forecast",
     )
-    primary = scores.filter(pl.col("arm") == SOLAR_PRIMARY["arm"])
-    primary_mae = float(primary["mae_gw"].item())
     events = read_table(data_dir=data_dir, name="table_solar_events.csv").filter(
         (pl.col("group") == SOLAR_PRIMARY["group"])
         & (pl.col("lead") == SOLAR_PRIMARY["lead"])
@@ -1545,7 +1563,7 @@ def part_c_figure(*, data_dir: Path) -> Figure:
     )
     if monday_toy > 0 and monday_rte > 0:
         title = (
-            "Our toy solar forecast also promised more sunshine than arrived on Monday, "
+            "Our toy solar forecast also expected more solar output than arrived on Monday, "
             "as RTE's did"
         )
     else:
@@ -1554,18 +1572,20 @@ def part_c_figure(*, data_dir: Path) -> Figure:
             "toy solar forecast"
         )
     subtitle = (
-        "France, Monday 7 and Tuesday 8 December 2026, hourly, in gigawatts (GW), for daylight "
-        "hours only. Our toy solar forecast is a gradient-boosted tree model fitted to each "
-        "region's solar output, built for this study and given only weather forecasts issued two "
-        "days ahead, as the mean of IFS, ICON-EU, ARPEGE, AIFS, and GFS. "
-        f"{SOLAR_GLOSSARY} Measured solar is ENTSO-E's. At midday on Monday (hours starting "
-        "10:00 to 14:00 UTC), "
-        f"RTE's forecast was {side(value_gw=monday_rte)} measured solar and our toy forecast "
-        f"{side(value_gw=monday_toy)} it; on Tuesday, {side(value_gw=tuesday_rte)} and "
-        f"{side(value_gw=tuesday_toy)}. "
-        f"On normal winter days our toy forecast's mean absolute midday error is "
-        f"{primary_mae:.2f} GW against "
-        f"{rte_mae:.2f} GW for RTE. A smaller error is better."
+        "France, Monday 7 and Tuesday 8 December 2026, hourly, in gigawatts (GW), in UTC, for "
+        "daylight hours only. Our toy solar forecast is a gradient-boosted tree model fitted to "
+        "each region's solar output, built for this study; the 12 regional forecasts are summed "
+        "to a national figure. It is given only weather forecasts issued two days ahead "
+        f"{LEAD_REASON}, as the mean of IFS, ICON-EU, ARPEGE, AIFS, and GFS. {SOLAR_GLOSSARY} "
+        "Measured solar output is ENTSO-E's. Averaged over Monday's midday hours (the hours "
+        "starting 10:00 to 14:00 UTC), "
+        f"RTE's forecast was {side(value_gw=monday_rte)} measured solar output and our toy "
+        f"forecast {side(value_gw=monday_toy)} it; on Tuesday, {side(value_gw=tuesday_rte)} and "
+        f"{side(value_gw=tuesday_toy)}. The lower panel scores {n_days} normal winter days: "
+        "days from December to February, weekends included, from 9 January to 5 December "
+        "2026, without the days on which RTE's solar forecast is missing. ENTSO-E's copy of "
+        "RTE's solar forecast is mis-timed before 9 January 2026. "
+        f"{INTERVAL_NOTE} A smaller error is better."
     )
     texts = [f"Legend: {line.label}" for line in lines] + [
         "y-axis title: Solar generation (GW)",
