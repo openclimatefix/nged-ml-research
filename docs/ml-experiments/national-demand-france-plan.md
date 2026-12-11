@@ -67,14 +67,15 @@ hours of all days exists yet.
 
 ## What changes from the Primary, BSP, and GSP demand forecasts
 
-**The network architectures stay K1's and experiment 713's, the training recipe stays K1's, and
-the data layer is new.** K1 reads a weather encoder, a date-time encoder, one lag encoder shared
-by a one-day and a one-week lag of demand, and a mixer that outputs a mixture of three Gaussian
-components, read as 11 quantiles. K1 trains in three steps: pre-training on estimates of past
-weather, then training on ECMWF ensemble (ENS) forecasts, then a fine-tune whose row weights halve
-every 90 days of age. A row of monthly offset knots per series, part of K1, lets the level of each
-series move from month to month. No weight of an NGED-trained network carries over to France,
-because every input column changes, so each part trains from scratch on French data. The changes:
+**The network architectures stay K1's and experiment 713's, the training recipe is experiment
+710's ENS-only version of K1's, and the data layer is new.** K1 reads a weather encoder, a date-time
+encoder, one lag encoder shared by a one-day and a one-week lag of demand, and a mixer that outputs
+a mixture of three Gaussian components, read as 11 quantiles. K1 trains in three steps: pre-training
+on estimates of past weather, then training on ECMWF ensemble (ENS) forecasts, then a fine-tune
+whose row weights halve every 90 days of age. A row of monthly offset knots per series, part of K1,
+lets the level of each series move from month to month. No weight of an NGED-trained network carries
+over to France, because every input column changes, so each part trains from scratch on French data.
+The changes:
 
 - **The network trains on France and its 12 regions, with an embedding per series.** France is
   large, and a cold spell in Lille and a mild day in Marseille cancel out in a national
@@ -95,13 +96,14 @@ because every input column changes, so each part trains from scratch on French d
   run from two days before covers the target day at leads of 47 to 71 hours (46 to 70 in summer),
   which is why the download keeps leads to 72 hours. RTE very probably uses the run of the day
   before, so the 09:00 UTC twin has three seeds, a GAM twin, and a planned contrast against RTE.
-- **Each ENS variable is corrected to the stations' level before any model reads it.** Every
-  model trains, in part, on station measurements, and a grid mean differs from a station mean (the
-  France study found ARPEGE about 2 °C off the stations in winter). For each region, variable, and
-  hour of the day, the correction subtracts the mean of ENS minus stations over the 28 days ending
-  2 days before the target day, using the ENS forecasts at the same lead, all known at the origin.
-  The correction applies to the three variables the stations measure: temperature, dew point, and
-  short-wave radiation.
+- **The networks train on ENS forecasts alone, with no pre-training on estimates of past
+  weather.** France has about 5.7 years of ENS. With that much ENS history, experiment 707 found
+  that pre-training on ERA5 and CAMS kept about a third of its benefit at NGED's apparent-power
+  Primaries and none at the signed-megawatt Primaries, and experiment 710's two-step recipe on ENS
+  alone matched or beat K1's three steps. Part 2 keeps a control pre-trained on station weather
+  from 2015, on the screen months only. The GAM, which follows its paper, trains on station
+  temperature, so part 1 corrects the ENS temperature it forecasts from to the stations' level,
+  using the mean of ENS minus stations over the 28 days ending 2 days before the target day.
 - **The calendar is French.** The date-time encoder reads the 11 national public holidays, a flag
   for bridge days (a weekday between a public holiday and a weekend, which many people take off),
   the share of the population on school holiday across zones A, B, and C, days from Christmas, the
@@ -320,17 +322,16 @@ review marker before it starts. The ML research manager gives each part its comp
 | Part | Fits | Device | Estimate | Stop line |
 |---|---|---|---|---|
 | 778 | ENS download; the positive control; 24 GAM folds at each of 2 origins | CPU and network | 4 to 8 hours of download, under 2 CPU-hours of fitting | 16 hours of download, 6 CPU-hours |
-| 779 | 24 folds, 3 seeds, 2 origins (144 chains); 4-fold, 1-seed calendar and 925 hPa controls (8 chains); after the verdict, 12 earlier folds, 3 seeds, for part 4 (36 chains): 188 three-step chains | GPU | about 19 GPU-process-hours | 28 GPU-process-hours |
-| 780 | 24 folds, 3 seeds, 3 arms (216 chains); the full placebo on the 4 screen months, 3 seeds (12 chains): 228 three-step chains | GPU | about 55 GPU-process-hours | 70 GPU-process-hours |
+| 779 | 24 folds, 3 seeds, 2 origins (144 chains); 4-fold, 1-seed calendar, 925 hPa, and station pre-training controls (12 chains); after the verdict, 12 earlier folds, 3 seeds, for part 4 (36 chains): 192 chains | GPU | about 15 GPU-process-hours | 24 GPU-process-hours |
+| 780 | 24 folds, 3 seeds, 3 arms (216 chains); the full placebo on the 4 screen months, 3 seeds (12 chains): 228 two-step chains | GPU | about 55 GPU-process-hours | 70 GPU-process-hours |
 | 781 | 24 folds, 3 seeds, 3 arms: 216 small fits | GPU or CPU | under 2 GPU-process-hours | 3 GPU-process-hours |
 | Sealed | the finalist and its 925 hPa control, 6 refits, both origins | GPU | about 5 GPU-process-hours | 8 GPU-process-hours |
 
 **The GPU estimates are rough, and each part measures one chain before it commits.** The French
-training set holds 13 series, one origin per day, and hourly rows. Step 1 reads about 11 years of
-measured weather, about 52,000 series-days, and step 2 about 6 years of ENS, about 28,000
-series-days. K1's own step 1 read 7 to 8 million rows. Experiment 771's pooled grid supply point
-network trained at about 0.0055 GPU-process-hours per chain without step 1. The estimates allow
-about 0.1 GPU-process-hours per three-step chain for K1, and 0.24 for the axial-attention network,
+training set holds 13 series, one origin per day, and hourly rows: about 5.7 years of ENS, about
+27,000 series-days. Experiment 771's pooled grid supply point network trained at about 0.0055
+GPU-process-hours per chain without pre-training. The estimates allow about 0.1 GPU-process-hours
+per chain for K1, and 0.24 for the axial-attention network,
 which is what one fit of experiment 713 took. Peak memory is under 8 GB per fit, and scoring streams
 one fold at a time, with a peak under 2 GB (24 folds of about 730 rows, 3 seeds, 11 quantiles, and a
 dozen arms and benchmarks). Part 2 starts only after part 1's verdict, and parts 3 and 4 only after
@@ -369,9 +370,9 @@ starting" line, and stops at its stop line.**
 
 **The plan departs from two items of earlier advice:**
 
-- **Experiment 751 advises testing the longer ENS history again before adopting it, and step 2
-  reads ENS from October 2020 instead of K1's 730 days.** The French series has no shorter
-  history that would fit a fair test, because ENS starts in October 2020 and step 2 needs as many
+- **Experiment 751 advises testing the longer ENS history again before adopting it, and the
+  networks read ENS from October 2020 instead of K1's 730 days.** The French series has no shorter
+  history that would fit a fair test, because ENS starts in October 2020 and training needs as many
   winters as it can get. Each page states the departure.
 - **Experiment 735 advises scoring a holiday input against a shifted twin, and the series does not
   test the French holiday columns.** No forecast of French demand could omit public holidays and

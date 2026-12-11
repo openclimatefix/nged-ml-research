@@ -9,7 +9,7 @@ also_relevant_to: [lagged-power-and-error-correction]
 status: planned
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: 228 three-step training chains (3 arms, 24
+  Anything else (not simple). (1) What gets stored: 228 two-step training chains (3 arms, 24
   folds, and 3 seeds, plus a full placebo on the 4 screen folds with 3 seeds), their forecasts,
   attention weights for one fold, and the scores, all private.
   (2) More than one defensible design: yes (the row layout across clock changes, the history
@@ -61,12 +61,12 @@ parts, is on the [national demand plan page](../national-demand-france-plan.md).
 **We will ask whether a neural network that looks back over the last two weeks of French demand, day
 by day, forecasts the next day better than a neural network that reads only yesterday morning and
 the same day last week.** The look-back network is the axial-attention ("multiple sequence
-alignment") design of [experiment 713](../00713-msa-axial-attention-demand-network-part-1/result.md),
-which forecast six Primary substations slightly better than the production network. On one national
-series, looking back does two jobs: the network can weight the past days whose weather and day type
-match the target day, and the network can follow a change in the level of demand between two
-monthly refits. The Kalman filter of [experiment 778 (national demand France part 1: data,
-benchmarks, and a GAM with a Kalman
+alignment") design of [experiment
+713](../00713-msa-axial-attention-demand-network-part-1/result.md), which forecast six Primary
+substations slightly better than the production network. On one national series, looking back does
+two jobs: the network can weight the past days whose weather and day type match the target day, and
+the network can follow a change in the level of demand between two monthly refits. The Kalman filter
+of [experiment 778 (national demand France part 1: data, benchmarks, and a GAM with a Kalman
 filter)](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md) does the second
 job for the additive model, following [Obst, de Vilmarest, and Goude
 (2020)](https://arxiv.org/abs/2009.06527) and [de Vilmarest and Goude
@@ -98,17 +98,12 @@ choosing similar days matters.
   only up to 06:00 UTC, 2 hours before the origin.
 - **Token inputs:** the target row reads experiment 779's inputs: the population-weighted ENS
   mean and member spread of the 8 variables from the 00:00 UTC run of two days before the target
-  day, and the date-time columns. The history rows read measured weather (the station
-  temperature, the dew point, and the global radiation, weighted by population), the date-time
-  columns, and the series' demand divided by its training mean. Measured weather is known at the
-  origin, so every history row can be built live, unlike experiment 713's history rows, which used
-  weather analyses published days later. The ENS temperature, dew point, and radiation carry
-  experiment 778's correction to the stations' level, and each region is rescaled to ENTSO-E's
-  basis by experiment 778's trailing ratio.
-- **The five ENS variables without a measured history, and the spreads:** these columns enter
-  the target row's tokens in step 2 through a fresh projection initialised at zero, so the step-1
-  network is unchanged when step 2 starts. The projection is the grid's equivalent of K1's
-  mixer-only inputs.
+  day, and the date-time columns. Each history row reads the population-weighted ENS mean of the 8
+  variables from the first 24 hours of that day's own 00:00 UTC run, the date-time columns, and
+  the series' demand divided by its training mean. Every one of those runs is known at the origin,
+  so every history row can be built live, unlike experiment 713's history rows, which used weather
+  analyses published days later, and the target row and the history rows read one weather
+  product. Each region is rescaled to ENTSO-E's basis by experiment 778's trailing ratio.
 - **Network:** width 64, experiment 713's weather and date-time encoders, an embedding per series,
   a learned hour-of-day embedding, an age embedding per history row, two axial blocks (attention
   within each day, then across days at each hour, 4 heads each), and experiment 713's similar-day
@@ -118,10 +113,10 @@ choosing similar days matters.
 
 ### Training regime
 
-- **Steps:** the three steps of experiment 779, with the same learning rates, embargoes, the 90-day
-  half-life in step 3, and early stopping on one held week in 12, grouped by valid time. In step
-  1 the target row reads measured weather from 2015; in steps 2 and 3 the target row reads ENS
-  from 15 October 2020.
+- **Steps:** the two steps of experiment 779 (experiment 710's ENS-only recipe), with the same
+  settings, embargoes, the 90-day half-life in the fine-tune, and early stopping on one held week in
+  12, grouped by valid time. Every row reads ENS from 15 October 2020; nothing is pre-trained on
+  station weather.
 - **Lockdowns:** the three COVID-19 lockdowns are dropped from every training set.
 - **Folds and seeds:** 24 monthly refits from July 2024, seeds 0, 1, and 2, for each of `M`, `Q`,
   and `K`, at the 08:00 UTC origin; `P` on the four screen months. The finalist rule of the series

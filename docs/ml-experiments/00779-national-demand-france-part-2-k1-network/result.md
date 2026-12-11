@@ -9,22 +9,22 @@ also_relevant_to: [demand-inputs, production-reference-and-best-guess]
 status: planned
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: 188 three-step training chains of a neural
-  network (24 scored monthly folds, 3 seeds, and 2 origins; a calendar control and a control
-  without the 925 hPa columns on 4 folds with 1 seed; and, after the verdict, 12 earlier folds
-  with 3 seeds for experiment 781), their forecasts for France and the 12 regions, and the scores,
-  all private. (2) More than one defensible design: yes (the pooled series, the weather columns,
-  the lag freshness, the scale of the target), so each choice is fixed in the series plan. (3)
-  Spans code whose callers cannot be named without searching: yes; the network classes come from
-  the folders of experiments 559, 560, 574, 591, and 677, imported and not edited. New fit code,
-  so the full review tier.
+  Anything else (not simple). (1) What gets stored: 192 two-step training chains of a neural network
+  (24 scored monthly folds, 3 seeds, and 2 origins; a calendar control, a control without the 925
+  hPa columns, and a control pre-trained on station weather, each on 4 folds with 1 seed; and, after
+  the verdict, 12 earlier folds with 3 seeds for experiment 781), their forecasts for France and the
+  12 regions, and the scores, all private. (2) More than one defensible design: yes (the pooled
+  series, the weather columns, the lag freshness, the scale of the target), so each choice is fixed
+  in the series plan. (3) Spans code whose callers cannot be named without searching: yes; the
+  network classes come from the folders of experiments 559, 560, 574, 591, and 677, imported and not
+  edited. New fit code, so the full review tier.
 hypothesis: >-
-  The K1 architecture and three-step training recipe of experiment 702's global arm, trained from
-  scratch on France and its 12 regions with population-weighted ECMWF ENS weather, a French
-  calendar, and demand lags, forecasts the next French calendar day's hourly national demand,
-  issued at 08:00 UTC on the day before, with a lower mean absolute error (MAE) of its median than
-  experiment 778's additive model with a Kalman filter (arm `GK`), by at least 2% of `GK`'s MAE,
-  over the 24 development months July 2024 to June 2026.
+  The K1 architecture of experiment 702's global arm, trained from scratch with experiment 710's
+  two-step recipe on ECMWF ENS forecasts alone, on France and its 12 regions with
+  population-weighted ECMWF ENS weather, a French calendar, and demand lags, forecasts the next
+  French calendar day's hourly national demand, issued at 08:00 UTC on the day before, with a lower
+  mean absolute error (MAE) of its median than experiment 778's additive model with a Kalman filter
+  (arm `GK`), by at least 2% of `GK`'s MAE, over the 24 development months July 2024 to June 2026.
 prediction: >-
   Written before any fit. C1 (K1 against 0.98 times `GK`): K1's MAE 3% to 10% below `GK`'s. C2
   (K1 minus RTE's day-ahead forecast): between -10% and +20% of RTE's MAE; we do not predict the
@@ -79,7 +79,7 @@ variables and more hours of past demand than the GAM, which follows the paper's 
 
 ## Method (planned)
 
-The bullets describe K1 and then the differences of the 09:00 UTC twin and the two controls.
+The bullets describe K1 and then the differences of the 09:00 UTC twin and the three controls.
 
 ### Architecture
 
@@ -93,19 +93,14 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the t
   ENTSO-E's basis by experiment 778's trailing ratio, and each series is divided by its mean over
   the fold's training window. Only France is scored here; the regional forecasts are stored for
   experiment 781.
-- **Weather encoder inputs:** for each series, the population-weighted mean over the series' area
-  of the three ENS variables that the weather stations also measure: 2 m temperature, 2 m dew
-  point, and downward short-wave radiation, each corrected to the stations' level by experiment
-  778's trailing correction. The encoder also reads the trailing-temperature and solar-gain
-  columns, built from measured temperature up to 06:00 UTC on the day before and the ENS mean
-  after. If experiment 778's validation finds a region with fewer than 3 stations measuring global
-  radiation on 90% of hours, short-wave radiation moves to the mixer-only inputs for every series,
-  a rule fixed before the first fit.
-- **Mixer-only inputs:** the other five ENS variables (downward long-wave radiation, the two 10 m
-  wind components, precipitation, and the 925 hPa temperature), the 925 hPa temperature minus the
-  2 m temperature, the spread across the 51 members of each of the 8 variables, and the lead
-  time. These columns enter step 2's fresh mixer directly, the way K1's ensemble-spread columns
-  do, because no measured history of them exists for step 1.
+- **Weather encoder inputs:** for each series, the population-weighted ENS mean over the series'
+  area of all 8 variables (2 m temperature, 2 m dew point, downward short-wave and long-wave
+  radiation, the two 10 m wind components, precipitation, and the 925 hPa temperature), and the
+  925 hPa temperature minus the 2 m temperature. The encoder also reads the trailing-temperature
+  and solar-gain columns, built from the first 24 hours of each earlier day's ENS run and from
+  the current run after, so every weather column comes from one product.
+- **Mixer inputs beside the encoders:** the spread across the 51 members of each of the 8
+  variables, and the lead time, as K1 feeds its ensemble-spread columns.
 - **Date-time inputs:** hour of the French day, day of the week, the 11 French public holidays,
   bridge days, the share of the series' population on school holiday (each region by its own
   zones), days from Christmas, the clock-change state, the height of the sun, day of the year, and
@@ -126,28 +121,33 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the t
 - **925 hPa control:** K1 without the 925 hPa temperature and the inversion column. The column was
   chosen after the fog episode of 7 December 2026, so the control is also scored on the sealed
   block if K1 or a network built on K1's inputs is the finalist.
+- **Station pre-training control:** K1's three-step recipe, with a first step that pre-trains on
+  station weather from 2015 (the population-weighted temperature, the dew point computed from
+  temperature and humidity, and the global radiation, with the other five ENS variables entering
+  the step-2 mixer only), then the ENS step with frozen encoders, then the fine-tune. The control
+  tests whether a longer measured history adds to 5.7 years of ENS.
 
 ### Training regime
 
-- **Step 1** pre-trains every weight except the fine-tune mixer on measured weather, from 2015 to
-  the fold's training end: the population-weighted station temperature, the dew point computed
-  from station temperature and humidity, and the station global radiation. AdamW, learning rate
-  0.0005, up to 60 epochs, patience 8.
-- **Step 2** draws a fresh mixer, freezes the weather and date-time encoders, and trains on the
-  ENS forecasts from 15 October 2020 with a 3-day embargo, at learning rate 0.0002 (0.0005 for
-  the fresh mixer). K1 reads 730 days of ENS here; the longer history departs from experiment
-  751's advice to retest it first, because France has no shorter history that would allow a fair
-  test.
-- **Step 3** fine-tunes with a 90-day half-life, a 7-day embargo, and half weight on the next 7
-  days, without K1's synthetic load shifts.
+- **Recipe:** experiment 710's arm `FTh90d`, which trains on ENS forecasts alone and matched or
+  beat K1's three-step recipe at NGED's Primaries. With about 5.7 years of ENS, experiment 707 found
+  that pre-training on estimates of past weather kept about a third of its benefit at the
+  apparent-power Primaries and none at the signed-megawatt Primaries.
+- **Step 1** trains every weight from scratch on the ENS forecasts from 15 October 2020 to the
+  fold's training end minus a 3-day embargo: AdamW at learning rate 0.0005, batch 16,384, weight
+  decay 0.001, gradient clip 1.0, up to 60 epochs, patience 6. K1 reads 730 days of ENS; the
+  longer history departs from experiment 751's advice to retest it first, because France has no
+  shorter history that would allow a fair test.
+- **Step 2** fine-tunes every weight at learning rate 0.0002 with a 90-day half-life, a 7-day
+  embargo, and half weight on the next 7 days, without K1's synthetic load shifts.
 - **Lockdowns:** the three COVID-19 lockdowns are dropped from every training set.
 - **Early stopping:** one held week in 12, grouped by valid time. The held weeks' demand still
   reaches neighbouring rows through the lags, which affects only when training stops.
 - **Folds and seeds:** a refit on the first day of each of the 24 months from July 2024 to June
   2026, at each origin, seeds 0, 1, and 2. After the verdict, the 08:00 UTC fits are extended to the
   12 months from July 2023, which are never scored and give experiment 781 regional forecasts made
-  without seeing their own month. The two controls run on the four screen months with seed 0.
-- **Compute:** about 19 GPU-process-hours, stop line 28, after one chain is measured. Every fitted
+  without seeing their own month. The three controls run on the four screen months with seed 0.
+- **Compute:** about 15 GPU-process-hours, stop line 24, after one chain is measured. Every fitted
   network and its loss history is saved.
 
 ### Measurement
