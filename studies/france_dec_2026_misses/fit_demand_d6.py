@@ -10,8 +10,10 @@ ranks no variant.
 - `heating_weighted` replaces `temperature`, `temperature_24h`, and `temperature_72h` (positions 0,
   1, and 2) with station temperature built from region weights that are fitted on each fold's
   training days. The 12-region basis ratio needs all 12 regions, so the weight fit uses only the
-  days from 31 December 2024 on (`WEIGHT_FIT_FIRST_DAY`). Every 2024 fold therefore gets the same
-  weights as the final fit, and the report prints the day range and each fold's day counts.
+  days from 31 December 2024 on (`WEIGHT_FIT_FIRST_DAY`). Folds 2024-01 to 2024-11 therefore get
+  the final fit's weights. Fold 2024-12 does not, because its 7-day purge removes 2 to 7 January
+  2025 from its training days. The first Paris day that any weight fit reads is computed from the
+  rows, and the report prints it with each fold's day counts.
 - `daily_max` replaces `temperature_24h` (position 1) with the day's maximum hourly temperature
   (Paris day, at least 20 valid hours).
 - `smoothed_12h` replaces `temperature_24h` (position 1) with the trailing mean of the 12 hours
@@ -36,7 +38,7 @@ tables, the report, and the figure from the saved predictions), `--timing-run` (
 extrapolation), `--smoke-analysis` (run `analyse` and `figure` on the predictions that a partial run
 left in a scratch `--output-dir`, without the reproduction checks that need all 36 folds), and
 `--device cuda|cpu`. A run of any fold subset, a timing run, and a smoke analysis each refuse the
-study's folder as `--output-dir`.
+study's folder as `--output-dir`, and so does a subset of `--variants` under `primary`.
 
 The script never calls Part A's writers and raises, before any fit, if one of its own outputs
 exists: `predictions_demand_a_d6.parquet`, `table_demand_a_d6_event.csv`,
@@ -46,9 +48,12 @@ and `fig_demand_a_d6.svg` with its PNG preview. A refit under the `sensitivity` 
 
 After each fold, the script writes all the fold's variants and seeds to
 `<output-dir>/d6_checkpoints/<fold>.parquet`, with a JSON file beside it that holds the variants,
-the seeds, the setting, the device, and the modification time of `demand_inputs.parquet`. A rerun
-loads the folds whose checkpoint matches and fits the rest, and raises if a checkpoint's JSON
-differs from the run's. The checkpoint folder is not one of the outputs that make a run refuse.
+the seeds, the setting, the device, the SHA-256 of this script, the resolved inputs path, the
+modification times of `demand_inputs.parquet`, `hourly_demand_regional.parquet`, and the station and
+satellite files, and the fold's training and test row counts. A rerun loads the folds whose
+checkpoint matches and fits the rest, and raises if a checkpoint's JSON differs from the run's, or
+if the loaded predictions hold another fold, other variants or seeds, or the wrong row count.
+The checkpoint folder is not one of the outputs that make a run refuse.
 
 Reproduction guard: the refit base must match the stored Part A base
 (`predictions_demand_a.parquet`, same setting, same seeds) within 0.01 GW, on Monday's midday error
@@ -59,6 +64,7 @@ two-seed primary values must also round to the page's 1.77 GW and 5.09 GW, and t
 """
 
 import argparse
+import hashlib
 import json
 import resource
 import textwrap
@@ -111,6 +117,7 @@ from france_clear_sky import clearness_index, region_clear_sky
 from france_demand_shared import (
     EVENT_DATES,
     HEATING_THRESHOLD_C,
+    INPUTS_DIR,
     MIDDAY_HOURS,
     SEEDS,
     SETTINGS,
@@ -122,6 +129,7 @@ from france_demand_shared import (
     read_demand_inputs,
 )
 from studies.charts import CONTENT_WIDTH_PX
+from studies.sources import INPUTS_FOLDER, WEATHER_FOLDER
 
 SettingNameType = Literal["primary", "sensitivity"]
 
@@ -280,6 +288,7 @@ class FoldPlan(NamedTuple):
     weights: dict[str, float]
     slopes: dict[str, float]
     days: dict[str, int]
+    first_weight_day: date
     dropped_share: float
     dropped_rows: int
     base_valid_rows: int
@@ -580,7 +589,7 @@ def regional_daily(*, frame: pl.DataFrame) -> RegionalDaily:
 
 def fit_region_weights(
     *, daily: RegionalDaily, training_days: list[date], fold: Fold
-) -> tuple[dict[str, float], dict[str, float], dict[str, int]]:
+) -> tuple[dict[str, float], dict[str, float], dict[str, int], date]:
     """Fit each region's heating slope on a fold's training days, and turn the slopes into weights.
 
     For each region, daily mean consumption is regressed on a constant,
@@ -596,7 +605,7 @@ def fit_region_weights(
 
     Returns:
         The weights, the slopes (MW per degree Celsius of heating degree), and the day counts, each
-        keyed by region code.
+        keyed by region code, and the first Paris day that any region's fit reads.
 
     Raises:
         RuntimeError: If a day outside the training days enters the fit, if a region has fewer than
@@ -647,7 +656,8 @@ def fit_region_weights(
     total = sum(floored.values())
     if total <= 0.0:
         raise RuntimeError(f"Fold {fold.name}: every region's heating slope is zero or negative")
-    return {code: value / total for code, value in floored.items()}, slopes, counts
+    first_day = min(rows["paris_date"].to_list())
+    return {code: value / total for code, value in floored.items()}, slopes, counts, first_day
 
 
 def hw_columns(*, weights: dict[str, float], frame: pl.DataFrame) -> list[pl.Series]:
@@ -753,7 +763,7 @@ def plan_folds(
     for fold in folds:
         test_rows, training_rows = fold_rows(fold=fold, dates=dates)
         training_days = sorted(frame.filter(training_rows)["paris_date"].unique().to_list())
-        weights, slopes, counts = fit_region_weights(
+        weights, slopes, counts, first_weight_day = fit_region_weights(
             daily=daily, training_days=training_days, fold=fold
         )
         fold_frame = frame.with_columns(*hw_columns(weights=weights, frame=frame))
@@ -786,6 +796,7 @@ def plan_folds(
                 weights=weights,
                 slopes=slopes,
                 days=counts,
+                first_weight_day=first_weight_day,
                 dropped_share=share,
                 dropped_rows=int(lost.sum()),
                 base_valid_rows=n_base,
@@ -941,21 +952,46 @@ def check_monday(*, monday: float, reference: Reference, where: str) -> None:
         )
 
 
+def file_sha256(*, path: Path) -> str:
+    """Return the SHA-256 of a file's bytes."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def input_mtimes_ns(*, inputs_path: Path) -> dict[str, int]:
+    """Return the modification time of every input file that the variants read, by path.
+
+    The files are the demand inputs, the hourly regional demand, the station temperatures, and
+    the SARAH-3 satellite chunks, found where the readers find them.
+    """
+    paths = [
+        inputs_path,
+        STUDY_DIR / "hourly_demand_regional.parquet",
+        STUDY_DIR / INPUTS_FOLDER / "station_temperature_history.parquet",
+        *sorted((INPUTS_DIR / WEATHER_FOLDER).glob("satellite_sarah3_[0-9][0-9]_*.parquet")),
+    ]
+    return {str(path.resolve()): path.stat().st_mtime_ns for path in paths}
+
+
 def checkpoint_metadata(
     *,
+    plan: FoldPlan,
     variants: tuple[str, ...],
     seeds: tuple[int, ...],
     setting_name: SettingNameType,
     device: str,
     inputs_path: Path,
 ) -> dict[str, object]:
-    """Return what a checkpoint must match to be reused."""
+    """Return what a checkpoint of one fold must match to be reused."""
     return {
         "variants": list(variants),
         "seeds": list(seeds),
         "setting": setting_name,
         "device": device,
-        "inputs_mtime_ns": inputs_path.stat().st_mtime_ns,
+        "script_sha256": file_sha256(path=Path(__file__)),
+        "inputs_path": str(inputs_path.resolve()),
+        "input_mtimes_ns": input_mtimes_ns(inputs_path=inputs_path),
+        "train_rows": plan.train.height,
+        "test_rows": plan.test.height,
     }
 
 
@@ -968,7 +1004,9 @@ def load_checkpoint(
     unfinished checkpoint and the fold is fitted again.
 
     Raises:
-        RuntimeError: If the JSON file differs from `expected`.
+        RuntimeError: If the JSON file differs from `expected`, or the loaded predictions hold
+            another fold, other variants or seeds than `expected`, or a row count other than
+            `len(variants) * len(seeds) * test_rows`.
     """
     data_path = directory / f"{fold}.parquet"
     meta_path = directory / f"{fold}.json"
@@ -980,7 +1018,21 @@ def load_checkpoint(
             f"Checkpoint {meta_path} holds {found} and {'has' if data_path.exists() else 'lacks'} "
             f"its parquet file, but this run has {expected}. Use another --output-dir."
         )
-    return pl.read_parquet(data_path)
+    predictions = pl.read_parquet(data_path)
+    variants = list(expected["variants"])  # ty: ignore[invalid-argument-type]
+    seeds = list(expected["seeds"])  # ty: ignore[invalid-argument-type]
+    n_rows = len(variants) * len(seeds) * int(expected["test_rows"])  # ty: ignore[invalid-argument-type]
+    if (
+        predictions["fold"].unique().to_list() != [fold]
+        or sorted(predictions["variant"].unique().to_list()) != sorted(variants)
+        or sorted(predictions["seed"].unique().to_list()) != sorted(seeds)
+        or predictions.height != n_rows
+    ):
+        raise RuntimeError(
+            f"Checkpoint {data_path} does not hold fold {fold}, variants {variants}, seeds "
+            f"{seeds}, and {n_rows} rows (it has {predictions.height}). Use another --output-dir."
+        )
+    return predictions
 
 
 def save_checkpoint(
@@ -1076,7 +1128,7 @@ def fit_plans(
         device: The XGBoost device.
         reference: The stored base's values for this setting and these seeds.
         checkpoints: The folder of the per-fold checkpoints.
-        inputs_path: The demand inputs file, whose modification time a checkpoint records.
+        inputs_path: The demand inputs file, whose path and modification time a checkpoint records.
 
     Returns:
         The predictions (Part A's columns, `arm` `observed`) and the timings: `fit_seconds`,
@@ -1086,13 +1138,6 @@ def fit_plans(
         RuntimeError: If the base does not reproduce the stored base's Monday error, or a
             checkpoint does not match this run.
     """
-    expected = checkpoint_metadata(
-        variants=variants,
-        seeds=seeds,
-        setting_name=setting_name,
-        device=device,
-        inputs_path=inputs_path,
-    )
     pieces: list[pl.DataFrame] = []
     fit_seconds = 0.0
     fits = 0
@@ -1105,6 +1150,14 @@ def fit_plans(
                 flush=True,
             )
             continue
+        expected = checkpoint_metadata(
+            plan=plan,
+            variants=variants,
+            seeds=seeds,
+            setting_name=setting_name,
+            device=device,
+            inputs_path=inputs_path,
+        )
         fold_predictions = load_checkpoint(directory=checkpoints, fold=fold.name, expected=expected)
         if fold_predictions is None:
             fold_predictions, seconds, n_fits = fit_fold(
@@ -1634,7 +1687,7 @@ def analyse(
             "days of the scope. `percentile_among_normal` is the percentage of that scope's normal "
             "days whose midday error is at or below the event day's. `change_vs_base_gw` is the "
             "variant's miss minus the base's, and its percentile is among the same change on the "
-            "normal days. The seed columns are the two seeds' own values."
+            "normal days. The seed columns are each seed's own values."
         ),
         "",
         markdown_table(
@@ -1681,6 +1734,7 @@ def analyse(
             .pivot(on="region_code", index="fold", values="weight")
             .sort("fold")
         )
+        first_weight_day = min(plan.first_weight_day for plan in plans)
         per_fold_days = (
             weights.filter(~pl.col("fold").str.starts_with("reference"))
             .group_by("fold")
@@ -1699,9 +1753,11 @@ def analyse(
                 f"therefore reads only the normal winter weekdays from "
                 f"{WEIGHT_FIT_FIRST_DAY:%-d %B %Y} to "
                 f"{FIRST_EVENT_MONTH - timedelta(days=1):%-d %B %Y} that fall in each fold's "
-                "training days, and every 2024 fold gets the same weights as the final fit. The "
-                "table after the weights gives each fold's smallest and largest day count over the "
-                "12 regions."
+                f"training days. The first Paris day that any fold's weight fit reads is "
+                f"{first_weight_day:%-d %B %Y}. Folds 2024-01 to 2024-11 get the final fit's "
+                "weights. Fold 2024-12's 7-day purge removes 2 to 7 January 2025 from its "
+                "training days, so its weights differ. The table after the weights gives each "
+                "fold's smallest and largest day count over the 12 regions."
             ),
             "",
             markdown_table(frame=wide_weights, digits=3),
@@ -2081,13 +2137,20 @@ def main() -> None:  # noqa: PLR0912, PLR0915
     if partial and in_study_folder:
         raise SystemExit("A run of a subset of the folds needs a scratch --output-dir")
     seeds = tuple(int(part) for part in arguments.seeds.split(","))
+    asked = (
+        None
+        if arguments.variants is None
+        else [part.strip() for part in arguments.variants.split(",")]
+    )
+    if asked is not None and (unknown := [name for name in asked if name not in D6_VARIANTS]):
+        raise SystemExit(f"Unknown variants {unknown}; the names are {list(D6_VARIANTS)}")
     variants = (
         D6_VARIANTS
-        if arguments.variants is None
-        else tuple(
-            name for name in D6_VARIANTS if name == "base" or name in arguments.variants.split(",")
-        )
+        if asked is None
+        else tuple(name for name in D6_VARIANTS if name == "base" or name in asked)
     )
+    if setting_name == "primary" and variants != D6_VARIANTS and in_study_folder:
+        raise SystemExit("A subset of the variants under `primary` needs a scratch --output-dir")
     names = output_names(setting=setting_name)
     paths = {key: output_dir / value for key, value in names.items()}
     analyse_only = arguments.analyse_only or arguments.smoke_analysis
@@ -2157,7 +2220,9 @@ def main() -> None:  # noqa: PLR0912, PLR0915
             checkpoints=checkpoint_dir(output_dir=output_dir, setting=setting_name),
             inputs_path=inputs_path,
         )
-        predictions.write_parquet(paths["predictions"], compression="zstd")
+        predictions_tmp = paths["predictions"].with_name(paths["predictions"].name + ".tmp")
+        predictions.write_parquet(predictions_tmp, compression="zstd")
+        predictions_tmp.replace(paths["predictions"])
     if arguments.timing_run:
         print(
             "\n".join(
