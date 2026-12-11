@@ -22,7 +22,7 @@ from typing import Final
 import numpy as np
 import polars as pl
 from fetch_data import INPUTS_DIR, STUDY_DIR
-from france_demand_shared import NORMAL_DAYS_END
+from france_demand_shared import NORMAL_DAYS_END, markdown_table
 
 ENTSOE_DIR: Final[Path] = INPUTS_DIR / "entsoe"
 EVENT_DAYS: Final[tuple[date, ...]] = (date(2026, 12, 7), date(2026, 12, 8))
@@ -611,7 +611,7 @@ def main() -> None:
         ),
         "(weekdays only for demand).",
         "",
-        table.to_pandas().to_markdown(index=False, floatfmt=".2f"),
+        table.pipe(lambda frame: markdown_table(frame=frame)),
         "",
     ]
     worst = daily.filter(pl.col("date").is_in(list(EVENT_DAYS))).select(
@@ -626,7 +626,7 @@ def main() -> None:
     lines += [
         "## Worst hour of each event day (GW)",
         "",
-        worst.to_pandas().to_markdown(index=False, floatfmt=".2f"),
+        worst.pipe(lambda frame: markdown_table(frame=frame)),
         "",
         (
             f"Normal winter weekdays, largest hourly sum of the three day-ahead errors: p95 "
@@ -664,7 +664,7 @@ def main() -> None:
     lines += [
         "## Monthly mean day-ahead errors on weekdays, 2026 (GW)",
         "",
-        monthly.to_pandas().to_markdown(index=False, floatfmt=".2f"),
+        monthly.pipe(lambda frame: markdown_table(frame=frame)),
         "",
     ]
     peak_hours = (
@@ -683,9 +683,7 @@ def main() -> None:
             "total_da_gw",
             "solar_error_id_gw",
             "wind_error_id_gw",
-        )
-        .to_pandas()
-        .to_markdown(index=False, floatfmt=".2f"),
+        ).pipe(lambda frame: markdown_table(frame=frame)),
         "",
         "## Hourly values on the event days (GW)",
         "",
@@ -700,8 +698,7 @@ def main() -> None:
             "demand_da_gw",
             "demand_actual_gw",
         )
-        .to_pandas()
-        .to_markdown(index=False, floatfmt=".2f"),
+        .pipe(lambda frame: markdown_table(frame=frame)),
         "",
     ]
     (STUDY_DIR / "report_entsoe.md").write_text("\n".join(lines))
