@@ -34,6 +34,34 @@ def load(*, version: str, part: str, refit: str, seed: int) -> pl.DataFrame:
     return pl.read_parquet(path).sort(KEYS)
 
 
+def stored_745_gap() -> dict[str, float]:
+    """Return the largest and mean difference of the 2.14.1 reproduction from experiment 745's PM30.
+
+    Both are quantile tables of the same seeds (100 to 119) at the 2026-05-01 refit, so a difference
+    of zero means the new pipeline reproduces the stored fits bit for bit.
+    """
+    largest, total, count = 0.0, 0.0, 0
+    for seed in SEEDS:
+        stored = pl.read_parquet(
+            ML_EXPERIMENTS_DATA_DIR
+            / "00745-ens-interpolation-fast-path-for-shipping-models"
+            / "fits"
+            / "PM30"
+            / f"refit=2026-05-01_seed={seed}.parquet"
+        ).sort(KEYS)
+        new = load(version="2.14.1", part="repro", refit="2026-05-01", seed=seed)
+        if not stored.select(KEYS).equals(new.select(KEYS)):
+            msg = f"seed {seed}: the rows differ from experiment 745's"
+            raise AssertionError(msg)
+        diff = np.abs(
+            stored.select(common.QUANTILES).to_numpy() - new.select(common.QUANTILES).to_numpy()
+        )
+        largest = max(largest, float(diff.max()))
+        total += float(diff.sum())
+        count += diff.size
+    return {"largest_abs_diff_mw": largest, "mean_abs_diff_mw": total / count}
+
+
 def main() -> None:
     """Print and store the differences between the two torch versions."""
     result: dict[str, dict[str, float]] = {}
@@ -77,6 +105,8 @@ def main() -> None:
             ),
         }
         print(part, json.dumps(result[part], indent=2), flush=True)
+    result["torch_2_14_1_against_745_pm30"] = stored_745_gap()
+    print(json.dumps(result["torch_2_14_1_against_745_pm30"]), flush=True)
     target = RUNS / "torch_gap.json"
     tmp = target.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, indent=2))
