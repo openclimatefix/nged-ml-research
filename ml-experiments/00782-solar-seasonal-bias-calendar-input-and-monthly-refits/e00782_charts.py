@@ -223,6 +223,23 @@ def error_by_age(*, facts: dict, title: str) -> alt.TopLevelMixin:
     )
 
 
+def break_gaps(*, frame: pl.DataFrame) -> pl.DataFrame:
+    """Return the rows with a null row after every gap above 90 minutes, so lines break there.
+
+    The stored rows hold daylight half-hours only, so without the null rows a line would join
+    each dusk to the next dawn, and a missing day to the days around it.
+    """
+    value_columns = [c for c in frame.columns if c.endswith("_frac") or c == "actual"]
+    frame = frame.sort("time")
+    breaks = frame.filter(
+        (pl.col("time").shift(-1) - pl.col("time")) > pl.duration(minutes=90)
+    ).with_columns(
+        time=pl.col("time") + pl.duration(minutes=1),
+        **{c: pl.lit(None, dtype=pl.Float64) for c in value_columns},
+    )
+    return pl.concat([frame, breaks], how="vertical_relaxed").sort("time")
+
+
 def window_rows(*, arm: str, month: date, farm: int) -> pl.DataFrame:
     """Return the day-ahead rows of the seven origins that start on the eighth of the month."""
     tag, m, age = analysis.arm_cells(arm=arm, months=(month,))[0]
@@ -234,6 +251,7 @@ def window_rows(*, arm: str, month: date, farm: int) -> pl.DataFrame:
     )
     if frame.height == 0:
         return frame
+    frame = break_gaps(frame=frame)
     start = frame["time"].min()
     return frame.with_columns(
         day=1.0 + (pl.col("time") - start).dt.total_minutes() / 1440.0, arm=pl.lit(ARM_NAMES[arm])
@@ -310,10 +328,11 @@ def forecast_examples(*, facts: dict, months: tuple[date, ...], best: str, farm:
     for arm in ("Q0", best):
         tag, m, age = analysis.arm_cells(arm=arm, months=(month,))[0]
         pieces.append(
-            pl.read_parquet(cells.cell_path(tag=tag, month=m, age=age))
-            .filter((pl.col("time_series_id") == farm) & (pl.col("origin_date") == origin))
-            .with_columns(arm=pl.lit(ARM_NAMES[arm]))
+            pl.read_parquet(cells.cell_path(tag=tag, month=m, age=age)).filter(
+                (pl.col("time_series_id") == farm) & (pl.col("origin_date") == origin)
+            )
         )
+        pieces[-1] = break_gaps(frame=pieces[-1]).with_columns(arm=pl.lit(ARM_NAMES[arm]))
     frame = pl.concat(pieces)
     colour = alt.Color(
         "arm:N",
@@ -499,7 +518,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--part", choices=("dev", "conf"), default="dev")
     args = parser.parse_args()
-    facts = json.loads((paths.SCORE_DIR / args.part / "facts.json").read_text())
+    facts_path = paths.SCORE_DIR / args.part / "facts.json"
+    if not facts_path.exists():
+        facts_path = paths.SCORE_DIR / f"{args.part}_post_hoc" / "facts.json"
+    facts = json.loads(facts_path.read_text())
     out = paths.CHART_DIR / args.part
     months = paths.DEV_MONTHS if args.part == "dev" else paths.CONF_MONTHS
     arms = tuple(facts["E_by_month"])
