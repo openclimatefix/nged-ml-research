@@ -1,7 +1,9 @@
 """Experiment 778: print every number the write-up quotes, and draw its figures.
 
-Reads `scores/` (from `e00778_score.py`) and `fits/`. Prints the positive control (P0), the
-predictions P1 to P5, both contrasts at both origins with their t-test guard, the resolution
+Reads `scores/` (from `e00778_score.py`) and `fits/`. Prints the pre-registered positive control
+(P0), then the post hoc control with the calendar day types, labelled post hoc; the counts of the
+GAM's day-lag and week-lag fallbacks and of the last-week benchmark's fallbacks; the predictions P1
+to P5, both contrasts at both origins with their t-test guard, the resolution
 half-widths, every slice's metrics, and each forecast's mean error by decile of national
 temperature. Draws three figures into `figures/`:
 
@@ -10,10 +12,10 @@ temperature. Draws three figures into `figures/`:
 - `mae_by_hour_and_month.svg`: each forecast's MAE by local hour and by month;
 - `positive_control.svg`: the control's MAPE of `g` and `gk` beside the paper's.
 
-In `--smoke` the scored rows are sealed, so every metric of the development rows prints as
-`hidden`; the positive control's rows are not sealed and print in full. Run the SVGs through `npx
-svgo@4 --multipass --precision=1 --final-newline` before committing a copy. A real run needs the
-`fixed_code_review` marker.
+In `--smoke` every metric of the development rows prints as `hidden`; the positive controls' rows
+are not sealed and print in full, and so do the fallback counts, which are not metrics. Run the
+SVGs through `npx svgo@4 --multipass --precision=1 --final-newline` before committing a copy. A
+real run needs the `fixed_code_review` marker.
 """
 
 import argparse
@@ -68,6 +70,35 @@ class Printer:
         return str(value)
 
 
+def print_controls(*, summary: dict) -> None:
+    """Print the pre-registered positive control, then the post hoc control.
+
+    Args:
+        summary: `summary.json`.
+    """
+    for key, title in (
+        ("P0", "P0, pre-registered positive control, 7 weekday types (not sealed):"),
+        (
+            "P0_calendar_posthoc",
+            "Post hoc control, calendar day types (not sealed; post hoc, sets no verdict):",
+        ),
+    ):
+        control = summary.get(key)
+        if not control:
+            continue
+        print(title)
+        for arm in ("g", "gk"):
+            print(
+                f"  {arm}: MAPE {control[f'{arm}_mape_pct']:.3f}% against the paper's "
+                f"{control[f'{arm}_paper_mape_pct']:.2f}% (miss {control[f'{arm}_miss_pct']:+.3f} "
+                "points)"
+            )
+        if key == "P0":
+            print(f"  P0 held: {control['held']}; verdict void: {control['verdict_void']}")
+        else:
+            print(f"  Within P0's tolerance (post hoc): {control['held']}")
+
+
 def print_numbers(
     *, summary: dict, slices: pl.DataFrame, deciles: pl.DataFrame, show: Printer
 ) -> None:
@@ -79,16 +110,7 @@ def print_numbers(
         deciles: `temperature_deciles.parquet`.
         show: The formatter.
     """
-    control = summary.get("P0")
-    if control:
-        print("P0, positive control (not sealed):")
-        for arm in ("g", "gk"):
-            print(
-                f"  {arm}: MAPE {control[f'{arm}_mape_pct']:.3f}% against the paper's "
-                f"{control[f'{arm}_paper_mape_pct']:.2f}% (miss {control[f'{arm}_miss_pct']:+.3f} "
-                "points)"
-            )
-        print(f"  P0 held: {control['held']}; verdict void: {control['verdict_void']}")
+    print_controls(summary=summary)
     print(f"Verdict (C1 at the first origin): {show(summary['verdict'])}")
     for name, item in summary["predictions"].items():
         print(
@@ -134,6 +156,26 @@ def print_numbers(
             f"  {row['origin']} decile {row['decile']} ({row['days']} days, "
             f"{show(row['temperature_low_c'])} to {show(row['temperature_high_c'])} °C): {errors}"
         )
+
+
+def print_fallbacks(*, fits: Path) -> None:
+    """Print how many scored GAM rows read a fallback lag, and how many last-week forecasts did.
+
+    Args:
+        fits: The fits folder.
+    """
+    development = pl.read_parquet(fits / "development.parquet")
+    for (origin,), part in development.sort("origin").group_by("origin", maintain_order=True):
+        print(
+            f"GAM lag fallbacks at {origin}: day lag {part['load1d_fallback'].sum()} of "
+            f"{part.height} test rows, week lag (14 local days back) "
+            f"{part['load1w_fallback'].sum()}"
+        )
+    benchmarks = pl.read_parquet(fits / "benchmarks.parquet").filter(pl.col("scored"))
+    print(
+        f"Last-week benchmark read 14 local days back on {benchmarks['last_week_fallback'].sum()} "
+        f"of {benchmarks.height} scored hours"
+    )
 
 
 def colour_scale(*, keys: list[str]) -> alt.Color:
@@ -283,13 +325,16 @@ def main() -> None:
     add_common_arguments(parser=parser)
     args = parser.parse_args()
     settings = SETTINGS_BY_NAME[args.country]
-    root = gate_or_smoke(settings=settings, marker="fixed_code_review", smoke=args.smoke)
+    root = gate_or_smoke(
+        settings=settings, marker="fixed_code_review", smoke=args.smoke, smoke_dir=args.smoke_dir
+    )
     scores = root / "scores"
     summary = json.loads((scores / "summary.json").read_text())
     slices = pl.read_parquet(scores / "slices.parquet")
     deciles = pl.read_parquet(scores / "temperature_deciles.parquet")
     rows = pl.read_parquet(scores / "scored_rows.parquet")
     print_numbers(summary=summary, slices=slices, deciles=deciles, show=Printer(hidden=args.smoke))
+    print_fallbacks(fits=root / "fits")
     figures = root / "figures"
     figures.mkdir(parents=True, exist_ok=True)
     first = rows.filter(pl.col("origin") == settings.origins[0].name)

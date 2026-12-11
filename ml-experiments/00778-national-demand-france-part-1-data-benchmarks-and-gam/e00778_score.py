@@ -14,16 +14,20 @@ scorer. The loss of a row is its absolute error in MW against ENTSO-E's actual l
 - **C1** (sets the verdict, 08:00 UTC origin): the per-row loss of `gk` minus 1.25 times the
   per-row loss of `rte`. **C2** (reported): `gk` minus `g`. Each is read through a 97.5% interval
   (Bonferroni across two) from 20,000 resamples of whole calendar months of target days, with
-  `studies.bootstrap.bootstrap_difference_at_level`. A t interval at the same level over the 24
-  monthly mean differences must agree in sign. Supported: both upper bounds below zero. Refuted:
-  both lower bounds above zero. Otherwise inconclusive.
+  `studies.bootstrap.bootstrap_difference_at_level`. Supported: the bootstrap upper bound is below
+  zero and a t interval at the same level over the 24 monthly mean differences agrees, its upper
+  bound below zero too. Refuted: the bootstrap lower bound is above zero; the t interval is not
+  needed for a refutation. Otherwise inconclusive.
 - **Resolution**: the half-widths of the paired 95% intervals of `gk` against `rte`, `gk` against
   `rte_debiased`, and `g` against `gk`, in MW and as a share of `gk`'s MAE.
-- **Predictions P0 to P5**, each checked against its stated range.
+- **Predictions P0 to P5**, each checked against its stated range. P0 is the pre-registered
+  positive control; the post hoc control with the calendar day types is reported beside it as
+  `P0_calendar_posthoc` and sets no verdict.
 
-A month is the target day's local month. In `--smoke` the rows are sealed (on or after 1 July 2026),
-so every metric prints as `hidden`, and a resampling block is one target day because one month
-cannot be resampled. Outputs go to `scores/` (a real run needs the `fixed_code_review` marker).
+A month is the target day's local month. A sealed month (from `sealed_from_month`) is refused
+unless `--sealed` is given. In `--smoke` the report prints every development metric as `hidden`,
+and a resampling block is one target day because one month cannot be resampled. Outputs go to
+`scores/` (a real run needs the `fixed_code_review` marker).
 """
 
 import argparse
@@ -33,7 +37,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00778_gate import add_common_arguments, gate_or_smoke
+from e00778_gate import add_common_arguments, check_months, gate_or_smoke
 from e00778_settings import SETTINGS_BY_NAME, CountrySettings
 from scipy import stats
 from studies.bootstrap import bootstrap_difference_at_level
@@ -291,7 +295,7 @@ def contrast(
     t_lower, t_upper = t_interval(loss=loss, treatment=treatment, reference=reference, level=level)
     if upper < 0 and t_upper < 0:
         verdict = "supported"
-    elif lower > 0 and t_lower > 0:
+    elif lower > 0:
         verdict = "refuted"
     else:
         verdict = "inconclusive"
@@ -361,17 +365,20 @@ def predictions(*, overall: pl.DataFrame) -> dict[str, dict[str, float | bool]]:
     }
 
 
-def positive_control(*, settings: CountrySettings, root: Path) -> dict[str, float | bool] | None:
-    """Return P0: each arm's MAPE beside the paper's, the misses, and whether P0 held.
+def positive_control(
+    *, settings: CountrySettings, root: Path, name: str = "positive_control"
+) -> dict[str, float | bool] | None:
+    """Return a control's MAPE of each arm beside the paper's, the misses, and whether P0 held.
 
     Args:
         settings: The country settings.
         root: The output folder.
+        name: `positive_control` (the pre-registered P0) or `positive_control_calendar_posthoc`.
 
     Returns:
         The numbers, or None where the control has not run.
     """
-    path = root / "fits" / "positive_control.parquet"
+    path = root / "fits" / f"{name}.parquet"
     if not path.exists():
         return None
     frame = pl.read_parquet(path)
@@ -397,8 +404,11 @@ def main() -> None:
     parser.add_argument("--month", action="append", default=None, help="a month (repeatable)")
     args = parser.parse_args()
     settings = SETTINGS_BY_NAME[args.country]
-    root = gate_or_smoke(settings=settings, marker="fixed_code_review", smoke=args.smoke)
+    root = gate_or_smoke(
+        settings=settings, marker="fixed_code_review", smoke=args.smoke, smoke_dir=args.smoke_dir
+    )
     months = args.month or list(settings.dev_months)
+    check_months(settings=settings, months=months, sealed=args.sealed)
     rows = scored_rows(settings=settings, root=root, months=months)
     block = "local_date" if args.smoke else "month"
     out = root / "scores"
@@ -442,6 +452,9 @@ def main() -> None:
     overall = slices.filter((pl.col("origin") == first) & (pl.col("slice") == "all"))
     summary["predictions"] = predictions(overall=overall)
     summary["P0"] = positive_control(settings=settings, root=root)
+    summary["P0_calendar_posthoc"] = positive_control(
+        settings=settings, root=root, name="positive_control_calendar_posthoc"
+    )
     summary["verdict"] = verdicts[first]
     slices.write_parquet(out / "slices.parquet")
     deciles.write_parquet(out / "temperature_deciles.parquet")

@@ -25,28 +25,41 @@ maximum-likelihood value for each candidate, with the initial covariance the ide
 Time conventions: the temperature smoothing factors are the paper's half-hourly factors squared
 (0.95^2 and 0.99^2 per hour); `TempMin99` and `TempMax99` smooth the local day's minimum and
 maximum with 0.99^2 per hour; `ToY` runs from 0 at local midnight on 1 January to just under 1;
-`t` counts days from `training_start`.
+`t` counts days from `training_start`. A missing station temperature is carried forward from the
+last hour measured, never interpolated from a later hour. `Load1W` is the same local hour 7 local
+days before; where that hour is missing, 14 local days before. Both lags' fallbacks are counted.
 
 Arms, per origin (`08utc` and `09utc`) and month of the 24 development months:
 
 - `g`: the GAM on the forecast features: the corrected national ENS mean temperature from cutoff
   onwards, spliced onto the measured temperature up to the cutoff, the smoothers continued across
   the splice.
-- `gk`: the filter's state after every observation that ended by the cutoff (each local hour's model
-  sees its own hour's observations), applied to the same forecast features. The filter updates on
-  measured features.
+- `gk`: the filter's state after every observation whose features were all known by the cutoff,
+  applied to the same forecast features. Each local hour's model sees its own hour's observations.
+  The filter updates on measured features, and a row's features are known only once its local day
+  has ended, because `TempMin99` and `TempMax99` read the whole day; the state for day D therefore
+  holds the rows up to the end of day D-2.
+
+Each scored row carries its provenance: `load1d_end`, `load1w_end`, `ens_init_time`,
+`station_newest_end` (the end of the newest station hour read), `correction_window_end` (the end of
+the newest hour the ENS correction read), and `filter_row_end` and `filter_features_end` (the end
+of the newest row in the filter state used, and the time its features were known).
+`e00778_lookahead.check_gam_frame` checks every scored row of both origins and fails on a null.
 
 The positive control (`--positive-control`) fits both on the paper's setting: training 2015 to 31
 August 2019, testing 1 September 2019 to 15 March 2020 on éCO2mix's consolidated consumption, with
 the measured temperature, the same hour of the previous day as `Load1D`, the 7 weekdays as the day
-types, and the filter updated on the whole previous day.
+types, and the filter updated on the whole previous day. The same run also fits a post hoc control,
+`positive_control_calendar_posthoc`, that differs only in its day types: the calendar day types
+(the 7 weekdays, a public holiday, and a bridge day). The post hoc control was added after the
+pre-registered control missed the paper, and it sets no verdict.
 
 Run (`--smoke` writes only to `.claude/scratch/e00778_smoke/`; a real run needs the `smoke_review`
 marker):
 
 ```bash
 .venv/bin/python ml-experiments/<this folder>/e00778_gam.py --positive-control [--smoke]
-.venv/bin/python ml-experiments/<this folder>/e00778_gam.py --workers 8 [--smoke --month 2026-11]
+.venv/bin/python ml-experiments/<this folder>/e00778_gam.py --workers 8 [--smoke --month 2026-01]
 ```
 """
 
@@ -61,7 +74,14 @@ from typing import Final, Literal
 
 import numpy as np
 import polars as pl
-from e00778_gate import add_common_arguments, gate_or_smoke, month_bounds
+from e00778_gate import (
+    add_common_arguments,
+    by_local_hour_days_later,
+    check_months,
+    gate_or_smoke,
+    month_bounds,
+)
+from e00778_lookahead import check_gam_frame
 from e00778_settings import SETTINGS_BY_NAME, CountrySettings, DayTypeSetType, Origin
 from e00778_tables import measured_cutoff, read_ens_hourly
 from scipy.interpolate import BSpline
@@ -82,8 +102,10 @@ BASIS_SIZES: Final[dict[str, int]] = {
 """Basis functions per smooth; `f3` and `f6` are tensor products of two margins of this size."""
 GCV_GRID: Final[np.ndarray] = 10.0 ** np.arange(-4.0, 4.5, 0.5)
 RIDGE: Final[float] = 1e-8
-"""A tiny ridge, relative to the mean diagonal of the normal equations, for the directions that the
-centring and the day-type dummies leave unidentified."""
+"""A tiny ridge, relative to each diagonal entry of the normal equations, for the directions that
+the centring and the overlap of `f1` with `f3` leave unidentified. The ridge is per entry because
+the lag columns are in megawatts and the spline columns lie between -1 and 1, so the lag columns'
+diagonal entries are about 10^9 times larger than the spline columns' entries."""
 HALF_HOURLY_FACTORS: Final[tuple[float, float]] = (0.95, 0.99)
 STATE_NOISE_GRID: Final[np.ndarray] = np.concatenate([[0.0], 2.0 ** np.arange(-30, 1)])
 MAX_GREEDY_STEPS: Final[int] = 30
@@ -100,7 +122,7 @@ EFFECTS: Final[tuple[str, ...]] = (
 )
 """The frozen effects the filter re-weights, after a bias."""
 WEEKDAYS: Final[int] = 7
-HOURS_PER_WEEK: Final[int] = 168
+DAYS_PER_WEEK: Final[int] = 7
 HOURS_PER_DAY: Final[int] = 24
 
 
@@ -291,7 +313,7 @@ def fit_hour(*, hour: int, rows: pl.DataFrame, day_types: int) -> HourModel:
         raw = _penalty(model=model, name=name)
         scale = np.linalg.norm(gram[part, part]) / np.linalg.norm(raw)
         penalty[part, part] = raw * scale
-    ridge = RIDGE * np.trace(gram) / gram.shape[0] * np.eye(gram.shape[0])
+    ridge = np.diag(RIDGE * np.diag(gram))
     best: tuple[float, float, np.ndarray] | None = None
     n = rows.height
     for smoothing in GCV_GRID:
@@ -541,8 +563,10 @@ def measured_features(
 
     Returns:
         One row per hour: `time`, `local_date`, `local_hour`, `summer_time`, `day_type`, `target`,
-        `load1d`, `load1d_end`, `load1w`, `t`, `toy`, `temp`, `temp95`, `temp99`, `tmin99`,
-        `tmax99`, `lockdown`, `scored`, `temp_filled`.
+        `load1d`, `load1d_end`, `load1d_fallback`, `load1w`, `load1w_end`, `load1w_fallback`, `t`,
+        `toy`, `temp`, `temp95`, `temp99`, `tmin99`, `tmax99`, `station_present` (a station
+        temperature was measured in the hour), `features_end` (the end of the row's local day,
+        when the daily minimum and maximum are known), `lockdown`, and `scored`.
     """
     national = pl.read_parquet(tables / "national_hourly.parquet").sort("time")
     calendar = pl.read_parquet(tables / "calendar_daily.parquet").filter(
@@ -555,17 +579,18 @@ def measured_features(
         target=pl.when(~pl.col("actual_filled")).then(pl.col(target_column))
         if target_column == "actual_mw"
         else pl.col(target_column),
-        temp_filled=pl.col("station_temperature_c").is_null(),
-        temp=pl.col("station_temperature_c").interpolate(),
+        station_present=pl.col("station_temperature_c").is_not_null(),
+        temp=pl.col("station_temperature_c").forward_fill(),
     )
     frame = frame.with_columns(pl.col("target").fill_nan(None)).with_columns(
-        day_type=day_type_expr(day_types=day_types),
-        load1w=pl.col("target").shift(HOURS_PER_WEEK),
+        day_type=day_type_expr(day_types=day_types)
     )
+    frame = _with_week_lag(settings=settings, frame=frame)
     if lag_mode == "same_hour":
         frame = frame.with_columns(
             load1d=pl.col("target").shift(HOURS_PER_DAY),
             load1d_end=pl.col("time") - pl.duration(hours=HOURS_PER_DAY - 1),
+            load1d_fallback=pl.lit(value=False),
         )
     else:
         if origin is None:
@@ -575,9 +600,10 @@ def measured_features(
             _cutoff_lags(settings=settings, origin=origin, national=frame),
             on="local_date",
             how="left",
-        )
+        ).sort("time")
     temperature = frame["temp"].to_numpy().astype(float)
     if np.isnan(temperature).any():
+        # Only the hours before the first measurement are still missing; they are training rows.
         first_valid = int(np.argmax(~np.isnan(temperature)))
         temperature[:first_valid] = temperature[first_valid]
     fast, slow = hourly_factors()
@@ -593,12 +619,20 @@ def measured_features(
         tmin99=pl.Series(smooth(values=frame["day_min"].to_numpy(), factor=slow)),
         tmax99=pl.Series(smooth(values=frame["day_max"].to_numpy(), factor=slow)),
     )
+    day_end = (
+        (pl.col("local_date") + pl.duration(days=1))
+        .cast(pl.Datetime("us"))
+        .dt.replace_time_zone(settings.time_zone, ambiguous="earliest")
+        .dt.convert_time_zone("UTC")
+        .dt.replace_time_zone(None)
+    )
     return frame.with_columns(
         t=(pl.col("time") - pl.lit(datetime.combine(settings.training_start, datetime.min.time())))
         .dt.total_seconds()
         .cast(pl.Float64)
         / 86400.0,
         toy=_time_of_year(),
+        features_end=day_end,
     ).select(
         "time",
         "local_date",
@@ -608,7 +642,10 @@ def measured_features(
         "target",
         "load1d",
         "load1d_end",
+        "load1d_fallback",
         "load1w",
+        "load1w_end",
+        "load1w_fallback",
         "t",
         "toy",
         "temp",
@@ -616,9 +653,48 @@ def measured_features(
         "temp99",
         "tmin99",
         "tmax99",
+        "station_present",
+        "features_end",
         "lockdown",
         "scored",
-        "temp_filled",
+    )
+
+
+def _with_week_lag(*, settings: CountrySettings, frame: pl.DataFrame) -> pl.DataFrame:
+    """Add `load1w`, `load1w_end`, and `load1w_fallback`: the target 7 local days back, else 14.
+
+    Args:
+        settings: The country settings.
+        frame: Rows with `time`, `local_date`, `local_hour`, and `target`.
+
+    Returns:
+        The rows with the week lag, the end of the hour it read, and whether it fell back.
+    """
+    source = frame.select("time", "target")
+    lags = [
+        by_local_hour_days_later(settings=settings, source=source, days=days, by=[]).select(
+            "local_date",
+            "local_hour",
+            pl.col("target").alias(f"lag_{days}"),
+            (pl.col("lag_time") + pl.duration(hours=1)).alias(f"lag_{days}_end"),
+        )
+        for days in (DAYS_PER_WEEK, 2 * DAYS_PER_WEEK)
+    ]
+    week, fortnight = f"lag_{DAYS_PER_WEEK}", f"lag_{2 * DAYS_PER_WEEK}"
+    joined = frame.join(lags[0], on=["local_date", "local_hour"], how="left").join(
+        lags[1], on=["local_date", "local_hour"], how="left"
+    )
+    return (
+        joined.sort("time")
+        .with_columns(
+            load1w=pl.coalesce(week, fortnight),
+            load1w_end=pl.when(pl.col(week).is_not_null())
+            .then(pl.col(f"{week}_end"))
+            .when(pl.col(fortnight).is_not_null())
+            .then(pl.col(f"{fortnight}_end")),
+            load1w_fallback=pl.col(week).is_null() & pl.col(fortnight).is_not_null(),
+        )
+        .drop(week, fortnight, f"{week}_end", f"{fortnight}_end")
     )
 
 
@@ -641,7 +717,8 @@ def _cutoff_lags(
         national: Rows with `time`, `local_date`, and `target`.
 
     Returns:
-        Columns `local_date`, `load1d`, `load1d_end`.
+        Columns `local_date`, `load1d`, `load1d_end`, and `load1d_fallback` (the hour read is not
+        the hour ending at the cutoff).
     """
     days = national["local_date"].unique().sort().to_list()
     per_day = pl.DataFrame(
@@ -666,6 +743,7 @@ def _cutoff_lags(
             "local_date",
             load1d="target",
             load1d_end=pl.col("time") + pl.duration(hours=1),
+            load1d_fallback=pl.col("hours_back") > 1,
         )
     )
 
@@ -694,7 +772,10 @@ def forecast_features(
 
     Returns:
         The measured rows of the target days with `temp`, `temp95`, `temp99`, `tmin99`, and
-        `tmax99` replaced, plus `ens_init_time` and `forecast_temp_missing` (hours without ENS).
+        `tmax99` replaced, plus `ens_init_time`, `forecast_temp_missing` (hours without ENS),
+        `station_newest_end` (the end of the newest hour before the cutoff with a station
+        temperature), and `correction_window_end` (the end of the newest hour that the day's ENS
+        correction read, over every UTC hour).
     """
     weather = pl.concat(
         [
@@ -716,7 +797,11 @@ def forecast_features(
     temp = measured["temp"].to_numpy()
     temp95, temp99 = measured["temp95"].to_numpy(), measured["temp99"].to_numpy()
     tmin99, tmax99 = measured["tmin99"].to_numpy(), measured["tmax99"].to_numpy()
+    present = measured["station_present"].to_numpy()
     local_dates = measured["local_date"].to_numpy()
+    correction_ends = dict(
+        corrections.group_by("local_date").agg(pl.col("correction_window_end").max()).iter_rows()
+    )
     fast, slow = hourly_factors()
     pieces = []
     for day in days:
@@ -756,6 +841,12 @@ def forecast_features(
             )
         path[future] = forecast
         missing = int(np.isnan(forecast).sum())
+        measured_hours = hours[~future & present[start:end]]
+        station_end = (
+            measured_hours.max().astype("datetime64[us]").item() + timedelta(hours=1)
+            if measured_hours.size
+            else None
+        )
         window_dates = local_dates[start:end]
         day_min = np.empty_like(path)
         day_max = np.empty_like(path)
@@ -776,6 +867,8 @@ def forecast_features(
             **{name: pl.Series(values[offset:]) for name, values in new.items()},
             ens_init_time=pl.lit(run, dtype=pl.Datetime("us")),
             forecast_temp_missing=pl.lit(missing),
+            station_newest_end=pl.lit(station_end, dtype=pl.Datetime("us")),
+            correction_window_end=pl.lit(correction_ends.get(day), dtype=pl.Datetime("us")),
         )
         pieces.append(piece)
     return pl.concat(pieces) if pieces else pl.DataFrame()
@@ -810,7 +903,7 @@ def development_fold(*, settings: CountrySettings, origin: Origin, month: str) -
         month: The test month, `YYYY-MM`.
 
     Returns:
-        The fold.
+        The fold, whose training rows end `embargo_days` before the month's first day.
     """
     first, last = month_bounds(month=month)
     days = tuple(first + timedelta(days=offset) for offset in range((last - first).days + 1))
@@ -818,7 +911,7 @@ def development_fold(*, settings: CountrySettings, origin: Origin, month: str) -
         name=f"{origin.name}_{month}",
         origin=origin,
         train_start=settings.training_start,
-        train_end=first - timedelta(days=settings.embargo_days + 1),
+        train_end=first - timedelta(days=settings.embargo_days),
         test_days=days,
         target_column="actual_mw",
         lag_mode="at_cutoff",
@@ -827,19 +920,33 @@ def development_fold(*, settings: CountrySettings, origin: Origin, month: str) -
     )
 
 
-def positive_control_fold(*, settings: CountrySettings) -> FoldSpec:
-    """Return the positive control's fold."""
+POSITIVE_CONTROL: Final[str] = "positive_control"
+"""The pre-registered positive control: the paper's 7 weekday types."""
+POSITIVE_CONTROL_POSTHOC: Final[str] = "positive_control_calendar_posthoc"
+"""The post hoc positive control: the calendar day types; it sets no verdict."""
+
+
+def positive_control_fold(*, settings: CountrySettings, day_types: DayTypeSetType) -> FoldSpec:
+    """Return a positive control's fold.
+
+    Args:
+        settings: The country settings.
+        day_types: `weekday_only` for the pre-registered control, `calendar` for the post hoc one.
+
+    Returns:
+        The fold.
+    """
     control = settings.positive_control
     count = (control.test_end - control.test_start).days + 1
     return FoldSpec(
-        name="positive_control",
+        name=POSITIVE_CONTROL if day_types == "weekday_only" else POSITIVE_CONTROL_POSTHOC,
         origin=None,
         train_start=control.train_start,
         train_end=control.train_end,
         test_days=tuple(control.test_start + timedelta(days=offset) for offset in range(count)),
         target_column="operator_consolidated_mw",
         lag_mode="same_hour",
-        day_types="weekday_only",
+        day_types=day_types,
         forecast_weather=False,
     )
 
@@ -854,46 +961,38 @@ FEATURE_COLUMNS: Final[tuple[str, ...]] = (
     "tmin99",
     "tmax99",
 )
+OUTPUT_PROVENANCE: Final[tuple[str, ...]] = (
+    "load1d_end",
+    "load1d_fallback",
+    "load1w_end",
+    "load1w_fallback",
+    "ens_init_time",
+    "station_newest_end",
+    "correction_window_end",
+)
+"""The provenance columns copied from a test row's features to the fold's output."""
 
 
-def run_fold(
-    *, settings: CountrySettings, tables: Path, fold: FoldSpec, out_dir: Path
+def _test_rows(
+    *, settings: CountrySettings, tables: Path, fold: FoldSpec, measured: pl.DataFrame
 ) -> pl.DataFrame:
-    """Fit the 24 hourly GAMs and filters of one fold and forecast its test days.
+    """Return the fold's test rows with a target, their features, and `known_by`.
+
+    `known_by` is the newest time a row of the filter's state may have had all its features known.
 
     Args:
         settings: The country settings.
         tables: The tables folder.
         fold: The fold.
-        out_dir: Where the fold's models and filter states are saved.
+        measured: The output of `measured_features`.
 
     Returns:
-        One row per test hour with a target: `time`, `local_date`, `local_hour`, `target`, `g`,
-        `gk`, `fold`, and `origin`.
+        The test rows.
 
     Raises:
-        RuntimeError: If a test hour has no forecast features.
+        RuntimeError: If a test hour of a forecast fold has no forecast features.
     """
-    started = clock.monotonic()
-    measured = measured_features(
-        settings=settings,
-        tables=tables,
-        target_column=fold.target_column,
-        lag_mode=fold.lag_mode,
-        origin=fold.origin,
-        day_types=fold.day_types,
-    )
     usable = pl.all_horizontal(pl.col(column).is_not_null() for column in FEATURE_COLUMNS)
-    training = measured.filter(
-        pl.col("local_date").is_between(fold.train_start, fold.train_end)
-        & ~pl.col("lockdown")
-        & usable
-    )
-    updates = measured.filter(
-        (pl.col("local_date") > fold.train_end)
-        & (pl.col("local_date") <= max(fold.test_days))
-        & usable
-    )
     if fold.forecast_weather and fold.origin is not None:
         forecast = forecast_features(
             settings=settings,
@@ -911,6 +1010,8 @@ def run_fold(
         forecast = measured.filter(pl.col("local_date").is_in(fold.test_days)).with_columns(
             ens_init_time=pl.lit(None, dtype=pl.Datetime("us")),
             forecast_temp_missing=pl.lit(0),
+            station_newest_end=pl.lit(None, dtype=pl.Datetime("us")),
+            correction_window_end=pl.lit(None, dtype=pl.Datetime("us")),
         )
         # The control's filter has seen the whole previous local day.
         known_by = (
@@ -936,6 +1037,49 @@ def run_fold(
                 f"{sorted(set(missing['local_date'].to_list()))[:10]}"
             )
             raise RuntimeError(msg)
+    return forecast
+
+
+def run_fold(
+    *, settings: CountrySettings, tables: Path, fold: FoldSpec, out_dir: Path
+) -> pl.DataFrame:
+    """Fit the 24 hourly GAMs and filters of one fold and forecast its test days.
+
+    Args:
+        settings: The country settings.
+        tables: The tables folder.
+        fold: The fold.
+        out_dir: Where the fold's models and filter states are saved.
+
+    Returns:
+        One row per test hour with a target: `time`, `local_date`, `local_hour`, `target`, `g`,
+        `gk`, `states_used`, `filter_row_end`, `filter_features_end`, the columns of
+        `OUTPUT_PROVENANCE`, `fold`, and `origin`.
+
+    Raises:
+        RuntimeError: If the filter's rows are out of time order.
+    """
+    started = clock.monotonic()
+    measured = measured_features(
+        settings=settings,
+        tables=tables,
+        target_column=fold.target_column,
+        lag_mode=fold.lag_mode,
+        origin=fold.origin,
+        day_types=fold.day_types,
+    )
+    usable = pl.all_horizontal(pl.col(column).is_not_null() for column in FEATURE_COLUMNS)
+    training = measured.filter(
+        pl.col("local_date").is_between(fold.train_start, fold.train_end)
+        & ~pl.col("lockdown")
+        & usable
+    )
+    updates = measured.filter(
+        (pl.col("local_date") > fold.train_end)
+        & (pl.col("local_date") <= max(fold.test_days))
+        & usable
+    )
+    forecast = _test_rows(settings=settings, tables=tables, fold=fold, measured=measured)
     n_types = day_type_count(day_types=fold.day_types)
     saved_hours: dict[int, dict[str, object]] = {}
     outputs = []
@@ -959,10 +1103,16 @@ def run_fold(
         effects = effect_matrix(model=model, rows=test_rows)
         g = effects.sum(axis=1)
         test_features = kalman_features(model=model, effects=effects)
-        ends = (sequence["time"] + timedelta(hours=1)).to_numpy()
-        known = np.searchsorted(ends, test_rows["known_by"].to_numpy(), side="right")
+        # A row enters the state used for a test day only once its features are all known.
+        row_ends = (sequence["time"] + timedelta(hours=1)).to_numpy()
+        features_ends = sequence["features_end"].to_numpy()
+        if np.any(np.diff(features_ends) < np.timedelta64(0, "us")):
+            msg = f"{fold.name} hour {hour}: the filter's rows are not in time order"
+            raise RuntimeError(msg)
+        known = np.searchsorted(features_ends, test_rows["known_by"].to_numpy(), side="right")
         states = run.states[known]
         gk = np.einsum("nd,nd->n", states, test_features)
+        newest = np.maximum(known - 1, 0)
         saved_hours[hour] = {
             "model": model,
             "noise": run.noise,
@@ -973,8 +1123,14 @@ def run_fold(
         }
         outputs.append(
             test_rows.select(
-                "time", "local_date", "local_hour", "target", "ens_init_time"
-            ).with_columns(g=pl.Series(g), gk=pl.Series(gk), states_used=pl.Series(known))
+                "time", "local_date", "local_hour", "target", *OUTPUT_PROVENANCE
+            ).with_columns(
+                g=pl.Series(g),
+                gk=pl.Series(gk),
+                states_used=pl.Series(known),
+                filter_row_end=pl.Series(row_ends[newest]).cast(pl.Datetime("us")),
+                filter_features_end=pl.Series(features_ends[newest]).cast(pl.Datetime("us")),
+            )
         )
     path = out_dir / f"{fold.name}.pkl"
     with path.open("wb") as handle:
@@ -986,10 +1142,19 @@ def run_fold(
             fold=pl.lit(fold.name), origin=pl.lit(fold.origin.name if fold.origin else "control")
         )
     )
+    if fold.forecast_weather and fold.origin is not None:
+        check_gam_frame(settings=settings, origin=fold.origin, frame=result)
+        checked = "every scored row passes the look-ahead rules"
+    else:
+        checked = "measured inputs, no look-ahead check"
     print(
         f"Fold {fold.name}: {training.height} training rows, {updates.height} update rows, "
         f"{result.height} test rows, {evaluations} likelihood evaluations, "
-        f"{clock.monotonic() - started:.0f} s.",
+        f"{clock.monotonic() - started:.0f} s; day-lag fallbacks: "
+        f"{training['load1d_fallback'].sum()} training rows, "
+        f"{result['load1d_fallback'].sum()} test rows; week-lag fallbacks: "
+        f"{training['load1w_fallback'].sum()} training rows, "
+        f"{result['load1w_fallback'].sum()} test rows; {checked}.",
         flush=True,
     )
     return result
@@ -999,6 +1164,24 @@ def _run_fold_job(job: tuple[CountrySettings, Path, FoldSpec, Path]) -> pl.DataF
     """Unpack one job for the process pool."""
     settings, tables, fold, out_dir = job
     return run_fold(settings=settings, tables=tables, fold=fold, out_dir=out_dir)
+
+
+def run_jobs(
+    *, jobs: list[tuple[CountrySettings, Path, FoldSpec, Path]], workers: int
+) -> list[pl.DataFrame]:
+    """Run the folds, in a process pool when `workers` is above 1.
+
+    Args:
+        jobs: The folds' jobs.
+        workers: The largest number of processes.
+
+    Returns:
+        Each fold's output, in the jobs' order.
+    """
+    if workers <= 1 or len(jobs) == 1:
+        return [_run_fold_job(job) for job in jobs]
+    with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as pool:
+        return list(pool.map(_run_fold_job, jobs))
 
 
 def mape(*, frame: pl.DataFrame, column: str) -> float:
@@ -1019,8 +1202,57 @@ def to_prediction_set(*, frame: pl.DataFrame, arm: str) -> pl.DataFrame:
     )
 
 
+def run_positive_controls(
+    *, settings: CountrySettings, tables: Path, out_dir: Path, workers: int, smoke: bool
+) -> None:
+    """Fit the pre-registered positive control and the post hoc control, and print both.
+
+    Args:
+        settings: The country settings.
+        tables: The tables folder.
+        out_dir: The fits folder.
+        workers: The largest number of processes.
+        smoke: Whether this is a smoke run, which writes nothing to the experiment store.
+    """
+    folds = [
+        positive_control_fold(settings=settings, day_types="weekday_only"),
+        positive_control_fold(settings=settings, day_types="calendar"),
+    ]
+    results = run_jobs(
+        jobs=[(settings, tables, fold, out_dir) for fold in folds], workers=min(workers, 2)
+    )
+    control = settings.positive_control
+    for fold, result in zip(folds, results, strict=True):
+        result.write_parquet(out_dir / f"{fold.name}.parquet")
+        label = (
+            "Positive control (pre-registered, 7 weekday types)"
+            if fold.name == POSITIVE_CONTROL
+            else "Post hoc control (calendar day types; sets no verdict)"
+        )
+        for arm, paper in (
+            ("g", control.paper_mape_gam_pct),
+            ("gk", control.paper_mape_kalman_pct),
+        ):
+            value = mape(frame=result, column=arm)
+            print(
+                f"{label} {arm}: MAPE {value:.3f}% over {result.height} hours, paper "
+                f"{paper:.2f}%, miss {value - paper:+.3f} points (P0 tolerance "
+                f"{control.tolerance_pct}, void above {control.invalid_miss_pct}).",
+                flush=True,
+            )
+        if not smoke:
+            for arm in ("g", "gk"):
+                write_predictions(
+                    experiment_id=settings.experiment_id,
+                    name=f"{fold.name.replace('_', '-')}-{arm}",
+                    frame=to_prediction_set(frame=result, arm=arm),
+                    kind="quantiles",
+                    row_set_id=control.row_set_id,
+                )
+
+
 def main() -> None:
-    """Fit the positive control, or the development folds of both origins."""
+    """Fit the positive controls, or the development folds of both origins."""
     parser = argparse.ArgumentParser(description=__doc__)
     add_common_arguments(parser=parser)
     parser.add_argument("--positive-control", action="store_true")
@@ -1029,54 +1261,39 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=8)
     args = parser.parse_args()
     settings = SETTINGS_BY_NAME[args.country]
-    root = gate_or_smoke(settings=settings, marker="smoke_review", smoke=args.smoke)
+    root = gate_or_smoke(
+        settings=settings, marker="smoke_review", smoke=args.smoke, smoke_dir=args.smoke_dir
+    )
     tables = root / "tables"
     out_dir = root / "fits"
     out_dir.mkdir(parents=True, exist_ok=True)
     if args.positive_control:
-        fold = positive_control_fold(settings=settings)
-        result = run_fold(settings=settings, tables=tables, fold=fold, out_dir=out_dir)
-        result.write_parquet(out_dir / "positive_control.parquet")
-        control = settings.positive_control
-        for arm, paper in (
-            ("g", control.paper_mape_gam_pct),
-            ("gk", control.paper_mape_kalman_pct),
-        ):
-            value = mape(frame=result, column=arm)
-            print(
-                f"Positive control {arm}: MAPE {value:.3f}% over {result.height} hours, paper "
-                f"{paper:.2f}%, miss {value - paper:+.3f} points (P0 tolerance "
-                f"{control.tolerance_pct}, void above {control.invalid_miss_pct}).",
-                flush=True,
-            )
-        if not args.smoke:
-            for arm in ("g", "gk"):
-                write_predictions(
-                    experiment_id=settings.experiment_id,
-                    name=f"positive-control-{arm}",
-                    frame=to_prediction_set(frame=result, arm=arm),
-                    kind="quantiles",
-                    row_set_id=control.row_set_id,
-                )
+        run_positive_controls(
+            settings=settings,
+            tables=tables,
+            out_dir=out_dir,
+            workers=args.workers,
+            smoke=args.smoke,
+        )
         return
     months = args.month or list(settings.dev_months)
+    check_months(settings=settings, months=months, sealed=args.sealed)
     origins = [o for o in settings.origins if args.origin is None or o.name in args.origin]
     folds = [
         development_fold(settings=settings, origin=origin, month=month)
         for origin in origins
         for month in months
     ]
-    jobs = [(settings, tables, fold, out_dir) for fold in folds]
-    if args.workers <= 1:
-        results = [_run_fold_job(job) for job in jobs]
-    else:
-        with ProcessPoolExecutor(max_workers=min(args.workers, len(jobs))) as pool:
-            results = list(pool.map(_run_fold_job, jobs))
+    results = run_jobs(
+        jobs=[(settings, tables, fold, out_dir) for fold in folds], workers=args.workers
+    )
     combined = pl.concat(results)
     combined.write_parquet(out_dir / "development.parquet")
     finite = combined.select(pl.col("g").is_finite().all() & pl.col("gk").is_finite().all()).item()
     print(
-        f"Development folds: {combined.height} rows; forecasts finite: {finite}.",
+        f"Development folds: {combined.height} rows; forecasts finite: {finite}; day-lag "
+        f"fallbacks {combined['load1d_fallback'].sum()}, week-lag fallbacks "
+        f"{combined['load1w_fallback'].sum()} (test rows).",
         flush=True,
     )
     if not args.smoke:

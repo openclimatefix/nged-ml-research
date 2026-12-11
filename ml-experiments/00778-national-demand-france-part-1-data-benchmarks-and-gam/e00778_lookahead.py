@@ -4,7 +4,8 @@ Experiments 779 to 781 import `check_frame` and run it on their own input rows. 
 the origin from the settings, so a new origin needs no change here. For each row, with origin `O`,
 measured cutoff `C = O - measured_lag_hours`, and permitted ENS run `R`:
 
-- the ENS run is at or before `R`, and the row's lead is its valid time minus the run;
+- the ENS run is at or before `R`, it was published (`ens_publication_delay_hours` after its
+  initialisation time) by `O`, and the row's lead is its valid time minus the run;
 - the ENS values equal the hourly ENS table's values for that run and hour;
 - the ENS correction window, the station summaries, the day lag, the week lag, and the regional
   rescaling window all end at or before `C`;
@@ -12,6 +13,11 @@ measured cutoff `C = O - measured_lag_hours`, and permitted ENS run `R`:
 - the temperature-history columns read no run newer than `R`, start `history_warm_up_days` before
   the row's run, and read the older runs only before the row's run starts;
 - the target hour lies on its local day, and `O` falls before that day starts.
+
+Every provenance column is taken from the rows a value actually read, not from the rule that chose
+them. `check_gam_frame` applies the same kind of rules to the GAM's scored rows, and
+`check_benchmark_frame` to the debiased RTE forecast and the last-week forecast; both fail on a
+null provenance value where a value was read.
 
 Run on the workstation, after `e00778_tables.py`:
 
@@ -31,6 +37,7 @@ from typing import Final
 import polars as pl
 from e00778_gate import add_common_arguments, gate_or_smoke
 from e00778_settings import SETTINGS_BY_NAME, CountrySettings, Origin
+from e00778_tables import measured_cutoff, origin_time
 
 ENS_CHECKED: Final[tuple[str, ...]] = (
     "temperature_2m_mean",
@@ -51,6 +58,7 @@ def rules() -> list[LookaheadRule]:
     """Return every (column, comparison, limit) rule; a null provenance value passes."""
     return [
         ("ens_init_time", "<=", "permitted_init"),
+        ("ens_available_at", "<=", "origin_time"),
         ("permitted_init", "<", "origin_time"),
         ("correction_window_end", "<=", "measured_cutoff"),
         ("station_window_end", "<=", "measured_cutoff"),
@@ -68,16 +76,59 @@ def rules() -> list[LookaheadRule]:
     ]
 
 
+def gam_rules() -> list[LookaheadRule]:
+    """Return the rules of the GAM's scored rows; every provenance column must be non-null."""
+    return [
+        ("ens_init_time", "<=", "permitted_init"),
+        ("ens_available_at", "<=", "origin_time"),
+        ("load1d_end", "<=", "measured_cutoff"),
+        ("load1w_end", "<=", "measured_cutoff"),
+        ("station_newest_end", "<=", "measured_cutoff"),
+        ("correction_window_end", "<=", "measured_cutoff"),
+        ("filter_row_end", "<=", "measured_cutoff"),
+        ("filter_features_end", "<=", "measured_cutoff"),
+        ("measured_cutoff", "<", "origin_time"),
+        ("origin_time", "<", "day_start"),
+        ("day_start", "<=", "time"),
+        ("time", "<", "day_end"),
+    ]
+
+
+GAM_PROVENANCE: Final[tuple[str, ...]] = (
+    "ens_init_time",
+    "load1d_end",
+    "load1w_end",
+    "station_newest_end",
+    "correction_window_end",
+    "filter_row_end",
+    "filter_features_end",
+)
+"""The GAM's provenance columns, each of which must be non-null on every scored row."""
+
+
+def benchmark_rules() -> list[LookaheadRule]:
+    """Return the rules of the benchmarks' rows; a null provenance value passes."""
+    return [
+        ("rte_bias_window_end", "<=", "measured_cutoff"),
+        ("last_week_end", "<=", "measured_cutoff"),
+        ("measured_cutoff", "<", "origin_time"),
+        ("origin_time", "<", "day_start"),
+        ("day_start", "<=", "time"),
+        ("time", "<", "day_end"),
+    ]
+
+
 def _with_limits(*, settings: CountrySettings, origin: Origin, frame: pl.DataFrame) -> pl.DataFrame:
     """Add the limit columns that the rows do not carry themselves.
 
     Args:
         settings: The country settings.
         origin: The origin.
-        frame: The weather rows.
+        frame: Rows with `local_date` and `ens_init_time`.
 
     Returns:
-        The rows with `permitted_init`, `day_start`, `day_end`, and `history_warm_up_start`.
+        The rows with `permitted_init`, `ens_available_at`, `day_start`, `day_end`, and
+        `history_warm_up_start`.
     """
     local_midnight = (
         pl.col("local_date")
@@ -94,6 +145,39 @@ def _with_limits(*, settings: CountrySettings, origin: Origin, frame: pl.DataFra
         .dt.replace_time_zone(None),
         history_warm_up_start=pl.col("ens_init_time")
         - pl.duration(days=settings.history_warm_up_days),
+        ens_available_at=pl.col("ens_init_time")
+        + pl.duration(hours=settings.ens_publication_delay_hours),
+    )
+
+
+def _with_origin(*, settings: CountrySettings, origin: Origin, frame: pl.DataFrame) -> pl.DataFrame:
+    """Add `origin_time` and `measured_cutoff` from each row's `local_date`.
+
+    Args:
+        settings: The country settings.
+        origin: The origin.
+        frame: Rows with `local_date`.
+
+    Returns:
+        The rows with the two columns.
+    """
+    days = frame["local_date"].unique().to_list()
+    per_day = pl.DataFrame(
+        {
+            "local_date": days,
+            "origin_time": [origin_time(target_day=day, origin=origin) for day in days],
+            "measured_cutoff": [
+                measured_cutoff(settings=settings, target_day=day, origin=origin) for day in days
+            ],
+        },
+        schema_overrides={
+            "local_date": pl.Date,
+            "origin_time": pl.Datetime("us"),
+            "measured_cutoff": pl.Datetime("us"),
+        },
+    )
+    return frame.drop("origin_time", "measured_cutoff", strict=False).join(
+        per_day, on="local_date", how="left"
     )
 
 
@@ -118,10 +202,10 @@ def _check_row(*, row: dict[str, object], checks: list[LookaheadRule]) -> None:
         if not passed:
             msg = (
                 f"look-ahead: {column} = {value} is not {comparison} {limit} = {bound} "
-                f"(series {row['series_id']}, time {row['time']})"
+                f"(series {row.get('series_id')}, time {row['time']})"
             )
             raise LookaheadError(msg)
-    lead = row["ens_lead_hours"]
+    lead = row.get("ens_lead_hours")
     init, time = row["ens_init_time"], row["time"]
     if (
         isinstance(init, datetime)
@@ -174,6 +258,82 @@ def check_frame(
             if differs.height:
                 msg = f"{differs.height} rows' {column} differ from the hourly ENS table"
                 raise LookaheadError(msg)
+    return checked
+
+
+def check_gam_frame(
+    *, settings: CountrySettings, origin: Origin, frame: pl.DataFrame
+) -> pl.DataFrame:
+    """Check every scored row of the GAM at one origin, and return it with its limit columns.
+
+    Args:
+        settings: The country settings.
+        origin: The origin.
+        frame: Rows with `time`, `local_date`, and every column of `GAM_PROVENANCE`.
+
+    Returns:
+        The rows with the limit columns added.
+
+    Raises:
+        LookaheadError: If a provenance value is null, or a row fails a rule.
+    """
+    nulls = {
+        column: frame[column].null_count()
+        for column in GAM_PROVENANCE
+        if frame[column].null_count()
+    }
+    if nulls:
+        msg = f"GAM rows at {origin.name} have null provenance values: {nulls}"
+        raise LookaheadError(msg)
+    checked = _with_limits(
+        settings=settings,
+        origin=origin,
+        frame=_with_origin(settings=settings, origin=origin, frame=frame),
+    )
+    checks = gam_rules()
+    for row in checked.iter_rows(named=True):
+        _check_row(row=row, checks=checks)
+    return checked
+
+
+def check_benchmark_frame(
+    *, settings: CountrySettings, origin: Origin, frame: pl.DataFrame
+) -> pl.DataFrame:
+    """Check the debiased RTE forecast and the last-week forecast of every row at one origin.
+
+    Args:
+        settings: The country settings.
+        origin: The origin.
+        frame: Rows with `time`, `local_date`, `rte_bias_n`, `rte_bias_window_end`, `last_week`,
+            and `last_week_end`.
+
+    Returns:
+        The rows with the limit columns added.
+
+    Raises:
+        LookaheadError: If a forecast that read data has a null provenance value, or a row fails a
+            rule.
+    """
+    unexplained = frame.filter(
+        (
+            (pl.col("rte_bias_n") >= settings.min_lookback_values)
+            & pl.col("rte_bias_window_end").is_null()
+        )
+        | (pl.col("last_week").is_not_null() & pl.col("last_week_end").is_null())
+    )
+    if unexplained.height:
+        msg = f"{unexplained.height} benchmark rows at {origin.name} read data with no provenance"
+        raise LookaheadError(msg)
+    checked = _with_limits(
+        settings=settings,
+        origin=origin,
+        frame=_with_origin(settings=settings, origin=origin, frame=frame).with_columns(
+            ens_init_time=pl.lit(None, dtype=pl.Datetime("us"))
+        ),
+    )
+    checks = benchmark_rules()
+    for row in checked.iter_rows(named=True):
+        _check_row(row=row, checks=checks)
     return checked
 
 
@@ -236,7 +396,9 @@ def main() -> None:
     add_common_arguments(parser=parser)
     args = parser.parse_args()
     settings = SETTINGS_BY_NAME[args.country]
-    root = gate_or_smoke(settings=settings, marker="code_review", smoke=args.smoke)
+    root = gate_or_smoke(
+        settings=settings, marker="code_review", smoke=args.smoke, smoke_dir=args.smoke_dir
+    )
     for origin in settings.origins:
         check_origin(settings=settings, tables=root / "tables", origin_name=origin.name)
 

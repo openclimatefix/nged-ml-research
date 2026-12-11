@@ -229,7 +229,9 @@ def main() -> None:
     parser.add_argument("--init", default=None, help="the run, YYYY-MM-DDTHH (default: newest)")
     args = parser.parse_args()
     settings = SETTINGS_BY_NAME[args.country]
-    root = gate_or_smoke(settings=settings, marker="code_review", smoke=args.smoke)
+    root = gate_or_smoke(
+        settings=settings, marker="code_review", smoke=args.smoke, smoke_dir=args.smoke_dir
+    )
     paths = source_paths(settings=settings, source_study_dir=args.source_study_dir)
     stores = ens_stores(paths=paths)
     store = next(s for s in stores if s.name.startswith(args.init)) if args.init else stores[-1]

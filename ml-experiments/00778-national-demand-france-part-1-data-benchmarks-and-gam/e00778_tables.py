@@ -36,7 +36,8 @@ start of its hour; a local date is the date in the settings' time zone.
   by D's ratio from `regional_scale.parquet`, not by the lag's own day's ratio.
 - `regional_scale.parquet`: `local_date`, `origin`, `scale`, `window_start`, `window_end`,
   `n_hours`. The ratio of ENTSO-E's national load to the sum of the regions over the
-  `lookback_days` that end `measured_lag_hours` before the origin on the day before.
+  `lookback_days` that end `measured_lag_hours` before the origin on the day before. `window_end`
+  is the end of the newest hour the ratio read, null where the ratio is null.
 - `stations_hourly.parquet`: `series_id`, `time`, `temperature_c`, `dew_point_c`,
   `radiation_w_m2`. A row starting at `t` holds the mean of the temperature and dew-point spot
   readings labelled `t` and `t + 1 h` (the hour's mid-point) and the radiation labelled `t + 1 h`
@@ -64,8 +65,9 @@ start of its hour; a local date is the date in the settings' time zone.
 - `weather_<origin>/<year>.parquet`: one row per series and target hour of every target day whose
   ENS run is on disk: the ENS columns, the corrected columns, the temperature-history columns (see
   `history_columns`), the station summaries known at the
-  origin, the target, the day and week lags, the rescaling ratio, the calendar, and the provenance
-  columns that `e00778_lookahead.py` checks.
+  origin, the target, the day and week lags (the week lag is the same local hour 7 local days
+  before), the rescaling ratio, the calendar, and the provenance columns that `e00778_lookahead.py`
+  checks. Each provenance column is taken from the rows a value actually read.
 
 Peak memory, estimated from the row counts: about 2.5 GB, while the 12 years of station readings
 are aggregated one year at a time (about 2.1 million station-hours a year) and the weather rows of
@@ -84,7 +86,13 @@ import numpy as np
 import polars as pl
 import xarray as xr
 from e00778_ens_interpolation import reduce_run, series_centres, store_init
-from e00778_gate import add_common_arguments, gate_or_smoke, local_columns, source_paths
+from e00778_gate import (
+    add_common_arguments,
+    by_local_hour_days_later,
+    gate_or_smoke,
+    local_columns,
+    source_paths,
+)
 from e00778_settings import SETTINGS_BY_NAME, CountrySettings, Origin, SourcePaths
 from scipy.signal import lfilter
 
@@ -99,7 +107,7 @@ stations measure radiation, so its floor is lower."""
 MAGNUS_A: Final[float] = 17.625
 MAGNUS_B_C: Final[float] = 243.04
 STATION_COLUMNS: Final[tuple[str, ...]] = ("temperature_c", "dew_point_c", "radiation_w_m2")
-HOURS_PER_WEEK: Final[int] = 168
+DAYS_PER_WEEK: Final[int] = 7
 TABLES: Final[tuple[str, ...]] = (
     "weights",
     "national",
@@ -699,13 +707,20 @@ def _regional_scale(
         sum_total[ends] - sum_total[starts], 1.0
     )
     enough = n_hours >= settings.min_lookback_values * 24
+    # The newest hour before each end at which both series exist: the window's last hour used.
+    newest_used = np.maximum.accumulate(np.where(both, np.arange(len(actual)), -1))
+    last_used = np.where(ends > 0, newest_used[np.maximum(ends - 1, 0)], -1)
+    used = enough & (last_used >= starts)
     return pl.DataFrame(
         {
             "local_date": days,
             "origin": origin.name,
             "scale": np.where(enough, ratio, np.nan),
             "window_start": [cutoff - timedelta(hours=window) for cutoff in cutoffs],
-            "window_end": cutoffs,
+            "window_end": [
+                first + timedelta(hours=int(last) + 1) if ok else None
+                for last, ok in zip(last_used, used, strict=True)
+            ],
             "n_hours": n_hours,
         },
         schema_overrides={"window_start": pl.Datetime("us"), "window_end": pl.Datetime("us")},
@@ -780,6 +795,8 @@ def _add_tariff(
 
     The colour of day D - 1 is fixed at `tariff_announcement_local` on day D - 2, local time. The
     red days left are counted over the target day's season, up to and including day D - 1.
+    `tariff_known_at` is the announcement time of the colour row actually read, so it is null
+    where no colour was read.
 
     Args:
         settings: The country settings.
@@ -825,6 +842,7 @@ def _add_tariff(
         previous.join(
             reds.select(
                 pl.col("local_date").alias("previous_day"),
+                colour_day=pl.col("local_date"),
                 tariff_colour_previous_day="colour",
                 previous_season="season_start",
                 reds_through="reds_through",
@@ -839,7 +857,7 @@ def _add_tariff(
                 .then(pl.col("reds_through"))
                 .otherwise(0)
             ).cast(pl.Int16),
-            announced_local=(pl.col("local_date") - pl.duration(days=2)).cast(pl.Datetime("us"))
+            announced_local=(pl.col("colour_day") - pl.duration(days=1)).cast(pl.Datetime("us"))
             + pl.lit(settings.tariff_announcement_local),
         )
         .with_columns(
@@ -1007,8 +1025,8 @@ def ens_station_differences(
         days: The local dates whose differences are wanted.
 
     Returns:
-        Columns `series_id`, `local_date`, `utc_hour`, and `diff_<variable>` per corrected
-        variable.
+        Columns `series_id`, `local_date`, `utc_hour`, `diff_<variable>` per corrected variable,
+        and `diff_end` (the end of the newest hour with a difference, null where none).
     """
     rows = target_rows(settings=settings, origin=origin, days=days, inits=inits)
     wanted = [f"{variable}_mean" for variable in settings.ens_corrected]
@@ -1025,6 +1043,7 @@ def ens_station_differences(
             "series_id",
             "local_date",
             "utc_hour",
+            "time",
             *[
                 (pl.col(f"{variable}_mean") - pl.col(station)).alias(f"diff_{variable}")
                 for variable, station in settings.ens_corrected.items()
@@ -1032,8 +1051,12 @@ def ens_station_differences(
         )
         .collect()
     )
+    read = pl.any_horizontal(
+        pl.col(f"diff_{variable}").is_not_null() for variable in settings.ens_corrected
+    )
     return joined.group_by("series_id", "local_date", "utc_hour").agg(
-        pl.col(f"diff_{variable}").mean() for variable in settings.ens_corrected
+        *[pl.col(f"diff_{variable}").mean() for variable in settings.ens_corrected],
+        diff_end=(pl.col("time") + pl.duration(hours=1)).filter(read).max(),
     )
 
 
@@ -1048,8 +1071,8 @@ def ens_corrections(*, settings: CountrySettings, differences: pl.DataFrame) -> 
 
     Returns:
         Columns `series_id`, `local_date`, `utc_hour`, `correction_<variable>`,
-        `correction_n_<variable>`, and `correction_window_end` (the UTC end of the window's last
-        local day).
+        `correction_n_<variable>`, and `correction_window_end` (the end of the newest station
+        and ENS hour the window read, null where it read none).
     """
     first, last = bounds(series=differences["local_date"])
     grid = (
@@ -1069,8 +1092,8 @@ def ens_corrections(*, settings: CountrySettings, differences: pl.DataFrame) -> 
     ).agg(
         *[pl.col(f"diff_{v}").mean().alias(f"mean_{v}") for v in settings.ens_corrected],
         *[pl.col(f"diff_{v}").count().alias(f"correction_n_{v}") for v in settings.ens_corrected],
+        correction_window_end=pl.col("diff_end").max(),
     )
-    window_end_day = pl.col("local_date") - pl.duration(days=settings.lookback_gap_days - 1)
     return rolled.with_columns(
         *[
             pl.when(pl.col(f"correction_n_{v}") >= settings.min_lookback_values)
@@ -1079,10 +1102,6 @@ def ens_corrections(*, settings: CountrySettings, differences: pl.DataFrame) -> 
             .alias(f"correction_{v}")
             for v in settings.ens_corrected
         ],
-        correction_window_end=window_end_day.cast(pl.Datetime("us"))
-        .dt.replace_time_zone(settings.time_zone, ambiguous="earliest")
-        .dt.convert_time_zone("UTC")
-        .dt.replace_time_zone(None),
     ).drop([f"mean_{v}" for v in settings.ens_corrected])
 
 
@@ -1098,7 +1117,8 @@ def _station_summaries(
 
     Returns:
         Columns `series_id`, `local_date`, `station_<column>_last` (the row ending at the cutoff),
-        `station_<column>_mean_24h` (the 24 rows ending at the cutoff), and `station_window_end`.
+        `station_<column>_mean_24h` (the 24 rows ending at the cutoff), and `station_window_end`
+        (the end of the newest row read with a value, null where none).
     """
     day_rows = per_day.join(pl.DataFrame({"hours_back": range(1, 25)}), how="cross").with_columns(
         time=pl.col("measured_cutoff") - pl.duration(hours=pl.col("hours_back"))
@@ -1112,7 +1132,9 @@ def _station_summaries(
             for column in STATION_COLUMNS
         ],
         *[pl.col(column).mean().alias(f"station_{column}_mean_24h") for column in STATION_COLUMNS],
-        station_window_end=pl.col("measured_cutoff").first(),
+        station_window_end=(pl.col("time") + pl.duration(hours=1))
+        .filter(pl.any_horizontal(pl.col(column).is_not_null() for column in STATION_COLUMNS))
+        .max(),
     )
 
 
@@ -1235,6 +1257,43 @@ def _history_values(
     return columns
 
 
+def _history_provenance(
+    *, source: np.ndarray, times: np.ndarray, run: datetime
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return, per series, the first hour read, the newest run read, and the last older-run hour.
+
+    Args:
+        source: The run each value of the window was read from, shape (hours, series); NaT where
+            nothing was read.
+        times: The window's hours.
+        run: The target day's run `R`.
+
+    Returns:
+        Three arrays of shape (series,): the first hour read, the newest run read, and the last
+        hour read from a run older than `R` (NaT where none).
+    """
+    window_times = times.astype("datetime64[us]")
+    read = ~np.isnat(source)
+    from_older = read & (source < np.datetime64(run, "us"))
+    n_series = source.shape[1]
+    first_read = np.array(
+        [window_times[read[:, k]].min() for k in range(n_series)], dtype="datetime64[us]"
+    )
+    newest_init = np.array(
+        [source[read[:, k], k].max() for k in range(n_series)], dtype="datetime64[us]"
+    )
+    last_earlier = np.array(
+        [
+            window_times[from_older[:, k]].max()
+            if from_older[:, k].any()
+            else np.datetime64("NaT", "us")
+            for k in range(n_series)
+        ],
+        dtype="datetime64[us]",
+    )
+    return first_read, newest_init, last_earlier
+
+
 def history_columns(
     *, settings: CountrySettings, ens: pl.LazyFrame, per_day: pl.DataFrame
 ) -> pl.DataFrame:
@@ -1261,9 +1320,10 @@ def history_columns(
         per_day: Columns `local_date` and `ens_init_time` (null where no run is on disk).
 
     Returns:
-        Columns `series_id`, `time`, the history columns, `history_first_time` (the first hour
-        read), `history_newest_init` (the newest run read), and `history_last_earlier_time` (the
-        last hour read from a run older than `R`).
+        Columns `series_id`, `time`, the history columns, and three provenance columns taken
+        from the values read for each series: `history_first_time` (the first hour read),
+        `history_newest_init` (the newest run read), and `history_last_earlier_time` (the last
+        hour read from a run older than `R`).
     """
     temperature = f"{settings.history_variable}_mean"
     short_wave = f"{settings.history_short_wave_variable}_mean"
@@ -1316,11 +1376,14 @@ def history_columns(
         run_start = int((run - first).total_seconds() // 3600)
         end = int(bounds(series=run_rows["position"])[1]) + 1
         values = {name: array[start:end].copy() for name, array in earlier.items()}
+        run_index = (run_rows["position"].to_numpy() - start, run_rows["series_index"].to_numpy())
         for name, array in values.items():
             array[run_start - start :] = np.nan
-            array[run_rows["position"].to_numpy() - start, run_rows["series_index"].to_numpy()] = (
-                run_rows[name].to_numpy()
-            )
+            array[run_index] = run_rows[name].to_numpy()
+        # The run each value of the window was read from.
+        source = earlier_init[start:end].copy()
+        source[run_start - start :] = np.datetime64("NaT", "us")
+        source[run_index] = np.datetime64(run, "us")
         temp, sun = values[temperature], values[short_wave]
         window_dates = local_dates[start:end]
         in_day = window_dates == np.datetime64(target_day)
@@ -1331,7 +1394,10 @@ def history_columns(
         columns = _history_values(
             settings=settings, temp=temp, sun=sun, in_day=in_day, before=before
         )
-        older = earlier_init[start:run_start]
+        first_read, newest_init, last_earlier = _history_provenance(
+            source=source, times=times[start:end], run=run
+        )
+        n_day = int(in_day.sum())
         frames.append(
             pl.DataFrame(
                 {
@@ -1341,17 +1407,9 @@ def history_columns(
                         name: columns[name][in_day].ravel()
                         for name in history_column_names(settings=settings)
                     },
-                    "history_first_time": np.full(
-                        int(in_day.sum()) * n_series, times[start], dtype="datetime64[us]"
-                    ),
-                    "history_newest_init": np.full(
-                        int(in_day.sum()) * n_series,
-                        np.append(older.ravel(), np.datetime64(run, "us")).max(),
-                        dtype="datetime64[us]",
-                    ),
-                    "history_last_earlier_time": np.full(
-                        int(in_day.sum()) * n_series, times[run_start - 1], dtype="datetime64[us]"
-                    ),
+                    "history_first_time": np.tile(first_read, n_day),
+                    "history_newest_init": np.tile(newest_init, n_day),
+                    "history_last_earlier_time": np.tile(last_earlier, n_day),
                 }
             )
         )
@@ -1509,11 +1567,18 @@ def _weather_year(
             rescale_window_end=pl.when(pl.col("series_id") != settings.national_series_id).then(
                 pl.col("rescale_window_end")
             ),
-            week_lag_time=pl.col("time") - pl.duration(hours=HOURS_PER_WEEK),
         )
         .join(
-            values.rename({"time": "week_lag_time", "value_mw": "week_lag_raw_mw"}),
-            on=["series_id", "week_lag_time"],
+            by_local_hour_days_later(
+                settings=settings, source=values, days=DAYS_PER_WEEK, by=["series_id"]
+            ).select(
+                "series_id",
+                "local_date",
+                "local_hour",
+                week_lag_raw_mw="value_mw",
+                week_lag_end=pl.col("lag_time") + pl.duration(hours=1),
+            ),
+            on=["series_id", "local_date", "local_hour"],
             how="left",
         )
         .join(values.rename({"value_mw": "target_raw_mw"}), on=["series_id", "time"], how="left")
@@ -1522,10 +1587,9 @@ def _weather_year(
             target_mw=pl.col("target_raw_mw") * pl.col("rescale_factor"),
             day_lag_mw=pl.col("day_lag_raw_mw") * pl.col("rescale_factor"),
             week_lag_mw=pl.col("week_lag_raw_mw") * pl.col("rescale_factor"),
-            week_lag_end=pl.col("week_lag_time") + pl.duration(hours=1),
             national_scored=pl.col("scored"),
         )
-        .drop("scored", "week_lag_time")
+        .drop("scored")
         .join(calendar, on=["series_id", "local_date"], how="left")
     )
     if history.is_empty():
@@ -1560,7 +1624,9 @@ def main() -> None:
     )
     args = parser.parse_args()
     settings = SETTINGS_BY_NAME[args.country]
-    root = gate_or_smoke(settings=settings, marker="code_review", smoke=args.smoke)
+    root = gate_or_smoke(
+        settings=settings, marker="code_review", smoke=args.smoke, smoke_dir=args.smoke_dir
+    )
     tables = tables_dir(root=root)
     paths = source_paths(settings=settings, source_study_dir=args.source_study_dir)
     parts = TABLES if args.part == "all" else (args.part,)

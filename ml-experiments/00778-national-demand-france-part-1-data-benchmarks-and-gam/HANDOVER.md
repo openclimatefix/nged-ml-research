@@ -6,6 +6,16 @@ hold until two conditions hold: the positive control passes, and the code-review
 and re-reviewed. The manager has approved up to 6 CPU-hours for the 48 fits: cores 0 to 7, at most 4
 processes, an 8 GB cap on each, and single-threaded BLAS.
 
+## Fixes applied (2026-12-11, after the diagnosis of the positive control)
+
+The per-entry ridge is in `fit_hour`, and review items 1, 2, 3, and 5 to 10 below are applied. The
+pre-registered control keeps the 7 weekday types; a post hoc control with the calendar day types is
+written beside it as `positive_control_calendar_posthoc` and sets no verdict. The smoke run under
+`.claude/scratch/e00778_smoke2/` gave MAPEs of 1.565% (`g`) and 1.544% (`gk`) for the
+pre-registered control and 1.368% and 1.192% for the post hoc control. With the old 168-hour week
+lag and interpolated temperatures the same code gives the diagnosis's 1.549%, 1.538%, 1.376%, and
+1.197%. The fixed code needs a fresh review before the real fits.
+
 ## Triage of the first Opus code review (commit 8fb0bd333)
 
 Accepted:

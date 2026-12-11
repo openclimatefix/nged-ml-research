@@ -194,6 +194,10 @@ class CountrySettings:
         embargo_days: Days between the end of training and the fold's first day.
         dev_months: The development months, `YYYY-MM`.
         screen_months: The screen months, reported first as interim.
+        sealed_from_month: The first sealed month, `YYYY-MM`; a script refuses this month and
+            every later month unless it is given `--sealed`.
+        ens_publication_delay_hours: An ENS run is treated as published this many hours after
+            its initialisation time; the look-ahead test checks it is published by the origin.
         positive_control: The published setting the positive control reproduces.
         cold_day_threshold_c: A target day is cold below this national mean temperature.
         evening_peak_local_hour: The local hour reported as the evening peak.
@@ -241,6 +245,8 @@ class CountrySettings:
     embargo_days: int
     dev_months: tuple[str, ...]
     screen_months: tuple[str, ...]
+    sealed_from_month: str
+    ens_publication_delay_hours: int
     positive_control: PositiveControl
     cold_day_threshold_c: float
     evening_peak_local_hour: int
@@ -1000,6 +1006,8 @@ FRANCE: Final[CountrySettings] = CountrySettings(
         + [(2026, m) for m in range(1, 7)]
     ),
     screen_months=("2025-07", "2025-10", "2026-01", "2026-04"),
+    sealed_from_month="2026-07",
+    ens_publication_delay_hours=9,
     positive_control=PositiveControl(
         train_start=date(2015, 1, 8),
         train_end=date(2019, 8, 31),
