@@ -1083,8 +1083,8 @@ def remit_by_fuel(
     )
     by_fuel = per_asset.group_by("fuel").agg(pl.col("unavailable_capacity").sum())
     n_steps = len(starts)
-    values = {f"remit:{row[0]}": float(row[1]) / n_steps for row in by_fuel.iter_rows()}
-    values["remit:TOTAL"] = float(per_asset["unavailable_capacity"].sum()) / n_steps
+    values = {f"remit:{row[0]}": round(float(row[1]) / n_steps, 6) for row in by_fuel.iter_rows()}
+    values["remit:TOTAL"] = round(float(per_asset["unavailable_capacity"].sum()) / n_steps, 6)
     return values
 
 
@@ -1802,6 +1802,46 @@ def band_at_offset(
     )
 
 
+def vintage_rows(
+    *, ctx: Context, notice_id: str, day: date, subjects: pl.DataFrame, band: pl.DataFrame
+) -> pl.DataFrame:
+    """Return each input at 12:00 UTC on D-1 and at the notice's clock offset.
+
+    Args:
+        ctx: The shared context.
+        notice_id: The notice.
+        day: The notice's day.
+        subjects: The notice's own values at its cutoff (`subject`, `window`, `metric`, `value`).
+        band: The levels-band days read at the notice's clock offset (`key`, `window`, `metric`,
+            `value`).
+
+    Returns:
+        Rows `notice_id`, `day`, `is_notice_day`, `window`, `metric`, `value_d1_1200`, and
+        `value_at_cutoff`, for the notice day and for every comparison day.
+    """
+    own = subjects.select(
+        pl.lit(day).alias("day"), "window", "metric", pl.col("value").alias("value_at_cutoff")
+    )
+    others = band.select(
+        pl.col("key").alias("day"), "window", "metric", pl.col("value").alias("value_at_cutoff")
+    )
+    cutoff_values = pl.concat([own, others]).with_columns(
+        value_at_cutoff=pl.col("value_at_cutoff").cast(pl.Float64)
+    )
+    d1 = ctx.day_long.select(
+        pl.col("key").alias("day"), "window", "metric", pl.col("value").alias("value_d1_1200")
+    )
+    return cutoff_values.join(d1, on=["day", "window", "metric"], how="left").select(
+        pl.lit(notice_id).alias("notice_id"),
+        "day",
+        (pl.col("day") == day).alias("is_notice_day"),
+        "window",
+        "metric",
+        "value_d1_1200",
+        "value_at_cutoff",
+    )
+
+
 def report_remit_drops(*, ctx: Context, remit: pl.DataFrame, first: pl.DataFrame) -> None:
     """Print the unavailable MW that the REMIT filter drops, by fuel, at each day's first cutoff."""
     rows: list[dict[str, object]] = []
@@ -1932,6 +1972,7 @@ def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFr
     )
     temps = levels_t | fou_temps
     parts: list[pl.DataFrame] = []
+    vintage_parts: list[pl.DataFrame] = []
     for notice in ctx.notices.iter_rows(named=True):
         offset = notice["cutoff"] - utc(day=notice["day"])
         window = window_of(start=notice["period_start"], end=notice["period_end"])
@@ -1940,6 +1981,16 @@ def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFr
             ctx=ctx, remit=remit, fou=fou, offset=offset, window=window, with_fou=with_fou
         )
         names = [notice["notice_id"]] + ([f"FOU {notice['day']}"] if with_fou else [])
+        if notice["day"] in DEC_DAYS:
+            vintage_parts.append(
+                vintage_rows(
+                    ctx=ctx,
+                    notice_id=notice["notice_id"],
+                    day=notice["day"],
+                    subjects=all_subjects.filter(pl.col("subject").is_in(names)),
+                    band=band,
+                )
+            )
         parts.append(
             rank_rows(
                 subjects=all_subjects.filter(pl.col("subject").is_in(names)),
@@ -1949,6 +2000,7 @@ def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFr
                 subject_temperature=temps,
             ).with_columns(band_offset_h=pl.lit(offset.total_seconds() / 3600))
         )
+    save(frame=pl.concat(vintage_parts), name="vintage_changes")
     ranked = pl.concat(parts, how="diagonal_relaxed")
     ranked = ranked.join(
         ctx.notices.select(pl.col("notice_id").alias("subject"), "day", "shortfall_mw", "cutoff"),
@@ -2690,6 +2742,168 @@ def sensitivities(*, ctx: Context) -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# Tables for the figures
+# ---------------------------------------------------------------------------------------------
+
+TIMELINE_DAYS: Final[tuple[date, ...]] = tuple(date(2026, 12, d) for d in range(6, 10))
+COVERAGE_DAYS: Final[tuple[date, ...]] = tuple(date(2026, 12, d) for d in range(5, 9))
+
+
+def timeline_table(*, ctx: Context) -> None:
+    """Save the hourly wind and demand series of 6 to 9 December, forecasts read at D-1 12:00."""
+    half, hourly = build_tables(
+        series=ctx.series,
+        half_hourly_targets=day_targets(days=TIMELINE_DAYS, step=HALF_HOUR),
+        hourly_targets=day_targets(days=TIMELINE_DAYS, step=HOUR),
+        offset=ctx.offset,
+    )
+    demand = (
+        half.with_columns(hour=pl.col("start_time").dt.truncate("1h"))
+        .group_by("hour")
+        .agg(
+            pl.col("indo").mean().alias("indo_mw"),
+            pl.col("ndf").mean().alias("ndf_mw"),
+            pl.col("indo").count().alias("n_indo"),
+            pl.col("ndf").count().alias("n_ndf"),
+        )
+        .with_columns(
+            indo_mw=pl.when(pl.col("n_indo") == 2).then(pl.col("indo_mw")),
+            ndf_mw=pl.when(pl.col("n_ndf") == 2).then(pl.col("ndf_mw")),
+        )
+        .select("hour", "indo_mw", "ndf_mw")
+    )
+    table = (
+        hourly.select(
+            "start_time",
+            pl.col("wind_outturn").alias("wind_outturn_mw"),
+            pl.col("windfor").alias("windfor_mw"),
+        )
+        .join(demand, left_on="start_time", right_on="hour", how="left")
+        .sort("start_time")
+    )
+    save(frame=table, name="timeline_hourly")
+
+
+def ndf_coverage_table(*, ctx: Context) -> None:
+    """Save how many half-hours of day D each NDF issue holds, for 5 to 8 December and all days."""
+    ndf = ctx.series.ndf.select("publish_time", "start_time")
+    parts: list[pl.DataFrame] = []
+    for day in ctx.days.all_days:
+        midnight = utc(day=day)
+        held = (
+            ndf.filter(
+                (pl.col("start_time") >= midnight)
+                & (pl.col("start_time") < midnight + timedelta(days=1))
+                & (pl.col("publish_time") >= midnight - timedelta(days=3))
+            )
+            .group_by("publish_time")
+            .agg(
+                pl.col("start_time").min().alias("first_start_time"),
+                pl.col("start_time").max().alias("last_start_time"),
+                pl.len().alias("half_hours_of_day"),
+            )
+            .with_columns(
+                day=pl.lit(day),
+                hours_from_day_start=(pl.col("publish_time") - midnight).dt.total_seconds() / 3600,
+            )
+        )
+        parts.append(held)
+    for day in COVERAGE_DAYS:
+        if day in ctx.days.all_days:
+            continue
+        midnight = utc(day=day)
+        parts.append(
+            ndf.filter(
+                (pl.col("start_time") >= midnight)
+                & (pl.col("start_time") < midnight + timedelta(days=1))
+                & (pl.col("publish_time") >= midnight - timedelta(days=3))
+            )
+            .group_by("publish_time")
+            .agg(
+                pl.col("start_time").min().alias("first_start_time"),
+                pl.col("start_time").max().alias("last_start_time"),
+                pl.len().alias("half_hours_of_day"),
+            )
+            .with_columns(
+                day=pl.lit(day),
+                hours_from_day_start=(pl.col("publish_time") - midnight).dt.total_seconds() / 3600,
+            )
+        )
+    every = pl.concat(parts)
+    sample = every.filter(pl.col("day").is_in(list(COVERAGE_DAYS))).with_columns(
+        scope=pl.lit("sample day")
+    )
+    all_days = list(ctx.days.all_days)
+    per_bin = (
+        every.filter(pl.col("day").is_in(all_days))
+        .with_columns(hour_bin=pl.col("hours_from_day_start").floor())
+        .group_by("day", "hour_bin")
+        .agg(pl.col("half_hours_of_day").sum())
+        .group_by("hour_bin")
+        .agg(
+            pl.col("half_hours_of_day").median().alias("median_half_hours_of_day"),
+            pl.len().alias("days_with_issue"),
+        )
+        .sort("hour_bin")
+        .with_columns(scope=pl.lit("median over comparison and notice days"))
+    )
+    save(
+        frame=pl.concat([sample, per_bin], how="diagonal_relaxed").sort(
+            "scope", "day", "publish_time", "hour_bin"
+        ),
+        name="ndf_issue_coverage",
+    )
+
+
+def band_temperature_table(*, ctx: Context) -> None:
+    """Save the daily mean temperature of every comparison day and notice day, with its source."""
+    notice_days = sorted(set(ctx.notices["day"].to_list()))
+    levels = set(ctx.days.levels_days)
+    errors = set(ctx.days.error_days)
+    days = sorted(levels | errors | set(notice_days))
+    nearest: dict[date, set[date]] = {}
+    for target in DEC_DAYS:
+        temp = ctx.era5.get(target, ctx.prev2.get(target))
+        candidates = [d for d in ctx.days.levels_days if d in ctx.era5]
+        if temp is None:
+            nearest[target] = set()
+            continue
+        centre: float = temp
+        ranked = sorted(candidates, key=lambda d: (abs(ctx.era5[d] - centre), d))[:NEAR_DAYS]
+        nearest[target] = set(ranked)
+    rows = []
+    for day in days:
+        if day in ctx.era5:
+            temp, source = ctx.era5[day], "ERA5"
+        elif day in ctx.prev2:
+            temp, source = ctx.prev2[day], "previous_day2"
+        else:
+            temp, source = None, None
+        rows.append(
+            {
+                "day": day,
+                "temperature_c": temp,
+                "temperature_source": source,
+                "era5_c": ctx.era5.get(day),
+                "previous_day2_c": ctx.prev2.get(day),
+                "in_levels_band": day in levels,
+                "in_error_band": day in errors,
+                "is_notice_day": day in notice_days,
+                "is_nearest_40": day in nearest[DEC_DAYS[0]],
+                "is_nearest_40_of_8_dec": day in nearest[DEC_DAYS[1]],
+            }
+        )
+    save(frame=pl.DataFrame(rows), name="band_day_temperature")
+
+
+def figure_tables(*, ctx: Context) -> None:
+    """Save the tables that the charts read and that no report table already holds."""
+    timeline_table(ctx=ctx)
+    ndf_coverage_table(ctx=ctx)
+    band_temperature_table(ctx=ctx)
+
+
+# ---------------------------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------------------------
 
@@ -2780,6 +2994,7 @@ def run() -> None:
     part_d(ctx=ctx, flows=flows)
     part_e(ctx=ctx)
     sensitivities(ctx=ctx)
+    figure_tables(ctx=ctx)
     elapsed = time.monotonic() - started
     problems = "\n".join(f"{i}. {text}" for i, text in enumerate(report.problems, start=1))
     text = "\n".join(report.lines).replace(
