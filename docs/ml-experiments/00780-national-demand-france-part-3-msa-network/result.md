@@ -9,8 +9,9 @@ also_relevant_to: [lagged-power-and-error-correction]
 status: planned
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: 228 two-step training chains (3 arms, 24
-  folds, and 3 seeds, plus a full placebo on the 4 screen folds with 3 seeds), their forecasts,
+  Anything else (not simple). (1) What gets stored: 246 two-step training chains (3 arms, 24
+  folds, and 3 seeds, plus a full placebo on the 4 screen folds with 3 seeds, and one arm of the
+  daily temperature ablation on 6 winter folds with 3 seeds), their forecasts,
   attention weights for one fold, and the scores, all private.
   (2) More than one defensible design: yes (the row layout across clock changes, the history
   depth, the placebo's draw), so each choice is fixed in this plan. (3) Spans code whose callers
@@ -122,8 +123,12 @@ choosing similar days matters.
 - **Folds and seeds:** 24 monthly refits from July 2024, seeds 0, 1, and 2, for each of `M`, `Q`,
   and `K`, at the 08:00 UTC origin; `P` on the four screen months. The finalist rule of the series
   plan refits a finalist at both origins for the sealed block.
-- **Compute:** about 55 GPU-process-hours (0.24 per chain, the time of one fit in experiment 713),
-  stop line 70, after one chain is measured. Every fitted
+- **Daily temperature ablation:** `M` refitted with the daily temperature summary that
+  experiment 779's ablation ranked best among `T-max`, `T-min`, and `T-mean`, or with `T-mean` if
+  `T-mm` ranked best, on the same six winter months with seeds 0, 1, and 2, and read the same
+  way. The ablation is exploratory and sets no verdict.
+- **Compute:** about 60 GPU-process-hours (0.24 per chain, the time of one fit in experiment 713),
+  stop line 75, after one chain is measured. Every fitted
   network and its loss history is saved.
 
 ### Measurement

@@ -9,10 +9,11 @@ also_relevant_to: [demand-inputs, production-reference-and-best-guess]
 status: planned
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: 196 two-step training chains of a neural network
+  Anything else (not simple). (1) What gets stored: 250 two-step training chains of a neural network
   (24 scored monthly folds, 3 seeds, and 2 origins; a calendar control, a control without the 925
   hPa columns, a control without the temperature-history columns, and a control pre-trained on
-  station weather, each on 4 folds with 1 seed; and, after
+  station weather, each on 4 folds with 1 seed; an ablation of the daily temperature summary, 3
+  arms on 6 winter folds with 3 seeds; and, after
   the verdict, 12 earlier folds with 3 seeds for experiment 781), their forecasts for France and the
   12 regions, and the scores, all private. (2) More than one defensible design: yes (the pooled
   series, the weather columns, the lag freshness, the scale of the target), so each choice is fixed
@@ -138,6 +139,20 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
 - **925 hPa control:** K1 without the 925 hPa temperature and the inversion column. The column was
   chosen after the fog episode of 7 December 2026, so the control is also scored on the sealed
   block if K1 or a network built on K1's inputs is the finalist.
+- **Ablation of the daily temperature summary:** the France study found a weak lead for the daily
+  maximum temperature (see the series plan's leads from the France study), so three arms vary only
+  the target day's summary columns, all from the ENS run that the origin reads, so none looks past
+  the origin. `T-mm` is K1 itself, with the forecast minimum and maximum; `T-max` keeps the maximum
+  only; `T-min` keeps the minimum only; `T-mean` replaces both with the target day's forecast mean
+  temperature. Every other temperature-history column is unchanged. The arms run at the 08:00 UTC
+  origin on the six winter months of the development window (December to February of 2024-25 and
+  2025-26) with seeds 0, 1, and 2; `T-mm` reuses K1's own chains. The ablation is exploratory and
+  sets no verdict: each arm minus `T-mean` is read through a 95% paired interval from 20,000
+  resamples of whole ISO weeks, on two slices, the ordinary winter weekdays (Monday to Friday,
+  December to February, not a public holiday, a bridge day, or 20 December to 5 January) and the
+  days of the series' coldest tenth that fall in those months, each at all hours and at midday
+  (10:00 to 14:00 UTC). The page also plots the errors on the days that combine cold with dull
+  weather, the rare combination behind the miss of 7 December 2026.
 - **Station pre-training control:** K1's three-step recipe, with a first step that pre-trains on
   station weather from 2015 (the population-weighted temperature and the dew point computed from
   temperature and humidity, with the other six ENS variables entering the step-2 mixer only), then
@@ -165,7 +180,7 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   2026, at each origin, seeds 0, 1, and 2. After the verdict, the 08:00 UTC fits are extended to the
   12 months from July 2023, which are never scored and give experiment 781 regional forecasts made
   without seeing their own month. The four controls run on the four screen months with seed 0.
-- **Compute:** about 15 GPU-process-hours, stop line 24, after one chain is measured. Every fitted
+- **Compute:** about 19 GPU-process-hours, stop line 28, after one chain is measured. Every fitted
   network and its loss history is saved.
 
 ### Measurement

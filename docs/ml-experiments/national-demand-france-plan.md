@@ -364,16 +364,18 @@ Great Britain can reuse it.
 
 ### Leads from the France study for parts 2 and 3
 
-**The France study's exploratory fits suggest two inputs worth an ablation, and suggest tuning the
-neural networks' training settings on cold days before adding inputs.** The fits were post hoc. Each
-was a 12-column XGBoost model of demand on measured weather, fitted in 36 folds that each held out
-one month from 2024 to November 2026. Each was scored on the midday hours (10:00 to 14:00 UTC) of
-145 ordinary winter weekdays. None of the leads below is adopted, and none changes a planned arm.
+**The France study's exploratory fits suggest two inputs worth an ablation, and suggest checking the
+neural networks on rare combinations of cold and dull weather before adding inputs.** The fits were
+post hoc. Each was a 12-column XGBoost model of demand on measured weather, fitted in 36 folds that
+each held out one month from 2024 to November 2026. Each was scored on the midday hours (10:00 to
+14:00 UTC) of 145 ordinary winter weekdays. None of the leads below is adopted; the first one adds
+the daily temperature ablation to parts 2 and 3.
 
 - **Weak lead, the daily maximum temperature:** in place of the 24-hour mean, the daily maximum
   lowered the MAE by 0.20 GW on the 44 ordinary days of 2026 (95% interval -0.46 to +0.06 GW), and
-  by 0.04 GW over all years. Part 2's temperature-history columns already include the target day's
-  forecast maximum.
+  by 0.04 GW over all years. Part 2 tests the target day's forecast minimum and maximum, together
+  and separately, against the forecast daily mean, on the ordinary winter weekdays and the coldest
+  tenth of days, and part 3 repeats the best alternative.
 - **Weak lead, a clearness index:** satellite sunlight divided by a clear-sky estimate (the
   Ineichen model in pvlib), in place of raw radiation. The index lowered the MAE by 0.02 GW on
   ordinary days, and by about 0.4 GW on the misses of 7 and 8 December 2026, which is about the
@@ -389,9 +391,11 @@ one month from 2024 to November 2026. Each was scored on the midday hours (10:00
   though 12 regions give the test little power.
 - **Training settings mattered more than any input:** a second set of XGBoost hyperparameters
   lowered the MAE from 1.775 to 1.705 GW and moved the miss on Monday 7 December by 1.5 GW. The
-  input swaps moved it by 0.4 to 0.8 GW. That Monday lies at the cold, dark edge of the training
-  data. Parts 2 and 3 keep the recipes of experiments 710 and 713, so the cold-tenth slice and the
-  error by temperature decile are where a weakness at the cold edge would show.
+  input swaps moved it by 0.4 to 0.8 GW. That Monday was not colder than every training day; it
+  combined cold, dull weather with an unusually large warm error in Météo-France's ARPEGE weather
+  forecast, a combination the training data holds rarely. Parts 2 and 3 keep the recipes of
+  experiments 710 and 713, so the cold-tenth slice and the error by temperature decile are where a
+  weakness on rare cold, dull days would show.
 
 ## Reviews, compute, and stop lines
 
@@ -405,8 +409,8 @@ review marker before it starts. The ML research manager gives each part its comp
 | Part | Fits | Device | Estimate | Stop line |
 |---|---|---|---|---|
 | 778 | ENS download; the positive control; 24 GAM folds at each of 2 origins | CPU and network | 4 to 8 hours of download, under 2 CPU-hours of fitting | 16 hours of download, 6 CPU-hours |
-| 779 | 24 folds, 3 seeds, 2 origins (144 chains); 4-fold, 1-seed calendar, 925 hPa, temperature-history, and station pre-training controls (16 chains); after the verdict, 12 earlier folds, 3 seeds, for part 4 (36 chains): 196 chains | GPU | about 15 GPU-process-hours | 24 GPU-process-hours |
-| 780 | 24 folds, 3 seeds, 3 arms (216 chains); the full placebo on the 4 screen months, 3 seeds (12 chains): 228 two-step chains | GPU | about 55 GPU-process-hours | 70 GPU-process-hours |
+| 779 | 24 folds, 3 seeds, 2 origins (144 chains); 4-fold, 1-seed calendar, 925 hPa, temperature-history, and station pre-training controls (16 chains); the daily temperature ablation, 3 arms, 6 winter folds, 3 seeds (54 chains); after the verdict, 12 earlier folds, 3 seeds, for part 4 (36 chains): 250 chains | GPU | about 19 GPU-process-hours | 28 GPU-process-hours |
+| 780 | 24 folds, 3 seeds, 3 arms (216 chains); the full placebo on the 4 screen months, 3 seeds (12 chains); one daily temperature ablation arm, 6 winter folds, 3 seeds (18 chains): 246 two-step chains | GPU | about 60 GPU-process-hours | 75 GPU-process-hours |
 | 781 | 24 folds, 3 seeds, 3 arms: 216 small fits | GPU or CPU | under 2 GPU-process-hours | 3 GPU-process-hours |
 | Sealed | the finalist and its 925 hPa control, 6 refits, both origins | GPU | about 5 GPU-process-hours | 8 GPU-process-hours |
 
