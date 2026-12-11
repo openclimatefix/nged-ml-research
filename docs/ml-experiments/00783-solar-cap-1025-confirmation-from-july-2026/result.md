@@ -44,40 +44,40 @@ decision_rule: >-
   margin is run. Rows: the daylight half-hours (sun above the horizon at the half-hour's midpoint)
   of the six farms with valid time from 2026-07-01 to 2026-11-08 23:30 UTC, at leads of 0 to 14
   days, from the 00 UTC runs of 2026-07-01 to 2026-10-31, each served by its own refit: 2026-05-01
-  for runs before 2026-08-01, and 2026-08-01 from then on (a test asserts this). B and T are scored
-  on the eligible forecast-clear day-ahead farm-days (a farm-day is eligible when at least 90% of its
-  daylight half-hours are observed) that experiment 775's rule defines on these runs, as experiment
-  777 scored them; the clear flag reads the inputs and not the observed power. Raising a cap can
-  only raise quantiles, so a farm-day can leave B and none can enter. The sign of the B contrast is therefore fixed, and the
-  deciding quantity is its size. Two deciding intervals (PB minus R0 in B and in daylight CRPS)
-  form the Bonferroni family, so every interval is 97.5% (1 - 0.05/2), from 40,000 joint
-  resamples of 14-day blocks of origins and 2,000 paired seed draws, centred on the point
-  estimate as in experiment 745's bootstrap. T, the q01 pinball loss, and the share above q99 are
-  printed, and q01 is exactly unchanged by construction. The harm guard of PB passes when all hold:
-  the upper end of the CRPS interval is below +0.02 points (the solar-v1 headline tolerance) and
-  its lower end is not above +0.005 points (a significant rise smaller than 0.005 points is not
-  harm); the upper end of PB minus R0 in T is below +5% of R0's T; PB's
-  pooled share of block rows above q99 is at least 0.5%; and no farm has PB minus R0 in CRPS above
-  +0.05 points with a 95% interval wholly above zero. A size is worth porting when the B point
-  estimate is at most -1.0 points (about 3 of the block's clear farm-days) and stays below zero
-  with the largest 14-day block left out. Verdict, first match: (a) a control fails (R0's cap-1.0
-  run differs from the stored PM30 tables by more than 1e-4 of `capacity_before` at any row and
-  level, any input weather value is dated after its origin, a scored row is not served by its own
-  refit, fewer than 4 of the 14-day blocks hold a changed or failing farm-day, or R0's B is below
-  3.0% so that there is no room to cut): `inconclusive`, with the reason stated; (b) the lower end
-  of the CRPS interval is above +0.02, or the harm guard fails on any other clause: `refuted`;
-  (c) the harm guard passes, the upper end of the B interval is below zero, the B point estimate
-  is at most -1.0 points, and it stays below zero with the largest block left out: `supported`;
-  (d) the harm guard passes and the B point estimate is below zero, but (c) does not hold: `partly
-  supported` ("the direction holds, as it must; the block is too small to show a size worth
-  porting"); (e) every other case, including a B point estimate of zero: `not supported`. Post-hoc
-  readings, each labelled: by refit, by farm (shuffled labels), and by calendar month. A
-  `supported` verdict is stated as covering July to October and not spring: the April-type test
-  needs forecast target times from 2027-03-15 to 2027-05-01, whose inputs and observed power exist
-  from May 2027, with a refit on 2027-02-01. Smallest gain worth porting: any gain whose interval
-  excludes zero, because the port changes one constant in the bundle manifest (`quantile_cap`) and
-  adds no model, source, or pipeline step; the -1.0 point floor guards against a count of one or
-  two farm-days.
+  for runs before 2026-08-01, and 2026-08-01 from then on (a test asserts this). B and T are
+  scored on the eligible forecast-clear day-ahead farm-days (a farm-day is eligible when at least
+  90% of its daylight half-hours are observed) that experiment 775's rule defines on these runs,
+  as experiment 777 scored them; the clear flag reads the inputs and not the observed power.
+  Raising a cap can only raise quantiles, so a farm-day can leave B and none can enter. The sign
+  of the B contrast is therefore fixed, and the deciding quantity is its size. Two deciding
+  intervals (PB minus R0 in B and in daylight CRPS) form the Bonferroni family, so every interval
+  is 97.5% (1 - 0.05/2), from 40,000 joint resamples of 14-day blocks of origins and 2,000 paired
+  seed draws, centred on the point estimate as in experiment 745's bootstrap. T, the q01 pinball
+  loss, and the share above q99 are printed, and q01 is exactly unchanged by construction. The
+  harm guard of PB passes when all hold: the upper end of the CRPS interval is below +0.02 points
+  (the solar-v1 headline tolerance) and its lower end is not above +0.005 points (a significant
+  rise smaller than 0.005 points is not harm); the upper end of PB minus R0 in T is below +5% of
+  R0's T; PB's pooled share of block rows above q99 is at least 0.5%; and no farm has PB minus R0
+  in CRPS above +0.05 points with a 95% interval wholly above zero. A size is worth porting when
+  the B point estimate is at most -1.0 points (about 3 of the block's clear farm-days) and stays
+  below zero with the largest 14-day block left out. Verdict, first match: (a) a control fails
+  (R0's cap-1.0 run differs from the stored PM30 tables by more than 1e-4 of `capacity_before` at
+  any row and level, any input weather value is dated after its origin, a scored row is not served
+  by its own refit, fewer than 4 of the 14-day blocks hold a changed or failing farm-day, or R0's
+  B is below 3.0% so that there is no room to cut): `inconclusive`, with the reason stated; (b)
+  the lower end of the CRPS interval is above +0.02, or the harm guard fails on any other clause:
+  `refuted`; (c) the harm guard passes, the upper end of the B interval is below zero, the B point
+  estimate is at most -1.0 points, and it stays below zero with the largest block left out:
+  `supported`; (d) the harm guard passes and the B point estimate is below zero, but (c) does not
+  hold: `partly supported` ("the direction holds, as it must; the block is too small to show a
+  size worth porting"); (e) every other case, including a B point estimate of zero: `not
+  supported`. Post-hoc readings, each labelled: by refit, by farm (shuffled labels), and by
+  calendar month. A `supported` verdict is stated as covering July to October and not spring: the
+  April-type test needs forecast target times from 2027-03-15 to 2027-05-01, whose inputs and
+  observed power exist from May 2027, with a refit on 2027-02-01. Smallest gain worth porting: any
+  gain whose interval excludes zero, because the port changes one constant in the bundle manifest
+  (`quantile_cap`) and adds no model, source, or pipeline step; the -1.0 point floor guards
+  against a count of one or two farm-days.
 benchmark: >-
   R0, experiment 745's stored arm PM30 networks run with the cap at 1.0 times `capacity_before`
   through the same code as PB (checked against 745's stored tables), as the paired reference of
@@ -237,7 +237,7 @@ not rest on one block here.
   quantiles (the scorer asserts that no PB quantile falls below R0's), so a farm-day can leave B and
   none can enter. The pre-registered rule therefore judges the size of the change.
 - **Power:** 3 changed farm-days of 248 are 1.2 points of B. 9 blocks of origins hold the farm-days,
-  7 of them clear farm-days that fail or change. The interval's upper end, +0.13, is the same at
+  and 5 of them hold a farm-day that R0 fails. The interval's upper end, +0.13, is the same at
   97.5% and 95% because the resamples can only remove whole farm-days.
 - **The tails:** q01 and q05 coverage (0.0134 and 0.0269 of rows below) is dawn and dusk
   calibration, which the plan treats as unimportant to NGED. The pinball loss at q01 is unchanged by
