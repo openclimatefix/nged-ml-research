@@ -11,19 +11,24 @@ counts only if all three sources have both values. A winter day is a day in Dece
 February. Winter 2022-23 is left out, because the offshore files hold no usable data before the
 summer of 2023.
 
+The hourly series come from `entsoe_check.corrected_generation`, which moves each series back one
+hour inside the windows where ENTSO-E stamps it late. The windows come from that function, never
+from this script. `entsoe_check` reads the folder `<data-dir>/inputs/entsoe/` through its own
+constant, so `--data-dir` must name the same study folder; the script stops if it does not.
+
 Writes `table_wind_solar_winters.csv`, `report_wind_solar_winters.md`, and the figure
 `wind_solar_winters.svg` with a PNG preview into the output folder.
 """
 
 import argparse
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
 import altair as alt
+import entsoe_check
 import plotting.ocf_theme as ocf
 import polars as pl
-from entsoe_check import utc_times
 from studies.charts import CONTENT_WIDTH_PX
 
 SOURCES: Final[tuple[str, ...]] = ("solar", "onshore", "offshore")
@@ -42,15 +47,15 @@ SOURCE_COLOURS: Final[dict[str, str]] = {
     "Onshore wind": ocf.DATA_BLUE,
     "Offshore wind": ocf.DATA_SKY,
 }
-GW: Final[float] = 1000.0
+POOLED: Final[str] = "all winters"
+BIASED_WINTER: Final[str] = "2023-24"
+"""The winter in which RTE's onshore wind forecast ran about 1 GW high."""
 WINTER_MONTHS: Final[tuple[int, ...]] = (12, 1, 2)
 FIRST_WINTER_DAY: Final[date] = date(2023, 12, 1)
 EVENT_DAYS: Final[dict[date, str]] = {
     date(2026, 12, 7): "Monday 7 December 2026",
     date(2026, 12, 8): "Tuesday 8 December 2026",
 }
-HOURS_PER_DAY: Final[int] = 24
-MAX_LAG: Final[int] = 3
 MONDAY: Final[date] = date(2026, 12, 7)
 MIN_HOURS_PER_DAY: Final[int] = 20
 """A day counts only if at least this many of its 24 hours have all six values."""
@@ -72,86 +77,60 @@ EVENT_SHAPES: Final[dict[str, str]] = {
     "Monday 7 December 2026": "diamond",
     "Tuesday 8 December 2026": "square",
 }
-TEXT_LINE: Final[int] = 85
-"""Characters that fit one line of a title or subtitle at the plot's width."""
+TITLE_LINE: Final[int] = 85
+"""Characters that fit one line of the 15 px title at the plot's width."""
+SUBTITLE_LINE: Final[int] = 115
+"""Characters that fit one line of the 11 px subtitle at the plot's width."""
+ZERO_NAME: Final[str] = "Settled equals forecast"
 LEFT_MARGIN_PX: Final[int] = 110
 WIDTH: Final[int] = CONTENT_WIDTH_PX - LEFT_MARGIN_PX - 20
 
 
-def read_source(*, entsoe_dir: Path, source: str) -> pl.DataFrame:
-    """Read every file of one source as hourly gigawatts with UTC start times.
+def read_source(*, source: str) -> pl.DataFrame:
+    """Read one source as hourly gigawatts, each series moved back inside its shifted windows.
 
     Args:
-        entsoe_dir: Folder holding the ENTSO-E CSV files.
         source: One of `SOURCES`.
 
     Returns:
         Columns `time` (UTC hour start), `<source>_da`, and `<source>_actual`, in gigawatts, null
         where the file holds a missing marker.
     """
-    key = SOURCE_FILE_KEYS[source]
-    pieces = []
-    for path in sorted(entsoe_dir.glob(f"GUI_WIND_SOLAR_GENERATION_FORECAST_{key}_*.csv")):
-        frame = pl.read_csv(path, infer_schema_length=0)
-        times, _ = utc_times(frame=frame, path=path)
-        pieces.append(
-            frame.select(
-                times.alias("time"),
-                # Non-numeric markers (`n/e`, `N/A`, `-`, empty) become null.
-                (pl.col("Day-ahead (MW)").cast(pl.Float64, strict=False) / GW).alias(
-                    f"{source}_da"
-                ),
-                (pl.col("Actual (MW)").cast(pl.Float64, strict=False) / GW).alias(
-                    f"{source}_actual"
-                ),
-            )
-        )
-    if not pieces:
-        raise FileNotFoundError(f"No {key} file in {entsoe_dir}")
-    return (
-        pl.concat(pieces)
-        .group_by(pl.col("time").dt.truncate("1h").alias("time"))
-        .agg(pl.all().exclude("time").mean())
-        .sort("time")
+    frame = entsoe_check.corrected_generation(kind=SOURCE_FILE_KEYS[source])
+    return frame.select(
+        "time",
+        pl.col("da_gw").alias(f"{source}_da"),
+        pl.col("actual_gw").alias(f"{source}_actual"),
     )
 
 
-def correct_solar_forecast_timing(*, joined: pl.DataFrame) -> pl.DataFrame:
-    """Return the joined hourly table with a shifted solar forecast moved back to its true hour.
-
-    This is the single place where the correction from `entsoe_check.py` is applied to the
-    `solar_da` column. It currently returns the table unchanged.
-
-    Args:
-        joined: Hourly table with `time` and the `<source>_da` and `<source>_actual` columns.
-
-    Returns:
-        The table with `solar_da` corrected.
-    """
-    # TODO: replace this body with a call to the `entsoe_check.py` correction function.
-    return joined
-
-
-def winter_hours(*, entsoe_dir: Path) -> pl.DataFrame:
+def winter_hours() -> pl.DataFrame:
     """Join the three sources and keep winter hours with each source's error and the total.
 
-    Args:
-        entsoe_dir: Folder holding the ENTSO-E CSV files.
+    Every winter hour from December 2023 to the last hour in the files has a row, so an hour that
+    the files lack shows as `in_files` false rather than disappearing.
 
     Returns:
-        One row per winter hour with `time`, `date`, `winter`, `valid` (all six values present),
-        `<source>_error` (settled minus day-ahead, GW), and `shortfall` (their sum).
+        One row per winter hour with `time`, `date`, `winter`, `in_files`, `valid` (all six values
+        present), `<source>_error` (settled minus day-ahead, GW), and `shortfall` (their sum, null
+        where `valid` is false).
     """
-    joined = read_source(entsoe_dir=entsoe_dir, source=SOURCES[0])
+    joined = read_source(source=SOURCES[0])
     for source in SOURCES[1:]:
-        joined = joined.join(
-            read_source(entsoe_dir=entsoe_dir, source=source), on="time", how="full", coalesce=True
+        joined = joined.join(read_source(source=source), on="time", how="full", coalesce=True)
+    joined = joined.with_columns(in_files=pl.lit(value=True))
+    last_time = joined.select(pl.col("time").max()).item()
+    grid = pl.select(
+        time=pl.datetime_range(
+            datetime.combine(FIRST_WINTER_DAY, datetime.min.time()),
+            last_time,
+            interval="1h",
+            eager=True,
         )
-    # TODO: apply the day-ahead timing correction from `entsoe_check.py` (name to be confirmed).
-    # ENTSO-E stamps the day-ahead and intraday solar forecast 1 hour late from about July 2025 to
-    # 8 January 2026, so the correction moves the solar forecast back 1 hour here, before any
-    # shortfall is computed.
-    joined = correct_solar_forecast_timing(joined=joined)
+    )
+    joined = grid.join(joined, on="time", how="left").with_columns(
+        pl.col("in_files").fill_null(value=False)
+    )
     value_columns = [f"{s}_{kind}" for s in SOURCES for kind in ("da", "actual")]
     return (
         joined.sort("time")
@@ -160,9 +139,11 @@ def winter_hours(*, entsoe_dir: Path) -> pl.DataFrame:
             valid=pl.all_horizontal(pl.col(value_columns).is_not_null()),
             **{f"{s}_error": pl.col(f"{s}_actual") - pl.col(f"{s}_da") for s in SOURCES},
         )
-        .filter(pl.col("date") >= FIRST_WINTER_DAY, pl.col("time").dt.month().is_in(WINTER_MONTHS))
+        .filter(pl.col("time").dt.month().is_in(WINTER_MONTHS))
         .with_columns(
-            shortfall=pl.sum_horizontal(*[pl.col(f"{s}_error") for s in SOURCES]),
+            shortfall=pl.when(pl.col("valid"))
+            .then(pl.sum_horizontal(*[pl.col(f"{s}_error") for s in SOURCES]))
+            .otherwise(None),
             start_year=pl.when(pl.col("time").dt.month() == WINTER_MONTHS[0])
             .then(pl.col("time").dt.year())
             .otherwise(pl.col("time").dt.year() - 1),
@@ -171,52 +152,6 @@ def winter_hours(*, entsoe_dir: Path) -> pl.DataFrame:
             winter=pl.format("{}-{}", pl.col("start_year"), (pl.col("start_year") + 1) % 100)
         )
         .drop("start_year")
-    )
-
-
-def profile_lags(*, hourly: pl.DataFrame) -> pl.DataFrame:
-    """Find, per winter and source, the shift that best aligns the day-ahead and actual profiles.
-
-    The mean output by hour of day is computed for the day-ahead forecast and the settled output
-    over the valid hours. The lag is the number of hours, from -3 to 3, by which the day-ahead
-    profile must be moved later to match the settled profile best (least squared difference, in
-    gigawatts). A lag of 0 is expected. A source whose profile is flat, such as offshore wind,
-    gives an uninformative lag.
-
-    Args:
-        hourly: Output of `winter_hours`.
-
-    Returns:
-        Columns `winter`, `source`, and `lag_hours`.
-    """
-    rows = []
-    valid = hourly.filter(pl.col("valid")).with_columns(hour=pl.col("time").dt.hour())
-    for winter in sorted(valid["winter"].unique().to_list()):
-        for source in SOURCES:
-            profile = (
-                valid.filter(pl.col("winter") == winter)
-                .group_by("hour")
-                .agg(
-                    pl.col(f"{source}_da").mean().alias("da"),
-                    pl.col(f"{source}_actual").mean().alias("actual"),
-                )
-                .sort("hour")
-            )
-            if profile.height != HOURS_PER_DAY:
-                continue
-            da = profile["da"].to_list()
-            actual = profile["actual"].to_list()
-            errors = {
-                lag: sum(
-                    (da[(h - lag) % HOURS_PER_DAY] - actual[h]) ** 2 for h in range(HOURS_PER_DAY)
-                )
-                for lag in range(-MAX_LAG, MAX_LAG + 1)
-            }
-            rows.append(
-                {"winter": winter, "source": source, "lag_hours": min(errors, key=errors.get)}
-            )
-    return pl.DataFrame(
-        rows, schema={"winter": pl.String, "source": pl.String, "lag_hours": pl.Int64}
     )
 
 
@@ -320,23 +255,23 @@ def strip_chart(*, daily: pl.DataFrame) -> alt.LayerChart:
     others = (
         base.transform_filter(alt.datum.group == OTHER_DAYS)
         .mark_point(filled=True, size=40, opacity=0.6, aria=False)
-        .encode(x=x, y=y, color=colour, shape=shape)
+        .encode(x=x, y=y, color=colour, shape=shape)  # ty: ignore[missing-attribute]
     )
     events = (
         base.transform_filter(alt.datum.group != OTHER_DAYS)
         .mark_point(filled=True, size=170, stroke="white", strokeWidth=1, aria=False)
-        .encode(x=x, y=y, color=colour, shape=shape)
+        .encode(x=x, y=y, color=colour, shape=shape)  # ty: ignore[missing-attribute]
     )
     labels = [
         base.transform_filter(alt.datum.group == name)
         .mark_text(align=align, dx=dx, dy=dy, fontSize=11, aria=False)
-        .encode(x=x, y=y, text="group:N", color=alt.value("#222222"))
+        .encode(x=x, y=y, text="group:N", color=alt.value("#222222"))  # ty: ignore[missing-attribute]
         for name, align, dx, dy in (
             (MONDAY_NAME, "right", -12, -10),
-            ("Tuesday 8 December 2026", "left", 12, 4),
+            ("Tuesday 8 December 2026", "left", 10, 14),
         )
     ]
-    return alt.layer(others, events, *labels).properties(width=WIDTH, height=130)
+    return alt.layer(others, events, *labels).properties(width=WIDTH, height=130)  # ty: ignore[invalid-explicit-return]
 
 
 def hourly_profile(*, hourly: pl.DataFrame) -> pl.DataFrame:
@@ -371,15 +306,11 @@ def profile_chart(*, profile: pl.DataFrame) -> alt.LayerChart:
     """Draw Monday's error of each source by hour against the median winter day's."""
     x = alt.X(
         "hour:Q",
-        title="Hour of the day (UTC; French local time is one hour later in winter)",
-        scale=alt.Scale(domain=[0, 23]),
-        axis=alt.Axis(values=[0, 6, 12, 18, 23]),
+        title="Hour starting (UTC; French local time is one hour later in winter)",
+        scale=alt.Scale(domain=[0, 24], nice=False),
+        axis=alt.Axis(values=[0, 6, 12, 18, 24]),
     )
-    y = alt.Y(
-        "error_gw:Q",
-        title="Settled minus day-ahead (GW)",
-        scale=alt.Scale(zero=True),
-    )
+    y = alt.Y("error_gw:Q", title="Settled minus day-ahead (GW)", scale=alt.Scale(zero=True))
     colour = alt.Color(
         "source:N",
         title=None,
@@ -391,44 +322,39 @@ def profile_chart(*, profile: pl.DataFrame) -> alt.LayerChart:
     dash = alt.StrokeDash(
         "series:N",
         title=None,
-        scale=alt.Scale(domain=[MONDAY_NAME, MEDIAN_DAY], range=[[1, 0], [5, 4]]),
+        scale=alt.Scale(
+            domain=[MONDAY_NAME, MEDIAN_DAY, ZERO_NAME], range=[[1, 0], [5, 4], [1, 3]]
+        ),
         legend=alt.Legend(
             orient="top",
             direction="horizontal",
             symbolType="stroke",
             symbolStrokeColor="#555555",
             symbolStrokeWidth=2,
-            symbolDash=[5, 4],
-            symbolDashOffset=0,
         ),
     )
     base = alt.Chart(profile)
     monday = (
         base.transform_filter(alt.datum.series == MONDAY_NAME)
         .mark_line(strokeWidth=2.5, aria=False)
-        .encode(x=x, y=y, color=colour, strokeDash=dash, order="hour:Q")
+        .encode(x=x, y=y, color=colour, strokeDash=dash, order="hour:Q")  # ty: ignore[missing-attribute]
     )
     median = (
         base.transform_filter(alt.datum.series == MEDIAN_DAY)
         .mark_line(strokeWidth=2, aria=False)
-        .encode(
-            x=x,
-            y=y,
-            color=colour.legend(None),
-            strokeDash=dash.legend(None),
-            order="hour:Q",
-        )
+        .encode(x=x, y=y, color=colour, strokeDash=dash, order="hour:Q")  # ty: ignore[missing-attribute]
     )
     zero = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))
-        .mark_rule(color="#888888", strokeWidth=1, aria=False)
-        .encode(y="y:Q")
+        alt.Chart(pl.DataFrame({"series": [ZERO_NAME], "error_gw": [0.0]}))
+        .mark_rule(color="#888888", strokeWidth=1.5, aria=False)
+        .encode(y=y, strokeDash=dash)  # ty: ignore[missing-attribute]
     )
-    return (
-        alt.layer(zero, median, monday)
-        .resolve_scale(color="independent", strokeDash="independent")
-        .properties(width=WIDTH, height=190)
+    zero_label = (
+        alt.Chart(pl.DataFrame({"hour": [24.0], "error_gw": [0.0], "text": [ZERO_NAME]}))
+        .mark_text(align="right", dy=-7, fontSize=11, color="#555555", aria=False)
+        .encode(x=x, y=y, text="text:N")  # ty: ignore[missing-attribute]
     )
+    return alt.layer(zero, zero_label, median, monday).properties(width=WIDTH, height=190)  # ty: ignore[invalid-explicit-return]
 
 
 def _ordinal(number: int) -> str:
@@ -439,12 +365,12 @@ def _ordinal(number: int) -> str:
     return f"{number}{suffix}"
 
 
-def wrap(*, text: str) -> list[str]:
-    """Split text into lines of at most `TEXT_LINE` characters, at spaces."""
+def wrap(*, text: str, width: int) -> list[str]:
+    """Split text into lines of at most `width` characters, at spaces."""
     lines: list[str] = []
     current = ""
     for word in text.split():
-        if current and len(current) + 1 + len(word) > TEXT_LINE:
+        if current and len(current) + 1 + len(word) > width:
             lines.append(current)
             current = word
         else:
@@ -460,23 +386,192 @@ def figure(
         alt.vconcat(strip_chart(daily=daily), profile_chart(profile=profile), spacing=30)
         .properties(
             title=alt.Title(
-                wrap(text=title), subtitle=wrap(text=subtitle), fontSize=15, anchor="start"
+                wrap(text=title, width=TITLE_LINE),
+                subtitle=wrap(text=subtitle, width=SUBTITLE_LINE),
+                fontSize=15,
+                anchor="start",
             )
         )
-        .configure_view(stroke=None)
-        .configure_axis(labelFontSize=11, titleFontSize=11)
+        .resolve_scale(color="independent", shape="independent", strokeDash="independent")  # ty: ignore[missing-attribute]
+        .configure_view(stroke=None)  # ty: ignore[missing-attribute]
+        .configure_axis(labelFontSize=11, titleFontSize=11)  # ty: ignore[missing-attribute]
         .configure_legend(labelFontSize=11)
     )
 
 
-def write_report(
-    *,
-    path: Path,
-    hourly: pl.DataFrame,
-    daily: pl.DataFrame,
-    ranks: dict[date, dict[str, tuple[int, int, float]]],
-    lags: pl.DataFrame,
-) -> None:
+Ranks = dict[str, dict[date, dict[str, tuple[int, int, float]]]]
+
+
+def rank_pools(*, daily: pl.DataFrame) -> Ranks:
+    """Rank each event day among all winter days and among those without the biased winter."""
+    pools = {
+        POOLED: daily,
+        f"all winters except {BIASED_WINTER}": daily.filter(pl.col("winter") != BIASED_WINTER),
+    }
+    return {
+        name: {
+            day: {c: rank_of(daily=pool, day=day, column=c) for c in ("worst_gw", "daytime_gw")}
+            for day in EVENT_DAYS
+        }
+        for name, pool in pools.items()
+    }
+
+
+def _rank_lines(*, daily: pl.DataFrame, ranks: Ranks) -> list[str]:
+    """Write one bullet per pool, day, and measure."""
+    lines = []
+    for pool, by_day in ranks.items():
+        lines += [f"### Ranked among {pool}", ""]
+        for day, by_metric in by_day.items():
+            for column, label in (("worst_gw", "worst hour"), ("daytime_gw", "daytime mean")):
+                rank, n_days, percentile = by_metric[column]
+                value = daily.filter(pl.col("date") == day)[column].item()
+                lines.append(
+                    f"- {EVENT_DAYS[day]}, {label}: {value:.2f} GW, rank {rank} of {n_days} days; "
+                    f"{percentile:.1f}% of the other days had a smaller shortfall."
+                )
+        lines.append("")
+    return lines
+
+
+def _bias_lines(*, hourly: pl.DataFrame) -> list[str]:
+    """Tabulate each winter's mean daytime error per source, which shows the 2023-24 wind bias."""
+    daytime = hourly.filter(
+        pl.col("valid"),
+        pl.col("time").dt.hour().is_between(DAYTIME_START_HOUR, DAYTIME_END_HOUR - 1),
+        ~pl.col("date").is_in(list(EVENT_DAYS)),
+    )
+    table = (
+        daytime.group_by("winter")
+        .agg(*[pl.col(f"{s}_error").mean().alias(s) for s in SOURCES])
+        .sort("winter")
+    )
+    lines = [
+        "## Why winter 2023-24 differs",
+        "",
+        (
+            "RTE's onshore wind forecast ran about 1 GW high in winter 2023-24. Mean settled minus "
+            "day-ahead error in the hours starting 08:00 to 15:00 UTC, in GW, excluding 7 and 8 "
+            "December 2026:"
+        ),
+        "",
+        "| Winter | Solar | Onshore wind | Offshore wind |",
+        "|---|---|---|---|",
+    ]
+    lines += [
+        f"| {row['winter']} | " + " | ".join(f"{row[s]:.2f}" for s in SOURCES) + " |"
+        for row in table.iter_rows(named=True)
+    ]
+    return [*lines, ""]
+
+
+def _count_lines(*, hourly: pl.DataFrame, daily: pl.DataFrame) -> list[str]:
+    """Count hours per winter, separating hours not yet published from hours missing."""
+    last_valid = hourly.filter(pl.col("valid"))["time"].max()
+    counted = hourly.filter(pl.col("time") <= last_valid)
+    unpublished = hourly.filter(pl.col("time") > last_valid)
+    counts = (
+        counted.group_by("winter")
+        .agg(
+            pl.len().alias("hours"),
+            (~pl.col("in_files")).sum().alias("absent"),
+            (pl.col("in_files") & ~pl.col("valid")).sum().alias("gaps"),
+        )
+        .join(daily.group_by("winter").agg(pl.len().alias("days")), on="winter", how="left")
+        .sort("winter")
+    )
+    last_text = f"{last_valid:%Y-%m-%d %H:%M} UTC"
+    lines = [
+        "## Rows per winter",
+        "",
+        f"Hours are counted up to the last hour with all six values, {last_text}.",
+        "",
+        "| Winter | Hours | Absent from the files | In the files, a value missing | Days kept |",
+        "|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| {row['winter']} | {row['hours']} | {row['absent']} | {row['gaps']} | "
+        f"{row['days'] or 0} |"
+        for row in counts.iter_rows(named=True)
+    ]
+    absent_times = counted.filter(~pl.col("in_files"))["time"].to_list()
+    absent_text = ", ".join(f"{t:%Y-%m-%d %H:%M} UTC" for t in absent_times) or "none"
+    lines += [
+        "",
+        (
+            f"{unpublished.height} hours after {last_text} are not counted, because the settled "
+            "values are not yet published."
+        ),
+        "",
+        (
+            f"Hours absent from the files: {absent_text}. The hour starting 23:00 UTC on 31 "
+            "December 2025 falls between the 2025 file, which ends at local midnight, and the "
+            "2026 file, which starts at 00:00 UTC. It changes no rank, because its day keeps 23 "
+            "valid hours."
+        ),
+        "",
+    ]
+    return lines
+
+
+def _outlier_lines(*, hourly: pl.DataFrame) -> list[str]:
+    """Describe the single hour with the largest shortfall of all, which is a data outlier."""
+    valid = hourly.filter(pl.col("valid"))
+    worst = valid.sort("shortfall").row(0, named=True)
+    neighbours = hourly.filter(
+        pl.col("time").is_in(
+            [worst["time"] - timedelta(hours=1), worst["time"] + timedelta(hours=1)]
+        )
+    ).sort("time")
+    around = " and ".join(f"{v:.2f}" for v in neighbours["onshore_actual"].to_list())
+    return [
+        "## The largest single-hour shortfall is probably a data outlier",
+        "",
+        (
+            f"The hour starting {worst['time']:%Y-%m-%d %H:%M} UTC has a shortfall of "
+            f"{worst['shortfall']:.1f} GW. Its settled onshore wind is "
+            f"{worst['onshore_actual']:.2f} GW, between {around} GW in the hours either side. "
+            "A review against eCO2mix measured wind found a real storm dip on 12 February 2026 "
+            "at 13:00 UTC, but a shallower one, about 13.6 GW for that hour. The hour does not "
+            "change the rank of 7 or 8 December 2026."
+        ),
+        "",
+        "## Spurious night-time solar values",
+        "",
+        (
+            "In winter, ENTSO-E's settled solar output shows about 0.2 to 0.25 GW at the hours "
+            "starting 06:00, 07:00, 17:00, and 18:00 UTC, when the day-ahead forecast and eCO2mix "
+            "are both near zero (found in a review against eCO2mix). These values add a small "
+            "positive error outside the daytime window and raise the median-day solar line at "
+            "07:00 UTC. They do not affect the worst hour."
+        ),
+        "",
+    ]
+
+
+def _correction_lines() -> list[str]:
+    """List the windows in which `entsoe_check` moved a series back one hour."""
+    windows = entsoe_check.detected_windows().filter(~pl.col("series").str.starts_with("load"))
+    lines = [
+        "## Timing corrections applied",
+        "",
+        (
+            "`entsoe_check.corrected_generation` moved each series below back by the lag shown, "
+            "in the windows it detected (UTC dates, inclusive). A negative lag means ENTSO-E "
+            "stamped the series one hour late."
+        ),
+        "",
+        "| Series | Lag (hours) | First day | Last day |",
+        "|---|---|---|---|",
+    ]
+    lines += [
+        f"| {row['series']} | {row['lag']} | {row['first_day']} | {row['last_day']} |"
+        for row in windows.sort("series", "first_day").iter_rows(named=True)
+    ]
+    return [*lines, ""]
+
+
+def write_report(*, path: Path, hourly: pl.DataFrame, daily: pl.DataFrame, ranks: Ranks) -> None:
     """Write the ranks, percentiles, and row counts behind the figure as markdown."""
     lines = [
         "# Wind and solar shortfall on 7 and 8 December 2026 against other winter days",
@@ -486,68 +581,24 @@ def write_report(
             "onshore wind, and offshore wind, in gigawatts (negative: less arrived than forecast). "
             "An hour counts only if all three sources have both values. A day counts if at least "
             f"{MIN_HOURS_PER_DAY} of its hours count and at least {MIN_DAYTIME_HOURS} of the 8 "
-            "hours "
-            "from 08:00 to 16:00 UTC count. Winter days are December, January, and February from "
-            "December 2023. Winter 2022-23 is excluded because the offshore files hold no usable "
-            "data before the summer of 2023."
+            "hours from 08:00 to 16:00 UTC count. Winter days are December, January, and "
+            "February from December 2023. Winter 2022-23 is excluded because the offshore files "
+            "hold no usable data before the summer of 2023."
         ),
         "",
         "## Ranks (1 is the largest shortfall)",
         "",
-    ]
-    for day, by_metric in ranks.items():
-        for column, label in (("worst_gw", "worst hour"), ("daytime_gw", "daytime mean")):
-            rank, n_days, percentile = by_metric[column]
-            value = daily.filter(pl.col("date") == day)[column].item()
-            lines.append(
-                f"- {EVENT_DAYS[day]}, {label}: {value:.2f} GW, rank {rank} of {n_days} winter "
-                f"days; {percentile:.1f}% of the other days had a smaller shortfall."
-            )
-    lines += [
-        "",
-        "## Rows per winter",
-        "",
-        "| Winter | Hours | Hours dropped | Days kept |",
-        "|---|---|---|---|",
-    ]
-    counts = (
-        hourly.group_by("winter")
-        .agg(pl.len().alias("hours"), (~pl.col("valid")).sum().alias("dropped"))
-        .join(daily.group_by("winter").agg(pl.len().alias("days")), on="winter", how="left")
-        .sort("winter")
-    )
-    for row in counts.iter_rows(named=True):
-        lines.append(
-            f"| {row['winter']} | {row['hours']} | {row['dropped']} | {row['days'] or 0} |"
-        )
-    lines += [
-        "",
         (
-            "Hours in the table are those present in the three files (hourly steps, UTC). Hours "
-            "dropped are those where any of the six values is missing. Days with too few valid "
-            "hours, such as the last days of the 2026 files whose settled output is not yet "
-            "published, are not ranked."
+            f"Both rankings are given because RTE's onshore wind forecast ran about 1 GW high in "
+            f"winter {BIASED_WINTER}, which pushes that winter's days towards larger shortfalls."
         ),
         "",
+        *_rank_lines(daily=daily, ranks=ranks),
+        *_bias_lines(hourly=hourly),
+        *_count_lines(hourly=hourly, daily=daily),
+        *_outlier_lines(hourly=hourly),
+        *_correction_lines(),
     ]
-    lines += [
-        "## Timing check: lag of the day-ahead profile against the settled profile",
-        "",
-        (
-            "Hours by which the mean day-ahead profile must move later to match the mean settled "
-            "profile best. Expected 0; a non-zero solar lag flags a shifted forecast window. Wind "
-            "profiles are flat, so their lags are weak evidence."
-        ),
-        "",
-        "| Winter | Solar | Onshore wind | Offshore wind |",
-        "|---|---|---|---|",
-    ]
-    wide = lags.pivot(on="source", index="winter", values="lag_hours").sort("winter")
-    for row in wide.iter_rows(named=True):
-        lines.append(
-            f"| {row['winter']} | " + " | ".join(str(row.get(s, "n/a")) for s in SOURCES) + " |"
-        )
-    lines.append("")
     path.write_text("\n".join(lines))
 
 
@@ -557,46 +608,47 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, required=True, help="The study's data folder.")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
+    if (args.data_dir / "inputs" / "entsoe").resolve() != entsoe_check.ENTSOE_DIR.resolve():
+        raise ValueError(
+            f"--data-dir names {args.data_dir}, but entsoe_check reads {entsoe_check.ENTSOE_DIR}; "
+            "set DATA_PATH_INTERNAL to match."
+        )
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    hourly = winter_hours(entsoe_dir=args.data_dir / "inputs" / "entsoe")
+    hourly = winter_hours()
     daily = daily_table(hourly=hourly)
     missing = [day for day in EVENT_DAYS if day not in set(daily["date"].to_list())]
     if missing:
         raise ValueError(f"Event days without enough valid hours: {missing}")
-    ranks = {
-        day: {c: rank_of(daily=daily, day=day, column=c) for c in ("worst_gw", "daytime_gw")}
-        for day in EVENT_DAYS
-    }
-    lags = profile_lags(hourly=hourly)
-    print(lags)
+    ranks = rank_pools(daily=daily)
     daily.write_csv(args.output_dir / "table_wind_solar_winters.csv")
     write_report(
         path=args.output_dir / "report_wind_solar_winters.md",
         hourly=hourly,
         daily=daily,
         ranks=ranks,
-        lags=lags,
     )
 
-    monday_rank, n_days, _ = ranks[MONDAY]["worst_gw"]
+    pooled = ranks[POOLED][MONDAY]["worst_gw"]
+    trimmed = ranks[f"all winters except {BIASED_WINTER}"][MONDAY]["worst_gw"]
     chart = figure(
         daily=daily,
         profile=hourly_profile(hourly=hourly),
         title=(
-            f"Monday 7 December 2026 had the {_ordinal(monday_rank)}-largest wind-and-solar "
-            f"shortfall of the {n_days} winter days"
+            f"Monday 7 December 2026 had the {_ordinal(pooled[0])}-largest wind-and-solar "
+            f"shortfall of {pooled[1]} winter days, and the {_ordinal(trimmed[0])}-largest of "
+            f"{trimmed[1]} without winter {BIASED_WINTER}"
         ),
         subtitle=(
             "Top panel: for each winter day since December 2023, the hour in which settled "
             "output of solar, onshore wind, and offshore wind fell furthest below RTE's "
             "day-ahead forecast (GW, three sources added). Bottom panel: each source's "
             "shortfall by hour on Monday 7 December, against the median of the other winter days. "
+            "RTE's onshore wind forecast ran about 1 GW high in winter 2023-24. "
             "Source: ENTSO-E Transparency Platform."
         ),
     )
-    svg = args.output_dir / "wind_solar_winters.svg"
-    chart.save(str(svg))
+    chart.save(str(args.output_dir / "wind_solar_winters.svg"))
     chart.save(str(args.output_dir / "wind_solar_winters.png"), scale_factor=2)
 
 
