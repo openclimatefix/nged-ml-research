@@ -108,7 +108,7 @@ def check_bootstrap() -> str:
             assert all(valid[month, k] for k in idx[r, month] if k >= 0), "no empty block drawn"
         assert resampled.shape == (500, n_months)
     if not paths.SMOKE:
-        june = analysis.block_layout(months=(date(2026, 6, 1),), part="dev")
+        june = analysis.calendar_layout(months=(date(2026, 6, 1),), part="dev")
         assert june.tolist() == [[True, True, True, False]], (
             "June origins stop on 16 June: 3 blocks"
         )

@@ -110,7 +110,7 @@ def grid(*, frame: pl.DataFrame, value: str | pl.Expr, mask: pl.Expr, months: tu
     return sums, counts
 
 
-def block_layout(*, months: tuple[date, ...], part: str) -> np.ndarray:
+def calendar_layout(*, months: tuple[date, ...], part: str) -> np.ndarray:
     """Return which of each month's 4 blocks hold origin dates in the part, as (months, blocks)."""
     first = paths.DEV_FIRST_ORIGIN if part == "dev" else paths.CONF_FIRST_ORIGIN
     last = paths.DEV_LAST_ORIGIN if part == "dev" else date.max
@@ -119,6 +119,22 @@ def block_layout(*, months: tuple[date, ...], part: str) -> np.ndarray:
         end = date(month.year + month.month // 12, month.month % 12 + 1, 1) - timedelta(days=1)
         for day in range(max(month, first).day, min(end, last).day + 1):
             layout[i, min((day - 1) // 7, N_BLOCKS - 1)] = True
+    return layout
+
+
+def block_layout(*, months: tuple[date, ...], part: str) -> np.ndarray:
+    """Return which blocks hold scored half-hours in Q0's cells, as (months, blocks) booleans.
+
+    Raises:
+        ValueError: If a block holds rows although the part's origin dates cannot reach it.
+    """
+    frame = read_cells(triples=arm_cells(arm="Q0", months=months), part=part)
+    _, counts = error_grid(frame=frame, months=months)
+    layout = counts > 0
+    possible = calendar_layout(months=months, part=part)
+    if (layout & ~possible).any():
+        msg = "Q0 holds rows in a block that the part's origin dates cannot reach"
+        raise ValueError(msg)
     return layout
 
 
@@ -697,7 +713,7 @@ def main() -> None:
         dev = json.loads((paths.SCORE_DIR / "dev" / "facts.json").read_text())
         best = dev["verdict_state"]["best_arm"]
         if best is None:
-            print("no development arm lowered SB; the confirmatory block is not scored")
+            print(f"development state {dev['verdict_state']['dev_state']}: no confirmatory block")
             return
         facts = score_part(part="conf", arms=("Q0", best), level=paths.CONF_LEVEL)
         facts["best_arm"] = best

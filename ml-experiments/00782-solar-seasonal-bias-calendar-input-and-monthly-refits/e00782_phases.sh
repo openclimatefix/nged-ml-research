@@ -4,12 +4,12 @@
 #   export DATA_PATH_INTERNAL=<path to the internal data folder>
 #   ml-experiments/00782-*/e00782_phases.sh [--smoke] [phase ...]
 #
-# The phases, in order: checks, smoke, fits, cells_dev, analysis_dev, charts_dev, cells_conf,
+# The phases, in order: checks, smoke, identity, fits, cells_dev, analysis_dev, charts_dev, cells_conf,
 # analysis_conf, charts_conf. Marker files live in <data folder>/review_markers/<name>.ok:
 #
 #   checks         no marker
 #   smoke          code_review          (an Opus review of the new code, before any phase runs)
-#   fits           smoke_review and fixed_code_review
+#   identity, fits smoke_review and fixed_code_review
 #   cells_dev, analysis_dev, charts_dev          fixed_code_review
 #   cells_conf, analysis_conf, charts_conf       development (written by the worker after the
 #                                                development report is committed)
@@ -22,9 +22,10 @@
 # `.venv/bin/python` (never `uv run`, which moves its child out of the scope).
 #
 # Settings (environment variables): CORES (default 24-31), FIT_WORKERS (default 3, at most 3),
-# FIT_CAP (the cap of one fit process, default 16G, experiment 745's cap, until the identity step
-# prints the host peak of a full fit; set it to that peak plus 20%),
-# CELL_CAP (default 8G), ANALYSIS_CAP (default 12G), FIT_STOP_SECONDS (the stop line over all fit processes,
+# FIT_CAP (the cap of one fit process, default 6G, the identity step's 3.14 GB host peak plus margin
+# for the later refits, which train on more rows; check the printed host peak of the last refit),
+# CELL_CAP (default 8G), ANALYSIS_CAP (default 12G), FIT_STOP_SECONDS (the stop line over all fit
+# processes,
 # default 32400, the stop line of 9 GPU-process-hours in all, which a restart counts from the fit
 # lines already in the time log).
 #
@@ -59,7 +60,7 @@ MARKER_DIR="$REAL_DIR/review_markers"
 mkdir -p "$DATA_DIR/logs" "$MARKER_DIR"
 CORES="${CORES:-24-31}"
 FIT_WORKERS="${FIT_WORKERS:-3}"
-FIT_CAP="${FIT_CAP:-16G}"
+FIT_CAP="${FIT_CAP:-6G}"
 CELL_CAP="${CELL_CAP:-8G}"
 ANALYSIS_CAP="${ANALYSIS_CAP:-12G}"
 FIT_STOP_SECONDS="${FIT_STOP_SECONDS:-32400}"
@@ -157,9 +158,18 @@ if [[ $SMOKE == 1 ]]; then
     run_phase smoke_charts CPU scoped "$ANALYSIS_CAP" "$PY" "$HERE/e00782_charts.py" --part dev
     exit 0
 fi
+if want identity; then
+    PHASE=identity
+    need smoke_review fixed_code_review
+    run_phase identity GPU scoped "$FIT_CAP" "$PY" "$HERE/e00782_identity.py"
+fi
 if want fits; then
     PHASE=fits
     need smoke_review fixed_code_review
+    if [[ ! -f "$DATA_DIR/controls.json" ]]; then
+        echo "e00782_phases.sh: controls.json is missing; run the identity phase first" >&2
+        exit 3
+    fi
     run_phase fits GPU fit_all
 fi
 if want cells_dev; then

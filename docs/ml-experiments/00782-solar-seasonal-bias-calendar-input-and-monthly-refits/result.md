@@ -81,23 +81,24 @@ decision_rule: >-
   above 0.5%; a guard whose interval is wider than its limit is undecided and counts as failed.
   A treatment removes the seasonal bias in a block when its SB is at most half of Q0's SB, the upper
   end of its SB-difference interval is below zero, and it passes the harm guard. Verdict, first
-  match: (a) a control fails (the identity check of the fit script against experiment 745's stored
-  fit, the reproduction check of Q0 against experiment 745's PM30 on the development block within
-  0.03 points of CRPS and within the half-width of the placebo's SB interval, the look-ahead test,
-  or fewer than 3 non-empty blocks in a development month): `inconclusive`, and the run
-  stops; (b) at least one of M0, QC, and MC removes the seasonal bias in the development block, and
-  the best arm lowers SB by at least 25% with the interval's upper end below zero and passes the
-  harm guard in the confirmatory block: `supported`; (c) at least one arm lowers SB in the
-  development block with the interval's upper end below zero, but removes less than half of it,
-  fails the confirmatory block, or removes half of it and fails the harm guard (the headline then
-  says so): `partly supported`; (d) every other case: `not supported`. If the maintainer's exception
-  for valid times after 2026-07-01 is refused, the confirmatory block is not scored and `partly
-  supported` is the highest verdict. The best arm is the arm of the highest verdict with the lowest
-  SB. Contrast A, the interaction (MC minus QC) minus (M0 minus Q0), the table by origin month and
-  refit age, and the placebo arm NP explain the result and decide nothing. The smallest gain worth
-  porting is zero: monthly refits are the production cadence from 2026-12-01 (so M0 adds no cost),
-  and the calendar input adds two columns to a network that is refitted anyway. No arm, month, or
-  threshold changes after the first score of a block; a change after it is post hoc and labelled so.
+  match: (a) a control fails (the identity check of the fit script against experiment 745's own script
+  rerun on the current lock, the reproduction check of Q0 against experiment 745's PM30 on the
+  development block within 0.03 points of CRPS and within the half-width of the placebo's SB
+  interval, the look-ahead test, or fewer than 3 non-empty blocks in a development month):
+  `inconclusive`, and the run stops; (b) at least one of M0, QC, and MC removes the seasonal bias in
+  the development block, and the best arm lowers SB by at least 25% with the interval's upper end
+  below zero and passes the harm guard in the confirmatory block: `supported`; (c) at least one arm
+  lowers SB in the development block with the interval's upper end below zero, but removes less than
+  half of it, fails the confirmatory block, or removes half of it and fails the harm guard (the
+  headline then says so): `partly supported`; (d) every other case: `not supported`. If the
+  maintainer's exception for valid times after 2026-07-01 is refused, the confirmatory block is not
+  scored and `partly supported` is the highest verdict. The best arm is the arm of the highest
+  verdict with the lowest SB. Contrast A, the interaction (MC minus QC) minus (M0 minus Q0), the
+  table by origin month and refit age, and the placebo arm NP explain the result and decide nothing.
+  The smallest gain worth porting is zero: monthly refits are the production cadence from 2026-12-01
+  (so M0 adds no cost), and the calendar input adds two columns to a network that is refitted
+  anyway. No arm, month, or threshold changes after the first score of a block; a change after it is
+  post hoc and labelled so.
 benchmark: >-
   Arm Q0, which is the fresh 20-seed refit of experiment 745's arm PM recipe served quarterly, and
   experiment 745's stored 30-seed forecast PM30 as an independent reproduction of Q0; month-by-
@@ -249,17 +250,17 @@ month's count above zero in every draw, and each month draws as many blocks as i
 blocks from its own. The development block holds 31 blocks, 4 per month except June's 3 (its origins
 stop on 16 June), and the confirmatory block about 15. The scorer prints the number of distinct
 resamples per stratum and over all strata, and a development stratum with fewer than 3 non-empty
-blocks makes the run `inconclusive` (the confirmatory month of October has 3 blocks, because its
-last origins are not yet observed for 14 days). SB is not a row mean, so the scorer stores, for
-every arm, farm, block, and origin month, the sum of the errors and the count of half-hours,
-resamples blocks, rebuilds the monthly means from the resampled sums, and takes SB from them; the
-contrasts use the same resampled blocks for both arms. The CRPS, q01, and T contrasts use the same
-stratified block resampling on the seed-averaged forecast, where experiment 775 used
-`studies.bootstrap.bootstrap_difference_at_level`, which does not stratify by month. A harm-guard
-interval wider than its limit is undecided and counts as failed. Each interval covers the weather
-and not the seed. A placebo of seeds 300 to 309 against 310 to 319 of arm Q0 gives the seed noise:
-the half-width of the contrast's SB interval is the tolerance of the SB reproduction check in the
-decision rule.
+blocks makes the run `inconclusive` (a confirmatory month whose last origins are not yet
+observed has fewer blocks; each month's blocks are those that hold scored half-hours). SB is not a
+row mean, so the scorer stores, for every arm, farm, block, and origin month, the sum of the errors
+and the count of half-hours, resamples blocks, rebuilds the monthly means from the resampled sums,
+and takes SB from them; the contrasts use the same resampled blocks for both arms. The CRPS, q01,
+and T contrasts use the same stratified block resampling on the seed-averaged forecast, where
+experiment 775 used `studies.bootstrap.bootstrap_difference_at_level`, which does not stratify by
+month. A harm-guard interval wider than its limit is undecided and counts as failed. Each interval
+covers the weather and not the seed. A placebo of seeds 300 to 309 against 310 to 319 of arm Q0
+gives the seed noise: the half-width of the contrast's SB interval is the tolerance of the SB
+reproduction check in the decision rule.
 
 ## Seeds, folds, and the sealed block
 
@@ -416,6 +417,10 @@ from the earlier experiment's own review marker, and writes a verdict file endin
 
 ## Amendments before the first fit (2026-12-11, after the Opus code review)
 
+- **Identity reference.** The fit identity check compares with experiment 745's unedited script rerun
+  on the current lock (torch 2.15.0), because the stored fit was made on torch 2.14.1 and differs
+  from any current fit by a mean of 1.3% of capacity in q50 (the manager agreed on 2026-12-11).
+  The check is a phase of the real run (`identity`), before the fits.
 - **Block rule.** The development block's June has 3 non-empty blocks, because its origins stop on
   16 June, so the control of verdict rule (a) requires at least 3 non-empty blocks in every
   development month, where the plan first said 8 and then 4. Each month draws its own non-empty
