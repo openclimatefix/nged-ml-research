@@ -1,5 +1,4 @@
-"""Write `environment.json` into a run folder: the versions of the software that made its fits (copy of experiment 785's script).
-
+"""Write `environment.json` into a run folder: the versions of the software that made its fits.
 
 `python record_environment.py RUN_FOLDER UV_LOCK_PATH`
 """
@@ -11,7 +10,18 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
-PACKAGES = ("torch", "numpy", "polars", "pvlib", "scipy", "pandas", "pyarrow", "deltalake", "holidays", "python-dateutil")
+PACKAGES = (
+    "torch",
+    "numpy",
+    "polars",
+    "pvlib",
+    "scipy",
+    "pandas",
+    "pyarrow",
+    "deltalake",
+    "holidays",
+    "python-dateutil",
+)
 
 
 def main() -> None:

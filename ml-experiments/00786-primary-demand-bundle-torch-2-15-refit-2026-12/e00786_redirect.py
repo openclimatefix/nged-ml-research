@@ -1,5 +1,7 @@
 # ruff: noqa: ANN001, ANN201, ANN202, D103, E501
-"""Experiment 786 (copy of experiment 774's script): point the input readers of experiments 667, 677, and 704 at new inputs.
+"""Experiment 786 (copy of experiment 774's script): point the input readers at new inputs.
+
+Points the input readers of experiments 667, 677, and 704 at the inputs.
 
 Importing this module patches module-level constants of `e00667_extend`, `e00677_extend`,
 `e00667_tables`, and `e00704_arm`, so that the chain of experiment 677 (with experiment 704's arm B)
@@ -17,8 +19,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-import e00667_extend as x667  # ty: ignore[unresolved-import]
-import e00677_extend as x677  # ty: ignore[unresolved-import]
+import e00667_extend as x667  # ty: ignore[import-not-found]
+import e00677_extend as x677  # ty: ignore[import-not-found]
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 ROOT: Final[Path] = next(ML_EXPERIMENTS_DATA_DIR.glob("00786-*"))
@@ -34,9 +36,9 @@ for _x in (x667, x677):
     _x.GRID_END = GRID_END  # ty: ignore[invalid-assignment]
 
 if os.environ.get("E00786_REFIT_TIME"):
-    import e00397_prep as prep  # ty: ignore[unresolved-import]
-    import e00428_data as data  # ty: ignore[unresolved-import]
-    import e00677_fold as fold  # ty: ignore[unresolved-import]
+    import e00397_prep as prep  # ty: ignore[import-not-found]
+    import e00428_data as data  # ty: ignore[import-not-found]
+    import e00677_fold as fold  # ty: ignore[import-not-found]
 
     REFIT_TIME: Final[datetime] = datetime.fromisoformat(os.environ["E00786_REFIT_TIME"])
     assert REFIT_TIME.tzinfo is not None
@@ -89,6 +91,6 @@ if os.environ.get("E00786_REFIT_TIME"):
     print("E00786 refit time", REFIT_TIME, flush=True)
 
 if os.environ.get("E00704_ARM"):
-    import e00704_arm as arm  # ty: ignore[unresolved-import]
+    import e00704_arm as arm  # ty: ignore[import-not-found]
 
     arm.TABLES = INPUTS / f"trailing437_{arm.ARM}"  # ty: ignore[invalid-assignment]

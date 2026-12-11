@@ -1,5 +1,7 @@
 # ruff: noqa: ANN201, D103, E501
-"""Experiment 786 (copy of experiment 774's script): compare the 2026-12 bundle with the 2026-10 bundle at the 2026-12 origins.
+"""Experiment 786 (copy of experiment 774's script): compare two bundles at the 2026-12 origins.
+
+Compares the 2026-12 bundle with the 2026-10 bundle.
 
 Usage: `python e00786_compare.py NEW_BUNDLE OLD_BUNDLE`. For each fixture origin of the new bundle
 the script rebuilds the 60 input columns from the fixture's raw columns and lag power with the old
@@ -18,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import torch  # ty: ignore[unresolved-import]
+import torch  # ty: ignore[import-not-found]
 
 
 def load(root: Path):
