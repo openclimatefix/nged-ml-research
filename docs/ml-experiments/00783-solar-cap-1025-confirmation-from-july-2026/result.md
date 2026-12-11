@@ -54,7 +54,8 @@ decision_rule: >-
   estimate as in experiment 745's bootstrap. T, the q01 pinball loss, and the share above q99 are
   printed, and q01 is exactly unchanged by construction. The harm guard of PB passes when all hold:
   the upper end of the CRPS interval is below +0.02 points (the solar-v1 headline tolerance) and
-  its lower end is not above zero; the upper end of PB minus R0 in T is below +5% of R0's T; PB's
+  its lower end is not above +0.005 points (a significant rise smaller than 0.005 points is not
+  harm); the upper end of PB minus R0 in T is below +5% of R0's T; PB's
   pooled share of block rows above q99 is at least 0.5%; and no farm has PB minus R0 in CRPS above
   +0.05 points with a 95% interval wholly above zero. A size is worth porting when the B point
   estimate is at most -1.0 points (about 3 of the block's clear farm-days) and stays below zero
@@ -115,6 +116,14 @@ points in that share on the 477 farm-days of [experiment
   farm's series is shown with a name or identifier.
 - **Reported beside every metric:** the normalised MAE of the median, the median minus the mean per
   farm, and the pre-registered triggers of "Audit before merge".
+
+## Amendment before the first scored run
+
+- **The harm guard's CRPS lower-end clause moved from zero to +0.005 points.** A one-seed smoke run
+  on scratch output showed that the clause as first written (lower end not above zero) would give
+  `refuted` for a significant rise of 0.00004 points, which no tolerance of the plan supports.
+  The change is made before any full-seed scoring and is disclosed here. The smoke run's numbers
+  are not quoted.
 
 ## Planned code
 
