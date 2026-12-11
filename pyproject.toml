@@ -349,6 +349,9 @@ extra-paths = [
     "ml-experiments/00707-ens-backfill-pretraining-gain-against-ens-history-length",
     "ml-experiments/00725-msa-live-buildable-history-weather",
     "ml-experiments/00666-one-year-backtest-of-simple-wind-and-solar-networks",
+    "ml-experiments/00742-solar-backtest-with-interpolated-cloudiness",
+    "ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models",
+    "ml-experiments/00775-solar-effective-capacity-part-1",
     "ml-experiments/00711-ens-total-cloud-cover-for-primary-demand-and-solar-farms",
     "ml-experiments/00309-lsc-two-forecast-gap-choosing-without-truth",
     "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time",
@@ -376,6 +379,8 @@ extra-paths = [
 # scripts that go with those.
 include = [
     "ml-experiments/00750-gsp-lag-network-ten-seeds/e00750_gate.py",
+    "ml-experiments/00782-solar-seasonal-bias-calendar-input-and-monthly-refits/e00782_identity.py",
+    "ml-experiments/00782-solar-seasonal-bias-calendar-input-and-monthly-refits/e00782_solar_fit.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_checks.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_fit.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_inputs.py",
@@ -666,6 +671,26 @@ include = [
 
 [tool.ty.overrides.rules]
 import-not-found = "ignore"
+
+[[tool.ty.overrides]]
+# Experiment 782 puts the folders of experiments 742, 745, and 775 on `extra-paths`, so `ty` now
+# resolves the helpers that later experiments import from them and reports mismatched argument
+# types and returns in those later scripts. The scripts are earlier experiments' published code,
+# which stays as it was, so they are checked for the other rules only.
+include = [
+    "ml-experiments/00743-solar-backtest-with-mean-preserving-spline-cloudiness/e00743_posthoc.py",
+    "ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_power.py",
+    "ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models/e00745_score.py",
+    "ml-experiments/00746-solar-seed-spread-training-settings/e00746_score.py",
+    "ml-experiments/00765-solar-network-on-smooth-rescale-shortwave/e00765_score.py",
+    "ml-experiments/00765-solar-network-on-smooth-rescale-shortwave/e00765_solar_inputs.py",
+    "ml-experiments/00785-solar-release-refit-2026-12/e00785_steps.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unsupported-operator = "ignore"
+invalid-explicit-return = "ignore"
 
 [[tool.ty.overrides]]
 # Triton's kernel decorators and `torch.autograd.Function`'s context object are not typed in a way
