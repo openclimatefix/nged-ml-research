@@ -1639,6 +1639,7 @@ def flow_window_long(*, flows: pl.DataFrame, window: Window) -> pl.DataFrame:
             window=pl.lit(window.key),
         )
         .select("key", "window", "metric", "value")
+        .sort("key", "metric")
     )
 
 
@@ -1842,6 +1843,91 @@ def vintage_rows(
     )
 
 
+VINTAGE_METRICS: Final[tuple[str, ...]] = (
+    "ndf_mean",
+    "windfor_mean",
+    "melngc_min",
+    "lolp_dm_min",
+    "tsdf_mean",
+)
+
+
+def vintage_change_section(*, ctx: Context, vintage: pl.DataFrame) -> None:
+    """Report how each input changed from its D-1 12:00 version to the notice cutoff.
+
+    Args:
+        ctx: The shared context.
+        vintage: The `vintage_changes` table.
+    """
+    report = ctx.report
+    report.heading(
+        text="Part B (exploratory): change from the D-1 12:00 version to the notice cutoff"
+    )
+    report.add(
+        "For each notice of 7 and 8 December (N14 to N20) and each input, `change_mw` is the "
+        "value read at the notice's cutoff minus the value read at 12:00 UTC on D-1, over the "
+        "notice's window. Each levels-band day gets the same change, with its cutoff read at the "
+        "notice's clock offset. `_all` ranks the change against every levels-band day with both "
+        "values, and `_near` against the 40 levels-band days nearest in temperature to the "
+        "notice day (`nearest40_sets`; a day without both values drops out, so `M_near` can be "
+        "below 40). `n_below` counts band days with a smaller change and `n_above` those with a "
+        "larger change. `n_abs_smaller` counts band days with a smaller absolute change. "
+        "`p2_5` and `p97_5` are the 2.5th and 97.5th percentiles of the band changes. "
+        "TSDF is transmission demand including exports, pumping and station load. The plan "
+        "named no contrast for this change, so every row is exploratory."
+    )
+    sets = nearest_sets(ctx=ctx)
+    notice_rows = ctx.notices.filter(pl.col("day").is_in(list(DEC_DAYS))).sort("notice_id")
+    rows: list[dict[str, object]] = []
+    for notice in notice_rows.iter_rows(named=True):
+        frame = vintage.filter(
+            (pl.col("notice_id") == notice["notice_id"])
+            & (pl.col("window") == notice["window"])
+            & pl.col("metric").is_in(list(VINTAGE_METRICS))
+        ).with_columns(change_mw=pl.col("value_at_cutoff") - pl.col("value_d1_1200"))
+        for metric in VINTAGE_METRICS:
+            mine = frame.filter(pl.col("is_notice_day") & (pl.col("metric") == metric))
+            if mine.is_empty() or mine["change_mw"][0] is None:
+                continue
+            change = float(mine["change_mw"][0])
+            band = frame.filter(~pl.col("is_notice_day") & (pl.col("metric") == metric))
+            band = band.filter(pl.col("change_mw").is_not_null())
+            row: dict[str, object] = {
+                "notice_id": notice["notice_id"],
+                "window": notice["window"],
+                "metric": metric,
+                "value_d1_1200": mine["value_d1_1200"][0],
+                "value_at_cutoff": mine["value_at_cutoff"][0],
+                "change_mw": change,
+            }
+            near_days = sets[notice["day"]]
+            for suffix, values in (
+                ("all", band["change_mw"].to_list()),
+                (
+                    "near",
+                    band.filter(pl.col("day").is_in(sorted(near_days)))["change_mw"].to_list(),
+                ),
+            ):
+                if not values:
+                    continue
+                row |= {
+                    f"n_below_{suffix}": sum(1 for v in values if v < change),
+                    f"n_above_{suffix}": sum(1 for v in values if v > change),
+                    f"n_abs_smaller_{suffix}": sum(1 for v in values if abs(v) < abs(change)),
+                    f"M_{suffix}": len(values),
+                    f"band_median_{suffix}": float(median(values)),
+                    f"p2_5_{suffix}": percentile(values=values, q=0.025),
+                    f"p97_5_{suffix}": percentile(values=values, q=0.975),
+                }
+            rows.append(row)
+    table = pl.DataFrame(rows, infer_schema_length=None)
+    report.table(
+        title="Part B (exploratory): change in each input from 12:00 on D-1 to the notice cutoff",
+        frame=table,
+        name="part_b_vintage_change_ranks",
+    )
+
+
 def report_remit_drops(*, ctx: Context, remit: pl.DataFrame, first: pl.DataFrame) -> None:
     """Print the unavailable MW that the REMIT filter drops, by fuel, at each day's first cutoff."""
     rows: list[dict[str, object]] = []
@@ -2000,7 +2086,8 @@ def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFr
                 subject_temperature=temps,
             ).with_columns(band_offset_h=pl.lit(offset.total_seconds() / 3600))
         )
-    save(frame=pl.concat(vintage_parts), name="vintage_changes")
+    vintage = pl.concat(vintage_parts)
+    save(frame=vintage, name="vintage_changes")
     ranked = pl.concat(parts, how="diagonal_relaxed")
     ranked = ranked.join(
         ctx.notices.select(pl.col("notice_id").alias("subject"), "day", "shortfall_mw", "cutoff"),
@@ -2104,6 +2191,7 @@ def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFr
         "looked at after the first results, so no plan named it."
     )
     fou_other_by_month(ctx=ctx)
+    vintage_change_section(ctx=ctx, vintage=vintage)
     return wide
 
 
@@ -2808,7 +2896,7 @@ def timeline_table(*, ctx: Context) -> None:
     save(frame=table, name="timeline_hourly")
 
 
-def ndf_coverage_table(*, ctx: Context) -> None:
+def ndf_coverage_table(*, ctx: Context) -> pl.DataFrame:
     """Save how many half-hours of day D each NDF issue holds, for 5 to 8 December and all days."""
     ndf = ctx.series.ndf.select("publish_time", "start_time")
     parts: list[pl.DataFrame] = []
@@ -2934,14 +3022,11 @@ def ndf_coverage_table(*, ctx: Context) -> None:
         ).sort("scope", "day", "publish_time", "hour_bin"),
         name="ndf_issue_coverage",
     )
+    return pl.concat([at_eleven, at_eleven_median], how="diagonal_relaxed")
 
 
-def band_temperature_table(*, ctx: Context) -> None:
-    """Save the daily mean temperature of every comparison day and notice day, with its source."""
-    notice_days = sorted(set(ctx.notices["day"].to_list()))
-    levels = set(ctx.days.levels_days)
-    errors = set(ctx.days.error_days)
-    days = sorted(levels | errors | set(notice_days))
+def nearest_sets(*, ctx: Context) -> dict[date, set[date]]:
+    """Return the 40 levels-band days nearest in ERA5 temperature to each of 7 and 8 December."""
     nearest: dict[date, set[date]] = {}
     for target in DEC_DAYS:
         temp = ctx.era5.get(target, ctx.prev2.get(target))
@@ -2952,6 +3037,16 @@ def band_temperature_table(*, ctx: Context) -> None:
         centre: float = temp
         ranked = sorted(candidates, key=lambda d: (abs(ctx.era5[d] - centre), d))[:NEAR_DAYS]
         nearest[target] = set(ranked)
+    return nearest
+
+
+def band_temperature_table(*, ctx: Context) -> pl.DataFrame:
+    """Save the daily mean temperature of every comparison day and notice day, with its source."""
+    notice_days = sorted(set(ctx.notices["day"].to_list()))
+    levels = set(ctx.days.levels_days)
+    errors = set(ctx.days.error_days)
+    days = sorted(levels | errors | set(notice_days))
+    nearest = nearest_sets(ctx=ctx)
     rows = []
     for day in days:
         if day in ctx.era5:
@@ -2993,14 +3088,37 @@ def band_temperature_table(*, ctx: Context) -> None:
                 "t_max_c": max(temps) if temps else None,
             }
         )
-    save(frame=pl.DataFrame(sets), name="nearest40_sets")
+    sets_frame = pl.DataFrame(sets)
+    save(frame=sets_frame, name="nearest40_sets")
+    return sets_frame
 
 
 def figure_tables(*, ctx: Context) -> None:
     """Save the tables that the charts read and that no report table already holds."""
     timeline_table(ctx=ctx)
-    ndf_coverage_table(ctx=ctx)
-    band_temperature_table(ctx=ctx)
+    coverage = ndf_coverage_table(ctx=ctx)
+    sets = band_temperature_table(ctx=ctx)
+    report = ctx.report
+    report.heading(text="Inputs to the figures (descriptive)")
+    report.add(
+        "The issue of the day-ahead national demand forecast (`NDF`) that was the latest at 11:00 "
+        "UTC on D-1 holds only some of the 48 half-hours of day D. `half_hours_of_day` counts "
+        "the half-hours of day D in that issue (0 if it holds none). The median over the "
+        "comparison days is in the last row."
+    )
+    report.table(
+        title="NDF half-hours of day D held by the latest issue at 11:00 UTC on D-1 (descriptive)",
+        frame=coverage.filter(
+            pl.col("day").is_in([*DEC_DAYS, date(2026, 12, 4)]) | pl.col("day").is_null()
+        ).select("scope", "day", "publish_time", "half_hours_of_day", "median_half_hours_of_day"),
+    )
+    report.add(
+        "`nearest40_sets` holds, for each of 7 and 8 December, the 40 levels-band days nearest in "
+        "ERA5 daily mean temperature (the temperature of the notice day is the `previous_day2` "
+        "forecast, because ERA5 is not yet published). `max_gap_c` is the largest temperature "
+        "gap, and `t_min_c` and `t_max_c` bound the set."
+    )
+    report.table(title="Nearest-40 temperature sets (descriptive)", frame=sets)
 
 
 # ---------------------------------------------------------------------------------------------
