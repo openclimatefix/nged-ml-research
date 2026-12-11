@@ -2017,6 +2017,316 @@ def vintage_change_section(*, ctx: Context, vintage: pl.DataFrame) -> None:
     )
     exceeding_days_section(ctx=ctx, vintage=vintage, sets=sets)
     flow_regression_section(ctx=ctx, vintage=vintage)
+    issue_to_issue_section(ctx=ctx)
+    cross_day_section(ctx=ctx, vintage=vintage)
+    issue_timeline_section(ctx=ctx)
+
+
+def solve_linear(*, matrix: list[list[float]], rhs: list[float]) -> list[float]:
+    """Solve a small linear system by Gaussian elimination with partial pivoting."""
+    n = len(rhs)
+    rows = [[*matrix[i], rhs[i]] for i in range(n)]
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda r: abs(rows[r][col]))
+        rows[col], rows[pivot] = rows[pivot], rows[col]
+        for r in range(col + 1, n):
+            factor = rows[r][col] / rows[col][col]
+            for c in range(col, n + 1):
+                rows[r][c] -= factor * rows[col][c]
+    solution = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        total = rows[i][n] - sum(rows[i][j] * solution[j] for j in range(i + 1, n))
+        solution[i] = total / rows[i][i]
+    return solution
+
+
+def ols(*, frame: pl.DataFrame, y: str, xs: Sequence[str]) -> dict[str, object]:
+    """Fit y on xs with an intercept by least squares, from sums computed in Polars."""
+    columns = ["one", *xs]
+    data = frame.select(pl.lit(1.0).alias("one"), *xs, y)
+    sums = data.select(
+        *[
+            (pl.col(a) * pl.col(b)).sum().alias(f"{a}|{b}")
+            for i, a in enumerate(columns)
+            for b in columns[i:]
+        ],
+        *[(pl.col(a) * pl.col(y)).sum().alias(f"{a}|y") for a in columns],
+        (pl.col(y) ** 2).sum().alias("yy"),
+        pl.col(y).mean().alias("mean_y"),
+    ).row(0, named=True)
+    size = len(columns)
+    matrix = [
+        [sums[f"{columns[min(i, j)]}|{columns[max(i, j)]}"] for j in range(size)]
+        for i in range(size)
+    ]
+    rhs = [sums[f"{a}|y"] for a in columns]
+    beta = solve_linear(matrix=matrix, rhs=rhs)
+    n = data.height
+    sse = sums["yy"] - sum(b * r for b, r in zip(beta, rhs, strict=True))
+    sst = sums["yy"] - n * sums["mean_y"] ** 2
+    out: dict[str, object] = {"n_pairs": n, "intercept": beta[0]}
+    out |= {f"coef_{x}": b for x, b in zip(xs, beta[1:], strict=True)}
+    out["r_squared"] = 1 - sse / sst if sst > 0 else None
+    return out
+
+
+def issue_pairs(*, ctx: Context) -> pl.DataFrame:
+    """Pair each `MELNGC` issue with the previous issue for the same half-hour.
+
+    At each `MELNGC` issue, the latest `NDF`, `TSDF` and `LOLPDRM` issue at or before it is
+    attached, and the change from the previous `MELNGC` issue of the same half-hour is taken
+    for each series. Only half-hours from 1 November 2025 are used.
+    """
+    series = ctx.series
+    targets = (
+        series.melngc.filter(pl.col("start_time") >= utc(day=LEVELS_FIRST_DAY))
+        .select("start_time", pl.col("publish_time").alias("cutoff"), "melngc")
+        .with_columns(lolp_cutoff=pl.col("cutoff"))
+    )
+    joined = asof_forecast(forecast=series.ndf, targets=targets)
+    joined = asof_forecast(
+        forecast=series.tsdf,
+        targets=joined.select("start_time", "cutoff", "lolp_cutoff", "melngc", "ndf"),
+    )
+    joined = asof_forecast(
+        forecast=series.lolp.select("publish_time", "start_time", "lolp_dm"),
+        targets=joined,
+    )
+    joined = joined.drop_nulls(["ndf", "tsdf", "melngc", "lolp_dm"]).sort("start_time", "cutoff")
+    return (
+        joined.with_columns(
+            d_melngc=pl.col("melngc") - pl.col("melngc").shift(1).over("start_time"),
+            d_ndf=pl.col("ndf") - pl.col("ndf").shift(1).over("start_time"),
+            d_tsdf=pl.col("tsdf") - pl.col("tsdf").shift(1).over("start_time"),
+            d_lolp_dm=pl.col("lolp_dm") - pl.col("lolp_dm").shift(1).over("start_time"),
+        )
+        .with_columns(d_exports=pl.col("d_tsdf") - pl.col("d_ndf"))
+        .drop_nulls(["d_melngc", "d_ndf", "d_tsdf", "d_lolp_dm"])
+    )
+
+
+def issue_to_issue_section(*, ctx: Context) -> None:
+    """Report how MELNGC and LOLPDRM move with NDF and with the TSDF minus NDF difference."""
+    report = ctx.report
+    pairs = issue_pairs(ctx=ctx)
+    rows = [
+        {"dependent": target, **ols(frame=pairs, y=target, xs=["d_exports", "d_ndf"])}
+        for target in ("d_melngc", "d_lolp_dm")
+    ]
+    moved = pairs.filter((pl.col("d_ndf") == 0) & (pl.col("d_tsdf").abs() > 500))
+    ratio = (moved["d_melngc"] / moved["d_tsdf"]).median()
+    ratio_lolp = (moved["d_lolp_dm"] / moved["d_tsdf"]).median()
+    report.heading(text="Part B (post hoc): the indicated margin against scheduled exports")
+    report.add(
+        "Post hoc and descriptive. For each half-hour from 1 November 2025, every `MELNGC` issue "
+        "is paired with the previous `MELNGC` issue for the same half-hour, and the latest "
+        "`NDF`, `TSDF` and `LOLPDRM` issues at or before each of the two are attached. "
+        "`d_exports` is the change in `TSDF` minus the change in `NDF`. The first table regresses "
+        "the change in `MELNGC` and in the `LOLPDRM` de-rated margin of the half-hour on "
+        "`d_exports` and the change in `NDF`, each with an intercept, by least squares over all "
+        "pairs. The pairs are not independent (the same issue enters several pairs), so the "
+        "coefficients describe the published data and carry no standard errors."
+    )
+    table = pl.DataFrame(rows, infer_schema_length=None)
+    report.table(
+        title="Issue-to-issue regression of the change in `MELNGC` and `LOLPDRM` (post hoc)",
+        frame=table,
+        name="issue_to_issue_regression",
+    )
+    report.add(
+        f"Among {moved.height} pairs where `NDF` did not change and `TSDF` moved by more than "
+        f"500 MW, the median of the change in `MELNGC` divided by the change in `TSDF` is "
+        f"{ratio:.2f}, and the median of the change in the `LOLPDRM` de-rated margin divided by "
+        f"the change in `TSDF` is {ratio_lolp:.2f}."
+    )
+    save(frame=pairs.head(1_000_000), name="issue_pairs")
+
+
+def cross_day_section(*, ctx: Context, vintage: pl.DataFrame) -> None:
+    """Regress the change in `melngc_mean` on the change in TSDF minus NDF across days."""
+    report = ctx.report
+    rows: list[dict[str, object]] = []
+    levels: list[dict[str, object]] = []
+    for notice in ctx.notices.filter(pl.col("day").is_in(list(DEC_DAYS))).iter_rows(named=True):
+        base = vintage.filter(
+            (pl.col("notice_id") == notice["notice_id"])
+            & (pl.col("window") == notice["window"])
+            & pl.col("metric").is_in(["melngc_mean", "tsdf_minus_ndf_mean"])
+        )
+        wide = base.pivot(
+            on="metric",
+            index=["day", "is_notice_day"],
+            values=["value_d1_1200", "value_at_cutoff"],
+        )
+        wide = (
+            wide.rename(
+                {
+                    "value_d1_1200_melngc_mean": "mel_d1",
+                    "value_at_cutoff_melngc_mean": "mel_cut",
+                    "value_d1_1200_tsdf_minus_ndf_mean": "exp_d1",
+                    "value_at_cutoff_tsdf_minus_ndf_mean": "exp_cut",
+                }
+            )
+            .drop_nulls()
+            .with_columns(
+                d_mel=pl.col("mel_cut") - pl.col("mel_d1"),
+                d_exp=pl.col("exp_cut") - pl.col("exp_d1"),
+            )
+        )
+        mine = wide.filter(pl.col("is_notice_day"))
+        band = wide.filter(~pl.col("is_notice_day"))
+        if mine.is_empty() or band.height < 3:
+            continue
+        fit = regression_row(
+            xs=band["d_exp"].to_list(),
+            ys=band["d_mel"].to_list(),
+            x0=float(mine["d_exp"][0]),
+            y0=float(mine["d_mel"][0]),
+        )
+        rows.append(
+            {
+                "notice_id": notice["notice_id"],
+                "window": notice["window"],
+                "n_days": fit["n_days"],
+                "r": fit["r"],
+                "slope_mw_per_mw": fit["slope_mw_per_mw"],
+                "intercept_mw": fit["intercept_mw"],
+                "notice_change_exports_mw": fit["notice_flow_mw"],
+                "notice_change_melngc_mean_mw": fit["notice_change_mw"],
+                "notice_residual_mw": fit["notice_residual_mw"],
+                "n_residual_below": fit["n_residual_below"],
+                "n_residual_above": fit["n_residual_above"],
+            }
+        )
+        for label, x_col, y_col in (
+            ("12:00 on D-1", "exp_d1", "mel_d1"),
+            ("notice cutoff", "exp_cut", "mel_cut"),
+        ):
+            xs = band[x_col].to_list()
+            ys = band[y_col].to_list()
+            n = len(xs)
+            mx, my = sum(xs) / n, sum(ys) / n
+            sxx = sum((x - mx) ** 2 for x in xs)
+            syy = sum((y - my) ** 2 for y in ys)
+            sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True))
+            levels.append(
+                {
+                    "notice_id": notice["notice_id"],
+                    "version": label,
+                    "n_days": n,
+                    "r_levels": sxy / math.sqrt(sxx * syy),
+                    "slope_levels": sxy / sxx,
+                }
+            )
+    report.add(
+        "Post hoc and descriptive. Across the levels-band comparison days, for each notice of "
+        "7 and 8 December, the change in the window mean of `MELNGC` (cutoff version minus 12:00 "
+        "version) regressed on the change in the window mean of `TSDF` minus `NDF`. "
+        "`notice_residual_mw` is the notice day's change in `MELNGC` minus the fit at its own "
+        "change in `TSDF` minus `NDF`; `n_residual_below` and `n_residual_above` count "
+        "comparison days with a smaller and a larger residual. The second table gives the "
+        "correlation and slope between the levels of the two window means across comparison days, "
+        "read at 12:00 on D-1 and at the notice cutoff."
+    )
+    report.table(
+        title=(
+            "Cross-day regression: change in `melngc_mean` on change in "
+            "`tsdf_minus_ndf_mean` (post hoc)"
+        ),
+        frame=pl.DataFrame(rows, infer_schema_length=None),
+        name="cross_day_melngc_on_exports",
+    )
+    report.table(
+        title="Levels of `melngc_mean` and `tsdf_minus_ndf_mean` across comparison days (post hoc)",
+        frame=pl.DataFrame(levels, infer_schema_length=None),
+        name="cross_day_levels_correlation",
+    )
+
+
+def issue_timeline_section(*, ctx: Context) -> None:
+    """Report the notice-window means of each input at every issue time before the cutoff."""
+    report = ctx.report
+    series = ctx.series
+    parts: list[pl.DataFrame] = []
+    first = ctx.notices.filter(pl.col("notice_id").is_in(["N14", "N16"]))
+    for notice in first.iter_rows(named=True):
+        start = utc(day=notice["day"] - timedelta(days=1), hour=CUTOFF_CLOCK_HOUR)
+        window = window_of(start=notice["period_start"], end=notice["period_end"])
+        sources = {
+            "NDF": series.ndf,
+            "TSDF": series.tsdf,
+            "MELNGC": series.melngc,
+            "LOLPDRM": series.lolp,
+        }
+        times = {start: ["start"]}
+        for name, frame in sources.items():
+            inside = frame.filter(
+                (pl.col("publish_time") > start) & (pl.col("publish_time") <= notice["cutoff"])
+            )["publish_time"].unique()
+            for t in inside.to_list():
+                times.setdefault(t, []).append(name)
+        times.setdefault(notice["cutoff"], []).append("cutoff")
+        ordered = sorted(times)
+        rows = [
+            (str(i), cursor, t, t)
+            for i, t in enumerate(ordered)
+            for cursor in [notice["period_start"] + HALF_HOUR * k for k in range(window.half_hours)]
+        ]
+        targets = pl.DataFrame(
+            rows,
+            schema={
+                "key": pl.String,
+                "start_time": UTC_DATETIME,
+                "cutoff": UTC_DATETIME,
+                "lolp_cutoff": UTC_DATETIME,
+            },
+            orient="row",
+        )
+        half, hourly = build_tables(
+            series=series,
+            half_hourly_targets=targets,
+            hourly_targets=targets.head(0),
+            offset=ctx.offset,
+        )
+        wide = window_stats(half=half, hourly=hourly, window=window, restrict=False)
+        meta = pl.DataFrame(
+            {
+                "key": [str(i) for i in range(len(ordered))],
+                "publish_time": ordered,
+                "arrivals": [" + ".join(times[t]) for t in ordered],
+            },
+            schema={"key": pl.String, "publish_time": UTC_DATETIME, "arrivals": pl.String},
+        )
+        parts.append(
+            meta.join(wide, on="key").select(
+                pl.lit(notice["notice_id"]).alias("notice_id"),
+                "publish_time",
+                "arrivals",
+                ((notice["cutoff"] - pl.col("publish_time")).dt.total_minutes() / 60).alias(
+                    "hours_before_cutoff"
+                ),
+                "ndf_mean",
+                "tsdf_mean",
+                "tsdf_minus_ndf_mean",
+                "melngc_mean",
+                "melngc_min",
+                "lolp_dm_mean",
+                "lolp_dm_min",
+            )
+        )
+    timeline = pl.concat(parts).sort("notice_id", "publish_time")
+    report.add(
+        "Descriptive. For N14 and N16, the window means of each input as read at every issue "
+        "time from 12:00 on D-1 to the notice cutoff: at each time, each half-hour of the "
+        "notice window takes the latest issue of each series at or before that time. "
+        "`arrivals` names the series that published at that time (`start` is 12:00 on D-1). "
+        "A window mean is null until every half-hour of the window is present."
+    )
+    report.table(
+        title="Issue timeline of the notice-window means for N14 and N16 (descriptive)",
+        frame=timeline,
+        name="issue_timeline",
+    )
 
 
 def exceeding_days_section(
