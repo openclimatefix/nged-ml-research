@@ -242,8 +242,13 @@ publishes one number per hour, so a point error is the only score that compares 
 reported beside the MAE, for comparison with the papers, and so is the MAE normalised by the mean
 load, which the `ml-experiment` skill requires. The quantile score (CRPS over 11 quantiles), and
 the coverage and pinball loss at the 1%, 5%, 95%, and 99% quantiles, describe the networks' bands,
-which RTE does not publish. The tables also slice by cold days (national temperature below 3 °C),
-winter weekdays, public holidays and bridge days, and the evening peak hour.
+which RTE does not publish. The tables also slice by cold days (national temperature below 3 °C,
+and the coldest tenth of target days), winter weekdays, public holidays and bridge days, and the
+evening peak hour, and print each forecast's mean error by decile of national temperature. RTE's
+bias depends on temperature: over 158 normal winter weekdays the France study found RTE's midday
+forecast about 0.95 GW too high on average but unbiased on the coldest tenth of days (a slope of
+-0.098 GW per °C, 95% interval -0.172 to -0.023), so a 28-day debiasing window over-corrects RTE
+on a cold day, and the cold slices show where that happens.
 
 **An interval resamples whole calendar months, and seeds.** Neighbouring days share their weather,
 so `studies.bootstrap.bootstrap_difference_at_level` draws whole months of the 24-month window,
