@@ -202,14 +202,16 @@ for the hand labels.
   that A3 does not score. Experiment 307 found the ensemble wind too slow by about 1.1 m/s from day 0,
   growing with lead, so the fallback flags too many half-hours. A3 measures, on every half-hour
   where both exist, the agreement of the fallback's flags with ERA5's (share and Cohen's kappa) per
-  lead band. A3 also reports the share of gradient rows and of stopping rows that a stale mask leaves unmasked at the refits of
+  lead band. A3 also reports the share of gradient rows and of stopping rows that a stale mask
+  leaves unmasked at the refits of
   2026-12-01 and 2027-01-01.
 - **A4. Pseudo-labels now, hand labels as an optional follow-up.** No hand-labelled set exists, and
   none is made in this experiment. Part A scores every rule on experiment 444's pseudo-labels
   (injected idle blocks, sure-generating rows, and synthetic low output) and on rule-based checks:
   each rule's flag rate by ERA5 wind bin, the agreement of each pair of rules, the flag rate of
   each rule on rows with power above 10% of capacity at ERA5 above 1.5 times cut-in (which should
-  be near zero), and the flag rate by wind bin, which shows where in the wind range each rule flags. **Pseudo-labels
+  be near zero), and the flag rate by wind bin, which shows where in the wind range each rule
+  flags. **Pseudo-labels
   alone cannot show whether a flagged half-hour at moderate or high wind is a whole-farm outage or
   an error in the ERA5 wind, and the verdict of Part A says so.**
   The optional hand-label task is 300 farm-days (100 per farm, the width that experiment 444
