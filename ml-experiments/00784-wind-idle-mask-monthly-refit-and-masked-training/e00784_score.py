@@ -329,7 +329,7 @@ def interval(
     }
 
 
-def main() -> None:  # noqa: PLR0915 - one linear report
+def main() -> None:  # noqa: PLR0912 - one linear report
     """Score the arms, print every number the decision rule needs, and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--block", choices=("dev", "sealed"), required=True)
