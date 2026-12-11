@@ -7,7 +7,8 @@ script streams one seed at a time. The score is the mean pinball loss over the 1
 in points of capacity (100 x loss / the farm's capacity at the refit), on the half-hours from
 `--block dev` (refits 2025-11-01 to 2026-06-01, valid times before 2026-07-01) or `--block sealed`
 (refits 2026-07-01 to 2026-10-01, valid times from 2026-07-01 to before 2026-11-15), and only on
-days 1 to 10 of each run (valid time within 10 days after the run's first valid time).
+true days 1 to 10: valid times 24 to 240 hours after the weather run's own 00 UTC start (the run
+stamp is 09:00 UTC, 9 hours after the start), as the wind evaluation protocol defines them.
 
 **Row sets.** M_final is rule R0 fitted on every half-hour that ERA5 covers
 (`e00784_masks.build_mask(as_of=None)`). *Raw* rows score against the reading. *Flagged* and
@@ -51,16 +52,36 @@ DEV_REFITS: Final[tuple[str, ...]] = tuple(
 SEALED_REFITS: Final[tuple[str, ...]] = ("2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01")
 DEV_END: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
 SEALED_END: Final[datetime] = datetime(2026, 11, 15, tzinfo=UTC)
-FIRST_VALID_AFTER_ORIGIN: Final[timedelta] = timedelta(hours=3)
-"""A run's stamp is 09:00 UTC and its first valid time is 12:00 UTC."""
-HORIZON_DAYS: Final[int] = 10
+RUN_START_BEFORE_STAMP: Final[timedelta] = timedelta(hours=9)
+"""A run's stamp is 09:00 UTC, 9 hours after the weather run's own 00 UTC start."""
+LEAD_FROM: Final[timedelta] = timedelta(hours=24)
+LEAD_TO: Final[timedelta] = timedelta(hours=240)
+SEEDS_DEV: Final[tuple[int, ...]] = (100, 101, 102, 103, 104)
+SEEDS_SEALED: Final[tuple[int, ...]] = tuple(range(100, 120))
+REFERENCE_745: Final[str] = "WS20_745"
+"""The arm name of experiment 745's stored WS20 fits (experiment 210's mask, read only)."""
 RESAMPLES: Final[int] = 20_000
 RANDOM_SEED: Final[int] = 784
 CONTRAST_LEVEL: Final[float] = 0.9917
 GUARD_LEVEL: Final[float] = 0.95
-ROW_SETS: Final[tuple[str, ...]] = ("raw", "cleaned_zero", "flagged", "unflagged")
-METRICS: Final[tuple[str, ...]] = ("score", "mae", "q01", "q99", "above_q99")
+ROW_SETS: Final[tuple[str, ...]] = ("raw", "cleaned_zero", "flagged", "unflagged", "cz_flagged")
+"""`cz_flagged` is the flagged, not-dropped half-hours scored against the cleaned reading: the
+flagged part of the cleaned-zero gain, whose unflagged part is the `unflagged` row set."""
+METRICS: Final[tuple[str, ...]] = (
+    "score",
+    "mae",
+    "q01",
+    "q05",
+    "q95",
+    "q99",
+    "above_q99",
+    "inside_q05_q95",
+    "q05_near_zero",
+)
+CLEANED_SETS: Final[tuple[str, ...]] = ("cleaned_zero", "cz_flagged")
 LEVELS: Final[np.ndarray] = np.asarray(common.LEVELS, dtype=np.float64)
+NEAR_ZERO: Final[float] = 0.01
+"""A forecast quantile at or below 1% of capacity counts as near zero."""
 M_FINAL_DIR: Final[Path] = EXPERIMENT_DIR / "masks" / "m_final"
 
 
@@ -110,14 +131,30 @@ def actuals(*, mask: pl.DataFrame, idle: dict[int, float]) -> pl.DataFrame:
     ).drop("drop_reason")
 
 
-def fit_files(*, arm: str, refits: tuple[str, ...]) -> list[Path]:
-    """Return the arm's fit tables for the block's refits, sorted by refit and seed."""
-    folder = EXPERIMENT_DIR / "fits" / arm
-    files = [f for r in refits for f in sorted(folder.glob(f"refit={r}_seed=*.parquet"))]
-    if not files:
-        msg = f"no fits for arm {arm} in {folder}"
+def arm_folder(*, arm: str) -> Path:
+    """Return the folder of an arm's fit tables."""
+    if arm == REFERENCE_745:
+        return masks.EXPERIMENT_DIR.parent / (
+            "00745-ens-interpolation-fast-path-for-shipping-models/fits/WS20"
+        )
+    return EXPERIMENT_DIR / "fits" / arm
+
+
+def fit_files(
+    *, arm: str, refits: tuple[str, ...], seeds: tuple[int, ...]
+) -> dict[int, list[Path]]:
+    """Return the arm's fit tables for each seed, requiring every refit and seed of the block.
+
+    Raises:
+        FileNotFoundError: Naming every missing file.
+    """
+    folder = arm_folder(arm=arm)
+    wanted = {s: [folder / f"refit={r}_seed={s}.parquet" for r in refits] for s in seeds}
+    missing = [f.name for files in wanted.values() for f in files if not f.exists()]
+    if missing:
+        msg = f"arm {arm} lacks {len(missing)} fit files, e.g. {missing[:3]}"
         raise FileNotFoundError(msg)
-    return files
+    return wanted
 
 
 def losses(*, frame: pl.DataFrame) -> dict[str, np.ndarray]:
@@ -132,66 +169,78 @@ def losses(*, frame: pl.DataFrame) -> dict[str, np.ndarray]:
         out[f"score_{kind}"] = 100.0 * pin.mean(axis=1)
         out[f"mae_{kind}"] = 100.0 * np.abs(d[:, 5])
         out[f"q01_{kind}"] = 100.0 * pin[:, 0]
+        out[f"q05_{kind}"] = 100.0 * pin[:, 1]
+        out[f"q95_{kind}"] = 100.0 * pin[:, 9]
         out[f"q99_{kind}"] = 100.0 * pin[:, 10]
+        out[f"inside_q05_q95_{kind}"] = ((y >= q[:, 1]) & (y <= q[:, 9])).astype(np.float64)
+        out[f"q05_near_zero_{kind}"] = (q[:, 1] <= NEAR_ZERO).astype(np.float64)
         out[f"above_q99_{kind}"] = (y > q[:, 10]).astype(np.float64)
     return out
 
 
 def arm_losses(
-    *, arm: str, refits: tuple[str, ...], end: datetime, truth: pl.DataFrame
-) -> tuple[pl.DataFrame, dict[str, np.ndarray]]:
-    """Return the scored rows and each metric's loss averaged over the arm's seeds.
+    *, arm: str, refits: tuple[str, ...], seeds: tuple[int, ...], end: datetime, truth: pl.DataFrame
+) -> tuple[pl.DataFrame, dict[str, np.ndarray], dict[int, dict[str, float]]]:
+    """Return the scored rows, each metric's loss averaged over seeds, and each seed's means.
 
     Args:
-        arm: The arm's name (a folder under `fits/`).
+        arm: The arm's name.
         refits: The block's refit dates.
+        seeds: The seeds the block requires.
         end: Valid times from this time on are not scored.
         truth: The output of `actuals`.
 
     Returns:
-        The rows (keys, site id, flags, block) of the first seed, and the seed-mean losses.
+        The rows (keys, flags, block) of the first seed, the seed-mean losses, and for each seed
+        the pooled mean score on the raw, cleaned-zero, and unflagged row sets.
+
+    Raises:
+        ValueError: When two seeds are scored on different rows.
     """
     totals: dict[str, np.ndarray] = {}
     rows: pl.DataFrame | None = None
-    seeds = sorted({int(f.stem.split("seed=")[1]) for f in fit_files(arm=arm, refits=refits)})
-    for seed in seeds:
-        frame = pl.concat(
-            [
-                pl.read_parquet(f)
-                for f in fit_files(arm=arm, refits=refits)
-                if f.stem.endswith(f"seed={seed}")
-            ]
-        )
+    per_seed: dict[int, dict[str, float]] = {}
+    for seed, files in fit_files(arm=arm, refits=refits, seeds=seeds).items():
         frame = (
-            frame.filter(pl.col("valid_time") < end)
-            .filter(
-                pl.col("valid_time")
-                < pl.col("power_fcst_init_time")
-                + FIRST_VALID_AFTER_ORIGIN
-                + timedelta(days=HORIZON_DAYS)
+            pl.concat([pl.read_parquet(f) for f in files])
+            .filter(pl.col("valid_time") < end)
+            .with_columns(
+                lead=pl.col("valid_time")
+                - (pl.col("power_fcst_init_time") - RUN_START_BEFORE_STAMP)
             )
+            .filter((pl.col("lead") >= LEAD_FROM) & (pl.col("lead") < LEAD_TO))
             .join(truth, on=["time_series_id", "valid_time"], how="inner", validate="m:1")
-            .drop_nulls("power")
+            .filter(pl.col("power").is_finite())
             .sort("time_series_id", "power_fcst_init_time", "valid_time")
         )
+        this = frame.select(
+            "time_series_id",
+            "power_fcst_init_time",
+            "valid_time",
+            "flagged",
+            "outage",
+            block=(pl.col("valid_time").dt.truncate("1w").dt.timestamp("ms") // 604_800_000),
+        )
         if rows is None:
-            rows = frame.select(
-                "time_series_id",
-                "power_fcst_init_time",
-                "valid_time",
-                "flagged",
-                "outage",
-                block=(pl.col("valid_time").dt.truncate("1w").dt.timestamp("ms") // 604_800_000),
-            )
-        elif frame.height != rows.height:
-            msg = f"arm {arm} seed {seed}: {frame.height} rows, not {rows.height}"
+            rows = this
+        elif not this.equals(rows):
+            msg = f"arm {arm} seed {seed} is scored on other rows than the arm's first seed"
             raise ValueError(msg)
-        for key, value in losses(frame=frame).items():
+        seed_losses = losses(frame=frame)
+        for key, value in seed_losses.items():
             totals[key] = totals.get(key, 0.0) + value / len(seeds)
+        per_seed[seed] = {
+            name: float(
+                seed_losses["score_cleaned" if name == "cleaned_zero" else "score_raw"][
+                    row_set_mask(rows=this, name=name)
+                ].mean()
+            )
+            for name in ("raw", "cleaned_zero", "unflagged")
+        }
     if rows is None:
         msg = f"arm {arm} has no seeds"
         raise ValueError(msg)
-    return rows, totals
+    return rows, totals, per_seed
 
 
 def row_set_mask(*, rows: pl.DataFrame, name: str) -> np.ndarray:
@@ -201,6 +250,7 @@ def row_set_mask(*, rows: pl.DataFrame, name: str) -> np.ndarray:
     return {
         "raw": np.ones(rows.height, dtype=bool),
         "cleaned_zero": ~outage,
+        "cz_flagged": flagged & ~outage,
         "flagged": flagged,
         "unflagged": ~flagged,
     }[name]
@@ -230,7 +280,7 @@ def block_sums(
     out = {}
     for name in ROW_SETS:
         member = row_set_mask(rows=rows, name=name) & keep_farm
-        kind = "cleaned" if name == "cleaned_zero" else "raw"
+        kind = "cleaned" if name in CLEANED_SETS else "raw"
         for metric in METRICS:
             values = losses_of[f"{metric}_{kind}"]
             out[(name, metric)] = (
@@ -279,7 +329,7 @@ def interval(
     }
 
 
-def main() -> None:
+def main() -> None:  # noqa: PLR0915 - one linear report
     """Score the arms, print every number the decision rule needs, and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--block", choices=("dev", "sealed"), required=True)
@@ -288,14 +338,24 @@ def main() -> None:
     parser.add_argument("--contrast-arms", nargs="+", default=["Z", "D"])
     args = parser.parse_args()
     refits, end = (DEV_REFITS, DEV_END) if args.block == "dev" else (SEALED_REFITS, SEALED_END)
+    seeds = SEEDS_DEV if args.block == "dev" else SEEDS_SEALED
     mask, idle = m_final()
     truth = actuals(mask=mask, idle=idle)
     sites = wind_sites()
     farms = [None, *sites["time_series_id"].to_list()]
     per_arm: dict[str, dict[int | None, dict[tuple[str, str], tuple[np.ndarray, np.ndarray]]]] = {}
     counts: dict[str, int] = {}
+    first_rows: pl.DataFrame | None = None
+    seed_means: dict[str, dict[int, dict[str, float]]] = {}
     for arm in args.arms:
-        rows, losses_of = arm_losses(arm=arm, refits=refits, end=end, truth=truth)
+        rows, losses_of, seed_means[arm] = arm_losses(
+            arm=arm, refits=refits, seeds=seeds, end=end, truth=truth
+        )
+        if first_rows is None:
+            first_rows = rows
+        elif not rows.equals(first_rows):
+            msg = f"arm {arm} is scored on other rows than arm {args.arms[0]}"
+            raise ValueError(msg)
         counts[arm] = rows.height
         per_arm[arm] = {f: block_sums(rows=rows, losses_of=losses_of, farm=f) for f in farms}
     print(f"block {args.block}: rows per arm {counts}")
@@ -309,9 +369,7 @@ def main() -> None:
         for farm in farms:
             for name in ROW_SETS:
                 for metric in METRICS:
-                    two = (name, metric) in {
-                        (n, "score") for n in ("cleaned_zero", "unflagged", "raw")
-                    }
+                    two = metric == "score"
                     key = f"{arm}-{args.control}|{farm}|{name}|{metric}"
                     contrasts[key] = interval(
                         a=per_arm[arm][farm][(name, metric)],
@@ -321,7 +379,13 @@ def main() -> None:
                     )
     out = EXPERIMENT_DIR / "scores" / f"report_{args.block}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    report = {"block": args.block, "rows": counts, "means": means, "contrasts": contrasts}
+    report = {
+        "block": args.block,
+        "rows": counts,
+        "seed_means": seed_means,
+        "means": means,
+        "contrasts": contrasts,
+    }
     out.write_text(json.dumps(report, indent=2))
     for arm in args.contrast_arms:
         for name, metric in (
@@ -335,6 +399,23 @@ def main() -> None:
             print(
                 f"{arm} - {args.control} on {name} {metric}: {c['point']:+.4f} "
                 f"[{c['low']:+.4f}, {c['high']:+.4f}] over {c['n_blocks']:.0f} blocks"
+            )
+    for arm in args.contrast_arms:
+        key = f"{arm}-{args.control}|None|"
+        cz, un, raw = (contrasts[key + f"{n}|score"] for n in ("cleaned_zero", "unflagged", "raw"))
+        guards = [contrasts[key + f"raw|{q}"]["high"] for q in ("q01", "q99")]
+        print(
+            f"decision checks for arm {arm}: (a) cleaned-zero upper end below zero and point at "
+            f"most -0.03: {cz['high'] < 0 and cz['point'] <= -0.03}; (b) unflagged upper end at "
+            f"most +0.02: {un['high'] <= 0.02}; (c) raw upper end at most +0.25: "
+            f"{raw['high'] <= 0.25}; guard q01 and q99 upper bounds at most 0.05: "
+            f"{[g <= 0.05 for g in guards]}; refuted-test (unflagged lower end above +0.02): "
+            f"{un['low'] > 0.02}"
+        )
+        for seed, values in seed_means[arm].items():
+            control = seed_means[args.control][seed]
+            print(
+                f"  seed {seed}: " + ", ".join(f"{n} {values[n] - control[n]:+.4f}" for n in values)
             )
     print(f"wrote {out}")
 
