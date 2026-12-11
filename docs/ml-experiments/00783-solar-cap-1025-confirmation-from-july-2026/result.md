@@ -16,7 +16,8 @@ size: >-
   Anything else. (1) Stores private Parquet forecast tables (30 seeds, 2 refits, 2 caps), served
   forecasts, scores, and printed reports in the data folder only; fits nothing and saves no network.
   (2) More than one design would test the hypothesis: prediction-only runs of experiment 745's
-  stored networks (chosen, because arm PB of experiment 777 ran the same cap change on retrained networks) or a fresh refit at
+  stored networks (chosen, because arm PB of experiment 777 ran the same cap change on
+  retrained networks) or a fresh refit at
   2026-12-01 (rejected: the refit reads power from before 2026-12-01, so it would train on the
   confirmation block). (3) Spans code from experiments 745, 775, and 777, whose prediction and
   scoring functions this folder imports unedited, and whose callers are listed in those
@@ -105,7 +106,8 @@ points in that share on the 477 farm-days of [experiment
   trains on power from the block.
 - **Compute.** CPU only, an estimated 0.3 core-hours (experiment 777's equal prediction phase took 638
   seconds for 3 refits), with a memory cap of 16 GB, streamed one seed at a time.
-- **Data horizon.** The inputs hold 00 UTC runs to 2026-10-31 and the scorer's observed power reaches past 2026-11-08, so the
+- **Data horizon.** The inputs hold 00 UTC runs to 2026-10-31 and the scorer's observed
+  power reaches past 2026-11-08, so the
   block is 4 months of origins. It holds no April-type spring. A second spring needs target times to
   2027-05-01, so its data arrive in May 2027.
 - **Origin-time weather.** Every input row passes experiment 775's `assert_origin_time_weather`.
@@ -119,7 +121,8 @@ points in that share on the 477 farm-days of [experiment
 - `e00783_rows.py`: the block's rows, forecast-clear farm-days, and 14-day blocks, importing 775's
   functions with the window moved to 2026-07-01.
 - `e00783_predict.py`: the networks of experiment 745's arm PM30 run at caps 1.0 and 1.025 through
-  `e00775_predict.predict_capped`, with the cap-1.0 table checked against the stored table. Experiment 775's code stops at the refit of
+  `e00775_predict.predict_capped`, with the cap-1.0 table checked against the stored table. Experiment 775's code stops at the
+  refit of
   2026-05-01, so this folder passes the refit list, the window, and `capacity_before` (read from the
   `new_mw` column of experiment 745's stored tables) explicitly.
 - `e00783_score.py`: the four contrasts, the harm guard, the verdict, and the printed report, using

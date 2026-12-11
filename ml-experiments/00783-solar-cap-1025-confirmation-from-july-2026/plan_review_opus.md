@@ -26,3 +26,13 @@ FAIL. The fixes are cheap and need no data: restate the B claim as a size claim 
 leave-largest-block-out condition, restore 777's PB harm-guard clauses, repair the Bonferroni
 family, replace the blocks control, and pin down the refit-4 capacity source and the valid-time end
 before any confirmation-block number exists.
+
+## Triage by the worker
+
+- 1 (B sign fixed): accepted; B is now a size claim with a -1.0 point floor and a leave-out-largest-block condition.
+- 2 (guard clauses): accepted; the three clauses of experiment 777 are restored.
+- 3 (family): accepted; the family is B and CRPS, and T, q01, and the share above q99 are printed.
+- 4, 5 (power, blocks control): accepted; the control now counts blocks with a changed or failing farm-day. The expected size is stated in the predictions.
+- 6 (775 code stops at May refit): accepted; refits, window, and `capacity_before` are passed explicitly, read from 745's `new_mw`.
+- 7: no change; the assertion that each row is served by its own refit is added.
+- 8 to 12: accepted as wording fixes.
