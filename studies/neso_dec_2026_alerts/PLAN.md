@@ -1,4 +1,4 @@
-# Plan v3: what tightened Great Britain's electricity margin on 7 and 8 December 2026
+# Plan v3.1: what tightened Great Britain's electricity margin on 7 and 8 December 2026
 
 Version 3 folds in the first and second plan reviews. All findings were accepted; see "Review
 triage" at the end.
@@ -41,14 +41,19 @@ notice. It can explain why a shortfall shrank or a notice was cancelled.
   (filtered to boundary `N`, with the row count per `publishTime` asserted; day-ahead national and transmission demand forecasts) with `INDO` and `ITSDO` (initial outturn);
   `WINDFOR` (hourly, wind metered in the Balancing Mechanism only) paired with `FUELHH` `WIND` (same
   scope); `AGWS` only for the onshore and offshore split;
-  `FUELINST`; `/generation/outturn/interconnectors` (one series per interconnector; outturn, used only in Parts C
-  and D);
-  `MELNGC` (boundary `N`), `LOLPDRM` (de-rated margin and loss-of-load probability, the evidence
-  of whether a Capacity Market Notice was near), `FOU2T14D`/`UOU2T14D`, `OCNMFD`; REMIT messages via
-  `datasets/REMIT`; Balancing Mechanism acceptances `BOALF`. `NONBM` is stale and is not used.
+  `/generation/outturn/interconnectors` (one series per interconnector; outturn, used only in Parts C
+  and D); `MELNGC` (boundary `N`), `LOLPDRM` (de-rated margin and loss-of-load probability, the
+  evidence of whether a Capacity Market Notice was near), `FOU2T14D` (daily, starts at D+2; no
+  per-unit `UOU2T14D`), `OCNMFD`; REMIT messages fetched by event time for 1 November to 12 December
+  2026 only (`/remit/list/by-event`, then `/remit?messageId=...`), keeping for each message the latest
+  revision published before the cutoff. `FUELINST`, `BOALF`, and the stale `NONBM` are not used.
 - NESO Data Portal: embedded wind and solar forecast and estimate, if published for 2026.
-- GB temperature: population-weighted mean of ERA5 (Open-Meteo mirror) at about 10 GB cities, named in
-  the page, for outturn bands; Open-Meteo `_previous_day1` for the forecast-error bands.
+- GB temperature: population-weighted mean over one point per GB region (approximate ONS mid-2022
+  weights, named on the page): ERA5 from Open-Meteo for outturn bands (preliminary ERA5T for recent
+  months, which rarely differs for 2 m temperature; the page says so), and Open-Meteo
+  `temperature_2m_previous_day2` for forecast-error bands (about 48 hours ahead, so available before
+  the D-1 cutoff; `_previous_day1` can postdate it). Open-Meteo's previous-day data starts in
+  February 2024, so 2023/24 adds few days to the error bands.
 - ENTSO-E is not used for GB flows (GB does not publish there); the token is untouched.
 - No Montel, no restricted data.
 
@@ -64,7 +69,7 @@ Each forecast is read at two issue times, by `publishTime <= cutoff`, taking the
 each `startTime`: (i) the last issue at or before 09:00 UTC on D-1 for `WINDFOR` and 11:00 UTC on D-1 for `NDF` and
 `TSDF` (the 08:45 issue is the one that covers day D's daytime; 11:00 still excludes the 11:48 issue);
 (ii) the last issue before each notice's stated issue time. `WINDFOR` is hourly; half-hourly outturn
-is averaged to the hour. Part C's "as seen on the day" uses REMIT messages and `MELNGC`/`UOU2T14D`
+is averaged to the hour. Part C's "as seen on the day" uses REMIT messages and `MELNGC`
 issues published before the cutoff, not final revisions. A day whose `NDF` or `WINDFOR` issue is
 missing at the cutoff is dropped by a rule in code that prints the dropped dates. The script also
 prints the `publishTime` selected for each day and source. Demand is compared
@@ -78,7 +83,7 @@ published. `INDO` is an initial outturn and the page says so.
 2024/25, and 2025/26, plus 1 November to 4 December 2026. Excluded: public holidays in England and
 Wales and in Scotland (including St Andrew's Day, 30 November 2026), 24 December to 1 January, and
 every day with an Electricity Margin Notice. Temperature enters as nearness: the 40 comparison days nearest in daily mean GB temperature (ERA5
-for outturn bands; for Part B and error bands, the Open-Meteo `_previous_day1` forecast, with days
+for outturn bands; for Part B and error bands, the Open-Meteo `_previous_day2` forecast, with days
 lacking it dropped and printed). The page prints the largest temperature gap in each set, checks that
 ERA5 covers 7 and 8 December in its final rather than preliminary form, states each band's day count,
 and reports the day's rank ("larger error than 37 of 40 days"), not a percentile.
@@ -124,7 +129,7 @@ not evidence of the request.
 
 (f) At each notice's issue cutoff (Part B, the contrast that answers question 2): the `NDF` level,
     the `WINDFOR` level, the `MELNGC` boundary-`N` margin, the `LOLPDRM` de-rated margin, and the
-    `FOU2T14D` availability by fuel for the notice hours, each against the levels band and the
+    `FOU2T14D` availability by fuel for the notice day, each against the levels band and the
     November notice days.
 (a) Part C: day-ahead demand forecast error on 7 and 8 December, 07:00 to 12:00, against the
     comparison days.
