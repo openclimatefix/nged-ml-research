@@ -140,9 +140,11 @@ every hour of two years.
   co-authors' GAM did, and forecasts from the corrected ENS mean.
 - **`GK`, the GAM with a Kalman filter:** `G`'s effects frozen and re-weighted every day by the
   "Kalman Dynamic" filter of Obst and co-authors' Algorithm 1, with the state noise chosen by their
-  greedy likelihood search on the training rows. The filter updates on each day's demand once that
-  demand is known, so the forecast for day D reads filter states updated up to 06:00 UTC on the
-  day before.
+  greedy likelihood search on the training rows. The filter updates on a day's rows only once the
+  whole French calendar day is known, because each row's daily minimum and maximum temperature
+  need the whole day. The forecast for day D therefore reads filter states updated to the end of
+  day D-2; the demand of D-1 up to 2 hours before the origin reaches the forecast through the day
+  lag. The positive control follows the paper and updates on the whole of D-1.
 - **09:00 UTC twins of `G` and `GK`:** the same fits, reading the ENS run of the day before and
   the demand to 07:00 UTC, scored on the 09:00 UTC row set
   (`france_national_d1_09utc_hourly_2024_07_to_2026_06`) for experiment 779's contrast.
