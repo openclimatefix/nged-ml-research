@@ -1,5 +1,7 @@
 # Why did France's demand and solar forecasts miss on 7 and 8 December 2026?
 
+*Last updated: 11 December 2026, 14:52 UTC.*
+
 ## Summary
 
 **Fog and low cloud made most of the weather forecasts we examined expect too much sun on Monday 7
@@ -21,19 +23,20 @@ no sentence on this page compares those products with RTE's. The analysis is one
 studied after the event with hindsight.
 
 ![Figure 1: demand, temperature, solar output, and wind output in France against day-ahead forecasts
-from 1 to 9 December 2026, with the usual range of forecast errors on normal winter weekdays shaded;
-demand ran far above forecast and solar output far below on Monday 7 and Tuesday 8
+from 1 to 9 December 2026, with the usual range of forecast errors on normal winter weekdays and
+weekends shaded; demand ran far above forecast and solar output far below on Monday 7 and Tuesday 8
 December.](assets/france-dec-2026/fig-headline.svg)
 
 **Figure 1 shows the two misses side by side with the forecast that did not miss.** Each of the
 three power panels draws one quantity hour by hour across 1 to 9 December: the measured value, RTE's
-day-ahead forecast, and, on weekdays, shading where the measured value lies on nine normal winter
-weekdays in ten (RTE's forecast plus the 5th to 95th percentile of its error at the same hour). A
-normal winter weekday, on this page, is a working day from December to February, from January 2024
-to 4 December 2026, outside public holidays and the fog episode; [What a normal winter day means
-here](#what-a-normal-winter-day-means-here) gives the full rule. Measured demand rose above the
-shading and measured solar output fell below it on Monday and Tuesday, while wind output stayed
-inside it.
+day-ahead forecast, and shading where the measured value lies on nine normal winter days in ten
+(RTE's forecast plus the 5th to 95th percentile of its error at the same hour). The shading on
+weekdays comes from normal winter weekdays, and the shading on Saturday and Sunday from normal
+winter weekend days chosen by the same rules. A normal winter weekday, on this page, is a working
+day from December to February, from January 2024 to 4 December 2026, outside public holidays and the
+fog episode; [What a normal winter day means here](#what-a-normal-winter-day-means-here) gives the
+full rule. Measured demand rose above the shading and measured solar output fell below it on Monday
+and Tuesday, while wind output stayed inside it.
 
 **The temperature panel compares a weather forecast with measured temperature, and the forecast's
 usual gap matters more than the gap on any one day.** The panel draws the measured temperature at
@@ -269,7 +272,9 @@ excludes:
   whose solar forecast is zero through the daylight hours, or whose load forecast is missing or
   zero, and prints the dates it drops.
 
-The rule leaves 162 normal winter weekdays for demand.
+The rule leaves 162 normal winter weekdays for demand. Figure 1's shading on Saturday and Sunday
+uses normal winter weekend days chosen by the same rules: 63 days for demand, and 15 days for solar
+and wind from 9 January 2026.
 
 **The solar scores also keep weekends, and use 55 normal winter days from 9 January to 5 December
 2026, which fall in 9 ISO weeks (Monday-to-Sunday weeks as numbered by the ISO 8601 date
@@ -554,9 +559,9 @@ gross generation at sites that both generate and consume implies that self-consu
 included, so the inference could be wrong. RTE estimates that 5.4 GW of France's 30.4 GW of solar
 capacity was in self-consumption at the end of 2025, and that about 2.9 TWh was self-consumed in
 2025. On normal winter weekdays RTE's forecast sits on average 0.95 GW above ENTSO-E's actual load
-      at midday. Part of that 0.95 GW gap may be a difference of basis rather than a forecast error.
-      Whether RTE's day-ahead demand forecast models self-consumed output, and on which basis, is
-      the second question for RTE's forecasters below.
+at midday. Part of that 0.95 GW gap may be a difference of basis rather than a forecast error.
+Whether RTE's day-ahead demand forecast models self-consumed output, and on which basis, is the
+second question for RTE's forecasters below.
 
 **éCO2mix's real-time series, used from September 2026 onwards, sits on ENTSO-E's basis, so its
 agreement with ENTSO-E is not independent evidence about self-consumption.** The sum of éCO2mix's
