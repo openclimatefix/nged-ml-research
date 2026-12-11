@@ -1029,6 +1029,15 @@ def load_checkpoint(
     The JSON file is written after the parquet file, so a parquet file without its JSON file is an
     unfinished checkpoint and the fold is fitted again.
 
+    Args:
+        directory: The checkpoint directory, holding one parquet file and one JSON file per fold.
+        fold: The fold's identifier, which names both files.
+        expected: The fields that `checkpoint_metadata` returns for this run, which a reused
+            checkpoint must match exactly.
+
+    Returns:
+        The fold's predictions, or None if the fold has no JSON file yet.
+
     Raises:
         RuntimeError: If the JSON file differs from `expected`, or the loaded predictions hold
             another fold, other variants or seeds than `expected`, or a row count other than

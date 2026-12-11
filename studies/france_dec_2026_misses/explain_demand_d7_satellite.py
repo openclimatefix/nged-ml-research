@@ -383,6 +383,13 @@ def leave_one_out_table(*, table: pl.DataFrame) -> pl.DataFrame:
 def common_day_count(*, table: pl.DataFrame, column: str) -> int:
     """Return the day count in `column`, which every region must share.
 
+    Args:
+        table: The per-region table, one row per region.
+        column: The name of the column holding each region's day count.
+
+    Returns:
+        The day count that every region shares.
+
     Raises:
         RuntimeError: If the regions' counts differ.
     """
