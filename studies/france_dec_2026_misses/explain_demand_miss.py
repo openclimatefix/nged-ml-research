@@ -386,7 +386,8 @@ def read_solar(*, data_dir: Path) -> pl.DataFrame:
             )
         )
     if not pieces:
-        raise FileNotFoundError(f"No ENTSO-E solar file under {data_dir / INPUTS_FOLDER / 'entsoe'}")
+        folder = data_dir / INPUTS_FOLDER / "entsoe"
+        raise FileNotFoundError(f"No ENTSO-E solar file under {folder}")
     return (
         pl.concat(pieces).unique(subset=["time"], keep="first", maintain_order=False).sort("time")
     )
