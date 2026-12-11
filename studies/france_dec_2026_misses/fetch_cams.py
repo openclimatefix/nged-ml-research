@@ -1,12 +1,13 @@
-"""Download CAMS satellite-derived irradiance at the 12 region points, 25 November to 9 December 2026.
+"""Download CAMS satellite-derived irradiance at the 12 region points, 25 Nov to 9 Dec 2026.
 
 Run: `uv run --with cdsapi python studies/france_dec_2026_misses/fetch_cams.py`.
 
-The CAMS solar radiation time series (Atmosphere Data Store dataset `cams-solar-radiation-timeseries`)
-is a satellite retrieval that is independent of the weather models. The study uses it as a third
-satellite check on the fog, next to the LSA SAF and SARAH-3 retrievals. The request is at a
-15-minute step, and the service publishes irradiation in Wh/m² per step, so the mean flux in W/m² is
-four times the value. Each hour is the mean of its four steps, labelled by the hour's end (the same
+The CAMS solar radiation time series (Atmosphere Data Store dataset
+`cams-solar-radiation-timeseries`) is a satellite retrieval that is independent of the weather
+models. The study uses it as a third satellite check on the fog, next to the LSA SAF and SARAH-3
+retrievals. The request is at a 15-minute step, and the service publishes irradiation in Wh/m² per
+step, so the mean flux in W/m² is four times the value. Each hour is the mean of its four steps,
+labelled by the hour's end (the same
 convention as the weather forecasts' radiation). A point whose request fails is reported and
 skipped, so the page says which points CAMS covers.
 """
@@ -65,7 +66,7 @@ def fetch_point(*, region: str) -> Path:
 
 
 def tidy(*, path: Path, region: str) -> pl.DataFrame:
-    """Return the hourly mean global horizontal irradiance of one CSV, labelled by the hour's end."""
+    """Return the hourly mean global horizontal irradiance of one CSV, labelled by the hour end."""
     rows = [
         line
         for line in csv.reader(io.StringIO(path.read_text()), delimiter=";")
@@ -99,7 +100,7 @@ def main() -> None:
     for region in REGIONS:
         try:
             path = fetch_point(region=region)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 skip
             print("skipped", region, error, flush=True)
             continue
         frames.append(tidy(path=path, region=region))

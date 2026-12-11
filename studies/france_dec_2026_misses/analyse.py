@@ -8,8 +8,8 @@ a positive error means demand exceeded RTE's forecast. With these two convention
 always means a shortfall of supply against what the forecast assumed, and the three errors can be
 added hour by hour.
 
-Every time is labelled by the start of the hour (solar hours, which the models label by their end, are
-shifted back one hour), so the three errors can be added hour by hour.
+Every time is labelled by the start of the hour (solar hours, which the models label by their end,
+are shifted back one hour), so the three errors can be added hour by hour.
 
 "Normal" days are the days of November to February held out by the leave-one-month-out folds
 (November 2025 to February 2026, and November 2026), for solar and wind, and the same months for
@@ -31,8 +31,9 @@ MIDDAY_HOURS: Final[tuple[int, int]] = (10, 14)
 """UTC hours 10 to 14 inclusive: the window around the solar peak at this time of year."""
 GW: Final[float] = 1000.0
 REALTIME_START: Final[date] = date(2026, 9, 1)
-"""RTE's consolidated eCO2mix archive ends on 31 August 2026 and the real-time series starts on 1 September.
-The day-ahead demand error steps by about 2 GW across that date, so the primary normal set uses real-time days."""
+"""RTE's consolidated eCO2mix archive ends on 31 August 2026 and the real-time series starts on
+1 September. The day-ahead demand error steps by about 2 GW across that date, so the primary
+normal set uses real-time days."""
 
 
 def national_hourly(*, predictions: pl.DataFrame) -> pl.DataFrame:
@@ -84,7 +85,10 @@ def national_demand() -> pl.DataFrame:
 
 
 def daily_midday(*, frame: pl.DataFrame, value: str, keys: list[str]) -> pl.DataFrame:
-    """Return the mean over the midday hours, and the largest value over the day, per `keys` and date."""
+    """Return the midday mean and the day maximum.
+
+    Both are per `keys` and date.
+    """
     return (
         frame.group_by([*keys, "date"])
         .agg(
@@ -105,7 +109,7 @@ def percentile_rank(*, normal: np.ndarray, value: float) -> float:
     return float(100.0 * np.mean(normal <= value))
 
 
-def main() -> None:  # noqa: PLR0915
+def main() -> None:  # noqa: PLR0915 report
     """Write the report and the tables the charts read."""
     predictions = pl.read_parquet(STUDY_DIR / "predictions.parquet").with_columns(
         time=pl.when(pl.col("kind") == "solar")
@@ -237,16 +241,25 @@ def main() -> None:  # noqa: PLR0915
     lines += [
         "## Split of the midday error: weather forecast's share and weather-to-power model error",
         "",
-        "Midday = 10 to 14 UTC mean, national, GW. The weather forecast's share is the model's output",
-        "on the forecast weather minus its output on the observed-like weather. The model error is its",
-        "output on the observed-like weather minus the settled output. Wind rows are for the same hours.",
+        (
+            "Midday = 10 to 14 UTC mean, national, GW. The weather forecast's share is the"
+            " model's output"
+        ),
+        (
+            "on the forecast weather minus its output on the observed-like weather. The model"
+            " error is its"
+        ),
+        (
+            "output on the observed-like weather minus the settled output. Wind rows are for the"
+            " same hours."
+        ),
         "",
         split_daily.to_pandas().to_markdown(index=False, floatfmt=".2f"),
         "",
     ]
 
     # Table 4: RTE's demand forecast error, normal days and the event days.
-    weekdays = demand.filter(pl.col("date").dt.weekday() <= 5)  # noqa: PLR2004
+    weekdays = demand.filter(pl.col("date").dt.weekday() <= 5)
     in_winter = pl.col("date").dt.strftime("%Y-%m").is_in(NORMAL_MONTHS) | (
         (pl.col("date") >= date(2026, 12, 1)) & (pl.col("date") < date(2026, 12, 7))
     )
@@ -256,8 +269,8 @@ def main() -> None:  # noqa: PLR0915
     same_day = daily_midday(frame=demand, value="error_j_gw", keys=[]).with_columns(
         weekday=pl.col("date").dt.weekday(), realtime=pl.col("date") >= REALTIME_START
     )
-    complete = pl.col("n_hours") >= 22  # noqa: PLR2004
-    weekday = pl.col("weekday") <= 5  # noqa: PLR2004
+    complete = pl.col("n_hours") >= 22
+    weekday = pl.col("weekday") <= 5
     before_event = pl.col("date") < date(2026, 12, 7)
     winter_days = demand_daily.filter(
         weekday
@@ -312,8 +325,14 @@ def main() -> None:  # noqa: PLR0915
     lines += [
         "## RTE demand forecast error (settled minus forecast, GW)",
         "",
-        "`midday_mean` is the mean over hours starting 10:00 to 14:00 UTC (10:00 to 15:00) and `day_max` the largest",
-        "hourly error of the day. The consolidated archive ends on 31 August 2026 and the real-time series starts on",
+        (
+            "`midday_mean` is the mean over hours starting 10:00 to 14:00 UTC (10:00 to 15:00)"
+            " and `day_max` the largest"
+        ),
+        (
+            "hourly error of the day. The consolidated archive ends on 31 August 2026 and the"
+            " real-time series starts on"
+        ),
         "1 September; the monthly means below show the step between them.",
         "",
         step.to_pandas().to_markdown(index=False, floatfmt=".2f"),
@@ -366,7 +385,10 @@ def main() -> None:  # noqa: PLR0915
     )
     regional_table.write_parquet(STUDY_DIR / "regional_solar_event.parquet")
     lines += [
-        "## Regional solar at midday on the event days: weather forecast's share (GW), and total error for the observed-like arm",
+        (
+            "## Regional solar at midday on the event days: weather forecast's share (GW), and"
+            " total error for the observed-like arm"
+        ),
         "",
         regional_table.filter(
             pl.col("arm").is_in(
@@ -381,7 +403,7 @@ def main() -> None:  # noqa: PLR0915
     ]
     (STUDY_DIR / "report.md").write_text("\n".join(lines))
     print("\n".join(lines))
-    print("Written", datetime.now().isoformat())  # noqa: DTZ005
+    print("Written", datetime.now().isoformat())  # noqa: DTZ005 local
 
 
 def regression_section(*, national: pl.DataFrame, demand: pl.DataFrame) -> list[str]:
@@ -455,7 +477,7 @@ def regression_section(*, national: pl.DataFrame, demand: pl.DataFrame) -> list[
             pl.col("month").is_in(NORMAL_MONTHS)
             | pl.col("date").is_between(date(2026, 12, 1), date(2026, 12, 6))
         )
-        & (pl.col("date").dt.weekday() <= 5)  # noqa: PLR2004
+        & (pl.col("date").dt.weekday() <= 5)
     ).drop_nulls()
     fits = {}
     for name, columns in (
@@ -464,22 +486,18 @@ def regression_section(*, national: pl.DataFrame, demand: pl.DataFrame) -> list[
     ):
         fits[name] = fit_with_interval(days=fit_days, columns=columns)
     coefficients = fits["with_source_term"]["coefficients"]
-    low = fits["with_source_term"]["low"]
-    high = fits["with_source_term"]["high"]
-    r_squared = fits["with_source_term"]["r_squared"]
     events = daily.filter(pl.col("date").is_in(list(EVENT_DAYS))).sort("date")
-    event_rows = []
-    for row in events.iter_rows(named=True):
-        event_rows.append(
-            {
-                "date": row["date"],
-                "demand_error_gw": row["demand_error_gw"],
-                "temp_error_c": row["temp_error_c"],
-                "sw_error_wm2": row["sw_error_wm2"],
-                "explained_by_temperature_gw": coefficients[1] * row["temp_error_c"],
-                "explained_by_radiation_gw": coefficients[2] * row["sw_error_wm2"],
-            }
-        )
+    event_rows = [
+        {
+            "date": row["date"],
+            "demand_error_gw": row["demand_error_gw"],
+            "temp_error_c": row["temp_error_c"],
+            "sw_error_wm2": row["sw_error_wm2"],
+            "explained_by_temperature_gw": coefficients[1] * row["temp_error_c"],
+            "explained_by_radiation_gw": coefficients[2] * row["sw_error_wm2"],
+        }
+        for row in events.iter_rows(named=True)
+    ]
     event_table = pl.DataFrame(event_rows)
     event_table.write_csv(STUDY_DIR / "table_regression_events.csv")
     fit_days.write_parquet(STUDY_DIR / "regression_days.parquet")
@@ -488,10 +506,14 @@ def regression_section(*, national: pl.DataFrame, demand: pl.DataFrame) -> list[
     out = [
         "## What a temperature miss and a radiation miss explain of RTE's demand error",
         "",
-        f"Regression over {fit_days.height} weekdays (Nov-Feb and 1-6 Dec 2026), midday means (hours starting 10:00 to "
-        "14:00 UTC). Day-ahead errors are the three-model mean forecast minus the observed-like weather: temperature "
-        "weighted by regional demand, radiation by solar capacity. Intervals resample whole months. The temperature "
-        f"errors of the fitting days range from {temperature_range[0]:.2f} to {temperature_range[1]:.2f} degrees C.",
+        (
+            f"Regression over {fit_days.height} weekdays (Nov-Feb and 1-6 Dec 2026), midday means"
+            " (hours starting 10:00 to 14:00 UTC). Day-ahead errors are the three-model mean"
+            " forecast minus the observed-like weather: temperature weighted by regional demand,"
+            " radiation by solar capacity. Intervals resample whole months. The temperature"
+            f" errors of the fitting days range from {temperature_range[0]:.2f} to"
+            f" {temperature_range[1]:.2f} degrees C."
+        ),
         "",
     ]
     for name, fit in fits.items():
@@ -567,8 +589,14 @@ def stacked_section(*, national: pl.DataFrame, demand: pl.DataFrame) -> list[str
     return [
         "## Largest hourly total of the three errors, per forecast arm (GW)",
         "",
-        "Solar and wind: forecast minus settled. Demand: settled minus RTE's day-ahead forecast. The",
-        "total is their sum in the same hour; the solar and wind parts come from our reconstruction.",
+        (
+            "Solar and wind: forecast minus settled. Demand: settled minus RTE's day-ahead"
+            " forecast. The"
+        ),
+        (
+            "total is their sum in the same hour; the solar and wind parts come from our"
+            " reconstruction."
+        ),
         "",
         peak.to_pandas().to_markdown(index=False, floatfmt=".2f"),
         "",

@@ -54,7 +54,7 @@ def tempo_section(*, demand: pl.DataFrame) -> list[str]:
         .filter(
             (pl.col("n_hours") == MIDDAY[1] - MIDDAY[0] + 1)
             & pl.col("date").dt.month().is_in(WINTER_MONTHS)
-            & (pl.col("date").dt.weekday() <= 5)  # noqa: PLR2004
+            & (pl.col("date").dt.weekday() <= 5)
             & pl.col("colour").is_in(COLOURS)
         )
         .sort("date")
@@ -83,13 +83,18 @@ def tempo_section(*, demand: pl.DataFrame) -> list[str]:
     return [
         "## Day-ahead demand error by Tempo colour (winter working days before 7 Dec 2026, GW)",
         "",
-        "Midday mean (10 to 14 UTC) of settled demand minus RTE's day-ahead forecast. Winter = Nov to Mar.",
+        (
+            "Midday mean (10 to 14 UTC) of settled demand minus RTE's day-ahead forecast. Winter"
+            " = Nov to Mar."
+        ),
         "",
         table.to_pandas().to_markdown(index=False, floatfmt=".2f"),
         "",
         f"Non-red days: mean {non_red.mean():.2f} GW over {len(non_red)} days.",
-        f"Red days before the event: {red.height}; the 7 December error ranks at the {rank:.0f}th "
-        "percentile of those red days.",
+        (
+            f"Red days before the event: {red.height}; the 7 December error ranks at the"
+            f" {rank:.0f}th percentile of those red days."
+        ),
         "",
         "### Red days, with the event days",
         "",

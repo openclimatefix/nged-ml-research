@@ -1,11 +1,12 @@
-"""Download the public data behind the study of France's wind and solar misses of 7 and 8 December 2026.
+"""Download the public data behind the study of France's wind and solar misses of 7-8 Dec 2026.
 
 Run: `uv run python studies/france_dec_2026_misses/fetch_data.py`.
 
 Four sources, all free and keyless:
 
-- RTE's eCO2mix regional series (ODRE open-data portal): half-hourly demand, wind, and solar for each
-  mainland region, the consolidated archive up to 31 August 2026 and the real-time series after it.
+- RTE's eCO2mix regional series (ODRE open-data portal): half-hourly demand, wind, and solar for
+  each mainland region, the consolidated archive up to 31 August 2026 and the real-time series
+  after it.
 - RTE's eCO2mix national series: quarter-hourly demand, RTE's own day-ahead and same-day demand
   forecasts (`prevision_j1`, `prevision_j`), wind, and solar.
 - Open-Meteo's satellite radiation and IFS-analysis archives: the weather that actually occurred, at
@@ -48,9 +49,10 @@ SATELLITE_MODELS: Final[dict[str, str]] = {
 """`satellite_lsa_saf` is shortwave radiation derived from EUMETSAT's Land Surface Analysis SAF
 retrieval, and `satellite_sarah3` is the CM SAF SARAH-3 retrieval, both served by Open-Meteo's
 satellite archive. Each model is requested by name, because the archive's default blends in a
-forecast model. They are the closest free record of the sunshine that reached the ground. `analysis` is the ECMWF IFS values that
-Open-Meteo's historical-forecast archive serves, which for each hour are the freshest run, so they
-are close to an analysis. ERA5 is not used, because it ends about five days before the present."""
+forecast model. They are the closest free record of the sunshine that reached the ground.
+`analysis` is the ECMWF IFS values that Open-Meteo's historical-forecast archive serves, which for
+each hour are the freshest run, so they are close to an analysis. ERA5 is not used, because it ends
+about five days before the present."""
 
 REGIONS: Final[dict[str, tuple[str, float, float]]] = {
     "11": ("Île-de-France", 48.7, 2.5),
@@ -90,7 +92,7 @@ def _get(
     """Send one GET, retrying with a growing pause on a 429 or a network error."""
     for attempt in range(HTTP_RETRIES):
         try:
-            response = client.get(url, params=params, timeout=HTTP_TIMEOUT_S)
+            response = client.get(url, params=params, timeout=HTTP_TIMEOUT_S)  # ty: ignore[invalid-argument-type]
         except httpx.TransportError:
             time.sleep(5 * (attempt + 1))
             continue

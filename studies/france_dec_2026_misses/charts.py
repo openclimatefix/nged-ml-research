@@ -12,12 +12,12 @@ from typing import Final
 import altair as alt
 import plotting.ocf_theme as ocf
 import polars as pl
-from fetch_data import INPUTS_DIR, REGIONS, STUDY_DIR
+from fetch_data import INPUTS_DIR, STUDY_DIR
 from studies.charts import CONTENT_WIDTH_PX
 
 ASSETS_DIR: Final[Path] = Path("docs/studies/assets/france-dec-2026")
 WIDTH: Final[int] = CONTENT_WIDTH_PX - 120
-WINDOW: Final[tuple[datetime, datetime]] = (datetime(2026, 12, 6), datetime(2026, 12, 10))
+WINDOW: Final[tuple[datetime, datetime]] = (datetime(2026, 12, 6), datetime(2026, 12, 10))  # noqa: DTZ001 UTC
 EVENT_NAMES: Final[dict[date, str]] = {
     date(2026, 12, 7): "Monday 7 December",
     date(2026, 12, 8): "Tuesday 8 December",
@@ -66,7 +66,7 @@ def _wrap(*, text: str) -> list[str]:
 
 def _save(*, chart: alt.TopLevelMixin, name: str) -> None:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    configured = chart.configure_view(strokeWidth=0).configure_axis(
+    configured = chart.configure_view(strokeWidth=0).configure_axis(  # ty: ignore[missing-attribute]
         labelFontSize=11, titleFontSize=12
     )
     configured.save(ASSETS_DIR / f"{name}.svg")
@@ -87,15 +87,15 @@ def _title(*, title: str, subtitle: str) -> alt.TitleParams:
 def _event_bands() -> alt.Chart:
     frame = pl.DataFrame(
         {
-            "start": [datetime(2026, 12, 7), datetime(2026, 12, 8)],
-            "end": [datetime(2026, 12, 8), datetime(2026, 12, 9)],
+            "start": [datetime(2026, 12, 7), datetime(2026, 12, 8)],  # noqa: DTZ001 UTC
+            "end": [datetime(2026, 12, 8), datetime(2026, 12, 9)],  # noqa: DTZ001 UTC
             "label": ["Event days (7 and 8 December)"] * 2,
         }
     )
     return (
         alt.Chart(frame)
         .mark_rect(opacity=0.45)
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             x="start:T",
             x2="end:T",
             color=alt.Color(
@@ -116,12 +116,12 @@ def _time_axis(*, title: str) -> alt.Axis:
 def _datum_rule(*, orient: str = "x") -> alt.Chart:
     """A black rule at zero that takes its data from the enclosing facet."""
     rule = alt.Chart().mark_rule(color="black", strokeWidth=1)
-    return rule.encode(x=alt.datum(0)) if orient == "x" else rule.encode(y=alt.datum(0))
+    return rule.encode(x=alt.datum(0)) if orient == "x" else rule.encode(y=alt.datum(0))  # ty: ignore[missing-attribute]
 
 
 def _zero_rule(*, orient: str = "y") -> alt.Chart:
     rule = alt.Chart(pl.DataFrame({"v": [0.0]})).mark_rule(color="black", strokeWidth=1)
-    return rule.encode(y="v:Q") if orient == "y" else rule.encode(x="v:Q")
+    return rule.encode(y="v:Q") if orient == "y" else rule.encode(x="v:Q")  # ty: ignore[missing-attribute]
 
 
 def _line_chart(
@@ -152,9 +152,9 @@ def _line_chart(
         ),
     )
     return (
-        alt.layer(_event_bands(), base.mark_line(strokeWidth=2))
+        alt.layer(_event_bands(), base.mark_line(strokeWidth=2))  # ty: ignore[invalid-argument-type]
         .resolve_scale(color="independent", strokeDash="independent")
-        .properties(width=WIDTH, height=height)
+        .properties(width=WIDTH, height=height)  # ty: ignore[missing-attribute]
     )
 
 
@@ -185,14 +185,15 @@ def figure_demand_series(*, demand: pl.DataFrame) -> None:
     }
     top = _line_chart(
         frame=long,
-        colours=colours,
+        colours=colours,  # ty: ignore[invalid-argument-type]
         y_title="National demand (GW)",
         dashed=("RTE same-day forecast",),
         height=220,
     ).properties(
         title=_title(
             title="Demand ran far above RTE's day-ahead forecast on Monday afternoon",
-            subtitle="French national electricity demand, hourly mean, gigawatts (GW), 6 to 9 December 2026. "
+            subtitle="French national electricity demand, hourly mean, gigawatts (GW), 6 to 9"
+            " December 2026. "
             "Dashed blue line: RTE's forecast made on the day, which stayed close to demand.",
         )
     )
@@ -206,7 +207,7 @@ def figure_demand_series(*, demand: pl.DataFrame) -> None:
             _event_bands(),
             alt.Chart(error)
             .mark_area(opacity=0.7)
-            .encode(
+            .encode(  # ty: ignore[missing-attribute]
                 x=alt.X("time:T", axis=_time_axis(title="Time (UTC)")),
                 y=alt.Y("value:Q", title="Demand above forecast (GW)"),
                 color=alt.Color(
@@ -218,7 +219,7 @@ def figure_demand_series(*, demand: pl.DataFrame) -> None:
             _zero_rule(),
         )
         .resolve_scale(color="independent")
-        .properties(width=WIDTH, height=130)
+        .properties(width=WIDTH, height=130)  # ty: ignore[missing-attribute]
     )
     _save(chart=alt.vconcat(top, bottom), name="fig-demand-series")
 
@@ -331,9 +332,12 @@ def figure_radiation(*, weather: pl.DataFrame, actuals: pl.DataFrame) -> None:
         height=260,
     ).properties(
         title=_title(
-            title="Three satellite products saw less sunshine on Monday than the ECMWF and ARPEGE day-ahead forecasts",
-            subtitle="Sunshine reaching the ground (W/m², hourly mean), averaged over 12 French regions weighted by "
-            "each region's solar capacity, 6 to 9 December 2026. Solid: satellite or freshest run. Dashed: made one day ahead. Each hour is labelled by its start.",
+            title="Three satellite products saw less sunshine on Monday than the ECMWF and ARPEGE"
+            " day-ahead forecasts",
+            subtitle="Sunshine reaching the ground (W/m², hourly mean), averaged over 12 French"
+            " regions weighted by "
+            "each region's solar capacity, 6 to 9 December 2026. Solid: satellite or freshest"
+            " run. Dashed: made one day ahead. Each hour is labelled by its start.",
         )
     )
     _save(chart=chart, name="fig-radiation")
@@ -352,7 +356,7 @@ def _strip_panel(
     points = (
         alt.Chart(combined)
         .mark_point(filled=True, opacity=0.85)
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=240)),
             x=alt.X("value:Q", title=x_title),
             color=alt.Color(
@@ -374,7 +378,7 @@ def _strip_panel(
             title=alt.TitleParams(heading, anchor="start", fontSize=12),
         )
     )
-    return alt.layer(points, _zero_rule(orient="x"))
+    return alt.layer(points, _zero_rule(orient="x"))  # ty: ignore[invalid-explicit-return]
 
 
 def _events_with_names(*, frame: pl.DataFrame, value: str, row: pl.Expr) -> pl.DataFrame:
@@ -429,29 +433,38 @@ def figure_headline(*, panels: dict[str, tuple[pl.DataFrame, pl.DataFrame, list[
             normal=panels["demand"][0],
             events=panels["demand"][1],
             order=panels["demand"][2],
-            x_title="Settled demand minus RTE's day-ahead forecast (GW; positive: demand above forecast)",
-            heading="Demand: RTE's own day-ahead forecast, mean error over hours starting 10:00 to 14:00 UTC",
+            x_title="Settled demand minus RTE's day-ahead forecast (GW; positive: demand above"
+            " forecast)",
+            heading="Demand: RTE's own day-ahead forecast, mean error over hours starting 10:00"
+            " to 14:00 UTC",
         ),
         _strip_panel(
             normal=panels["solar"][0],
             events=panels["solar"][1],
             order=panels["solar"][2],
-            x_title="Solar output implied by the forecast minus settled (GW; positive: forecast too high)",
-            heading="Solar: our reconstruction from each weather model's day-ahead forecast, same hours",
+            x_title="Solar output implied by the forecast minus settled (GW; positive: forecast"
+            " too high)",
+            heading="Solar: our reconstruction from each weather model's day-ahead forecast, same"
+            " hours",
         ),
         _strip_panel(
             normal=panels["wind"][0],
             events=panels["wind"][1],
             order=panels["wind"][2],
-            x_title="Wind output implied by the forecast minus settled (GW; positive: forecast too high)",
-            heading="Wind: our reconstruction from each weather model's day-ahead forecast, mean error over the whole day",
+            x_title="Wind output implied by the forecast minus settled (GW; positive: forecast"
+            " too high)",
+            heading="Wind: our reconstruction from each weather model's day-ahead forecast, mean"
+            " error over the whole day",
         ),
     ]
     chart = alt.vconcat(*parts, spacing=18).properties(
         title=_title(
-            title="RTE's day-ahead demand forecast missed by more on both event days than on any weekday since September",
-            subtitle="Each grey dot is one ordinary day: a weekday from 1 September to 4 December 2026 (demand), or a day from "
-            "November to February held out of fitting (solar and wind). Coloured markers are the two event days. National totals.",
+            title="RTE's day-ahead demand forecast missed by more on both event days than on any"
+            " weekday since September",
+            subtitle="Each grey dot is one ordinary day: a weekday from 1 September to 4 December"
+            " 2026 (demand), or a day from "
+            "November to February held out of fitting (solar and wind). Coloured markers are the"
+            " two event days. National totals.",
         )
     )
     _save(chart=chart, name="fig-headline")
@@ -470,7 +483,7 @@ def figure_demand_history(*, daily: pl.DataFrame) -> None:
     chart = (
         alt.Chart(frame)
         .mark_point(filled=True, opacity=0.8)
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "date_time:T",
                 axis=alt.Axis(format="%b %Y", title="Day (weekdays only)", tickCount=10),
@@ -492,9 +505,12 @@ def figure_demand_history(*, daily: pl.DataFrame) -> None:
             width=WIDTH,
             height=230,
             title=_title(
-                title="Monday 7 December was the largest day-ahead demand miss of any winter weekday since January 2024",
-                subtitle="Each dot is one weekday, January 2024 to December 2026 (public holidays included): mean over hours starting "
-                "10:00 to 14:00 UTC of settled demand minus RTE's day-ahead forecast, national. The error steps down by about 2 GW when RTE's data source changes.",
+                title="Monday 7 December was the largest day-ahead demand miss of any winter"
+                " weekday since January 2024",
+                subtitle="Each dot is one weekday, January 2024 to December 2026 (public holidays"
+                " included): mean over hours starting "
+                "10:00 to 14:00 UTC of settled demand minus RTE's day-ahead forecast, national."
+                " The error steps down by about 2 GW when RTE's data source changes.",
             ),
         )
     )
@@ -502,13 +518,13 @@ def figure_demand_history(*, daily: pl.DataFrame) -> None:
         alt.Chart(
             pl.DataFrame(
                 {
-                    "x": [datetime(2026, 9, 1)],
+                    "x": [datetime(2026, 9, 1)],  # noqa: DTZ001 UTC
                     "label": ["RTE's data source changes (1 September 2026)"],
                 }
             )
         )
         .mark_rule(strokeDash=[5, 4], color="black")
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             x="x:T",
             strokeDash=alt.StrokeDash(
                 "label:N",
@@ -520,7 +536,7 @@ def figure_demand_history(*, daily: pl.DataFrame) -> None:
         )
     )
     _save(
-        chart=alt.layer(chart, source_change, _zero_rule()).resolve_scale(strokeDash="independent"),
+        chart=alt.layer(chart, source_change, _zero_rule()).resolve_scale(strokeDash="independent"),  # ty: ignore[invalid-argument-type]
         name="fig-demand-history",
     )
 
@@ -540,12 +556,14 @@ def figure_tempo(*, tempo: pl.DataFrame) -> None:
         normal=frame.select("row", "value"),
         events=events.select("row", "value", "what"),
         order=list(labels.values()),
-        x_title="Settled demand minus RTE's day-ahead forecast (GW; positive: demand above forecast)",
+        x_title="Settled demand minus RTE's day-ahead forecast (GW; positive: demand above"
+        " forecast)",
         heading="Mean error 10:00 to 14:00 UTC on winter working days (November to March)",
     ).properties(
         title=_title(
             title="Red Tempo days do not usually push demand above RTE's day-ahead forecast",
-            subtitle="Tempo is EDF's tariff with a blue, white, or red colour for each day; red days carry the highest price. "
+            subtitle="Tempo is EDF's tariff with a blue, white, or red colour for each day; red"
+            " days carry the highest price. "
             "Each grey dot is one working day from November 2023 to December 2026.",
         )
     )
@@ -561,7 +579,7 @@ def figure_skill(*, skill: pl.DataFrame) -> None:
     chart = (
         alt.Chart(frame)
         .mark_bar()
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("arm_label:N", title=None, sort=list(ARM_LABELS.values())),
             x=alt.X(
                 "mae_gw:Q",
@@ -582,9 +600,12 @@ def figure_skill(*, skill: pl.DataFrame) -> None:
             width=WIDTH,
             height=120,
             title=_title(
-                title="Our weather-to-power models miss national output by 0.5 to 1.2 GW in an ordinary hour",
-                subtitle="Held-out months only (13 months, November 2025 to November 2026). Mean national solar output was 4.2 GW "
-                "and mean wind output 5.9 GW over those hours. Self-trained: fitted on that forecast's own past day-ahead values.",
+                title="Our weather-to-power models miss national output by 0.5 to 1.2 GW in an"
+                " ordinary hour",
+                subtitle="Held-out months only (13 months, November 2025 to November 2026). Mean"
+                " national solar output was 4.2 GW "
+                "and mean wind output 5.9 GW over those hours. Self-trained: fitted on that"
+                " forecast's own past day-ahead values.",
             ),
         )
         .resolve_scale(y="independent")
@@ -595,7 +616,10 @@ def figure_skill(*, skill: pl.DataFrame) -> None:
 def figure_oof_weeks(
     *, national: pl.DataFrame, kind: str, name: str, title: str, y_title: str
 ) -> None:
-    """Settled output against the model on observed-like weather, for the first week of four held-out months."""
+    """Plot settled output against the model on observed-like weather.
+
+    The chart covers the first week of four held-out months.
+    """
     folds = ["2025-11", "2025-12", "2026-01", "2026-02"]
     rows = national.filter(
         (pl.col("stage") == "leave_one_month_out")
@@ -626,7 +650,7 @@ def figure_oof_weeks(
     chart = (
         alt.Chart(long)
         .mark_line(strokeWidth=1.8)
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X(
                 "day:Q",
                 title="Days since the start of the month (days 0 to 7)",
@@ -636,7 +660,7 @@ def figure_oof_weeks(
             y=alt.Y("value:Q", title=y_title),
             color=alt.Color(
                 "series:N",
-                scale=_scale(colours=colours),
+                scale=_scale(colours=colours),  # ty: ignore[invalid-argument-type]
                 legend=alt.Legend(title=None, orient="top"),
             ),
             row=alt.Row(
@@ -655,8 +679,10 @@ def figure_oof_weeks(
             height=110,
             title=_title(
                 title=title,
-                subtitle="Out of fold: each month was held out of the fitting. The weeks are the first seven days of each of four "
-                "winter months, fixed by the calendar and not chosen by how they look. National, summed over 12 regions.",
+                subtitle="Out of fold: each month was held out of the fitting. The weeks are the"
+                " first seven days of each of four "
+                "winter months, fixed by the calendar and not chosen by how they look. National,"
+                " summed over 12 regions.",
             ),
         )
     )
@@ -676,11 +702,12 @@ def figure_share(*, split: pl.DataFrame) -> None:
     band = (
         alt.Chart()
         .mark_bar(height=16, opacity=0.45)
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("row:N", sort=order, title=None, axis=alt.Axis(labelLimit=240)),
             x=alt.X(
                 "low:Q",
-                title="Weather forecast's share of the midday error (GW; positive: forecast too high)",
+                title="Weather forecast's share of the midday error (GW; positive: forecast too"
+                " high)",
             ),
             x2="high:Q",
             color=alt.Color(
@@ -697,7 +724,7 @@ def figure_share(*, split: pl.DataFrame) -> None:
     points = (
         alt.Chart()
         .mark_point(filled=True, size=130)
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("row:N", sort=order),
             x="weather_forecast_share_gw:Q",
             color=alt.Color(
@@ -717,7 +744,7 @@ def figure_share(*, split: pl.DataFrame) -> None:
     chart = (
         alt.layer(band, points, _datum_rule())
         .resolve_scale(color="independent")
-        .properties(width=WIDTH, height=36 * len(order))
+        .properties(width=WIDTH, height=36 * len(order))  # ty: ignore[missing-attribute]
         .facet(
             row=alt.Row(
                 "kind_label:N",
@@ -729,9 +756,13 @@ def figure_share(*, split: pl.DataFrame) -> None:
         .resolve_scale(y="independent")
         .properties(
             title=_title(
-                title="The ECMWF and ARPEGE day-ahead forecasts were too sunny on Monday by 2.8 and 3.2 GW, outside their normal range",
-                subtitle="Share of the midday error (10:00 to 14:00 UTC mean, national) that comes from the weather forecast: our model's "
-                "output on the forecast weather minus its output on observed-like weather. Grey bar: mean plus or minus 2 standard deviations of the daily shares on normal Nov to Feb days.",
+                title="The ECMWF and ARPEGE day-ahead forecasts were too sunny on Monday by 2.8"
+                " and 3.2 GW, outside their normal range",
+                subtitle="Share of the midday error (10:00 to 14:00 UTC mean, national) that"
+                " comes from the weather forecast: our model's "
+                "output on the forecast weather minus its output on observed-like weather. Grey"
+                " bar: mean plus or minus 2 standard deviations of the daily shares on normal Nov"
+                " to Feb days.",
             )
         )
     )
@@ -756,11 +787,12 @@ def figure_regional(*, regional: pl.DataFrame) -> None:
     chart = (
         alt.Chart(frame)
         .mark_bar()
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             y=alt.Y("region_name:N", sort=order, title=None),
             x=alt.X(
                 "error_gw:Q",
-                title="Weather forecast's share of the solar error (GW; positive: forecast too sunny)",
+                title="Weather forecast's share of the solar error (GW; positive: forecast too"
+                " sunny)",
             ),
             yOffset="series:N",
             color=alt.Color(
@@ -773,8 +805,12 @@ def figure_regional(*, regional: pl.DataFrame) -> None:
             width=WIDTH,
             height=330,
             title=_title(
-                title="The ECMWF and ARPEGE solar overshoot on Monday was spread across the west, centre, and south-west",
-                subtitle="Weather forecast's share of the error (our model on the forecast minus our model on observed-like weather), mean over hours starting 10:00 to 14:00 UTC on Monday 7 December 2026, by region. Regions are sorted by settled solar output, largest first.",
+                title="The ECMWF and ARPEGE solar overshoot on Monday was spread across the west,"
+                " centre, and south-west",
+                subtitle="Weather forecast's share of the error (our model on the forecast minus"
+                " our model on observed-like weather), mean over hours starting 10:00 to 14:00"
+                " UTC on Monday 7 December 2026, by region. Regions are sorted by settled solar"
+                " output, largest first.",
             ),
         )
     )
@@ -796,11 +832,12 @@ def figure_regression(*, days: pl.DataFrame, events: pl.DataFrame) -> None:
     base = alt.Chart(combined).encode(
         x=alt.X(
             "temp_error_c:Q",
-            title="Day-ahead temperature forecast minus observed-like temperature (°C; positive: forecast too warm)",
+            title="Day-ahead temperature forecast minus observed-like temperature (°C; positive:"
+            " forecast too warm)",
         ),
         y=alt.Y("demand_error_gw:Q", title="Demand above RTE's day-ahead forecast (GW)"),
     )
-    points = base.mark_point(filled=True, opacity=0.8).encode(
+    points = base.mark_point(filled=True, opacity=0.8).encode(  # ty: ignore[missing-attribute]
         color=alt.Color(
             "what:N",
             scale=_scale(colours=EVENT_COLOURS),
@@ -817,7 +854,7 @@ def figure_regression(*, days: pl.DataFrame, events: pl.DataFrame) -> None:
         base.transform_filter(alt.datum.what == NORMAL_NAME)
         .transform_regression("temp_error_c", "demand_error_gw")
         .mark_line(color="black")
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             strokeDash=alt.StrokeDash(
                 "fit:N",
                 scale=alt.Scale(
@@ -835,7 +872,7 @@ def figure_regression(*, days: pl.DataFrame, events: pl.DataFrame) -> None:
             )
         )
         .mark_line(color="black", strokeDash=[5, 4])
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             x="x:Q",
             color=alt.Color(
                 "label:N",
@@ -851,8 +888,11 @@ def figure_regression(*, days: pl.DataFrame, events: pl.DataFrame) -> None:
         height=260,
         title=_title(
             title="A temperature miss explains well under half of Monday's 5.4 GW demand miss",
-            subtitle="One dot per weekday, November to February and 1 to 6 December 2026. Temperature error: mean of three weather "
-            "models' day-ahead forecasts minus the freshest ECMWF IFS run, weighted by regional demand. Positive: the forecast was too warm, so the day was colder than forecast. Monday's error lies beyond every grey dot.",
+            subtitle="One dot per weekday, November to February and 1 to 6 December 2026."
+            " Temperature error: mean of three weather "
+            "models' day-ahead forecasts minus the freshest ECMWF IFS run, weighted by regional"
+            " demand. Positive: the forecast was too warm, so the day was colder than forecast."
+            " Monday's error lies beyond every grey dot.",
         ),
     )
     _ = fit_note
@@ -886,12 +926,12 @@ def figure_stacked(*, stacked: pl.DataFrame) -> None:
         alt.Chart()
         .transform_filter(alt.datum.part != TOTAL_NAME)
         .mark_bar()
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             x=alt.X("time:T", axis=alt.Axis(format="%a %H:%M", tickCount=8, title="Time (UTC)")),
             y=alt.Y("gw:Q", title="Shortfall against the day-ahead plan (GW)"),
             color=alt.Color(
                 "part:N",
-                scale=_scale(colours=colours),
+                scale=_scale(colours=colours),  # ty: ignore[invalid-argument-type]
                 legend=alt.Legend(
                     title=None, orient="top", columns=2, symbolType="square", labelLimit=300
                 ),
@@ -902,7 +942,7 @@ def figure_stacked(*, stacked: pl.DataFrame) -> None:
         alt.Chart()
         .transform_filter(alt.datum.part == TOTAL_NAME)
         .mark_line(color="black", strokeWidth=1.5)
-        .encode(
+        .encode(  # ty: ignore[missing-attribute]
             x="time:T",
             y="gw:Q",
             strokeDash=alt.StrokeDash(
@@ -925,9 +965,12 @@ def figure_stacked(*, stacked: pl.DataFrame) -> None:
         )
         .properties(
             title=_title(
-                title="With the ECMWF forecast, the three shortfalls peak at about 9.8 GW in the hour starting 13:00 UTC on Monday",
-                subtitle="Hourly national shortfalls against the day-ahead plan, 7 and 8 December 2026. Demand: settled minus RTE's day-ahead "
-                "forecast. Solar and wind: output implied by the weather model's day-ahead forecast minus settled. Positive bars all mean less supply than planned.",
+                title="With the ECMWF forecast, the three shortfalls peak at about 9.8 GW in the"
+                " hour starting 13:00 UTC on Monday",
+                subtitle="Hourly national shortfalls against the day-ahead plan, 7 and 8 December"
+                " 2026. Demand: settled minus RTE's day-ahead "
+                "forecast. Solar and wind: output implied by the weather model's day-ahead"
+                " forecast minus settled. Positive bars all mean less supply than planned.",
             )
         )
     )
@@ -945,7 +988,7 @@ RTE_ROWS: Final[dict[str, tuple[str, bool]]] = {
 
 
 def figure_rte_headline(*, daily: pl.DataFrame) -> None:
-    """Figure 1: RTE's own forecast errors on the event days against normal winter days (ENTSO-E)."""
+    """Figure 1: RTE's own forecast errors on the event days against normal winter days."""
     normal_parts = []
     event_parts = []
     for row, (column, weekday_only) in RTE_ROWS.items():
@@ -966,8 +1009,10 @@ def figure_rte_headline(*, daily: pl.DataFrame) -> None:
         normal=pl.concat(normal_parts).drop_nulls(),
         events=pl.concat(event_parts),
         order=list(RTE_ROWS),
-        x_title="Shortfall against RTE's forecast (GW; positive: less supply or more demand than forecast)",
-        heading="Mean shortfall: demand and solar over hours starting 10:00 to 14:00 UTC, wind over the whole day",
+        x_title="Shortfall against RTE's forecast (GW; positive: less supply or more demand than"
+        " forecast)",
+        heading="Mean shortfall: demand and solar over hours starting 10:00 to 14:00 UTC, wind"
+        " over the whole day",
     )
     total_normal = daily.filter(pl.col("normal_weekday")).select(
         pl.lit("Sum of the three, day-ahead").alias("row"), pl.col("total_da_gw_max").alias("value")
@@ -986,9 +1031,12 @@ def figure_rte_headline(*, daily: pl.DataFrame) -> None:
     )
     chart = alt.vconcat(top, bottom, spacing=18).properties(
         title=_title(
-            title="On Monday 7 December, RTE's day-ahead demand and solar forecasts both missed by more than on any normal winter day in 2026",
-            subtitle="France, RTE's own forecasts as published on the ENTSO-E Transparency Platform. Each grey dot is one normal day: "
-            "January, February, November, and 1 to 6 December 2026 (weekdays only for demand and for the sum). Coloured markers are the two event days.",
+            title="On Monday 7 December, RTE's day-ahead demand and solar forecasts both missed"
+            " by more than on any normal winter day in 2026",
+            subtitle="France, RTE's own forecasts as published on the ENTSO-E Transparency"
+            " Platform. Each grey dot is one normal day: "
+            "January, February, November, and 1 to 6 December 2026 (weekdays only for demand and"
+            " for the sum). Coloured markers are the two event days.",
         )
     )
     _save(chart=chart, name="fig-rte-headline")
@@ -1038,7 +1086,7 @@ def figure_rte_series(*, hourly: pl.DataFrame) -> None:
         panels.append(
             _line_chart(
                 frame=long,
-                colours=colours,
+                colours=colours,  # ty: ignore[invalid-argument-type]
                 y_title=label,
                 dashed=("RTE day-ahead forecast", "RTE intraday forecast"),
                 height=170,
@@ -1046,9 +1094,12 @@ def figure_rte_series(*, hourly: pl.DataFrame) -> None:
         )
     chart = alt.vconcat(*panels, spacing=14).properties(
         title=_title(
-            title="RTE's forecasts promised about 10 GW of solar at Monday noon; about 6 GW came, while demand ran up to 7 GW above forecast",
-            subtitle="France, hourly mean, GW, 6 to 9 December 2026, each hour labelled by its start (UTC). Actual values and RTE's forecasts as "
-            "published on the ENTSO-E Transparency Platform. Wind is onshore plus offshore. ENTSO-E publishes no intraday demand forecast for France.",
+            title="RTE's forecasts promised about 10 GW of solar at Monday noon; about 6 GW came,"
+            " while demand ran up to 7 GW above forecast",
+            subtitle="France, hourly mean, GW, 6 to 9 December 2026, each hour labelled by its"
+            " start (UTC). Actual values and RTE's forecasts as "
+            "published on the ENTSO-E Transparency Platform. Wind is onshore plus offshore."
+            " ENTSO-E publishes no intraday demand forecast for France.",
         )
     )
     _save(chart=chart, name="fig-rte-series")
@@ -1096,8 +1147,10 @@ def main() -> None:
         national=national,
         kind="solar",
         name="fig-solar-series",
-        title="Settled solar output on Monday was far below what the ECMWF and ARPEGE forecasts implied",
-        subtitle="National solar output, 6 to 9 December 2026: settled, and what our model implies from satellite-based weather and from each weather model's day-ahead forecast.",
+        title="Settled solar output on Monday was far below what the ECMWF and ARPEGE forecasts"
+        " implied",
+        subtitle="National solar output, 6 to 9 December 2026: settled, and what our model"
+        " implies from satellite-based weather and from each weather model's day-ahead forecast.",
         y_title="National solar output (GW)",
     )
     figure_series_by_kind(
@@ -1105,7 +1158,8 @@ def main() -> None:
         kind="wind",
         name="fig-wind-series",
         title="Wind output was low all week, and every forecast was within about 1 GW of it",
-        subtitle="National wind output, 6 to 9 December 2026: settled, and what our model implies from the freshest weather and from each weather model's day-ahead forecast.",
+        subtitle="National wind output, 6 to 9 December 2026: settled, and what our model implies"
+        " from the freshest weather and from each weather model's day-ahead forecast.",
         y_title="National wind output (GW)",
     )
     figure_skill(skill=skill)

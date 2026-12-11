@@ -187,7 +187,7 @@ GIBS_DAYS: Final[tuple[date, ...]] = (date(2026, 12, 6), date(2026, 12, 7), date
 GIBS_BBOX: Final[str] = "-5.5,41,10,51.5"
 """Longitude −5.5 to 10 and latitude 41 to 51.5: all of mainland France and Corsica."""
 GIBS_MIN_BYTES: Final[int] = 50_000
-"""GIBS returns a blank image of about 14 KB for a layer without data, so a smaller file is refused."""
+"""GIBS returns a blank image of about 14 KB for a layer without data, so smaller files fail."""
 
 
 def _write_parquet(*, frame: pl.DataFrame, path: Path) -> None:
@@ -272,8 +272,8 @@ def fetch_model_chunk(
     response = _get_open_meteo(client=client, url=PREVIOUS_RUNS_URL, params=params)
     if response is None:
         hours = pl.datetime_range(
-            datetime(first.year, first.month, first.day),
-            datetime(last.year, last.month, last.day, 23),
+            datetime(first.year, first.month, first.day),  # noqa: DTZ001 UTC
+            datetime(last.year, last.month, last.day, 23),  # noqa: DTZ001 UTC
             interval="1h",
             eager=True,
         )
@@ -343,7 +343,7 @@ def fetch_weathernext3_day(*, dataset: object, day: date) -> Path:
         variables |= WN3_VARIABLES_EVENT_DAYS
     rows: list[dict[str, object]] = []
     for hour in WN3_DAYLIGHT_HOURS:
-        valid = datetime(day.year, day.month, day.day, hour)
+        valid = datetime(day.year, day.month, day.day, hour)  # noqa: DTZ001 UTC
         init = np.datetime64(valid) - WN3_LEAD
         values = {
             name: _wn3_read(
@@ -380,7 +380,7 @@ def fetch_meteo_france(*, client: httpx.Client, dept: str) -> Path:
         return path
     response = _get(client=client, url=MF_URL.format(dept=dept), params={})
     text = gzip.decompress(response.content).decode("utf-8")
-    first = datetime(OBS_FIRST_DAY.year, OBS_FIRST_DAY.month, OBS_FIRST_DAY.day)
+    first = datetime(OBS_FIRST_DAY.year, OBS_FIRST_DAY.month, OBS_FIRST_DAY.day)  # noqa: DTZ001 UTC
     frame = (
         pl.read_csv(
             io.StringIO(text), separator=";", infer_schema_length=0, columns=list(MF_COLUMNS)
@@ -402,7 +402,7 @@ def fetch_meteo_france(*, client: httpx.Client, dept: str) -> Path:
 
 
 def fetch_satellite_at_stations(*, client: httpx.Client, source: str) -> Path:
-    """Fetch one satellite radiation product at every Météo-France station that measures radiation."""
+    """Fetch one satellite radiation product at each Météo-France station measuring radiation."""
     path = INPUTS_DIR / "satellite_at_stations" / f"{source}.parquet"
     if path.exists():
         return path
@@ -501,8 +501,8 @@ def temperature_stations() -> Path:
     path = INPUTS_DIR / "temperature_stations.parquet"
     if path.exists():
         return path
-    window = (pl.col("time") >= datetime(2026, 11, 15)) & (pl.col("time") < datetime(2026, 12, 10))
-    event = (pl.col("time") >= datetime(2026, 12, 6)) & (pl.col("time") < datetime(2026, 12, 9))
+    window = (pl.col("time") >= datetime(2026, 11, 15)) & (pl.col("time") < datetime(2026, 12, 10))  # noqa: DTZ001 UTC
+    event = (pl.col("time") >= datetime(2026, 12, 6)) & (pl.col("time") < datetime(2026, 12, 9))  # noqa: DTZ001 UTC
     candidates = (
         pl.scan_parquet(INPUTS_DIR / "meteo_france_hourly" / "H_*.parquet")
         .with_columns(region=pl.col("dept").replace_strict(DEPARTMENT_REGION, default=None))
@@ -542,11 +542,12 @@ def temperature_stations() -> Path:
 
 
 def fetch_temperature_at_stations(*, client: httpx.Client, source: str) -> Path:
-    """Fetch one weather model's day-ahead 2 m temperature, or the IFS freshest run, at the stations.
+    """Fetch one weather model's day-ahead 2 m temperature, or the IFS freshest run, at stations.
 
     `source` is a weather model's Open-Meteo name, read at `_previous_day1`, or `analysis`, which is
     ECMWF IFS's freshest run from the historical-forecast archive. Each station's altitude is sent,
-    so Open-Meteo corrects the grid cell's temperature to the station's height (at a fixed 6.5 K/km).
+    so Open-Meteo corrects the grid cell's temperature to the station's height (at a fixed
+    6.5 K/km).
     A station outside a regional weather model's domain is left out of that weather model's file.
     """
     path = INPUTS_DIR / "temperature_at_stations" / f"{source}.parquet"
@@ -726,8 +727,10 @@ def write_readme() -> None:
         lines += [
             f"## {label}",
             "",
-            f"{len(files)} files, {frame.height} rows, "
-            f"{frame['time'].min()} to {frame['time'].max()} (UTC).",
+            (
+                f"{len(files)} files, {frame.height} rows, "
+                f"{frame['time'].min()} to {frame['time'].max()} (UTC)."
+            ),
             "",
         ]
         nulls = frame.select(pl.all().null_count()).row(0, named=True)
@@ -742,8 +745,10 @@ def write_readme() -> None:
                 pl.col("WW").is_not_null().any().alias("ww"),
             )
             lines += [
-                f"{counts.height} stations; {counts['glo'].sum()} report radiation, {counts['vv'].sum()} "
-                f"visibility, and {counts['ww'].sum()} present weather.",
+                (
+                    f"{counts.height} stations; {counts['glo'].sum()} report radiation,"
+                    f" {counts['vv'].sum()} visibility, and {counts['ww'].sum()} present weather."
+                ),
                 "",
             ]
     images = sorted((INPUTS_DIR / "gibs").glob("*.jpg"))
@@ -826,7 +831,10 @@ def main() -> None:
                     "low_cloud_days": [d.isoformat() for d in WN3_LOW_CLOUD_DAYS],
                     "valid_hours_utc_hour_end": list(WN3_DAYLIGHT_HOURS),
                     "statistic": "mean",
-                    "licence": "CC BY 4.0 (historical data); experimental, not validated for real-world use",
+                    "licence": (
+                        "CC BY 4.0 (historical data); experimental, not validated "
+                        "for real-world use"
+                    ),
                 },
                 "meteo_france_url": MF_URL,
                 "observations_first_day": OBS_FIRST_DAY.isoformat(),

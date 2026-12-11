@@ -10,13 +10,14 @@ satellite radiation (solar) and the IFS values that Open-Meteo's historical-fore
 (`_previous_day1`) and gives the power that forecast implies.
 
 Each forecast weather model is read two ways. The observation-trained way applies the model fitted
-on observed-like weather, so a weather model's systematic bias counts as a miss. The self-trained way
-fits a second XGBoost model on that weather model's own day-ahead forecasts, so the bias is learnt
-away and only the day-to-day miss remains. The arm names end in `_own` for the self-trained way.
+on observed-like weather, so a weather model's systematic bias counts as a miss. The self-trained
+way fits a second XGBoost model on that weather model's own day-ahead forecasts, so the bias is
+learnt away and only the day-to-day miss remains. The arm names end in `_own` for the self-trained
+way.
 
 Folds are leave-one-month-out (with 7 days purged on each side) for the 13 months from November
-2025 to November 2026. The final fit trains on every hour before 1 December 2026 and predicts 1 to 10
-December 2026. Every arm of one kind is scored on exactly the same hours.
+2025 to November 2026. The final fit trains on every hour before 1 December 2026 and predicts 1 to
+10 December 2026. Every arm of one kind is scored on exactly the same hours.
 
 Outputs, under the study's data folder: `hourly_actuals.parquet`, `weather_hourly.parquet`,
 `predictions.parquet` (one row per region, kind, hour, arm, and stage), `features_used.csv`, and
@@ -64,8 +65,8 @@ FOLD_MONTHS: Final[tuple[date, ...]] = tuple(
     date(2025 + (10 + i) // 12, (10 + i) % 12 + 1, 1) for i in range(13)
 )
 """November 2025 to November 2026."""
-FINAL_TRAIN_END: Final[datetime] = datetime(2026, 12, 1)
-FINAL_TEST_END: Final[datetime] = datetime(2026, 12, 11)
+FINAL_TRAIN_END: Final[datetime] = datetime(2026, 12, 1)  # noqa: DTZ001 UTC
+FINAL_TEST_END: Final[datetime] = datetime(2026, 12, 11)  # noqa: DTZ001 UTC
 PURGE: Final[timedelta] = timedelta(days=7)
 CAPACITY_WINDOW: Final[str] = "365d"
 CAPACITY_QUANTILE: Final[float] = 0.995
@@ -74,7 +75,8 @@ MIN_TRAIN_ROWS: Final[int] = 2000
 MAX_RADIATION: Final[float] = 1100.0
 """Radiation above this value (W/m2) is impossible at the surface of France and is set to null."""
 LABEL_OFFSET_HOURS: Final[dict[str, int]] = {"solar": 1, "wind": 0}
-"""Hour label offsets. Radiation is a mean over the hour before its label and wind is instantaneous."""
+"""Hour label offsets. Radiation is a mean over the hour before its label
+and wind is instantaneous."""
 
 
 def read_power_files(*, national: bool) -> pl.DataFrame:
@@ -137,7 +139,10 @@ def read_power_files(*, national: bool) -> pl.DataFrame:
 
 
 def hourly_regional_power(*, regional: pl.DataFrame, label_offset_hours: int) -> pl.DataFrame:
-    """Average the half-hourly regional power to hours; an hour's stamps get a label `offset` later."""
+    """Average the half-hourly regional power to hours.
+
+    An hour's stamps get a label `offset` later.
+    """
     return (
         regional.with_columns(
             time=pl.col("date_heure").dt.truncate("1h") + pl.duration(hours=label_offset_hours),
@@ -191,15 +196,16 @@ def observed_weather(*, weather: pl.DataFrame, kind: str) -> pl.DataFrame:
 
 
 def with_capacity(*, power: pl.DataFrame, kind: str) -> pl.DataFrame:
-    """Add each region's capacity proxy: the trailing 365-day 99.5th percentile, as of the day before.
+    """Add each region's capacity proxy.
 
-    The proxy is computed from the hourly output and then taken from the previous day's last value,
-    so an hour never contributes to its own normaliser.
+    The proxy is the trailing 365-day 99.5th percentile, as of the day before. It is computed from
+    the hourly output and then taken from the previous day's last value, so an hour never
+    contributes to its own normaliser.
     """
     column = POWER_COLUMN[kind]
     frames = []
-    for (region,), group in power.group_by("code_insee_region", maintain_order=True):
-        group = group.filter(pl.col(column).is_not_null()).sort("time")
+    for (region,), region_power in power.group_by("code_insee_region", maintain_order=True):
+        group = region_power.filter(pl.col(column).is_not_null()).sort("time")
         rolled = group.with_columns(
             capacity=pl.col(column).rolling_quantile_by(
                 "time",
@@ -326,8 +332,8 @@ def run_stage(
 
 def fold_masks(*, month: date) -> tuple[pl.Expr, pl.Expr, str]:
     """Return the training mask, the test mask, and the fold name for one held-out month."""
-    start = datetime(month.year, month.month, 1)
-    end = datetime(month.year + (month.month == 12), month.month % 12 + 1, 1)
+    start = datetime(month.year, month.month, 1)  # noqa: DTZ001 UTC
+    end = datetime(month.year + (month.month == 12), month.month % 12 + 1, 1)  # noqa: DTZ001 UTC
     train = (pl.col("time") < start - PURGE) | (pl.col("time") >= end + PURGE)
     test = (pl.col("time") >= start) & (pl.col("time") < end)
     return train, test, f"{month:%Y-%m}"
@@ -362,7 +368,7 @@ def scan_offset(*, regional: pl.DataFrame, weather: pl.DataFrame) -> pl.DataFram
                         "offset_hours": offset,
                         "kind": kind,
                         "month": fold,
-                        "mae_share_of_capacity": error / predictions["capacity"].sum(),
+                        "mae_share_of_capacity": error / predictions["capacity"].sum(),  # ty: ignore[unsupported-operator]
                     }
                 )
     return pl.DataFrame(rows)
