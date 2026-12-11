@@ -1,4 +1,4 @@
-# Plan v3.1: what tightened Great Britain's electricity margin on 7 and 8 December 2026
+# Plan v3.2: what tightened Great Britain's electricity margin on 7 and 8 December 2026
 
 Version 3 folds in the first and second plan reviews. All findings were accepted; see "Review
 triage" at the end.
@@ -39,8 +39,9 @@ notice. It can explain why a shortfall shrank or a notice was cancelled.
 
 - Elexon BMRS Insights API, `https://data.elexon.co.uk/bmrs/api/v1`: `SYSWARN`; `NDF` and `TSDF`
   (filtered to boundary `N`, with the row count per `publishTime` asserted; day-ahead national and transmission demand forecasts) with `INDO` and `ITSDO` (initial outturn);
-  `WINDFOR` (hourly, wind metered in the Balancing Mechanism only) paired with `FUELHH` `WIND` (same
-  scope); `AGWS` only for the onshore and offshore split;
+  `WINDFOR` (hourly) paired with `AGWS` onshore plus offshore, because validation found `WINDFOR`
+  within 2% of `AGWS` but 12% above `FUELHH` `WIND`; the hourly label of `WINDFOR` matches the 30 to
+  60 minutes before it, so the study scans the label offset and reports the one it uses;
   `/generation/outturn/interconnectors` (one series per interconnector; outturn, used only in Parts C
   and D); `MELNGC` (boundary `N`), `LOLPDRM` (de-rated margin and loss-of-load probability, the
   evidence of whether a Capacity Market Notice was near), `FOU2T14D` (daily, starts at D+2; no
@@ -66,8 +67,10 @@ sibling series (France study lesson) and the check is printed in the report.
 ## Forecast issue times (no leakage of later information)
 
 Each forecast is read at two issue times, by `publishTime <= cutoff`, taking the latest issue for
-each `startTime`: (i) the last issue at or before 09:00 UTC on D-1 for `WINDFOR` and 11:00 UTC on D-1 for `NDF` and
-`TSDF` (the 08:45 issue is the one that covers day D's daytime; 11:00 still excludes the 11:48 issue);
+each `startTime`: (i) the last issue at or before 12:00 UTC on D-1 for `WINDFOR`, `NDF`, `TSDF`, and `MELNGC`. The
+validation of the raw data found that each `NDF` issue stops at 04:30 UTC on D or D+1, and the first
+issue that holds all of day D appears at about 11:47 UTC on D-1 (median 11.78 hours after 00:00 on
+D-1), so an earlier cutoff returns a median of only 10 of 48 half-hours of day D;
 (ii) the last issue before each notice's stated issue time. `WINDFOR` is hourly; half-hourly outturn
 is averaged to the hour. Part C's "as seen on the day" uses REMIT messages and `MELNGC`
 issues published before the cutoff, not final revisions. A day whose `NDF` or `WINDFOR` issue is
