@@ -100,6 +100,11 @@ generators, and curtailment with its tails.** Each bullet ends with an evidence 
   only by beating both** ([experiment
   87](../00087-bg2-best-guess-assembled-with-drop-one-ablations/result.md)) (exp 87; 6 solar farms,
   one year; provisional).
+- **The solar network's median runs too high in spring and too low in autumn, and neither monthly
+  refits nor a day-of-year input removes the error** ([experiment
+  782](../00782-solar-seasonal-bias-calendar-input-and-monthly-refits/result.md)). The control's
+  error was +7.9 points of capacity in March 2026 and -10.3 in October 2026, and it did not change
+  with the age of the fitted network (exp 782; 6 solar farms, one year; provisional).
 
 ## Problem 3: curtailment and tails
 
