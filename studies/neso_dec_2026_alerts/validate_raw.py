@@ -623,7 +623,7 @@ def latest_per_key(*, df: pl.DataFrame, key: Sequence[str]) -> pl.DataFrame:
 
 
 def check_revisions(
-    *, section: Section, df: pl.DataFrame, key: Sequence[str], value_col: str, name: str
+    *, section: Section, df: pl.DataFrame, key: Sequence[str], value_col: str
 ) -> pl.DataFrame:
     """Report keys published more than once and whether their values differ; return the latest."""
     multi = df.group_by(key).agg(
@@ -1210,9 +1210,7 @@ def validate_demand_outturn(*, name: str, now: datetime) -> tuple[Section, pl.Da
     due = check_missing_chunks(section=section, source=source, now=now)
     source_overview(section=section, df=df, files=files, name=name)
     check_period_convention(section=section, df=df, name=name)
-    latest = check_revisions(
-        section=section, df=df, key=["start_time"], value_col="demand", name=name
-    )
+    latest = check_revisions(section=section, df=df, key=["start_time"], value_col="demand")
     days = expected_days(source=source, chunks=due)
     section.add(
         f"Expected days: {len(days)}; expected half-hours per day: "
@@ -1480,7 +1478,7 @@ def validate_agws(*, now: datetime) -> tuple[Section, pl.DataFrame]:
         what="one value per document revision",
     )
     latest = check_revisions(
-        section=section, df=df, key=["start_time", "psr_type"], value_col="quantity", name="AGWS"
+        section=section, df=df, key=["start_time", "psr_type"], value_col="quantity"
     )
     days = expected_days(source=source, chunks=due)
     series = latest.with_columns(series=pl.col("psr_type"))

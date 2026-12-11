@@ -96,19 +96,6 @@ NOV_NOTICE_DAYS: Final[tuple[date, ...]] = (
     date(2026, 11, 27),
 )
 
-OPERATOR_OF: Final[dict[str, str]] = {
-    "INTFR": "RTE (IFA)",
-    "INTIFA2": "RTE (IFA2)",
-    "INTELEC": "RTE (ElecLink)",
-    "INTNEM": "Elia (Nemo)",
-    "INTNED": "TenneT (BritNed)",
-    "INTNSL": "Statnett (NSL)",
-    "INTVKL": "Energinet (Viking)",
-    "INTEW": "EirGrid (East-West)",
-    "INTGRNL": "EirGrid (Greenlink)",
-    "INTIRL": "SONI (Moyle)",
-}
-"""The neighbouring system operator of each interconnector."""
 GROUP_OF: Final[dict[str, str]] = {
     "INTFR": "RTE",
     "INTIFA2": "RTE",

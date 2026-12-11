@@ -679,16 +679,12 @@ def figure_1(*, results_dir: Path) -> Figure:
         title=panel_title(text="A: Notice periods, from issue to cancellation or replacement"),
     )
 
-    notice_bands = (
-        pl.DataFrame({"start": [DEC7, DEC8]})
-        .select(
-            start=pl.col("start").cast(pl.Datetime("us", "UTC")) + pl.duration(hours=7),
-            stop=pl.col("start").cast(pl.Datetime("us", "UTC")) + pl.duration(hours=12),
-        )
-        .with_columns(y0=pl.lit(0.0), y1=pl.lit(1.0))
+    notice_bands = pl.DataFrame({"start": [DEC7, DEC8]}).select(
+        start=pl.col("start").cast(pl.Datetime("us", "UTC")) + pl.duration(hours=7),
+        stop=pl.col("start").cast(pl.Datetime("us", "UTC")) + pl.duration(hours=12),
     )
 
-    def band_layer(*, y_title: str) -> alt.Chart:
+    def band_layer() -> alt.Chart:
         return (
             alt.Chart(notice_bands)
             .mark_rect(color=COLOUR_BAND, opacity=NOTICE_BAND_OPACITY)
@@ -728,7 +724,7 @@ def figure_1(*, results_dir: Path) -> Figure:
                 ),
             )
         )
-        return alt.layer(band_layer(y_title=y_title), lines).properties(  # ty: ignore[invalid-explicit-return]
+        return alt.layer(band_layer(), lines).properties(  # ty: ignore[invalid-explicit-return]
             width=WIDTH, height=130, title=panel_title(text=title)
         )
 
