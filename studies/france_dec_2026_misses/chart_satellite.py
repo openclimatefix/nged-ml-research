@@ -10,13 +10,14 @@ uv run python studies/france_dec_2026_misses/chart_satellite.py \
 The images come from `fetch_satellite.py`, which writes the JPEG files, the country outlines, and
 `lineage_satellite.json` into `--data-dir`. The figure is a photographic image grid, so it is drawn
 with Matplotlib rather than Altair, which cannot place raster images well. It is drawn
-`CONTENT_WIDTH_PX` wide at 100 pixels per inch, then written as a PNG at twice that resolution and
-as a JPEG for committing: the PNG of four photographs is far over the 500 KB limit that
-`check-added-large-files` enforces.
+`CONTENT_WIDTH_PX` wide at 100 pixels per inch, then written as a preview PNG at twice that
+resolution and as a JPEG for committing: the PNG of four photographs is far over the 500 KB limit
+that `check-added-large-files` enforces, so only the JPEG (under 400 KB) is committed.
 """
 
 import argparse
 import json
+import math
 import textwrap
 from datetime import date
 from pathlib import Path
@@ -32,32 +33,43 @@ from matplotlib.lines import Line2D
 from studies.charts import CONTENT_WIDTH_PX
 
 FIGURE_BASENAME: Final[str] = "fig_satellite"
+PREVIEW_BASENAME: Final[str] = "fig_satellite_preview"
+JPEG_MAX_KB: Final[int] = 380
+"""The committed JPEG must stay under 400 KB."""
+JPEG_MIN_QUALITY: Final[int] = 40
 DPI_NOMINAL: Final[int] = 100
 SAVE_SCALE: Final[int] = 2
 JPEG_QUALITY: Final[int] = 80
 FIGURE_WIDTH_IN: Final[float] = CONTENT_WIDTH_PX / DPI_NOMINAL
 MARGIN_IN: Final[float] = 0.05
 PANEL_GAP_IN: Final[float] = 0.08
-LABEL_HEIGHT_IN: Final[float] = 0.36
+LABEL_HEIGHT_IN: Final[float] = 0.52
 ROW_GAP_IN: Final[float] = 0.08
-TITLE_BLOCK_IN: Final[float] = 1.12
+TITLE_BLOCK_IN: Final[float] = 1.2
 LEGEND_BLOCK_IN: Final[float] = 0.28
-CREDIT_BLOCK_IN: Final[float] = 0.3
+CREDIT_BLOCK_IN: Final[float] = 0.55
+MW_PER_GW: Final[int] = 1000
+FRANCE_LINE_WIDTH: Final[float] = 1.2
+NEIGHBOUR_LINE_WIDTH: Final[float] = 0.7
+NEIGHBOUR_ALPHA: Final[float] = 0.7
 FRANCE_COLOUR: Final[str] = "#FF4901"
 """OCF Brand Orange, for France's border."""
 NEIGHBOUR_COLOUR: Final[str] = "#2B2B2B"
-TITLE: Final[str] = "Cloud over France on 6, 7, and 8 December 2026, beside a clearer winter day"
+TITLE: Final[str] = (
+    "Cloud over France on 6, 7, and 8 December 2026, beside a clearer day in late November"
+)
 SUBTITLE: Final[str] = (
     "True-colour photographs of mainland France and Corsica from a polar-orbiting satellite. "
-    "White or pale grey is cloud (snow, in the Alps and Pyrenees); green, brown, and dark blue "
-    "are land and sea. Each image is the mosaic of that day's passes, mostly in the early "
-    "afternoon (about 12:30 to 14:00 UTC). The clear day is the one with the highest mean "
-    "solar output in the 14 days before 6 December."
+    "White is cloud; snow on the Alps and Pyrenees is white too. Each image is the mosaic of "
+    "that day's passes, mostly in the early afternoon (about 12:30 to 14:00 UTC). The clear day "
+    "is the day with the highest mean solar output in the 14 days before 6 December."
 )
-PANEL_NOTE: Final[str] = "Mean solar output, whole day: {gigawatts:.1f} GW"
+PANEL_NOTE: Final[str] = "Solar, day mean: forecast {forecast:.1f} GW, measured {measured:.1f} GW"
+CONTRAST_NOTE: Final[str] = "Clear late-November day, for contrast"
 CREDIT_TEMPLATE: Final[str] = (
-    "Imagery: NASA Worldview / GIBS, {instrument}. Country outlines: Natural Earth. "
-    "Solar output: RTE eCO2mix, real-time national data, mean over the UTC day."
+    "Imagery: NASA Global Imagery Browse Services (GIBS), {instrument}. Country outlines: Natural "
+    "Earth. Solar output: RTE eCO2mix, real-time national data (measured); RTE's day-ahead "
+    "forecast via the ENTSO-E Transparency Platform. Both are means over the UTC day."
 )
 INSTRUMENTS: Final[dict[str, str]] = {
     "VIIRS_NOAA20": "VIIRS on NOAA-20",
@@ -76,15 +88,16 @@ def instrument_name(*, layer: str) -> str:
     raise ValueError(f"unknown layer {layer}")
 
 
-def panel_title(*, record: dict) -> tuple[str, str]:
-    """The bold date line and the grey note line above one image."""
+def panel_title(*, record: dict) -> tuple[str, str, str]:
+    """The bold date line, the forecast-and-measured line, and the contrast line above one image."""
     day = date.fromisoformat(record["day"])
     date_line = f"{day:%A} {day.day} {day:%B %Y}"
-    solar = record.get("solar_daily_mean_mw")
-    note = PANEL_NOTE.format(gigawatts=solar / 1000) if solar is not None else ""
-    if record["role"] != "event":
-        note = f"Clear winter day, for contrast. {note}"
-    return date_line, note
+    note = PANEL_NOTE.format(
+        forecast=record["solar_day_ahead_mean_mw"] / MW_PER_GW,
+        measured=record["solar_daily_mean_mw"] / MW_PER_GW,
+    )
+    contrast = CONTRAST_NOTE if record["role"] != "event" else ""
+    return date_line, note, contrast
 
 
 def draw_outlines(*, ax: plt.Axes, outline: dict) -> None:
@@ -97,8 +110,8 @@ def draw_outlines(*, ax: plt.Axes, outline: dict) -> None:
                 [point[0] for point in ring],
                 [point[1] for point in ring],
                 color=FRANCE_COLOUR if is_france else NEIGHBOUR_COLOUR,
-                linewidth=0.9 if is_france else 0.5,
-                alpha=1.0 if is_france else 0.7,
+                linewidth=FRANCE_LINE_WIDTH if is_france else NEIGHBOUR_LINE_WIDTH,
+                alpha=1.0 if is_france else NEIGHBOUR_ALPHA,
                 zorder=3 if is_france else 2,
             )
 
@@ -112,7 +125,11 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
     outline = json.loads((data_dir / "outline_countries.geojson").read_text())
 
     panel_width = (FIGURE_WIDTH_IN - 2 * MARGIN_IN - PANEL_GAP_IN) / 2
-    panel_height = panel_width * (north - south) / (east - west)
+    panel_height = (
+        panel_width
+        * (north - south)
+        / ((east - west) * math.cos(math.radians((south + north) / 2)))
+    )
     n_rows = -(-len(records) // 2)
     figure_height = (
         TITLE_BLOCK_IN
@@ -128,7 +145,7 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
         return 1 - inches_from_top / figure_height
 
     title_lines = textwrap.wrap(TITLE, width=70)
-    subtitle_lines = textwrap.wrap(SUBTITLE, width=122)
+    subtitle_lines = textwrap.wrap(SUBTITLE, width=105)
     fig.text(
         MARGIN_IN / FIGURE_WIDTH_IN,
         fraction_y(0.08),
@@ -141,18 +158,24 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
         MARGIN_IN / FIGURE_WIDTH_IN,
         fraction_y(0.08 + 0.2 * len(title_lines)),
         "\n".join(subtitle_lines),
-        fontsize=7.5,
+        fontsize=8.5,
         va="top",
         color="#333333",
     )
     handles = [
-        Line2D([], [], color=FRANCE_COLOUR, linewidth=1.5, label="France's border and coast"),
+        Line2D(
+            [],
+            [],
+            color=FRANCE_COLOUR,
+            linewidth=FRANCE_LINE_WIDTH,
+            label="France's border and coast",
+        ),
         Line2D(
             [],
             [],
             color=NEIGHBOUR_COLOUR,
-            linewidth=1.0,
-            alpha=0.7,
+            linewidth=NEIGHBOUR_LINE_WIDTH,
+            alpha=NEIGHBOUR_ALPHA,
             label="Neighbouring countries' borders and coasts",
         ),
     ]
@@ -162,7 +185,7 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
         bbox_to_anchor=(MARGIN_IN / FIGURE_WIDTH_IN, fraction_y(TITLE_BLOCK_IN)),
         ncol=2,
         frameon=False,
-        fontsize=7.5,
+        fontsize=8.5,
         handlelength=2.5,
         borderaxespad=0,
     )
@@ -171,20 +194,28 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
         row, column = divmod(index, 2)
         left = MARGIN_IN + column * (panel_width + PANEL_GAP_IN)
         top = TITLE_BLOCK_IN + LEGEND_BLOCK_IN + row * (LABEL_HEIGHT_IN + panel_height + ROW_GAP_IN)
-        date_line, note = panel_title(record=record)
+        date_line, note, contrast = panel_title(record=record)
         fig.text(
             left / FIGURE_WIDTH_IN,
             fraction_y(top + 0.03),
             date_line,
-            fontsize=8,
+            fontsize=9,
             fontweight="bold",
             va="top",
         )
         fig.text(
             left / FIGURE_WIDTH_IN,
-            fraction_y(top + 0.19),
+            fraction_y(top + 0.2),
             note,
-            fontsize=7,
+            fontsize=8,
+            va="top",
+            color="#333333",
+        )
+        fig.text(
+            left / FIGURE_WIDTH_IN,
+            fraction_y(top + 0.36),
+            contrast,
+            fontsize=8,
             va="top",
             color="#333333",
         )
@@ -218,10 +249,10 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
         "\n".join(
             textwrap.wrap(
                 CREDIT_TEMPLATE.format(instrument=instrument_name(layer=lineage["selected_layer"])),
-                width=130,
+                width=110,
             )
         ),
-        fontsize=6.5,
+        fontsize=8,
         va="top",
         color="#555555",
     )
@@ -229,15 +260,32 @@ def draw_figure(*, lineage: dict, data_dir: Path) -> Figure:
 
 
 def write_figure(*, fig: Figure, output_dir: Path) -> list[Path]:
-    """Write the PNG preview and the JPEG for committing, returning both paths."""
+    """Write the PNG preview and the JPEG for committing, returning both paths.
+
+    The JPEG quality drops in steps of 5 from `JPEG_QUALITY` until the file is under `JPEG_MAX_KB`.
+
+    Args:
+        fig: The finished figure.
+        output_dir: The folder to write into, created if missing.
+
+    Returns:
+        The preview PNG path and the JPEG path.
+    """
     from PIL import Image
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    png_path = output_dir / f"{FIGURE_BASENAME}.png"
+    png_path = output_dir / f"{PREVIEW_BASENAME}.png"
     jpeg_path = output_dir / f"{FIGURE_BASENAME}.jpg"
     fig.savefig(png_path, dpi=DPI_NOMINAL * SAVE_SCALE, facecolor="white")
     with Image.open(png_path) as image:
-        image.convert("RGB").save(jpeg_path, quality=JPEG_QUALITY, optimize=True)
+        rgb = image.convert("RGB")
+    quality = JPEG_QUALITY
+    while True:
+        rgb.save(jpeg_path, quality=quality, optimize=True)
+        if jpeg_path.stat().st_size <= JPEG_MAX_KB * 1000 or quality <= JPEG_MIN_QUALITY:
+            break
+        quality -= 5
+    print(f"JPEG quality {quality}")
     return [png_path, jpeg_path]
 
 

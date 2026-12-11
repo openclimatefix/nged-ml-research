@@ -4,15 +4,16 @@ Run (the final run writes to the study's `inputs/satellite` folder):
 
 ```bash
 uv run python studies/france_dec_2026_misses/fetch_satellite.py \
-    --output-dir "$S/inputs/satellite" --eco2mix-dir "$S/inputs/eco2mix"
+    --output-dir "$S/inputs/satellite" --eco2mix-dir "$S/inputs/eco2mix" \
+    --entsoe-dir "$S/inputs/entsoe"
 ```
 
 NASA's Global Imagery Browse Services (GIBS) serves a true-colour mosaic of each day's passes of
 polar-orbiting satellites. The script fetches one image for each of 6, 7, and 8 December 2026 and
-one clear winter day before them. The contrast day is chosen by a stated rule: among the 14 days
-before 6 December, the day with the largest mean solar output in RTE's eCO2mix real-time national
-data. Layers are tried in the order of `LAYERS`, and the first layer that has data for every day is
-used for all of them, so the four images come from one instrument.
+one clear late-November day before them. The contrast day is chosen by a stated rule: among the
+14 days before 6 December, the day with the largest mean solar output in RTE's eCO2mix real-time
+national data. Layers are tried in the order of `LAYERS`, and the first layer that has data for
+every day is used for all of them, so the four images come from one instrument.
 
 Each image is cached as a JPEG and skipped if it exists already. `lineage_satellite.json` records
 the request URL and fetch time of each image, the daily mean solar output, and the contrast-day
@@ -28,6 +29,7 @@ from typing import Final, NotRequired, TypedDict
 
 import httpx
 import polars as pl
+from entsoe_check import utc_times
 
 GIBS_URL: Final[str] = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
 LAYERS: Final[tuple[str, ...]] = (
@@ -55,13 +57,21 @@ OUTLINE_URL: Final[str] = (
     "ne_50m_admin_0_countries.geojson"
 )
 OUTLINE_FILE: Final[str] = "outline_countries.geojson"
-CREDIT_PAGE: Final[str] = (
-    "https://www.earthdata.nasa.gov/engage/open-data-services-software/use-the-data"
+CREDIT_PAGE: Final[str] = "https://nasa-gibs.github.io/gibs-api-docs/"
+POLICY_PAGE: Final[str] = (
+    "https://www.earthdata.nasa.gov/engage/open-data-services-software-policies"
 )
+ACKNOWLEDGEMENT: Final[str] = (
+    "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse "
+    "Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."
+)
+"""The acknowledgement that the GIBS documentation asks for, verbatim."""
+SOLAR_FILE_GLOB: Final[str] = "GUI_WIND_SOLAR_GENERATION_FORECAST_SOLAR_2026*.csv"
 LINEAGE_FILE: Final[str] = "lineage_satellite.json"
 CONTRAST_RULE: Final[str] = (
     f"the day with the largest mean eCO2mix real-time national solar output (UTC date) among the "
-    f"{CONTRAST_WINDOW_DAYS} days before the first event day"
+    f"{CONTRAST_WINDOW_DAYS} days before the first event day (the same day also has the highest "
+    "mean solar output divided by the top-of-atmosphere irradiance, a clearness measure)"
 )
 
 
@@ -76,6 +86,7 @@ class ImageRecord(TypedDict):
     fetched_at_utc: str
     size_bytes: int
     solar_daily_mean_mw: NotRequired[float | None]
+    solar_day_ahead_mean_mw: NotRequired[float | None]
 
 
 def daily_mean_solar(*, eco2mix_dir: Path) -> pl.DataFrame:
@@ -104,6 +115,42 @@ def daily_mean_solar(*, eco2mix_dir: Path) -> pl.DataFrame:
         .select("day", "solar_mean_mw")
         .sort("day")
     )
+
+
+def daily_mean_day_ahead_solar(*, entsoe_dir: Path) -> dict[date, float]:
+    """Mean of RTE's day-ahead solar forecast in megawatts for each UTC date in 2026.
+
+    The forecast is the "Day-ahead (MW)" column of ENTSO-E's 2026 wind and solar generation
+    forecast file for solar. The eCO2mix `prevision_j1` and `prevision_j` columns forecast demand,
+    not solar output.
+
+    Args:
+        entsoe_dir: Folder holding the ENTSO-E CSV files.
+
+    Returns:
+        A mapping from UTC date to the mean of the day's day-ahead values, over the intervals
+        that have a value.
+    """
+    paths = sorted(entsoe_dir.glob(SOLAR_FILE_GLOB))
+    if not paths:
+        raise FileNotFoundError(f"no 2026 ENTSO-E solar file in {entsoe_dir}")
+    pieces = []
+    for path in paths:
+        frame = pl.read_csv(path, infer_schema_length=0)
+        times, _ = utc_times(frame=frame, path=path)
+        pieces.append(
+            frame.select(
+                time=times,
+                da_mw=pl.col("Day-ahead (MW)").cast(pl.Float64, strict=False),
+            )
+        )
+    daily = (
+        pl.concat(pieces)
+        .drop_nulls()
+        .group_by(day=pl.col("time").dt.date())
+        .agg(da_mean_mw=pl.col("da_mw").mean())
+    )
+    return dict(daily.iter_rows())
 
 
 def pick_contrast_day(*, daily: pl.DataFrame, first_event_day: date) -> date:
@@ -145,6 +192,17 @@ def fetch_image(
     *, client: httpx.Client, directory: Path, layer: str, day: date, role: str
 ) -> ImageRecord | None:
     """Fetch one image unless cached, returning None when the layer has no data for the day.
+
+    Args:
+        client: The HTTP client.
+        directory: The folder that holds the cached images.
+        layer: The GIBS layer name.
+        day: The UTC date of the image.
+        role: Why the image is in the figure, `event` or `clear day for contrast`.
+
+    Returns:
+        The image's lineage record, or None when GIBS returns a blank image for the layer and
+        day.
 
     Raises:
         RuntimeError: If GIBS answers with something other than an image.
@@ -242,6 +300,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--eco2mix-dir", type=Path, required=True)
+    parser.add_argument("--entsoe-dir", type=Path, required=True)
     parser.add_argument(
         "--max-images", type=int, default=None, help="stop after this many new downloads (smoke)"
     )
@@ -249,8 +308,9 @@ def main() -> None:
 
     daily = daily_mean_solar(eco2mix_dir=args.eco2mix_dir)
     contrast_day = pick_contrast_day(daily=daily, first_event_day=EVENT_DAYS[0])
-    days = [(contrast_day, "clear winter day for contrast"), *[(d, "event") for d in EVENT_DAYS]]
+    days = [(contrast_day, "clear day for contrast"), *[(d, "event") for d in EVENT_DAYS]]
     solar = dict(daily.iter_rows())
+    day_ahead = daily_mean_day_ahead_solar(entsoe_dir=args.entsoe_dir)
     print(f"contrast day: {contrast_day} ({solar[contrast_day]:.0f} MW mean solar)", flush=True)
 
     lineage_path = args.output_dir / LINEAGE_FILE
@@ -271,6 +331,7 @@ def main() -> None:
                 if record is None:
                     break
                 record["solar_daily_mean_mw"] = solar.get(day)
+                record["solar_day_ahead_mean_mw"] = day_ahead.get(day)
                 records.append(record)
                 if not was_cached and downloads_left is not None:
                     downloads_left -= 1
@@ -284,8 +345,10 @@ def main() -> None:
     lineage = {
         "source": "NASA Global Imagery Browse Services (GIBS), WMS, EPSG:4326",
         "source_url": GIBS_URL,
-        "credit": "NASA Worldview / GIBS",
+        "credit": "NASA Global Imagery Browse Services (GIBS), part of NASA ESDIS",
         "credit_page": CREDIT_PAGE,
+        "policy_page": POLICY_PAGE,
+        "acknowledgement": ACKNOWLEDGEMENT,
         "bbox_west_south_east_north": list(BBOX),
         "size_px": [WIDTH_PX, HEIGHT_PX],
         "contrast_day_rule": CONTRAST_RULE,

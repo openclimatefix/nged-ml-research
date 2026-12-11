@@ -1,13 +1,14 @@
 """Draw the figure of French electricity prices on 1 to 9 December 2026.
 
 Two panels. Panel 1 shows the day-ahead price and the imbalance price every 15 minutes through 1 to
-9 December, with Monday 7 December shaded. Panel 2 shows Monday's profile through the day against
-the range and median of the other weekdays from 23 November to 18 December 2026, excluding 7 and
-8 December. Both prices are in euros per megawatt-hour on French local time.
+9 December, with Monday 7 December shaded. Panel 2 shows Monday's hourly profile through the day
+against the range and median of the other complete weekdays from 23 November to 18 December 2026,
+excluding 7 and 8 December. Both prices are in euros per megawatt-hour on French local time.
 
 The day-ahead price is Energy-Charts' copy of the EPEX SPOT auction result. The imbalance price is
-ENTSO-E's published price for the French balancing area, which carries the status "Intermediate"
-for December 2026, so the figure calls it provisional. The ENTSO-E file is labelled with local
+ENTSO-E's published price for the French balancing area, in the column that RTE charges a company
+short of electricity (a negative imbalance). The column for a company with a surplus is about 10%
+lower. The ENTSO-E file is labelled with local
 time (CET/CEST) and holds one row per 15 minutes in file order, so each row's UTC start is the
 start stamp in the file name plus 15 minutes for each row, as in `entsoe_check.utc_times`.
 
@@ -20,7 +21,7 @@ import argparse
 import re
 import subprocess
 import textwrap
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -41,8 +42,10 @@ FIRST_WEEKDAY_NUMBER_OF_WEEKEND: Final[int] = 6
 QUARTERS_PER_DAY: Final[int] = 96
 HOURS_PER_DAY: Final[int] = 24
 IMBALANCE_FILE: Final[str] = "GUI_BALANCING_IMBALANCE_202512312300-202612312300.csv"
-IMBALANCE_COLUMN: Final[str] = "+Imbalance Price (EUR/MWh)"
-"""The ENTSO-E column that this figure plots. The file's other price column is about 11% higher."""
+IMBALANCE_COLUMN: Final[str] = "-Imbalance Price (EUR/MWh)"
+"""The price that RTE charges a party short of electricity (negative imbalance). The `+` column,
+paid to a party with a surplus, is this price times (1 - k) / (1 + k), about 10% lower in
+December 2026."""
 FILE_STAMP: Final[str] = "202512312300"
 """The start stamp in the imbalance file's name, a UTC time as `yyyymmddHHMM`."""
 
@@ -52,14 +55,20 @@ def _naive_utc(*, year: int, month: int, day: int, hour: int = 0) -> datetime:
     return datetime(year, month, day, hour, tzinfo=UTC).replace(tzinfo=None)
 
 
+def _local_midnight(*, day: date) -> datetime:
+    """Build the naive French local time of midnight at the start of a local day."""
+    return datetime.combine(day, time())
+
+
 FILE_START_UTC: Final[datetime] = _naive_utc(year=2025, month=12, day=31, hour=23)
-QUARTER: Final[timedelta] = timedelta(minutes=15)
+QUARTER_MINUTES: Final[int] = 15
+QUARTER: Final[timedelta] = timedelta(minutes=QUARTER_MINUTES)
 
 DAY_AHEAD: Final[str] = "Day-ahead price (agreed the day before)"
-IMBALANCE: Final[str] = "Imbalance price (provisional)"
+IMBALANCE: Final[str] = "Imbalance price paid by companies short of electricity"
 MONDAY_BAND: Final[str] = "Monday 7 December"
 MONDAY_DAY_AHEAD: Final[str] = "Monday 7 December, day-ahead price"
-MONDAY_IMBALANCE: Final[str] = "Monday 7 December, imbalance price (provisional)"
+MONDAY_IMBALANCE: Final[str] = "Monday 7 December, imbalance price"
 BAND: Final[str] = "Other weekdays, lowest to highest"
 MEDIAN: Final[str] = "Other weekdays, median"
 PRICE_COLOURS: Final[dict[str, str]] = {DAY_AHEAD: ocf.DATA_BLUE, IMBALANCE: ocf.BRAND_ORANGE}
@@ -79,11 +88,11 @@ SHADE_GREY: Final[str] = "#D9D9D9"
 MONDAY_SHADE: Final[str] = "#E6E6E6"
 PANEL_NAMES: Final[dict[str, str]] = {
     "day_ahead": "Day-ahead price",
-    "imbalance": "Imbalance price (provisional)",
+    "imbalance": "Imbalance price paid by companies short of electricity",
 }
 
 WIDTH: Final[int] = CONTENT_WIDTH_PX - 110
-TITLE_LINE: Final[int] = 95
+TITLE_LINE: Final[int] = 100
 """Characters that fit one line of the title at the plot's width."""
 SUBTITLE_LINE: Final[int] = 135
 """Characters that fit one line of the subtitle at the plot's width."""
@@ -100,12 +109,19 @@ def read_day_ahead(*, data_dir: Path) -> pl.DataFrame:
 
     Returns:
         Columns `time_utc` and `day_ahead`, one row per price interval.
+
+    Raises:
+        ValueError: If any row from the reference window onward is not a 15-minute price.
     """
-    return (
-        pl.read_parquet(data_dir / "inputs" / "prices" / "day_ahead_fr.parquet")
-        .select("time_utc", day_ahead="price_eur_mwh")
-        .sort("time_utc")
+    frame = pl.read_parquet(data_dir / "inputs" / "prices" / "day_ahead_fr.parquet")
+    coarse = frame.filter(
+        pl.col("time_utc") >= _naive_utc(year=2026, month=11, day=22),
+        pl.col("resolution_minutes") != QUARTER_MINUTES,
     )
+    if coarse.height > 0:
+        message = f"{coarse.height} day-ahead rows from 22 November 2026 are not 15-minute prices"
+        raise ValueError(message)
+    return frame.select("time_utc", day_ahead="price_eur_mwh").sort("time_utc")
 
 
 def read_imbalance(*, data_dir: Path) -> pl.DataFrame:
@@ -120,13 +136,21 @@ def read_imbalance(*, data_dir: Path) -> pl.DataFrame:
         Columns `time_utc` and `imbalance`, one row per 15 minutes.
 
     Raises:
-        ValueError: If the file's row count or its December labels do not match the UTC times.
+        ValueError: If the file name's stamp is unexpected, a price is neither a number nor "-", or
+            any row's label differs from its UTC-derived French local time.
     """
     path = data_dir / "inputs" / "entsoe_prices" / IMBALANCE_FILE
     raw = pl.read_csv(path, infer_schema=False)
     stamp = re.search(r"IMBALANCE_(\d{12})-", path.name)
     if stamp is None or stamp.group(1) != FILE_STAMP:
         message = f"Unexpected file name stamp in {path.name}"
+        raise ValueError(message)
+    bad = raw.filter(
+        pl.col(IMBALANCE_COLUMN).cast(pl.Float64, strict=False).is_null()
+        & (pl.col(IMBALANCE_COLUMN) != "-")
+    )
+    if bad.height > 0:
+        message = f"{bad.height} imbalance prices are neither numeric nor '-'"
         raise ValueError(message)
     frame = raw.with_row_index("row").select(
         time_utc=pl.lit(FILE_START_UTC) + pl.col("row").cast(pl.Int64) * QUARTER,
@@ -139,14 +163,11 @@ def read_imbalance(*, data_dir: Path) -> pl.DataFrame:
         .dt.convert_time_zone(LOCAL_TIMEZONE)
         .dt.strftime("%d/%m/%Y %H:%M")
     )
-    december = frame.with_columns(local=local_label).filter(
-        pl.col("time_utc").is_between(
-            _naive_utc(year=2026, month=12, day=1), _naive_utc(year=2026, month=12, day=10)
-        )
+    mismatched = frame.with_columns(local=local_label).filter(
+        pl.col("label").str.slice(0, 16) != pl.col("local")
     )
-    mismatched = december.filter(pl.col("label").str.slice(0, 16) != pl.col("local"))
     if mismatched.height > 0:
-        message = f"{mismatched.height} December labels differ from the UTC-derived local time"
+        message = f"{mismatched.height} labels differ from the UTC-derived local time"
         raise ValueError(message)
     return frame.select("time_utc", "imbalance")
 
@@ -252,8 +273,9 @@ def build_table(*, prices: pl.DataFrame, reference: pl.DataFrame) -> pl.DataFram
         reference: The output of `reference_days`.
 
     Returns:
-        One row per day, then one row for the normal weekdays (the average of their daily values),
-        with euros per megawatt-hour rounded to 1 decimal place.
+        One row per day, then one row for the normal weekdays: the mean of their daily means, and
+        in the `_max` columns the mean of their daily maxima, not the highest value. Euros per
+        megawatt-hour, rounded to 1 decimal place.
     """
     window = prices.filter(pl.col("local_date").is_between(FIRST_DAY, LAST_DAY))
     days = daily_stats(frame=window).select(
@@ -261,7 +283,7 @@ def build_table(*, prices: pl.DataFrame, reference: pl.DataFrame) -> pl.DataFram
     )
     reference_daily = daily_stats(frame=reference)
     normal = reference_daily.select(
-        pl.lit(f"Normal weekdays ({reference_daily.height}-day mean)").alias("day"),
+        pl.lit(f"Normal weekdays (mean of {reference_daily.height} daily values)").alias("day"),
         pl.exclude("local_date").mean(),
     )
     return pl.concat([days, normal]).with_columns(pl.exclude("day").round(1))
@@ -298,9 +320,8 @@ def profile_summary(*, prices: pl.DataFrame, reference: pl.DataFrame) -> pl.Data
     """
     parts = []
     for key in PANEL_NAMES:
-        column = key
         usual = (
-            hourly_profile(frame=reference, value=column)
+            hourly_profile(frame=reference, value=key)
             .group_by("hour")
             .agg(
                 pl.col("price").min().alias("low"),
@@ -309,7 +330,7 @@ def profile_summary(*, prices: pl.DataFrame, reference: pl.DataFrame) -> pl.Data
             )
         )
         monday = hourly_profile(
-            frame=prices.filter(pl.col("local_date") == MONDAY), value=column
+            frame=prices.filter(pl.col("local_date") == MONDAY), value=key
         ).select("hour", monday="price")
         merged = usual.join(monday, on="hour", how="left").sort("hour")
         last = merged.filter(pl.col("hour") == HOURS_PER_DAY - 1).with_columns(
@@ -329,7 +350,7 @@ def _scale(*, colours: dict[str, str]) -> alt.Scale:
 
 
 def _legend(*, symbol_type: str = "stroke", dash: list[int] | None = None) -> alt.Legend:
-    legend = alt.Legend(
+    return alt.Legend(
         title=None,
         orient="top",
         direction="vertical",
@@ -338,11 +359,8 @@ def _legend(*, symbol_type: str = "stroke", dash: list[int] | None = None) -> al
         symbolSize=300,
         labelFontSize=11,
         labelLimit=500,
+        symbolDash=dash if dash is not None else alt.Undefined,
     )
-    if dash is not None:
-        legend = legend.copy()
-        legend["symbolDash"] = dash
-    return legend
 
 
 def top_panel(*, prices: pl.DataFrame) -> alt.LayerChart:
@@ -368,18 +386,18 @@ def top_panel(*, prices: pl.DataFrame) -> alt.LayerChart:
             .otherwise(pl.lit(IMBALANCE))
         )
     )
-    start = _naive_utc(year=2026, month=12, day=1)
-    end = _naive_utc(year=2026, month=12, day=10)
+    start = _local_midnight(day=FIRST_DAY)
+    end = _local_midnight(day=LAST_DAY + timedelta(days=1))
     domain = alt.Scale(domain=[start.isoformat(), end.isoformat()], nice=False)
     band = pl.DataFrame(
         {
-            "start": [_naive_utc(year=2026, month=12, day=7)],
-            "end": [_naive_utc(year=2026, month=12, day=8)],
+            "start": [_local_midnight(day=MONDAY)],
+            "end": [_local_midnight(day=MONDAY + timedelta(days=1))],
             "label": [MONDAY_BAND],
         }
     )
     shade = (
-        alt.Chart(band)
+        alt.Chart(band)  # ty: ignore[missing-attribute]
         .mark_rect(opacity=0.8)
         .encode(
             x=alt.X("start:T", scale=domain),
@@ -392,21 +410,23 @@ def top_panel(*, prices: pl.DataFrame) -> alt.LayerChart:
         )
     )
     lines = (
-        alt.Chart(window)
+        alt.Chart(window)  # ty: ignore[missing-attribute]
         .mark_line(strokeWidth=1.5, aria=False)
         .encode(
             x=alt.X(
                 "local_time:T",
                 scale=domain,
                 axis=alt.Axis(
-                    title="Day, French local time (midnight at each tick)", format="%a %-d"
+                    title="Day, French local time (midnight at each tick)",
+                    format="%a %-d",
+                    tickCount=alt.TickCount(interval="day", step=1),
                 ),
             ),
             y=alt.Y("price:Q", title=PRICE_TITLE),
             color=alt.Color("series:N", scale=_scale(colours=PRICE_COLOURS), legend=_legend()),
         )
     )
-    return alt.layer(shade, lines).properties(width=WIDTH, height=HEIGHT_TOP)
+    return alt.layer(shade, lines).properties(width=WIDTH, height=HEIGHT_TOP)  # ty: ignore[invalid-explicit-return]
 
 
 def profile_panel(*, summary: pl.DataFrame) -> alt.FacetChart:
@@ -432,7 +452,7 @@ def profile_panel(*, summary: pl.DataFrame) -> alt.FacetChart:
         .otherwise(pl.lit(MONDAY_IMBALANCE)),
     )
     band = (
-        alt.Chart()
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_area(interpolate="step-after", opacity=0.9)
         .encode(
             x=x,
@@ -448,7 +468,7 @@ def profile_panel(*, summary: pl.DataFrame) -> alt.FacetChart:
     line_scale = alt.Scale(domain=list(MONDAY_COLOURS), range=list(MONDAY_COLOURS.values()))
     dash_scale = alt.Scale(domain=list(MONDAY_DASHES), range=list(MONDAY_DASHES.values()))
     median = (
-        alt.Chart()
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_line(interpolate="step-after", strokeWidth=2, aria=False)
         .encode(
             x=x,
@@ -458,7 +478,7 @@ def profile_panel(*, summary: pl.DataFrame) -> alt.FacetChart:
         )
     )
     monday = (
-        alt.Chart()
+        alt.Chart()  # ty: ignore[missing-attribute]
         .mark_line(interpolate="step-after", strokeWidth=2.5, aria=False)
         .encode(
             x=x,
@@ -469,7 +489,7 @@ def profile_panel(*, summary: pl.DataFrame) -> alt.FacetChart:
     )
     layered = alt.layer(band, median, monday).properties(width=WIDTH, height=HEIGHT_PROFILE)
     header = alt.Header(labelOrient="top", labelAnchor="start", labelFontSize=12)
-    return layered.facet(
+    return layered.facet(  # ty: ignore[invalid-explicit-return]
         row=alt.Row("panel:N", title=None, header=header), data=rows
     ).resolve_scale(y="independent")
 
@@ -481,41 +501,53 @@ def headline_numbers(*, table: pl.DataFrame) -> dict[str, float]:
         table: The output of `build_table`.
 
     Returns:
-        Monday's and the normal weekdays' mean and maximum imbalance price.
+        Monday's and the normal weekdays' mean imbalance and day-ahead prices, and the maxima.
     """
     monday = table.filter(pl.col("day").str.contains("07 Dec"))
     normal = table.filter(pl.col("day").str.starts_with("Normal"))
     return {
         "monday_mean": monday["imbalance_mean"].item(),
         "normal_mean": normal["imbalance_mean"].item(),
+        "monday_da": monday["day_ahead_mean"].item(),
+        "normal_da": normal["day_ahead_mean"].item(),
         "monday_max": monday["imbalance_max"].item(),
         "normal_max": normal["imbalance_max"].item(),
     }
 
 
-def figure_text(*, numbers: dict[str, float], reference_count: int) -> tuple[str, str]:
+def figure_text(
+    *, numbers: dict[str, float], reference_count: int, first: date, last: date
+) -> tuple[str, str]:
     """Write the title and subtitle, filled with the headline numbers.
 
     Args:
         numbers: The output of `headline_numbers`.
         reference_count: How many normal weekdays the comparison holds.
+        first: The first normal weekday.
+        last: The last normal weekday.
 
     Returns:
         The title and the subtitle.
     """
+    n = numbers
     title = (
-        f"On Monday 7 December the price of correcting forecast errors on the French grid averaged "
-        f"{numbers['monday_mean']:.0f} euros per megawatt-hour, against "
-        f"{numbers['normal_mean']:.0f} on a normal weekday, while the day-ahead price rose less"
+        f"On Monday 7 December, companies short of electricity paid an imbalance price averaging "
+        f"{n['monday_mean']:.0f} euros per megawatt-hour, about "
+        f"{n['monday_mean'] / n['normal_mean']:.0f} times a normal weekday; the day-ahead price "
+        f"was {100 * (n['monday_da'] / n['normal_da'] - 1):.0f}% above normal"
     )
     subtitle = (
-        "Euros per megawatt-hour on the French electricity market, every 15 minutes, in French "
-        "local time; lower prices are better for buyers. The day-ahead price is the auction "
-        "result agreed on the day before. The imbalance price is what the grid operator "
-        "charged for deviations on the day itself, and ENTSO-E, the European association of "
-        "grid operators, labels it provisional for December 2026. "
-        f"Normal weekdays are the {reference_count} complete weekdays from 23 November to "
-        "10 December 2026, without 7 and 8 December."
+        "Euros per megawatt-hour in France, in French local time. Top panel: every 15 minutes; "
+        "lower panels: hourly averages. A higher price means electricity was scarcer. The "
+        "day-ahead price is set in an auction on the day before. The imbalance price is what "
+        "RTE, the operator of the French high-voltage grid, charges a company that put less "
+        "electricity into the grid, or took more out, than it had contracted; a company with a "
+        "surplus is paid about 10% less. RTE may still revise these December prices: ENTSO-E "
+        "(the European Network of Transmission System Operators for Electricity) marks the "
+        "matching imbalance volumes as not yet final. "
+        f"Normal weekdays are the {reference_count} complete weekdays from {first:%-d %B} to "
+        f"{last:%-d %B %Y}, without 7 and 8 December. Monday 7 and Tuesday 8 December were red "
+        "days on RTE's Tempo tariff calendar, the days with the highest tariff."
     )
     return title, subtitle
 
@@ -536,7 +568,7 @@ def build_chart(
     """
     stacked = alt.vconcat(top_panel(prices=prices), profile_panel(summary=summary), spacing=30)
     return (
-        stacked.resolve_scale(color="independent", fill="independent", strokeDash="independent")
+        stacked.resolve_scale(color="independent", fill="independent", strokeDash="independent")  # ty: ignore[missing-attribute]
         .resolve_legend(color="independent", fill="independent")
         .properties(
             title=alt.TitleParams(
@@ -583,11 +615,15 @@ def main() -> None:
     table = build_table(prices=prices, reference=reference)
     table.write_csv(args.output_dir / "table_prices.csv")
     print(table)
-    print("reference days:", sorted(reference["local_date"].unique().to_list()))
+    reference_dates = sorted(reference["local_date"].unique().to_list())
+    print("reference days:", reference_dates)
 
     summary = profile_summary(prices=prices, reference=reference)
     title, subtitle = figure_text(
-        numbers=headline_numbers(table=table), reference_count=reference_count
+        numbers=headline_numbers(table=table),
+        reference_count=reference_count,
+        first=reference_dates[0],
+        last=reference_dates[-1],
     )
     save(
         chart=build_chart(prices=prices, summary=summary, title=title, subtitle=subtitle),

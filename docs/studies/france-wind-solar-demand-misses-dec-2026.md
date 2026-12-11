@@ -104,9 +104,10 @@ TODO: Part B results, for each weather model and the multi-model mean, with prob
 
 TODO: one or two sentences on what the images show.
 
-![Four satellite images of France: a clear Saturday 28 November 2026, and Sunday 6, Monday 7, and
-Tuesday 8 December 2026, when low cloud covered most of the north and centre of the
-country.](assets/france-dec-2026/fig-satellite.jpg)
+![Four satellite images of France: a Saturday 28 November 2026, and Sunday 6, Monday 7, and
+Tuesday 8 December 2026, when low cloud covered most of the north and centre of the country and solar
+output fell short of RTE's day-ahead forecast; a clearer late-November day is shown for
+contrast.](assets/france-dec-2026/fig-satellite.jpg)
 
 *Draft figure: its text has not yet been reviewed.*
 
