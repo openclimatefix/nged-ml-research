@@ -40,11 +40,15 @@ Arms, per origin (`08utc` and `09utc`) and month of the 24 development months:
   has ended, because `TempMin99` and `TempMax99` read the whole day; the state for day D therefore
   holds the rows up to the end of day D-2.
 
-Each scored row carries its provenance: `load1d_end`, `load1w_end`, `ens_init_time`,
-`station_newest_end` (the end of the newest station hour read), `correction_window_end` (the end of
-the newest hour the ENS correction read), and `filter_row_end` and `filter_features_end` (the end
-of the newest row in the filter state used, and the time its features were known).
-`e00778_lookahead.check_gam_frame` checks every scored row of both origins and fails on a null.
+Each scored row carries its provenance: `load1d_end`, `load1w_end`, `ens_init_time` (the newest
+init of the ENS rows the temperature path read), `station_newest_end` (the end of the newest
+station hour read), `correction_window_end` (the end of the newest hour the ENS correction read),
+`smoother_start_end` (when the smoother values that start the path were known),
+`train_features_end` (the newest `features_end` among the hour's training rows), and
+`filter_row_end` and `filter_features_end` (the end of the newest row in the filter state used,
+and the time its features were known; null where the state holds no row).
+`e00778_lookahead.check_gam_frame` checks every scored row of both origins, fails on a null, and
+compares each scored hour's `temp` with the hourly ENS table minus the correction.
 
 The positive control (`--positive-control`) fits both on the paper's setting: training 2015 to 31
 August 2019, testing 1 September 2019 to 15 March 2020 on éCO2mix's consolidated consumption, with
@@ -106,6 +110,11 @@ RIDGE: Final[float] = 1e-8
 the centring and the overlap of `f1` with `f3` leave unidentified. The ridge is per entry because
 the lag columns are in megawatts and the spline columns lie between -1 and 1, so the lag columns'
 diagonal entries are about 10^9 times larger than the spline columns' entries."""
+RIDGE_FLOOR: Final[float] = 1e-12
+"""The ridge of a column with no training rows (a day type absent from the training set), relative
+to the mean diagonal entry. The floor applies only where the diagonal entry is exactly zero: the
+edge columns of the tensor-product splines have diagonal entries down to 10^-14, and flooring them
+too moves the filter's greedy search to a different noise in some hours."""
 HALF_HOURLY_FACTORS: Final[tuple[float, float]] = (0.95, 0.99)
 STATE_NOISE_GRID: Final[np.ndarray] = np.concatenate([[0.0], 2.0 ** np.arange(-30, 1)])
 MAX_GREEDY_STEPS: Final[int] = 30
@@ -313,7 +322,8 @@ def fit_hour(*, hour: int, rows: pl.DataFrame, day_types: int) -> HourModel:
         raw = _penalty(model=model, name=name)
         scale = np.linalg.norm(gram[part, part]) / np.linalg.norm(raw)
         penalty[part, part] = raw * scale
-    ridge = np.diag(RIDGE * np.diag(gram))
+    diagonal = np.diag(gram)
+    ridge = np.diag(RIDGE * np.where(diagonal > 0, diagonal, diagonal.mean() * RIDGE_FLOOR))
     best: tuple[float, float, np.ndarray] | None = None
     n = rows.height
     for smoothing in GCV_GRID:
@@ -748,6 +758,71 @@ def _cutoff_lags(
     )
 
 
+def national_ens(*, settings: CountrySettings, tables: Path) -> pl.DataFrame:
+    """Return the national series' hourly ENS mean temperature of every run.
+
+    Args:
+        settings: The country settings.
+        tables: The tables folder.
+
+    Returns:
+        Columns `series_id`, `init_time`, `valid_time`, and `<history_variable>_mean`.
+    """
+    return (
+        read_ens_hourly(folder=tables / "ens_hourly")
+        .filter(pl.col("series_id") == settings.national_series_id)
+        .select("series_id", "init_time", "valid_time", f"{settings.history_variable}_mean")
+        .collect()
+    )
+
+
+def _ens_path(
+    *,
+    settings: CountrySettings,
+    ens: pl.DataFrame,
+    corrections: pl.DataFrame,
+    run: datetime | None,
+    day: date,
+    hours: np.ndarray,
+) -> tuple[np.ndarray, datetime | None]:
+    """Return the corrected ENS mean temperature of each hour, and the init of the rows read.
+
+    Args:
+        settings: The country settings.
+        ens: The output of `national_ens`.
+        corrections: The origin's correction table, national rows.
+        run: The target day's run, or None where no run is on disk.
+        day: The target local date, whose correction applies.
+        hours: The hours' start times.
+
+    Returns:
+        The temperatures (NaN where the run has no row) and the newest init of the ENS rows the
+        temperatures read (None where they read none).
+    """
+    if run is None:
+        return np.full(hours.size, np.nan), None
+    ens_rows = ens.filter(pl.col("init_time") == run).join(
+        corrections.filter(pl.col("local_date") == day).select(
+            "utc_hour", correction=f"correction_{settings.history_variable}"
+        ),
+        left_on=pl.col("valid_time").dt.hour().cast(pl.Int8),
+        right_on="utc_hour",
+        how="left",
+    )
+    lookup: dict[datetime, tuple[float, datetime]] = {
+        valid: (value, init)
+        for valid, value, init in ens_rows.select(
+            "valid_time",
+            pl.col(f"{settings.history_variable}_mean") - pl.col("correction").fill_null(0.0),
+            "init_time",
+        ).iter_rows()
+    }
+    hits = [lookup.get(value) for value in hours.astype("datetime64[us]").tolist()]
+    forecast = np.array([np.nan if hit is None else hit[0] for hit in hits], dtype=float)
+    # The init of the ENS rows the path actually read, not the run the weather table chose.
+    return forecast, max((hit[1] for hit in hits if hit is not None), default=None)
+
+
 def forecast_features(
     *,
     settings: CountrySettings,
@@ -772,10 +847,12 @@ def forecast_features(
 
     Returns:
         The measured rows of the target days with `temp`, `temp95`, `temp99`, `tmin99`, and
-        `tmax99` replaced, plus `ens_init_time`, `forecast_temp_missing` (hours without ENS),
+        `tmax99` replaced, plus `ens_init_time` (the newest init of the ENS rows the path read,
+        null where it read none), `forecast_temp_missing` (hours without ENS),
         `station_newest_end` (the end of the newest hour before the cutoff with a station
-        temperature), and `correction_window_end` (the end of the newest hour that the day's ENS
-        correction read, over every UTC hour).
+        temperature), `correction_window_end` (the end of the newest hour that the day's ENS
+        correction read, over every UTC hour), and `smoother_start_end` (the `features_end` of the
+        measured row whose smoother values start the path).
     """
     weather = pl.concat(
         [
@@ -787,17 +864,13 @@ def forecast_features(
     corrections = pl.read_parquet(tables / f"ens_correction_{origin.name}.parquet").filter(
         pl.col("series_id") == settings.national_series_id
     )
-    ens = (
-        read_ens_hourly(folder=tables / "ens_hourly")
-        .filter(pl.col("series_id") == settings.national_series_id)
-        .select("init_time", "valid_time", f"{settings.history_variable}_mean")
-        .collect()
-    )
+    ens = national_ens(settings=settings, tables=tables)
     times = measured["time"].to_numpy()
     temp = measured["temp"].to_numpy()
     temp95, temp99 = measured["temp95"].to_numpy(), measured["temp99"].to_numpy()
     tmin99, tmax99 = measured["tmin99"].to_numpy(), measured["tmax99"].to_numpy()
     present = measured["station_present"].to_numpy()
+    features_ends = measured["features_end"].to_numpy()
     local_dates = measured["local_date"].to_numpy()
     correction_ends = dict(
         corrections.group_by("local_date").agg(pl.col("correction_window_end").max()).iter_rows()
@@ -815,30 +888,14 @@ def forecast_features(
         path = temp[start:end].copy()
         hours = times[start:end]
         future = hours >= np.datetime64(cutoff)
-        forecast = np.full(future.sum(), np.nan)
-        if run is not None:
-            ens_rows = ens.filter(pl.col("init_time") == run).join(
-                corrections.filter(pl.col("local_date") == day).select(
-                    "utc_hour", correction=f"correction_{settings.history_variable}"
-                ),
-                left_on=pl.col("valid_time").dt.hour().cast(pl.Int8),
-                right_on="utc_hour",
-                how="left",
-            )
-            lookup = dict(
-                ens_rows.select(
-                    "valid_time",
-                    pl.col(f"{settings.history_variable}_mean")
-                    - pl.col("correction").fill_null(0.0),
-                ).iter_rows()
-            )
-            forecast = np.array(
-                [
-                    lookup.get(value, np.nan)
-                    for value in hours[future].astype("datetime64[us]").tolist()
-                ],
-                dtype=float,
-            )
+        forecast, matched_init = _ens_path(
+            settings=settings,
+            ens=ens,
+            corrections=corrections,
+            run=run,
+            day=day,
+            hours=hours[future],
+        )
         path[future] = forecast
         missing = int(np.isnan(forecast).sum())
         measured_hours = hours[~future & present[start:end]]
@@ -855,6 +912,9 @@ def forecast_features(
             day_min[mask] = np.nanmin(path[mask]) if not np.isnan(path[mask]).all() else np.nan
             day_max[mask] = np.nanmax(path[mask]) if not np.isnan(path[mask]).all() else np.nan
         previous = start - 1
+        if previous < 0:
+            msg = f"{day}: no measured hour before local day {day - timedelta(days=1)} starts"
+            raise RuntimeError(msg)
         new = {
             "temp": path,
             "temp95": smooth(values=path, factor=fast, start=float(temp95[previous])),
@@ -865,10 +925,13 @@ def forecast_features(
         offset = int(day_rows[0]) - start
         piece = measured[int(day_rows[0]) : end].with_columns(
             **{name: pl.Series(values[offset:]) for name, values in new.items()},
-            ens_init_time=pl.lit(run, dtype=pl.Datetime("us")),
+            ens_init_time=pl.lit(matched_init, dtype=pl.Datetime("us")),
             forecast_temp_missing=pl.lit(missing),
             station_newest_end=pl.lit(station_end, dtype=pl.Datetime("us")),
             correction_window_end=pl.lit(correction_ends.get(day), dtype=pl.Datetime("us")),
+            smoother_start_end=pl.lit(
+                features_ends[previous].astype("datetime64[us]").item(), dtype=pl.Datetime("us")
+            ),
         )
         pieces.append(piece)
     return pl.concat(pieces) if pieces else pl.DataFrame()
@@ -969,6 +1032,7 @@ OUTPUT_PROVENANCE: Final[tuple[str, ...]] = (
     "ens_init_time",
     "station_newest_end",
     "correction_window_end",
+    "smoother_start_end",
 )
 """The provenance columns copied from a test row's features to the fold's output."""
 
@@ -1012,6 +1076,7 @@ def _test_rows(
             forecast_temp_missing=pl.lit(0),
             station_newest_end=pl.lit(None, dtype=pl.Datetime("us")),
             correction_window_end=pl.lit(None, dtype=pl.Datetime("us")),
+            smoother_start_end=pl.lit(None, dtype=pl.Datetime("us")),
         )
         # The control's filter has seen the whole previous local day.
         known_by = (
@@ -1052,9 +1117,10 @@ def run_fold(
         out_dir: Where the fold's models and filter states are saved.
 
     Returns:
-        One row per test hour with a target: `time`, `local_date`, `local_hour`, `target`, `g`,
-        `gk`, `states_used`, `filter_row_end`, `filter_features_end`, the columns of
-        `OUTPUT_PROVENANCE`, `fold`, and `origin`.
+        One row per test hour with a target: `time`, `local_date`, `local_hour`, `target`, `temp`,
+        `g`, `gk`, `states_used`, `filter_row_end` and `filter_features_end` (null where the
+        state used holds no row), `train_features_end` (the newest `features_end` of the hour's
+        training rows), the columns of `OUTPUT_PROVENANCE`, `fold`, and `origin`.
 
     Raises:
         RuntimeError: If the filter's rows are out of time order.
@@ -1113,6 +1179,10 @@ def run_fold(
         states = run.states[known]
         gk = np.einsum("nd,nd->n", states, test_features)
         newest = np.maximum(known - 1, 0)
+        # Where the state holds no row, the filter row's times are unknown, not row 0's times.
+        empty = known == 0
+        filter_row_end = pl.Series(row_ends[newest]).cast(pl.Datetime("us"))
+        filter_features_end = pl.Series(features_ends[newest]).cast(pl.Datetime("us"))
         saved_hours[hour] = {
             "model": model,
             "noise": run.noise,
@@ -1123,13 +1193,18 @@ def run_fold(
         }
         outputs.append(
             test_rows.select(
-                "time", "local_date", "local_hour", "target", *OUTPUT_PROVENANCE
+                "time", "local_date", "local_hour", "target", "temp", *OUTPUT_PROVENANCE
             ).with_columns(
                 g=pl.Series(g),
                 gk=pl.Series(gk),
                 states_used=pl.Series(known),
-                filter_row_end=pl.Series(row_ends[newest]).cast(pl.Datetime("us")),
-                filter_features_end=pl.Series(features_ends[newest]).cast(pl.Datetime("us")),
+                filter_row_end=pl.when(pl.Series(empty)).then(None).otherwise(filter_row_end),
+                filter_features_end=pl.when(pl.Series(empty))
+                .then(None)
+                .otherwise(filter_features_end),
+                train_features_end=pl.lit(
+                    train_rows["features_end"].max(), dtype=pl.Datetime("us")
+                ),
             )
         )
     path = out_dir / f"{fold.name}.pkl"
@@ -1143,7 +1218,13 @@ def run_fold(
         )
     )
     if fold.forecast_weather and fold.origin is not None:
-        check_gam_frame(settings=settings, origin=fold.origin, frame=result)
+        check_gam_frame(
+            settings=settings,
+            origin=fold.origin,
+            frame=result,
+            ens=national_ens(settings=settings, tables=tables),
+            corrections=pl.read_parquet(tables / f"ens_correction_{fold.origin.name}.parquet"),
+        )
         checked = "every scored row passes the look-ahead rules"
     else:
         checked = "measured inputs, no look-ahead check"

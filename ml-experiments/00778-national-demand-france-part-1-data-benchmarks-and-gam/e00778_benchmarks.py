@@ -12,7 +12,8 @@
   over the fold's training rows (from `training_start` to `embargo_days` before the month's first
   day, without the lockdowns). `baseline_forecasters.climatology.ClimatologyForecaster` reads the
   production contracts' frames and the British clock, so this is its closest equivalent: the same
-  grouping, with the mean in place of the pooled quantiles.
+  grouping, with the mean in place of the pooled quantiles. `train_features_end` is the end of the
+  newest training hour read.
 
 No benchmark depends on the origin, so the same forecasts are saved under both origins' row sets,
 after `e00778_lookahead.check_benchmark_frame` has checked them against each origin.
@@ -107,23 +108,26 @@ def climatology(*, settings: CountrySettings, national: pl.DataFrame, month: str
         month: The test month, `YYYY-MM`.
 
     Returns:
-        Columns `month_of_year`, `local_hour`, `weekend`, `climatology`.
+        Columns `month_of_year`, `local_hour`, `weekend`, `climatology`, and
+        `train_features_end` (the end of the newest training hour read, the same on every row).
     """
     first, _ = month_bounds(month=month)
     train_end = first - timedelta(days=settings.embargo_days)
+    training = national.filter(
+        pl.col("local_date").is_between(settings.training_start, train_end)
+        & ~pl.col("lockdown")
+        & ~pl.col("actual_filled")
+        & pl.col("actual_mw").is_not_null()
+    )
+    newest = training.select((pl.col("time") + pl.duration(hours=1)).max()).item()
     return (
-        national.filter(
-            pl.col("local_date").is_between(settings.training_start, train_end)
-            & ~pl.col("lockdown")
-            & ~pl.col("actual_filled")
-            & pl.col("actual_mw").is_not_null()
-        )
-        .with_columns(
+        training.with_columns(
             month_of_year=pl.col("local_date").dt.month(),
             weekend=pl.col("local_date").dt.weekday() >= WEEKEND_FIRST_DAY,
         )
         .group_by("month_of_year", "local_hour", "weekend")
         .agg(climatology=pl.col("actual_mw").mean())
+        .with_columns(train_features_end=pl.lit(newest, dtype=pl.Datetime("us")))
     )
 
 
@@ -140,7 +144,7 @@ def benchmark_forecasts(
     Returns:
         Columns `time`, `local_date`, `local_hour`, `month`, `actual_mw`, `scored`, one column per
         benchmark, `last_week_fallback`, and the provenance columns `rte_bias_n`,
-        `rte_bias_window_end`, and `last_week_end`.
+        `rte_bias_window_end`, `last_week_end`, and `train_features_end`.
     """
     unfilled = national.select(
         "time", value=pl.when(~pl.col("actual_filled")).then(pl.col("actual_mw"))
@@ -192,6 +196,7 @@ def benchmark_forecasts(
                 .then(pl.col("week_end"))
                 .when(pl.col("fortnight").is_not_null())
                 .then(pl.col("fortnight_end")),
+                train_features_end="train_features_end",
                 climatology="climatology",
             )
         )

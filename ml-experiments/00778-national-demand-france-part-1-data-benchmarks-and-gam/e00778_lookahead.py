@@ -15,9 +15,11 @@ measured cutoff `C = O - measured_lag_hours`, and permitted ENS run `R`:
 - the target hour lies on its local day, and `O` falls before that day starts.
 
 Every provenance column is taken from the rows a value actually read, not from the rule that chose
-them. `check_gam_frame` applies the same kind of rules to the GAM's scored rows, and
-`check_benchmark_frame` to the debiased RTE forecast and the last-week forecast; both fail on a
-null provenance value where a value was read.
+them, and every check fails where a value was read but its provenance column is null.
+`check_gam_frame` applies the same kind of rules to the GAM's scored rows, and also checks that the
+training rows end by the cutoff and by the embargo and that each scored hour's temperature equals
+the hourly ENS table minus the correction. `check_benchmark_frame` checks the debiased RTE
+forecast, the last-week forecast, and the climatology's training rows.
 
 Run on the workstation, after `e00778_tables.py`:
 
@@ -37,7 +39,7 @@ from typing import Final
 import polars as pl
 from e00778_gate import add_common_arguments, gate_or_smoke
 from e00778_settings import SETTINGS_BY_NAME, CountrySettings, Origin
-from e00778_tables import measured_cutoff, origin_time
+from e00778_tables import STATION_COLUMNS, history_column_names, measured_cutoff, origin_time
 
 ENS_CHECKED: Final[tuple[str, ...]] = (
     "temperature_2m_mean",
@@ -45,6 +47,10 @@ ENS_CHECKED: Final[tuple[str, ...]] = (
     "t925_minus_t2m_spread",
 )
 """ENS columns compared with the hourly ENS table; one instantaneous, one window, one derived."""
+
+TEMPERATURE_TOLERANCE_C: Final[float] = 1e-9
+"""The largest difference, in degrees Celsius, between the GAM's forecast temperature and the
+hourly ENS table minus the correction."""
 
 LookaheadRule = tuple[str, str, str]
 """A provenance column, the comparison, and the limit column it must respect."""
@@ -55,7 +61,7 @@ class LookaheadError(AssertionError):
 
 
 def rules() -> list[LookaheadRule]:
-    """Return every (column, comparison, limit) rule; a null provenance value passes."""
+    """Return every (column, comparison, limit) rule; `provenance_pairs` catches a null."""
     return [
         ("ens_init_time", "<=", "permitted_init"),
         ("ens_available_at", "<=", "origin_time"),
@@ -85,6 +91,9 @@ def gam_rules() -> list[LookaheadRule]:
         ("load1w_end", "<=", "measured_cutoff"),
         ("station_newest_end", "<=", "measured_cutoff"),
         ("correction_window_end", "<=", "measured_cutoff"),
+        ("smoother_start_end", "<=", "measured_cutoff"),
+        ("train_features_end", "<=", "measured_cutoff"),
+        ("train_features_end", "<=", "training_end_limit"),
         ("filter_row_end", "<=", "measured_cutoff"),
         ("filter_features_end", "<=", "measured_cutoff"),
         ("measured_cutoff", "<", "origin_time"),
@@ -100,6 +109,8 @@ GAM_PROVENANCE: Final[tuple[str, ...]] = (
     "load1w_end",
     "station_newest_end",
     "correction_window_end",
+    "smoother_start_end",
+    "train_features_end",
     "filter_row_end",
     "filter_features_end",
 )
@@ -107,10 +118,12 @@ GAM_PROVENANCE: Final[tuple[str, ...]] = (
 
 
 def benchmark_rules() -> list[LookaheadRule]:
-    """Return the rules of the benchmarks' rows; a null provenance value passes."""
+    """Return the rules of the benchmarks' rows; `check_benchmark_frame` catches a null."""
     return [
         ("rte_bias_window_end", "<=", "measured_cutoff"),
         ("last_week_end", "<=", "measured_cutoff"),
+        ("train_features_end", "<=", "measured_cutoff"),
+        ("train_features_end", "<=", "training_end_limit"),
         ("measured_cutoff", "<", "origin_time"),
         ("origin_time", "<", "day_start"),
         ("day_start", "<=", "time"),
@@ -147,6 +160,73 @@ def _with_limits(*, settings: CountrySettings, origin: Origin, frame: pl.DataFra
         - pl.duration(days=settings.history_warm_up_days),
         ens_available_at=pl.col("ens_init_time")
         + pl.duration(hours=settings.ens_publication_delay_hours),
+    )
+
+
+def provenance_pairs(*, settings: CountrySettings) -> list[tuple[str, pl.Expr, str]]:
+    """Return each weather-table provenance column with the condition under which it must be set.
+
+    Args:
+        settings: The country settings.
+
+    Returns:
+        (label, condition, provenance column): where the condition holds, the row read a value,
+        so the provenance column must be non-null.
+    """
+    ens_values = pl.any_horizontal(pl.col(column).is_not_null() for column in ENS_CHECKED)
+    corrected = pl.any_horizontal(
+        pl.col(f"correction_n_{variable}") >= settings.min_lookback_values
+        for variable in settings.ens_corrected
+    )
+    station = pl.any_horizontal(
+        pl.col(f"station_{column}_{kind}").is_not_null()
+        for column in STATION_COLUMNS
+        for kind in ("last", "mean_24h")
+    )
+    history = pl.any_horizontal(
+        pl.col(column).is_not_null() for column in history_column_names(settings=settings)
+    )
+    return [
+        ("ENS values", ens_values, "ens_init_time"),
+        ("ENS values", ens_values, "ens_lead_hours"),
+        ("ENS correction", corrected, "correction_window_end"),
+        ("station summaries", station, "station_window_end"),
+        ("day lag", pl.col("day_lag_raw_mw").is_not_null(), "day_lag_end"),
+        ("week lag", pl.col("week_lag_raw_mw").is_not_null(), "week_lag_end"),
+        (
+            "regional rescaling",
+            (pl.col("series_id") != settings.national_series_id)
+            & pl.col("rescale_factor").is_not_null(),
+            "rescale_window_end",
+        ),
+        ("tariff colour", pl.col("tariff_colour_previous_day").is_not_null(), "tariff_known_at"),
+        ("temperature history", history, "history_newest_init"),
+        ("temperature history", history, "history_first_time"),
+    ]
+
+
+def _with_training_limit(*, settings: CountrySettings, frame: pl.DataFrame) -> pl.DataFrame:
+    """Add `training_end_limit`: the newest time a fold's training rows may have been known.
+
+    A fold's training rows hold the local days up to `embargo_days` before the test month's first
+    day, so the limit is the end of that local day. Each row's fold is the month of its
+    `local_date`.
+
+    Args:
+        settings: The country settings.
+        frame: Rows with `local_date`.
+
+    Returns:
+        The rows with `training_end_limit`.
+    """
+    return frame.with_columns(
+        training_end_limit=(
+            pl.col("local_date").dt.month_start() - pl.duration(days=settings.embargo_days - 1)
+        )
+        .cast(pl.Datetime("us"))
+        .dt.replace_time_zone(settings.time_zone, ambiguous="earliest")
+        .dt.convert_time_zone("UTC")
+        .dt.replace_time_zone(None)
     )
 
 
@@ -236,8 +316,14 @@ def check_frame(
         The rows with the limit columns added.
 
     Raises:
-        LookaheadError: If any row fails a rule, or an ENS value differs from the hourly table.
+        LookaheadError: If a row read a value whose provenance column is null, a row fails a rule,
+            or an ENS value differs from the hourly table.
     """
+    for label, condition, column in provenance_pairs(settings=settings):
+        unexplained = frame.filter(condition & pl.col(column).is_null()).height
+        if unexplained:
+            msg = f"{unexplained} rows at {origin.name} read the {label} with a null {column}"
+            raise LookaheadError(msg)
     checked = _with_limits(settings=settings, origin=origin, frame=frame)
     checks = rules()
     for row in checked.iter_rows(named=True):
@@ -262,20 +348,29 @@ def check_frame(
 
 
 def check_gam_frame(
-    *, settings: CountrySettings, origin: Origin, frame: pl.DataFrame
+    *,
+    settings: CountrySettings,
+    origin: Origin,
+    frame: pl.DataFrame,
+    ens: pl.DataFrame | None = None,
+    corrections: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
     """Check every scored row of the GAM at one origin, and return it with its limit columns.
 
     Args:
         settings: The country settings.
         origin: The origin.
-        frame: Rows with `time`, `local_date`, and every column of `GAM_PROVENANCE`.
+        frame: Rows with `time`, `local_date`, `temp`, and every column of `GAM_PROVENANCE`.
+        ens: The national hourly ENS rows (`init_time`, `valid_time`, and
+            `<history_variable>_mean`) to compare `temp` with, or None to skip the comparison.
+        corrections: The origin's `ens_correction_<origin>` table, needed with `ens`.
 
     Returns:
         The rows with the limit columns added.
 
     Raises:
-        LookaheadError: If a provenance value is null, or a row fails a rule.
+        LookaheadError: If a provenance value is null, a row fails a rule, or a scored hour's
+            temperature differs from the hourly ENS table minus the correction.
     """
     nulls = {
         column: frame[column].null_count()
@@ -288,24 +383,84 @@ def check_gam_frame(
     checked = _with_limits(
         settings=settings,
         origin=origin,
-        frame=_with_origin(settings=settings, origin=origin, frame=frame),
+        frame=_with_training_limit(
+            settings=settings, frame=_with_origin(settings=settings, origin=origin, frame=frame)
+        ),
     )
     checks = gam_rules()
     for row in checked.iter_rows(named=True):
         _check_row(row=row, checks=checks)
+    if ens is not None:
+        if corrections is None:
+            msg = "the ENS comparison needs the corrections table"
+            raise ValueError(msg)
+        _check_gam_temperature(settings=settings, frame=checked, ens=ens, corrections=corrections)
     return checked
+
+
+def _check_gam_temperature(
+    *,
+    settings: CountrySettings,
+    frame: pl.DataFrame,
+    ens: pl.DataFrame,
+    corrections: pl.DataFrame,
+) -> None:
+    """Check that each forecast hour's `temp` is the row's ENS run minus the day's correction.
+
+    Args:
+        settings: The country settings.
+        frame: GAM rows with `time`, `local_date`, `measured_cutoff`, `ens_init_time`, and `temp`.
+        ens: The national hourly ENS rows.
+        corrections: The origin's correction table.
+
+    Raises:
+        LookaheadError: If a forecast hour's temperature differs or has no ENS row.
+    """
+    variable = settings.history_variable
+    expected = (
+        frame.filter(pl.col("time") >= pl.col("measured_cutoff"))
+        .select("time", "local_date", "ens_init_time", "temp")
+        .join(
+            ens.filter(pl.col("series_id") == settings.national_series_id).select(
+                "init_time", "valid_time", f"{variable}_mean"
+            ),
+            left_on=["ens_init_time", "time"],
+            right_on=["init_time", "valid_time"],
+            how="left",
+        )
+        .join(
+            corrections.filter(pl.col("series_id") == settings.national_series_id).select(
+                "local_date", "utc_hour", correction=f"correction_{variable}"
+            ),
+            left_on=["local_date", pl.col("time").dt.hour().cast(pl.Int8)],
+            right_on=["local_date", "utc_hour"],
+            how="left",
+        )
+        .with_columns(expected=pl.col(f"{variable}_mean") - pl.col("correction").fill_null(0.0))
+    )
+    differs = expected.filter(
+        ~((pl.col("temp") - pl.col("expected")).abs() <= TEMPERATURE_TOLERANCE_C).fill_null(
+            value=False
+        )
+    )
+    if differs.height:
+        msg = (
+            f"{differs.height} of {expected.height} GAM forecast hours' temperatures differ from "
+            "the hourly ENS table minus the correction"
+        )
+        raise LookaheadError(msg)
 
 
 def check_benchmark_frame(
     *, settings: CountrySettings, origin: Origin, frame: pl.DataFrame
 ) -> pl.DataFrame:
-    """Check the debiased RTE forecast and the last-week forecast of every row at one origin.
+    """Check the debiased RTE, last-week, and climatology forecasts of every row at one origin.
 
     Args:
         settings: The country settings.
         origin: The origin.
         frame: Rows with `time`, `local_date`, `rte_bias_n`, `rte_bias_window_end`, `last_week`,
-            and `last_week_end`.
+            `last_week_end`, `climatology`, and `train_features_end`.
 
     Returns:
         The rows with the limit columns added.
@@ -320,6 +475,7 @@ def check_benchmark_frame(
             & pl.col("rte_bias_window_end").is_null()
         )
         | (pl.col("last_week").is_not_null() & pl.col("last_week_end").is_null())
+        | (pl.col("climatology").is_not_null() & pl.col("train_features_end").is_null())
     )
     if unexplained.height:
         msg = f"{unexplained.height} benchmark rows at {origin.name} read data with no provenance"
@@ -327,9 +483,9 @@ def check_benchmark_frame(
     checked = _with_limits(
         settings=settings,
         origin=origin,
-        frame=_with_origin(settings=settings, origin=origin, frame=frame).with_columns(
-            ens_init_time=pl.lit(None, dtype=pl.Datetime("us"))
-        ),
+        frame=_with_training_limit(
+            settings=settings, frame=_with_origin(settings=settings, origin=origin, frame=frame)
+        ).with_columns(ens_init_time=pl.lit(None, dtype=pl.Datetime("us"))),
     )
     checks = benchmark_rules()
     for row in checked.iter_rows(named=True):

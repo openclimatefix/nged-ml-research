@@ -1,10 +1,47 @@
 # Experiment 778 handover
 
-**State (2026-12-11, 18:10 UTC):** the code is at commit 8fb0bd333 and has been smoke-tested on
-scratch. The ENS download runs as the user systemd service `e00778-fetch-ens`. The real fits are on
-hold until two conditions hold: the positive control passes, and the code-review fixes are applied
-and re-reviewed. The manager has approved up to 6 CPU-hours for the 48 fits: cores 0 to 7, at most 4
-processes, an 8 GB cap on each, and single-threaded BLAS.
+**State (2026-12-11, 19:20 UTC):** the fixes from the second code review are applied and
+smoke-tested under `.claude/scratch/e00778_smoke3/`. The ENS download runs as the user systemd
+service `e00778-fetch-ens`. The real fits are on hold until two conditions hold: the positive
+control passes, and the fixed code is re-reviewed. The manager has approved up to 6 CPU-hours for
+the 48 fits: cores 0 to 7, at most 4 processes, an 8 GB cap on each, and single-threaded BLAS.
+
+## Fixes from the second code review (commit d878219f6)
+
+- **Item 1, training window and ENS read.** Each scored GAM row and each climatology row carries
+  `train_features_end`; the checks require it at or before `measured_cutoff` and at or before
+  `training_end_limit`. `ens_init_time` is now the newest init of the ENS rows the temperature
+  path matched, checked against the permitted run and, through `ens_available_at`, the origin.
+  `check_gam_frame` compares every scored hour's `temp` with the hourly ENS table minus the
+  correction. `smoother_start_end` (the `features_end` of the row whose smoother values start the
+  path) must be at or before the cutoff.
+- **Item 2, null provenance in `check_frame`.** `provenance_pairs` pairs each value with its
+  provenance column (ENS values, correction, station summaries, day and week lags, regional
+  rescaling, Tempo colour, and temperature history), and a non-null value with a null provenance
+  fails.
+- **Item 3, ridge on an empty column.** The ridge of a column whose diagonal entry is exactly zero
+  is `RIDGE` times 10^-12 times the mean diagonal entry. The reviewer's `np.maximum` floor binds on
+  23 of 128 columns per hour (tensor-product edge columns, diagonal entries down to 10^-14). It
+  leaves `g` unchanged but moves the greedy noise search of hour 0 of the post hoc control, and
+  the post hoc `gk` MAPE moved by 0.0019 points (1.1924% to 1.1943%), above the 0.001 limit. The
+  zero-only floor reproduces all four MAPEs of the unfloored ridge to 6 decimals.
+- **Item 5, `summary.json`.** The post hoc control carries `within_tolerance_posthoc` only. The
+  verdict is `invalid` where P0's `verdict_void` is true.
+- **Item 6, empty filter state.** Where the state used holds no row, `filter_row_end` and
+  `filter_features_end` are null, so `check_gam_frame` fails on them. Of the two options offered,
+  this one was chosen over skipping the day's scored rows.
+
+**`training_end_limit` is the end of the local day `embargo_days` before the month's first day.**
+The training rows hold the local days up to that day, so the newest `features_end` is local
+midnight `embargo_days - 1` days before the month starts. Read literally, "the month start minus
+the embargo" is one day earlier and fails every fold; the limit keeps the date convention of the
+first review's item 5.
+
+Smoke results (`e00778_smoke3`): the tables and both origins' look-ahead tests pass; the
+positive controls give 1.565% (`g`) and 1.544% (`gk`) pre-registered, and 1.368% and 1.192% post
+hoc; both 2026-01 folds pass `check_gam_frame`; the benchmarks pass `check_benchmark_frame`; the
+scorer and the report run. Deliberately broken rows fail each new check (scripts
+`negative_checks.py` and `negative_gam.py` in the smoke folder).
 
 ## Fixes applied (2026-12-11, after the diagnosis of the positive control)
 

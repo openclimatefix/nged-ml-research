@@ -17,7 +17,8 @@ scorer. The loss of a row is its absolute error in MW against ENTSO-E's actual l
   `studies.bootstrap.bootstrap_difference_at_level`. Supported: the bootstrap upper bound is below
   zero and a t interval at the same level over the 24 monthly mean differences agrees, its upper
   bound below zero too. Refuted: the bootstrap lower bound is above zero; the t interval is not
-  needed for a refutation. Otherwise inconclusive.
+  needed for a refutation. Otherwise inconclusive. The verdict is `invalid` instead where P0
+  misses the paper by more than `invalid_miss_pct`.
 - **Resolution**: the half-widths of the paired 95% intervals of `gk` against `rte`, `gk` against
   `rte_debiased`, and `g` against `gk`, in MW and as a share of `gk`'s MAE.
 - **Predictions P0 to P5**, each checked against its stated range. P0 is the pre-registered
@@ -368,7 +369,7 @@ def predictions(*, overall: pl.DataFrame) -> dict[str, dict[str, float | bool]]:
 def positive_control(
     *, settings: CountrySettings, root: Path, name: str = "positive_control"
 ) -> dict[str, float | bool] | None:
-    """Return a control's MAPE of each arm beside the paper's, the misses, and whether P0 held.
+    """Return a control's MAPE of each arm beside the paper's, the misses, and the outcome.
 
     Args:
         settings: The country settings.
@@ -376,7 +377,9 @@ def positive_control(
         name: `positive_control` (the pre-registered P0) or `positive_control_calendar_posthoc`.
 
     Returns:
-        The numbers, or None where the control has not run.
+        The numbers, or None where the control has not run. P0 carries `held` (the larger miss is
+        within the tolerance) and `verdict_void` (the larger miss is above `invalid_miss_pct`);
+        the post hoc control carries only `within_tolerance_posthoc`, because it sets no verdict.
     """
     path = root / "fits" / f"{name}.parquet"
     if not path.exists():
@@ -392,8 +395,11 @@ def positive_control(
         result[f"{arm}_paper_mape_pct"] = paper
         result[f"{arm}_miss_pct"] = value - paper
     misses = [abs(float(result["g_miss_pct"])), abs(float(result["gk_miss_pct"]))]
-    result["held"] = max(misses) <= control.tolerance_pct
-    result["verdict_void"] = max(misses) > control.invalid_miss_pct
+    if name == "positive_control":
+        result["held"] = max(misses) <= control.tolerance_pct
+        result["verdict_void"] = max(misses) > control.invalid_miss_pct
+    else:
+        result["within_tolerance_posthoc"] = max(misses) <= control.tolerance_pct
     return result
 
 
@@ -455,7 +461,11 @@ def main() -> None:
     summary["P0_calendar_posthoc"] = positive_control(
         settings=settings, root=root, name="positive_control_calendar_posthoc"
     )
-    summary["verdict"] = verdicts[first]
+    p0 = summary["P0"]
+    # A pre-registered control that misses the paper by more than `invalid_miss_pct` voids C1.
+    summary["verdict"] = (
+        "invalid" if isinstance(p0, dict) and p0["verdict_void"] else verdicts[first]
+    )
     slices.write_parquet(out / "slices.parquet")
     deciles.write_parquet(out / "temperature_deciles.parquet")
     rows.write_parquet(out / "scored_rows.parquet")

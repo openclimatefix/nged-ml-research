@@ -96,7 +96,7 @@ def print_controls(*, summary: dict) -> None:
         if key == "P0":
             print(f"  P0 held: {control['held']}; verdict void: {control['verdict_void']}")
         else:
-            print(f"  Within P0's tolerance (post hoc): {control['held']}")
+            print(f"  Within P0's tolerance (post hoc): {control['within_tolerance_posthoc']}")
 
 
 def print_numbers(
