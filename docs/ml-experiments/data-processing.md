@@ -1561,3 +1561,18 @@ of two labels correlated 0.97 to 0.98 with hourly CAMS at two grid points, with 
 about 6 W per square metre
 ([experiment 764](00764-gsp-area-irradiance-map-data-look/result.md)). The entry is provisional
 until the experiment has had its reviews.
+
+**Check the share of observed daylight half-hours per farm before scoring or training on the newest
+weeks (provisional; medium confidence).** *Applies to: experiments and production.* Between 42% and
+78% of each metered solar farm's daylight half-hours in November 2026 had a cleaned power reading,
+against close to 100% in earlier Novembers, and one farm had 32% in October 2026. A release scored
+on those weeks rests on far fewer observed rows than the nominal row count of the scoring table
+([the refit write-up, experiment 785](00785-solar-release-refit-2026-12/result.md)).
+
+**Do not reuse a stored `actual` column for rows whose power arrived after the table was built
+(provisional; high confidence).** *Applies to: experiments.* Experiment 745's stored solar inputs
+hold a null `actual` for 9 to 14 November 2026, and later readings filled those half-hours. A
+rebuild of the same runs gave 1,620 daylight training rows whose `actual` went from null to a finite
+value, with every input column equal to within 1e-6. A merge that keeps the stored `actual` leaves
+those rows without a target ([the refit write-up, experiment
+785](00785-solar-release-refit-2026-12/result.md)).
