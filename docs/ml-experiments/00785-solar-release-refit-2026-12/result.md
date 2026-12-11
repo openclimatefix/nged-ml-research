@@ -58,14 +58,15 @@ headline: >-
 lessons: >-
   The refit script of experiment 745 reproduces its own stored forecasts bit for bit when the torch
   version is the same, so a stored result can be checked with one 10-minute refit. A newer torch
-  version moves single networks by about 0.9 points of capacity but the 20-seed forecast by 0.17.
+  version moves the median of single networks by about 0.9 points of capacity but that of the
+  20-seed forecast by 0.17.
   The thin November 2026 power data (42% to 78% of daylight half-hours observed per farm) limits
   how far the release scores can be trusted.
 take_home_message: >-
-  The solar network that production will ship was refitted on data to the end of November 2026, and
-  the same code, run again on an earlier date, gives exactly the forecasts that were stored before.
-  The release forecasts are therefore as good as the stored ones, but the observed power of
-  November 2026 is thin, so the first weeks of the release cannot be scored with confidence.
+  The solar network that production will ship was retrained on data to the end of November 2026, and
+  the same code, run again for an earlier date, gives exactly the forecasts that were stored before.
+  The retraining code is therefore reliable, but the new forecasts have barely been scored, because
+  the observed power of November 2026 is thin.
 advice:
   - >-
     Refit the production solar network on torch 2.14.1, the version production pins, because that
@@ -74,7 +75,7 @@ advice:
   - >-
     Set the quantile cap of the first solar release to 1.025 times the capacity scale, which moves
     the score by 0.0006 points of CRPS and brings the share of readings above the forecast 99th
-    percentile from 1.06% to 0.98% (Checks, quantile cap).
+    percentile (which should be 1%) from 1.06% to 0.98% (Checks, quantile cap).
   - >-
     Check the observed power of the newest weeks before scoring a release, because November 2026
     had only 42% to 78% of its daylight half-hours observed per farm (Checks, thin power).
@@ -82,39 +83,43 @@ production_status: candidate
 adopted_in: none
 ---
 
-**The solar network that production will ship was refitted on power data to the end of November
-2026, and the same code reproduces the forecasts that were stored for an earlier refit.** We asked
-two questions. Can the solar neural network of [experiment
-745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md) (arm PM30, a network that
-reads 51 weather-forecast members and gives 13 quantiles of a solar farm's output) be refitted with
-data to 2026-11-30 for the first production release? And does the same refit script, run again for
-2026-05-01, give the forecasts that experiment 745 stored? To answer, we ran the script 20 times (20
-random starting points, called seeds) at each of the two dates, once under torch 2.14.1, the version
-production pins, and once under torch 2.15.0. The reproduction gave the stored score exactly under
-2.14.1, and within seed noise under 2.15.0. The release fits are written as a bundle that
-production's solar forecaster can load.
+**The solar network that production will ship was retrained on power data to the end of November
+2026, and the same code reproduces the forecasts that were stored for an earlier retraining.** We
+asked two questions. Can the solar neural network of [experiment
+745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md) (the variant we call PM30)
+be retrained, which this page calls a refit, on all data to 2026-11-30 for the first production
+release? PM30 reads the 51 members of the ECMWF ensemble weather forecast (51 slightly different
+runs of one forecast) and gives 13 probability levels of a solar farm's output, such as the 5th and
+95th percentiles, for each half-hour. And does the same refit script, run for 2026-05-01, give the
+forecasts that experiment 745 stored? We ran the script 20 times at each date, with 20 different
+random starting points (seeds), and averaged the 20 networks' forecasts. We did this once under
+PyTorch 2.14.1, the neural-network library version that the forecasting service runs, and once under
+PyTorch 2.15.0. The reproduction gave the stored continuous ranked probability score (CRPS, smaller
+is better) exactly under 2.14.1, and within the spread between repeated 20-seed fits under 2.15.0.
+The release fits are written as a folder of the 20 networks plus lookup tables, in the format that
+the forecasting service loads.
 
-**Verdict: supported.** The score is the continuous ranked probability score (CRPS) of the served
-forecast, in points of the farm's capacity scale (the 99.9th percentile of its cleaned power over
-the 730 days before the refit), where smaller is better. A CRPS of 2.84 means the forecast
-distribution misses by about 2.84% of that scale on average. The served forecast is the mean of the
-20 seeds' quantiles.
+**Verdict: supported, because the same code reproduced the stored score.** The score is the CRPS of
+the averaged forecast, in points of the farm's capacity scale. The capacity scale is the 99.9th
+percentile of the farm's cleaned power over the 730 days before the refit, and "points of capacity"
+below means percent of that scale. A CRPS of 2.84 is an average score of 2.84% of the scale; for a
+single-value forecast, CRPS equals the mean absolute error.
 
-- **Reproduction under torch 2.14.1.** The served daylight CRPS is 2.8363, equal to the 2.8363 of
+- **Reproduction under PyTorch 2.14.1.** The served daylight CRPS is 2.8363, equal to the 2.8363 of
   experiment 745's stored PM30 fits at seeds 100 to 119 (a difference of 0.0000). The two quantile
   tables agree to a largest difference of 0.0 MW, so the refit is bit-for-bit.
-- **Reproduction under torch 2.15.0.** The served CRPS is 2.8389, which is 0.0026 above, against a
-  standard deviation of 0.0109 for the difference of two independent 20-seed means, so the check
-  passes at two standard deviations.
-- **Release refit.** 20 networks (seeds 100 to 119) were trained at 2026-12-01 on 1,927,667 daylight
-  half-hours. They are stored beside their climatology tables and capacity scales, and exported to
-  the bundle.
+- **Reproduction under PyTorch 2.15.0.** The served CRPS is 2.8389, which is 0.0026 higher than
+  experiment 745's 2.8363, against a standard deviation of 0.0109 for the difference of two
+  independent 20-seed means. The check therefore passes at two standard deviations.
+- **Release refit.** 20 networks (seeds 100 to 119) were trained at 2026-12-01 on 1,927,667 rows,
+  each row being one farm, one run, and one daylight half-hour. They are stored beside their
+  climatology tables and capacity scales, and exported to the bundle.
 
 **Caveat: the observed power of November 2026 is thin.** Between 42% and 78% of each farm's daylight
 half-hours in November 2026 were observed, against close to 100% in earlier Novembers, so the
-release networks saw fewer recent rows than usual. The 3,594 daylight half-hours that the release
-can be scored on (runs of 2026-12-01 to 2026-12-10, observed so far) are too few to compare with the
-reproduction's 137,694.
+release networks saw fewer recent rows than usual (the shortfall was not counted). The release rows
+are the daylight half-hours of the runs from 2026-12-01 to 2026-12-10 observed so far. Their 3,594
+half-hours are too few to compare with the 137,694 half-hours scored in the reproduction.
 
 ![Day-ahead forecasts of the release refit](fig1_release_days.svg)
 
@@ -125,39 +130,40 @@ reproduction's 137,694.
 ## Checks
 
 - **Torch versions (2.15.0 minus 2.14.1).** On the reproduction rows the 20-seed median differs by
-  0.17 points of capacity on average (largest 2.4), and a single seed's median differs by 0.89 on
-  average (largest over rows 30.7). On the release rows the figures are 0.16 (largest 2.2) and 0.67
-  (largest 33.0). The 20-seed mean therefore averages out most of the movement of single networks.
-- **Quantile cap.** The stored fits clamp each quantile to 1.0 times the capacity scale, and the
-  release uses 1.025. On the reproduction rows, cap 1.0 gives a CRPS of 2.8363 and cap 1.025 gives
-  2.8369. The share of readings above the forecast 99th percentile is 1.06% at cap 1.0 and 0.98% at
-  cap 1.025 (nominal 1%). On the release rows both caps give a CRPS of 1.0985, a median absolute
-  error of 3.77, and 0.47% of readings above the 99th percentile (2.23% above the 95th).
-- **Median error.** The mean absolute error of the median forecast is 10.482 on the reproduction
-  rows, equal to the stored 10.482 under torch 2.14.1 (10.485 under 2.15.0). The forecast is
-  quantiles only, so no mean forecast exists to subtract from the median.
-- **Window-edge steps.** The jump of the served median at the edges of the weather model's 3-hour
-  and 6-hour windows is measured as in experiment 745 (`R`, the signed root of the excess mean
-  squared jump over control half-hours, in points of capacity). On the reproduction rows `R` is
-  1.138 (3-hour windows) and 1.126 (6-hour windows), identical to the stored PM30 values. On the
+  0.17 points of capacity on average (largest 2.4), and a single seed's median differs by 0.89
+  points on average (largest over rows 30.7). On the release rows the figures are 0.16 points
+  (largest 2.2) and 0.67 points (largest 33.0). The 20-seed mean therefore averages out most of the
+  movement of single networks.
+- **Quantile cap.** The quantile cap is the largest value a forecast quantile may take. The stored
+  fits set it to 1.0 times the capacity scale, and the release uses 1.025. On the reproduction rows,
+  cap 1.0 gives a CRPS of 2.8363 and cap 1.025 gives 2.8369. The share of readings above the
+  forecast 99th percentile is 1.06% at cap 1.0 and 0.98% at cap 1.025 (nominal 1%). On the release
+  rows both caps give a CRPS of 1.0985 and a median absolute error of 3.77 points of capacity, with
+  0.47% of readings above the 99th percentile and 2.23% above the 95th.
+- **Median error.** The mean absolute error of the median forecast is 10.482 points of capacity on
+  the reproduction rows, equal to the stored 10.482 under PyTorch 2.14.1 (10.485 under 2.15.0).
+- **Window-edge steps.** The ECMWF forecast arrives in 3-hour and then 6-hour windows, and the
+  served median can jump at a window's edge. The jump is measured as in experiment 745: `R` is the
+  signed square root of the mean squared jump at window edges minus that at control half-hours
+  (knots away from edges and midpoints), in points of capacity. On the reproduction rows `R` is
+  1.138 for 3-hour windows and 1.126 for 6-hour windows, identical to the stored PM30 values. On the
   release rows it is 0.479 (300 edge knots) and 0.585 (480 edge knots). The release figures come
-  from 10 winter runs, when output is small, so they are not comparable with the reproduction's.
+  from 10 winter runs, when output is small, so they are not comparable with the reproduction
+  figures.
 - **Input extension.** The runs of 2026-11-01 to 2026-12-10 were built with experiment 745's
   functions. All 40 runs had every ensemble stamp. A rebuild of the runs of 2026-10-17 to 2026-10-31
   matched experiment 745's stored rows exactly.
 - **Thin power.** The observed daylight share per farm in November 2026 is 42% to 78% (32% at one
   farm in October 2026). The merged inputs keep experiment 745's stored `actual` for the rows built
-  earlier, so power observed only after experiment 745's build (9 to 14 November) is missing from
-  those rows as a target. This lowers the training rows slightly and is not corrected.
+  earlier, so 289 half-hours observed only after experiment 745's build (9 to 14 November) lack a
+  target there. The missing targets reduce the training rows slightly, and we did not correct them.
 - **Climatology.** All 576 month-and-half-hour cells exist for each farm; the smallest holds 47
   readings in the release table. Some low quantiles are negative because the raw power includes
-  small negative readings, so the bundle states that production clips the table at 0 and applies the
-  night rule.
-- **Triggers.** No audit trigger fired. There is no contrast, no control that failed, and no nested
-  arm.
-- **Look-ahead.** Every input of a half-hour comes from the 00 UTC run alone, with the half-hour 12
-  to 347.5 hours after the run. Training rows have a valid time before 2026-11-30 and a run before
-  2026-12-01.
+  small negative readings, so the bundle states that production clips the table at 0 and sets every
+  night quantile to 0.
+- **Look-ahead.** Every input of a half-hour comes from the forecast run issued at 00:00 UTC alone,
+  and the half-hour ends 12 to 347.5 hours after the run. Training rows have a valid time before
+  2026-11-30 and a run before 2026-12-01.
 
 ## Method
 
@@ -178,19 +184,19 @@ reproduction's 137,694.
   run before 2026-12-01, with lead below 348 hours (1,927,667 rows; 1,494,237 for the reproduction).
   The target is cleaned power over the refit's capacity scale. The optimiser is AdamW (learning rate
   2e-3, weight decay 1e-4, batch 2,048) for 20 epochs, and the epoch with the lowest loss on the
-  last 61 days is kept (epoch 1 to 10, median 2). The 20 seeds are 100 to 119. The fit script is
-  experiment 745's `e00745_solar_fit.py`, unedited. The GPU time was about 2,420 seconds in total
-  (0.67 GPU-process-hours) for 80 fits across two torch versions.
+  last 61 days is kept (the kept epoch ranged from 1 to 10, median 2). The 20 seeds are 100 to 119.
+  The fit script is experiment 745's `e00745_solar_fit.py`, unedited. The GPU time was about 2,420
+  seconds in total (about 41 minutes) for 80 fits across two PyTorch versions.
 - **Measurement.** The reproduction is scored on the daylight half-hours of the runs from 2026-05-01
   with a valid time before 2026-07-01 (137,694 rows), against experiment 745's stored PM30 fits. It
   passes when the difference of the served CRPS is within two standard deviations of a difference of
   two independent 20-seed means, estimated from 500 random 20-of-30 subsets of PM30's 30 seeds.
-  Scores at the two caps re-predict from the saved networks. Anonymised farm labels (Solar farm A to
-  F) are shuffled once from operating-system entropy.
+  Scores at the two caps re-predict from the saved networks. In the three figures, the farm labels
+  (Solar farm A to F) are shuffled once from operating-system entropy.
 
-**Disclosure.** The plan was committed after the reproduction fits and their score had been seen on
-torch 2.15.0 (the earlier plan version carried the prediction, written before the release fit
-started). The torch 2.14.1 runs were requested later and had no separate pre-registration.
+**Disclosure.** The reproduction fits and their score on PyTorch 2.15.0 were seen before this page's
+plan was committed. The prediction was written before the release fit started. The PyTorch 2.14.1
+runs were requested later and had no separate prediction.
 
 ## Files
 
@@ -199,7 +205,7 @@ started). The torch 2.14.1 runs were requested later and had no separate pre-reg
 - `e00785_climatology.py`: writes each farm's climatology table and capacity scale.
 - `e00785_repro_score.py`, `e00785_cap_scores.py`, `e00785_steps.py`, `e00785_torch_gap.py`: the
   reproduction test, the scores at the two caps, the window-edge steps, and the difference between
-  torch versions.
+  PyTorch versions.
 - `e00785_charts.py`: the three figures.
 - `e00785_export_bundle.py` and `e00785_bundle_reference_check.py`: the bundle export and the
   standalone check that is copied into the bundle.
