@@ -27,3 +27,14 @@
   the fallback winds are 15 minutes apart from ERA5's midpoint, and the plan's A3/A5/A6 text must say
   what ran (leads 9 to 33 h, no M_T, no wind-bin placebo, no year-block intervals on false drop).
 - Verdict file: `data/ml-experiments/00784-.../review_part_a_verdict.md`.
+
+## Cause of the drift from 745's stored WS20 file (found 2026-12-11)
+
+- `e00784_drift_check.py`: today's training inputs give exactly the stored mean, standard deviation
+  and constant (differences 0.0), and the stored network on today's inputs reproduces the stored
+  forecast to 4.5e-5 MW. So the inputs (power, features, cleaning rule) did not change.
+- The training differs: the lock was upgraded on 2026-12-08 (torch 2.14.1 to 2.15.0+cu132, numpy
+  2.5.4 to 2.5.5), after experiment 745 trained on 2026-12-04/05. Today's reruns are bit-identical
+  to each other and to a rerun of 745's own script. Which package causes it is not isolated.
+- Write-up: record torch 2.15.0+cu132 (CUDA), numpy 2.5.5, polars 2.2.0; every score of 784 uses
+  fits made under that stack, and the stored 745 WS20 rows are a reference trained under torch 2.14.1.
