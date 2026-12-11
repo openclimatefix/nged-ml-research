@@ -152,7 +152,99 @@ printed under the cutoff line as "an 11:00 cutoff would have read a median of [1
 
 ---
 
-## Figure 3: forecast vintage, from 12:00 on the day before to the notice cutoff
+## Figure 3: demand and wind errors on the notice mornings against the comparison days (contrasts a to c)
+
+**What it plots.** Three panels, one per quantity: demand forecast error, wind forecast error, and
+wind outturn level, each for 07:00 to 12:00. Each panel draws the comparison days' values as a grey
+distribution (dots stacked in a strip, with a band marking the middle 95%) and marks 7 December and 8
+December as large dots. The panel uses the 40 nearest-temperature days for the band.
+
+**Title.** On both notice mornings wind came in further below its forecast than on most of the 40
+comparison days nearest in temperature ([n_above_near] and [n_above_near] of 40, one count per day), while the demand error was within the
+usual range
+
+(Numbers filled from `n_above_near` and `M_near` for 7 and 8 December; the script tests the claim.)
+
+**Subtitle.**
+
+- Mean from 07:00 to 12:00 UTC on 7 and 8 December 2026, against the 40 comparison days nearest in
+  daily mean temperature to each notice day (two sets of 40). Forecast error is outturn minus the forecast read at 12:00 on the day before,
+  so a negative wind error means less wind than forecast.
+- Wind outturn here is what the wind farms delivered, after any instruction to reduce output. The
+  study cannot separate wind that was not blowing from wind that was held back, so a low outturn
+  here is not proof of a weak wind.
+- Planned: all three panels (contrasts a, b, and c).
+
+**Panel titles.**
+
+- A: Demand forecast error (megawatts; negative means demand below forecast)
+- B: Wind forecast error (megawatts; negative means wind below forecast)
+- C: Wind outturn (megawatts; lower means less wind generation)
+
+**Axis titles.** x per panel as in the panel title. y: none.
+
+**Legend entries.**
+
+- Small grey dot: "One of the 40 nearest-temperature comparison days"
+- Grey band: "Middle 95% of the 40 nearest-temperature days"
+- Large orange dot: "7 December 2026"
+- Large blue dot: "8 December 2026"
+- Dashed vertical line: "Median of the 40 nearest-temperature days"
+
+**Annotations.** Each large dot carries its rank in words: "a larger shortfall than on [n_above_near] of 40 days" for the wind error panel, and "larger than [N] of 40 days" or "smaller than [N] of 40 days" for the others.
+
+**Planned or exploratory.** All three panels planned. The tag "planned contrasts (a), (b), and (c)" sits
+under the subtitle.
+
+---
+
+## Figure 4: the inputs at issue time, ranked against the comparison days (contrast f)
+
+**What it plots.** A rank chart. One row per input at each notice's cutoff, for the first notice of 7
+December and the first notice of 8 December: national demand forecast, wind forecast, indicated
+margin (`MELNGC`), de-rated margin (`LOLPDRM`), and the total of declared availability for
+non-wind plant (`FOU2T14D`). x: the day's rank among the comparison days, as the share of the 40
+nearest-temperature days that it is larger than, from 0 to 100 percent. A dot for each notice day
+and a grey band for the middle of the range (10 to 90 percent, marked as the unremarkable zone).
+
+**Title.** At the notice cutoffs the de-rated margin was lower than on all but [n_above_near] of the 40
+comparison days nearest in temperature to each notice day, and the wind forecast lower than on all but
+[n_above_near]; the demand forecast was near the middle
+
+(The script fills each slot from the column `n_above_near`, tests each clause, and keeps only the
+clauses whose dot is below 10 percent. If no dot is below 10 percent, it also drops the 10-to-90
+percent "unremarkable" band from the plot and legend.)
+
+**Subtitle.**
+
+- Each input is the latest value published on Elexon's data portal by the notice cutoff, averaged over the notice period
+  (for the margins, the lowest value in the period), for 7 December (notice cutoff 23:20 on 6
+  December) and 8 December (cutoff 21:15 on 7 December). The dot shows the share of the 40 comparison
+  days nearest in temperature to that notice day (two sets of 40) that had a smaller value.
+- A position near 0 percent means smaller than almost every comparison day. For the margins, smaller means less spare capacity, so a low position means a tighter margin.
+  Planned: contrast (f).
+
+**Axis titles.** x: "Share of the 40 nearest-temperature comparison days that the value exceeds
+(percent)". y: none (row labels name the input).
+
+**Row labels.** "National demand forecast (day-ahead)"; "Wind forecast"; "Indicated margin (lowest
+half-hour)"; "De-rated margin (lowest half-hour)"; "Declared availability of non-wind plant".
+
+**Legend entries.**
+
+- Orange dot: "7 December 2026, at the cutoff of the first notice"
+- Blue dot: "8 December 2026, at the cutoff of the first notice"
+- Grey band: "Middle 80% of the comparison days' ranks (10 to 90 percent)"
+- Dashed vertical line: "Median (50 percent)"
+
+**Annotations.** The margin rows carry a right-hand note: "lower is a tighter margin". The wind row: "lower is a tighter margin".
+The demand row: "higher is a tighter margin". The availability row: "lower is a tighter margin".
+
+**Planned or exploratory.** Planned (contrast f). The tag "planned contrast (f)".
+
+---
+
+## Figure 5: forecast vintage, from 12:00 on the day before to the notice cutoff
 
 **What it plots.** Four panels stacked, one per input: the national demand forecast, the wind forecast,
 the de-rated margin, and transmission demand including exports. In each, x is the change in the input
@@ -202,98 +294,6 @@ y: none (jittered dots; a faint label "comparison days" at left on panel A only)
 rank, for example "a larger change, up or down, than on [n_above] of [n_band] comparison days".
 
 **Planned or exploratory.** Exploratory.
-
----
-
-## Figure 4: demand and wind errors on the notice mornings against the comparison days (contrasts a to c)
-
-**What it plots.** Three panels, one per quantity: demand forecast error, wind forecast error, and
-wind outturn level, each for 07:00 to 12:00. Each panel draws the comparison days' values as a grey
-distribution (dots stacked in a strip, with a band marking the middle 95%) and marks 7 December and 8
-December as large dots. The panel uses the 40 nearest-temperature days for the band.
-
-**Title.** On both notice mornings wind came in further below its forecast than on most of the 40
-comparison days nearest in temperature ([n_above_near] and [n_above_near] of 40, one count per day), while the demand error was within the
-usual range
-
-(Numbers filled from `n_above_near` and `M_near` for 7 and 8 December; the script tests the claim.)
-
-**Subtitle.**
-
-- Mean from 07:00 to 12:00 UTC on 7 and 8 December 2026, against the 40 comparison days nearest in
-  daily mean temperature to each notice day (two sets of 40). Forecast error is outturn minus the forecast read at 12:00 on the day before,
-  so a negative wind error means less wind than forecast.
-- Wind outturn here is what the wind farms delivered, after any instruction to reduce output. The
-  study cannot separate wind that was not blowing from wind that was held back, so a low outturn
-  here is not proof of a weak wind.
-- Planned: all three panels (contrasts a, b, and c).
-
-**Panel titles.**
-
-- A: Demand forecast error (megawatts; negative means demand below forecast)
-- B: Wind forecast error (megawatts; negative means wind below forecast)
-- C: Wind outturn (megawatts; lower means less wind generation)
-
-**Axis titles.** x per panel as in the panel title. y: none.
-
-**Legend entries.**
-
-- Small grey dot: "One of the 40 nearest-temperature comparison days"
-- Grey band: "Middle 95% of the 40 nearest-temperature days"
-- Large orange dot: "7 December 2026"
-- Large blue dot: "8 December 2026"
-- Dashed vertical line: "Median of the 40 nearest-temperature days"
-
-**Annotations.** Each large dot carries its rank in words: "a larger shortfall than on [n_above_near] of 40 days" for the wind error panel, and "larger than [N] of 40 days" or "smaller than [N] of 40 days" for the others.
-
-**Planned or exploratory.** All three panels planned. The tag "planned contrasts (a), (b), and (c)" sits
-under the subtitle.
-
----
-
-## Figure 5: the inputs at issue time, ranked against the comparison days (contrast f)
-
-**What it plots.** A rank chart. One row per input at each notice's cutoff, for the first notice of 7
-December and the first notice of 8 December: national demand forecast, wind forecast, indicated
-margin (`MELNGC`), de-rated margin (`LOLPDRM`), and the total of declared availability for
-non-wind plant (`FOU2T14D`). x: the day's rank among the comparison days, as the share of the 40
-nearest-temperature days that it is larger than, from 0 to 100 percent. A dot for each notice day
-and a grey band for the middle of the range (10 to 90 percent, marked as the unremarkable zone).
-
-**Title.** At the notice cutoffs the de-rated margin was lower than on all but [n_above_near] of the 40
-comparison days nearest in temperature to each notice day, and the wind forecast lower than on all but
-[n_above_near]; the demand forecast was near the middle
-
-(The script fills each slot from the column `n_above_near`, tests each clause, and keeps only the
-clauses whose dot is below 10 percent. If no dot is below 10 percent, it also drops the 10-to-90
-percent "unremarkable" band from the plot and legend.)
-
-**Subtitle.**
-
-- Each input is the latest value published on Elexon's data portal by the notice cutoff, averaged over the notice period
-  (for the margins, the lowest value in the period), for 7 December (notice cutoff 23:20 on 6
-  December) and 8 December (cutoff 21:15 on 7 December). The dot shows the share of the 40 comparison
-  days nearest in temperature to that notice day (two sets of 40) that had a smaller value.
-- A position near 0 percent means smaller than almost every comparison day. For the margins, smaller means less spare capacity, so a low position means a tighter margin.
-  Planned: contrast (f).
-
-**Axis titles.** x: "Share of the 40 nearest-temperature comparison days that the value exceeds
-(percent)". y: none (row labels name the input).
-
-**Row labels.** "National demand forecast (day-ahead)"; "Wind forecast"; "Indicated margin (lowest
-half-hour)"; "De-rated margin (lowest half-hour)"; "Declared availability of non-wind plant".
-
-**Legend entries.**
-
-- Orange dot: "7 December 2026, at the cutoff of the first notice"
-- Blue dot: "8 December 2026, at the cutoff of the first notice"
-- Grey band: "Middle 80% of the comparison days' ranks (10 to 90 percent)"
-- Dashed vertical line: "Median (50 percent)"
-
-**Annotations.** The margin rows carry a right-hand note: "lower is a tighter margin". The wind row: "lower is a tighter margin".
-The demand row: "higher is a tighter margin". The availability row: "lower is a tighter margin".
-
-**Planned or exploratory.** Planned (contrast f). The tag "planned contrast (f)".
 
 ---
 
@@ -431,6 +431,8 @@ degrees", and the same for 8 December from its own set. The two December notice 
 ---
 
 ## Differences between this text and the drawn figures
+
+Figures were renumbered: the errors figure is Figure 3, the inputs at the cutoff is Figure 4, and the forecast vintage is Figure 5 (now with a fifth panel, the implied sum of maximum export limits, exploratory and approximate). Cross-references inside the planned text above may still use the old numbers; the drawn text in `figtext_drawn.md` is authoritative.
 
 `chart_results.py --figtext-path` writes the filled-in titles and subtitles of the drawn figures
 (`figtext_drawn.md`). Where the two differ, the drawn text is the one the tables support.
