@@ -83,6 +83,7 @@ TEMPERATURE_WINDOWS: Final[tuple[tuple[date, date], ...]] = (
     *WINTER_WINDOWS[:3],
     (date(2026, 11, 1), date(2026, 12, 4)),
     (date(2026, 12, 5), date(2026, 12, 8)),
+    (date(2026, 12, 9), date(2026, 12, 12)),
 )
 """The temperature windows. The 2026 window is split so that the days before 5 December, which
 Open-Meteo has completed, are cached on their own."""
@@ -562,6 +563,9 @@ def fetch_remit_batch(*, batch: list[int]) -> str:
         raise TypeError(f"REMIT {batch[0]}_{batch[-1]}: no `data` list in the response")
     frame = rows_to_frame(rows=body["data"])
     path = RAW_DIR / REMIT_DIR_NAME / f"ids_{batch[0]}_{batch[-1]}.parquet"
+    if path.exists():
+        stamp = f"{datetime.now(tz=UTC):%Y%m%dT%H%M%S}"
+        path = path.with_name(f"ids_{batch[0]}_{batch[-1]}_{stamp}.parquet")
     write_parquet_atomically(frame=frame, path=path)
     return (
         f"REMIT ids {batch[0]} to {batch[-1]}: asked {len(batch)}, got {frame.height} rows, "
@@ -597,14 +601,14 @@ def fetch_remit() -> list[str]:
     return failures
 
 
-def city_chunk_path(*, product: str, city: City, window_start: date) -> Path:
+def city_chunk_path(*, product: str, city: City, window: tuple[date, date]) -> Path:
     """Return the cache file of one city, product, and window."""
     return (
         RAW_DIR
         / TEMPERATURE_DIR_NAME
         / "_city_cache"
         / product
-        / (f"{city.name}_{window_start.isoformat()}.parquet")
+        / f"{city.name}_{window[0].isoformat()}_{window[1].isoformat()}.parquet"
     )
 
 
@@ -628,7 +632,7 @@ def fetch_city_chunk(
     Raises:
         RuntimeError: If Open-Meteo refuses for its daily quota, so the run stops until a later day.
     """
-    path = city_chunk_path(product=product, city=city, window_start=window[0])
+    path = city_chunk_path(product=product, city=city, window=window)
     if path.exists():
         return f"temperature {product} {city.name} {window[0]}: cached"
     now = datetime.now(tz=UTC)
@@ -690,7 +694,7 @@ def daily_gb_mean(*, product: str, windows: Sequence[tuple[date, date]]) -> pl.D
         path
         for city in CITIES
         for window in windows
-        if (path := city_chunk_path(product=product, city=city, window_start=window[0])).exists()
+        if (path := city_chunk_path(product=product, city=city, window=window)).exists()
     ]
     weights = pl.DataFrame(
         {"city": [c.name for c in CITIES], "weight": [c.population_millions for c in CITIES]}
