@@ -12,7 +12,7 @@ the refit's capacity, is at most 1e-4, or, when the GPU is not deterministic, wh
 twice the largest difference between this experiment's two runs.
 
     PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00745-<slug> \
-        .venv/bin/python ml-experiments/00782-*/e00782_identity.py [--epochs 20] [--sites A]
+        .venv/bin/python ml-experiments/00782-*/e00782_identity.py [--epochs 20]
 """
 
 import argparse
@@ -25,10 +25,12 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import e00666_common as common
 import e00745_common as p745
+import e00745_fitting as fitting
 import e00782_common as paths
 import e00782_solar_fit as fit
 import numpy as np
 import polars as pl
+import torch
 from studies.pv_dataset import pv_sites
 
 SEED: Final[int] = 100
@@ -54,11 +56,8 @@ def main() -> None:
     """Run the check and write its result."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=paths.EPOCHS)
-    parser.add_argument("--sites", nargs="+", default=None)
     args = parser.parse_args()
     sites = pv_sites()
-    if args.sites is not None:
-        sites = sites.filter(pl.col("site").is_in(args.sites))
     frame = fit.load_rows(sites=sites["site"].to_list(), init_to=None)
     train, target, cap, _ = fit.split_rows(frame=frame, refit=REFIT, sites=sites)
     new_mw = target["series"].replace_strict(
@@ -78,9 +77,9 @@ def main() -> None:
                 },
             )
         )
-    stored = pl.read_parquet(
-        p745.fit_dir(arm="PM30") / f"refit={REFIT:%Y-%m-%d}_seed={SEED}.parquet"
-    )
+    stored_path = p745.fit_dir(arm="PM30") / f"refit={REFIT:%Y-%m-%d}_seed={SEED}.parquet"
+    stored_time = datetime.fromtimestamp(stored_path.stat().st_mtime, tz=UTC)
+    stored = pl.read_parquet(stored_path)
     stored = stored.filter(pl.col("series").is_in(sites["site"].to_list())).select(
         KEYS, "new_mw", *common.QUANTILES
     )
@@ -93,6 +92,9 @@ def main() -> None:
         "largest_gap_to_experiment_745": to_stored,
         "largest_gap_between_two_runs": between_runs,
         "tolerance": TOLERANCE,
+        "torch_version": torch.__version__,
+        "stored_fit_modified_utc": f"{stored_time}",
+        "host_peak_gb": fitting.peak_host_gb(),
         "passed": passed,
     }
     print(json.dumps(result, indent=2), flush=True)

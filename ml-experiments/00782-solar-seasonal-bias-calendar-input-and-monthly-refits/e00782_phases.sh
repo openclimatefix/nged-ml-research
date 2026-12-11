@@ -8,7 +8,7 @@
 # analysis_conf, charts_conf. Marker files live in <data folder>/review_markers/<name>.ok:
 #
 #   checks         no marker
-#   smoke          code_review          (an Opus review of the new code, before anything runs)
+#   smoke          code_review          (an Opus review of the new code, before any phase runs)
 #   fits           smoke_review and fixed_code_review
 #   cells_dev, analysis_dev, charts_dev          fixed_code_review
 #   cells_conf, analysis_conf, charts_conf       development (written by the worker after the
@@ -22,9 +22,11 @@
 # `.venv/bin/python` (never `uv run`, which moves its child out of the scope).
 #
 # Settings (environment variables): CORES (default 24-31), FIT_WORKERS (default 3, at most 3),
-# FIT_CAP (the cap of one fit process, default 8G until the smoke test measures the peak),
-# CELL_CAP (default 8G), ANALYSIS_CAP (default 12G), FIT_BUDGET_SECONDS (the per-process stop,
-# default 10800, which is 9 GPU-process-hours over 3 processes).
+# FIT_CAP (the cap of one fit process, default 16G, experiment 745's cap, until the identity step
+# prints the host peak of a full fit; set it to that peak plus 20%),
+# CELL_CAP (default 8G), ANALYSIS_CAP (default 12G), FIT_STOP_SECONDS (the stop line over all fit processes,
+# default 32400, the stop line of 9 GPU-process-hours in all, which a restart counts from the fit
+# lines already in the time log).
 #
 # --smoke runs checks, smoke (a one-epoch fit of every family on one farm and two seeds, the fit
 # identity check, cells, analysis, and charts on the origin months 2025-09 and 2025-10, validation
@@ -35,7 +37,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 E="$ROOT/ml-experiments"
 export PYTHONPATH="$E/00666-one-year-backtest-of-simple-wind-and-solar-networks:$E/00742-solar-backtest-with-interpolated-cloudiness:$E/00743-solar-backtest-with-mean-preserving-spline-cloudiness:$E/00745-ens-interpolation-fast-path-for-shipping-models:$E/00775-solar-effective-capacity-part-1:$HERE"
-export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 POLARS_MAX_THREADS=1
 export NGED_S3_BUCKET_URL="${NGED_S3_BUCKET_URL:-https://example.com}"
 export NGED_S3_BUCKET_ACCESS_KEY="${NGED_S3_BUCKET_ACCESS_KEY:-dummy}"
 export NGED_S3_BUCKET_SECRET="${NGED_S3_BUCKET_SECRET:-dummy}"
@@ -57,10 +59,10 @@ MARKER_DIR="$REAL_DIR/review_markers"
 mkdir -p "$DATA_DIR/logs" "$MARKER_DIR"
 CORES="${CORES:-24-31}"
 FIT_WORKERS="${FIT_WORKERS:-3}"
-FIT_CAP="${FIT_CAP:-8G}"
+FIT_CAP="${FIT_CAP:-16G}"
 CELL_CAP="${CELL_CAP:-8G}"
 ANALYSIS_CAP="${ANALYSIS_CAP:-12G}"
-FIT_BUDGET_SECONDS="${FIT_BUDGET_SECONDS:-10800}"
+FIT_STOP_SECONDS="${FIT_STOP_SECONDS:-32400}"
 PY="$ROOT/.venv/bin/python"
 
 need() {  # need <marker>...: exit 5 unless every marker exists
@@ -83,7 +85,7 @@ log_phase() {  # log_phase <phase> <device> <start epoch> <status>
     local end
     end=$(date +%s)
     if [[ ! -f "$DATA_DIR/time_log.csv" ]]; then
-        echo "job,device,start_utc,end_utc,seconds" >"$DATA_DIR/time_log.csv"
+        echo "job,device,start_utc,end_utc,seconds,status" >"$DATA_DIR/time_log.csv"
     fi
     echo "phase $1,$2,$(date -u -d "@$3" +%Y-%m-%dT%H:%M:%SZ),$(date -u -d "@$end" +%Y-%m-%dT%H:%M:%SZ),$((end - $3)),$4" \
         >>"$DATA_DIR/time_log.csv"
@@ -96,23 +98,40 @@ run_phase() {  # run_phase <phase> <device> <command...>
     local start
     start=$(date +%s)
     echo "== phase $PHASE: $(date -u +%H:%M:%SZ)" | tee -a "$DATA_DIR/run_log.txt"
-    if ! "$@" 2>&1 | tee -a "$DATA_DIR/logs/$PHASE.log"; then
-        log_phase "$PHASE" "$device" "$start" failed
-        echo "e00782_phases.sh: phase $PHASE failed" | tee -a "$DATA_DIR/run_log.txt" >&2
+    local rc=0
+    "$@" 2>&1 | tee -a "$DATA_DIR/logs/$PHASE.log" || rc=${PIPESTATUS[0]}
+    if [[ $rc -ne 0 ]]; then
+        log_phase "$PHASE" "$device" "$start" "failed($rc)"
+        echo "e00782_phases.sh: phase $PHASE failed with code $rc" | tee -a "$DATA_DIR/run_log.txt" >&2
+        if [[ $rc -eq 8 || $rc -eq 5 ]]; then exit "$rc"; fi
         exit 3
     fi
     log_phase "$PHASE" "$device" "$start" ok
 }
 
 fit_all() {
-    local pids=() k rc=0
+    local pids=() k rc=0 code spent budget
     local args=("$@")
+    # Fit seconds already in the time log count against the stop line, so a restart does not reset it.
+    spent=0
+    if [[ -f "$DATA_DIR/time_log.csv" ]]; then
+        spent=$(awk -F, '$1 ~ /^fit /{s += $5} END{printf "%d", s}' "$DATA_DIR/time_log.csv")
+    fi
+    budget=$(((FIT_STOP_SECONDS - spent) / FIT_WORKERS))
+    if [[ $budget -le 0 ]]; then
+        echo "fit budget: $spent s of fits already logged, at or over $FIT_STOP_SECONDS s" >&2
+        return 8
+    fi
     for ((k = 0; k < FIT_WORKERS; k++)); do
         scoped "$FIT_CAP" "$PY" "$HERE/e00782_solar_fit.py" --worker "$k" --workers "$FIT_WORKERS" \
-            --budget-seconds "$FIT_BUDGET_SECONDS" "${args[@]}" &
+            --budget-seconds "$budget" "${args[@]}" &
         pids+=($!)
     done
-    for pid in "${pids[@]}"; do wait "$pid" || rc=$?; done
+    for pid in "${pids[@]}"; do
+        code=0
+        wait "$pid" || code=$?
+        if [[ $code -ne 0 && $code -ne 8 ]]; then rc=$code; elif [[ $code -eq 8 && $rc -eq 0 ]]; then rc=8; fi
+    done
     return "$rc"
 }
 

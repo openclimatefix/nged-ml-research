@@ -6,7 +6,7 @@ inputs of `e00666_solar_fit.COLUMNS` read from experiment 745's stored arm PM fi
 and the training loop of experiments 666 and 742, 20 epochs, a 61-day stopping window, a one-day
 gap, the 99.9th-percentile capacity scale of the 730 days before each refit, and the rows whose
 `daylight` flag (sun above the horizon at the half-hour's midpoint) is true with a lead below 348
-h. This script changes three things: the refit dates (the first day of every month from 2025-09-01
+h. This script changes three settings: the refit dates (the first day of every month from 2025-09-01
 to 2026-10-01), the target (the origins of the refit's month and of the two months after it), and
 the calendar columns.
 
@@ -201,7 +201,6 @@ def split_rows(
         ValueError: If a side is empty.
     """
     end = datetime(*divmod_month(refit=refit), 1, tzinfo=UTC)
-    cutoff = refit - timedelta(days=paths.REFIT_GAP_DAYS)
     cap = {
         row["site"]: common.capacity_before(
             time_series_id=row["time_series_id"], refit=refit, old_mw=row["effective_capacity_mw"]
@@ -211,13 +210,33 @@ def split_rows(
     ratio = pl.col("series").replace_strict(
         {f: v["ratio"] for f, v in cap.items()}, return_dtype=pl.Float64
     )
-    train = frame.filter(
-        (pl.col("time") < cutoff) & (pl.col("init_time") < refit) & pl.col("actual").is_finite()
-    ).with_columns(scaled=pl.col("actual").cast(pl.Float64) / ratio)
+    train = training_rows(frame=frame, refit=refit).with_columns(
+        scaled=pl.col("actual").cast(pl.Float64) / ratio
+    )
     target = frame.filter((pl.col("init_time") >= refit) & (pl.col("init_time") < end))
     if train.height == 0 or target.height == 0:
         msg = f"refit {refit:%Y-%m-%d}: {train.height} training rows, {target.height} target rows"
         raise ValueError(msg)
+    last_train = assert_training_cut(train=train, refit=refit)
+    return train, target, cap, last_train
+
+
+def training_rows(*, frame: pl.DataFrame, refit: datetime) -> pl.DataFrame:
+    """Return the rows a refit may train on: half-hours before refit minus a day, runs before it."""
+    cutoff = refit - timedelta(days=paths.REFIT_GAP_DAYS)
+    return frame.filter(
+        (pl.col("time") < cutoff) & (pl.col("init_time") < refit) & pl.col("actual").is_finite()
+    )
+
+
+def assert_training_cut(*, train: pl.DataFrame, refit: datetime) -> datetime:
+    """Return the last training half-hour after checking that the rows respect the refit's cut.
+
+    Raises:
+        AssertionError: If a training half-hour is not before the refit minus one day, or a
+            training run is on or after the refit.
+    """
+    cutoff = refit - timedelta(days=paths.REFIT_GAP_DAYS)
     last_train = train.select(pl.col("time").max()).item()
     if not last_train < cutoff:
         msg = f"refit {refit:%Y-%m-%d}: a training half-hour {last_train} is not before {cutoff}"
@@ -225,7 +244,7 @@ def split_rows(
     if train.select(pl.col("init_time").max()).item() >= refit:
         msg = f"refit {refit:%Y-%m-%d}: a training run is on or after the refit"
         raise AssertionError(msg)
-    return train, target, cap, last_train
+    return last_train
 
 
 def divmod_month(*, refit: datetime) -> tuple[int, int]:
@@ -255,7 +274,7 @@ def log_time(*, job: str, start: float, end: float) -> None:
     with paths.TIME_LOG_PATH.open("a", newline="") as handle:
         writer = csv.writer(handle)
         if new:
-            writer.writerow(["job", "device", "start_utc", "end_utc", "seconds"])
+            writer.writerow(["job", "device", "start_utc", "end_utc", "seconds", "status"])
         writer.writerow(
             [
                 job,
@@ -263,6 +282,7 @@ def log_time(*, job: str, start: float, end: float) -> None:
                 datetime.fromtimestamp(start, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 datetime.fromtimestamp(end, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 f"{end - start:.1f}",
+                "ok",
             ]
         )
 
@@ -301,20 +321,23 @@ def main() -> None:
             msg = f"{inputs / f'{name}.parquet'} has no stamp; it is experiment 745's stored file"
             raise FileNotFoundError(msg)
     frame = load_rows(sites=names, init_to=parse(args.init_to))
-    options = (
-        f"families={sorted(args.families)} sites={sorted(names)} init_to={args.init_to} "
-        f"epochs={args.epochs}"
-    )
-    stamp = p745.code_stamp(
-        scripts=SCRIPTS,
-        options=options + fitting.files_digest(files=[inputs / f"{n}.parquet" for n in names]),
-    )
+    digest = fitting.files_digest(files=[inputs / f"{n}.parquet" for n in names])
+    stamps: dict[str, str] = {
+        family: p745.code_stamp(
+            scripts=SCRIPTS,
+            options=(
+                f"family={family} sites={sorted(names)} init_to={args.init_to} "
+                f"epochs={args.epochs}{digest}"
+            ),
+        )
+        for family in paths.FAMILIES
+    }
     refits = sorted(datetime.fromisoformat(r).replace(tzinfo=UTC) for r in args.refits)
     jobs = jobs_of(families=args.families, refits=refits, seeds=args.seeds)
     mine = jobs[args.worker :: args.workers]
     print(
         f"worker {args.worker}/{args.workers}: {len(mine)} of {len(jobs)} jobs on device "
-        f"{network.DEVICE}; {frame.height:,} rows; stamp {stamp[:12]}",
+        f"{network.DEVICE}; {frame.height:,} rows; stamps {[s[:8] for s in stamps.values()]}",
         flush=True,
     )
     started = time.time()
@@ -322,6 +345,7 @@ def main() -> None:
     cache: dict[datetime, tuple[pl.DataFrame, pl.DataFrame, dict, datetime]] = {}
     for family, refit, seed in mine:
         path = paths.fit_path(family=family, refit=refit, seed=seed)
+        stamp = stamps[family]
         if not p745.claim(path=path, stamp=stamp):
             continue
         if fit_seconds >= args.budget_seconds:

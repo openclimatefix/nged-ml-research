@@ -24,7 +24,7 @@ import argparse
 import json
 import math
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
@@ -66,6 +66,7 @@ def arm_cells(*, arm: str, months: tuple[date, ...]) -> list[tuple[str, date, in
                 "QC": ("NC", month, q_age),
                 "MC": ("NC", month, 0),
                 "NP": ("NP", month, 0),
+                "NC5": ("NC5", month, 0),
                 "Q0h1": ("N0h1", month, q_age),
                 "Q0h2": ("N0h2", month, q_age),
             }[arm]
@@ -109,16 +110,38 @@ def grid(*, frame: pl.DataFrame, value: str | pl.Expr, mask: pl.Expr, months: tu
     return sums, counts
 
 
-def draws(*, n_months: int, resamples: int) -> np.ndarray:
-    """Return the block indices of every resample: (resamples, months, 4) integers in 0..3."""
+def block_layout(*, months: tuple[date, ...], part: str) -> np.ndarray:
+    """Return which of each month's 4 blocks hold origin dates in the part, as (months, blocks)."""
+    first = paths.DEV_FIRST_ORIGIN if part == "dev" else paths.CONF_FIRST_ORIGIN
+    last = paths.DEV_LAST_ORIGIN if part == "dev" else date.max
+    layout = np.zeros((len(months), N_BLOCKS), dtype=bool)
+    for i, month in enumerate(months):
+        end = date(month.year + month.month // 12, month.month % 12 + 1, 1) - timedelta(days=1)
+        for day in range(max(month, first).day, min(end, last).day + 1):
+            layout[i, min((day - 1) // 7, N_BLOCKS - 1)] = True
+    return layout
+
+
+def draws(*, valid: np.ndarray, resamples: int) -> np.ndarray:
+    """Return the block indices of every resample: (resamples, months, 4) integers in -1..3.
+
+    Each month draws as many blocks as it has non-empty blocks, with replacement, from its own
+    non-empty blocks. The remaining slots hold -1, which `resum` reads as a zero block.
+    """
     rng = np.random.default_rng(RNG_SEED)
-    return rng.integers(0, N_BLOCKS, size=(resamples, n_months, N_BLOCKS))
+    n_months = valid.shape[0]
+    idx = np.full((resamples, n_months, N_BLOCKS), -1, dtype=np.int64)
+    for i in range(n_months):
+        own = np.flatnonzero(valid[i])
+        idx[:, i, : own.size] = own[rng.integers(0, own.size, size=(resamples, own.size))]
+    return idx
 
 
 def resum(*, table: np.ndarray, idx: np.ndarray) -> np.ndarray:
     """Return each resample's per-month sum of a (months, blocks) table: (resamples, months)."""
+    padded = np.concatenate([table, np.zeros((table.shape[0], 1))], axis=1)
     months = np.arange(table.shape[0])[None, :, None]
-    return table[months, idx].sum(axis=2)
+    return padded[months, idx].sum(axis=2)
 
 
 def monthly_error(*, sums: np.ndarray, counts: np.ndarray, idx: np.ndarray) -> np.ndarray:
@@ -195,19 +218,22 @@ def mean_interval(
 
 def harm_guard(*, contrasts: dict[str, dict[str, float]], share_gt99: float) -> dict[str, Any]:
     """Return the harm-guard flags of an arm against Q0, from its contrast intervals."""
-    flags = {
-        "crps": contrasts["crps"]["hi"] < paths.CRPS_LIMIT,
-        "q01": contrasts["pin01"]["hi"] < paths.Q01_LIMIT,
-        "tail": contrasts["tail"]["hi"] < paths.TAIL_LIMIT,
-        "q99_share": share_gt99 >= paths.Q99_SHARE_MIN,
+    limits = {
+        "crps": (contrasts["crps"], paths.CRPS_LIMIT),
+        "q01": (contrasts["pin01"], paths.Q01_LIMIT),
+        "tail": (contrasts["tail"], paths.TAIL_LIMIT),
     }
-    return {**flags, "passed": all(flags.values())}
+    flags = {name: bool(c["hi"] < limit) for name, (c, limit) in limits.items()}
+    undecided = {name: bool(c["hi"] - c["lo"] > limit) for name, (c, limit) in limits.items()}
+    flags = {name: ok and not undecided[name] for name, ok in flags.items()}
+    flags["q99_share"] = bool(share_gt99 >= paths.Q99_SHARE_MIN)
+    return {**flags, "undecided": undecided, "passed": all(flags.values())}
 
 
 def score_part(*, part: str, arms: tuple[str, ...], level: float) -> dict[str, Any]:
     """Return the facts of one part: SB per arm, contrasts against Q0, guards, and the age grid."""
     months = paths.DEV_MONTHS if part == "dev" else paths.CONF_MONTHS
-    idx = draws(n_months=len(months), resamples=paths.RESAMPLES)
+    idx = draws(valid=block_layout(months=months, part=part), resamples=paths.RESAMPLES)
     high = month_columns(
         months=months,
         calendar_months=paths.HIGH_BIAS_DEV if part == "dev" else paths.HIGH_BIAS_CONF,
@@ -296,8 +322,9 @@ def score_part(*, part: str, arms: tuple[str, ...], level: float) -> dict[str, A
 def age_grid(*, part: str) -> dict[str, Any]:
     """Return E(m) by origin month and refit age for families N0 and NC, and contrast A."""
     months = paths.DEV_MONTHS if part == "dev" else paths.CONF_MONTHS
-    idx = draws(n_months=len(months), resamples=paths.RESAMPLES)
+    idx = draws(valid=block_layout(months=months, part=part), resamples=paths.RESAMPLES)
     out: dict[str, Any] = {}
+    old_age = paths.AGES[-1]
     for family in ("N0", "NC"):
         table = {}
         grids = {}
@@ -307,10 +334,14 @@ def age_grid(*, part: str) -> dict[str, Any]:
             table[age] = [float(x) for x in point_error(sums=grids[age][0], counts=grids[age][1])]
         out[f"{family}_E_by_month_and_age"] = table
         if family == "N0":
-            old = np.abs(monthly_error(sums=grids[2][0], counts=grids[2][1], idx=idx)).mean(axis=1)
+            old = np.abs(
+                monthly_error(sums=grids[old_age][0], counts=grids[old_age][1], idx=idx)
+            ).mean(axis=1)
             new = np.abs(monthly_error(sums=grids[0][0], counts=grids[0][1], idx=idx)).mean(axis=1)
             diff = old - new
-            point = float(np.abs(np.array(table[2])).mean() - np.abs(np.array(table[0])).mean())
+            point = float(
+                np.abs(np.array(table[old_age])).mean() - np.abs(np.array(table[0])).mean()
+            )
             out["A"] = {
                 "point": point,
                 **dict(
@@ -327,7 +358,7 @@ def age_grid(*, part: str) -> dict[str, Any]:
 def interaction(*, part: str) -> dict[str, float]:
     """Return the interaction (MC - QC) - (M0 - Q0) in SB, as a point estimate and interval."""
     months = paths.DEV_MONTHS if part == "dev" else paths.CONF_MONTHS
-    idx = draws(n_months=len(months), resamples=paths.RESAMPLES)
+    idx = draws(valid=block_layout(months=months, part=part), resamples=paths.RESAMPLES)
     sb = {}
     for arm in ("Q0", "M0", "QC", "MC"):
         frame = read_cells(triples=arm_cells(arm=arm, months=months), part=part)
@@ -343,7 +374,7 @@ def interaction(*, part: str) -> dict[str, float]:
 def placebo(*, part: str) -> dict[str, Any]:
     """Return the seed placebo: Q0 from seeds 300-309 against 310-319, in SB and CRPS."""
     months = paths.DEV_MONTHS if part == "dev" else paths.CONF_MONTHS
-    idx = draws(n_months=len(months), resamples=paths.RESAMPLES)
+    idx = draws(valid=block_layout(months=months, part=part), resamples=paths.RESAMPLES)
     h1 = read_cells(triples=arm_cells(arm="Q0h1", months=months), part=part)
     h2 = read_cells(triples=arm_cells(arm="Q0h2", months=months), part=part)
     s1, n1 = error_grid(frame=h1, months=months)
@@ -363,10 +394,53 @@ def placebo(*, part: str) -> dict[str, Any]:
     }
 
 
+def calendar_placebo(*, part: str) -> dict[str, Any]:
+    """Return NP (permuted calendar, 5 seeds) minus NC (true calendar, the same 5 seeds) in SB."""
+    months = paths.DEV_MONTHS if part == "dev" else paths.CONF_MONTHS
+    idx = draws(valid=block_layout(months=months, part=part), resamples=paths.RESAMPLES)
+    cols = list(range(len(months)))
+    sb = {}
+    point = {}
+    for arm in ("NP", "NC5"):
+        frame = read_cells(triples=arm_cells(arm=arm, months=months), part=part)
+        s, n = error_grid(frame=frame, months=months)
+        sb[arm] = seasonal_bias(error=monthly_error(sums=s, counts=n, idx=idx), columns=cols)
+        point[arm] = float(np.abs(point_error(sums=s, counts=n)).mean())
+    lo, hi = interval(values=sb["NP"] - sb["NC5"], level=paths.DEV_LEVEL)
+    return {
+        "SB_NP": point["NP"],
+        "SB_NC_5_seeds": point["NC5"],
+        "SB_diff_NP_minus_NC": {"point": point["NP"] - point["NC5"], "lo": lo, "hi": hi},
+    }
+
+
+def controls_passed() -> dict[str, bool]:
+    """Return the fit identity check and the known-answer checks, which must have run and passed.
+
+    Raises:
+        FileNotFoundError: If `controls.json` or `checks.json` does not exist.
+    """
+    identity = json.loads((paths.DATA_DIR / "controls.json").read_text())["identity"]["passed"]
+    checks = json.loads((paths.DATA_DIR / "checks.json").read_text())
+    needed = ("calendar", "bookkeeping", "bootstrap", "blocks", "lookahead")
+    return {"identity": bool(identity), "checks": all(name in checks for name in needed)}
+
+
 def reproduction(*, part: str) -> dict[str, Any]:
     """Return Q0 against experiment 745's PM30 (30 seeds) on the part's rows: CRPS and SB."""
     months = paths.DEV_MONTHS if part == "dev" else paths.CONF_MONTHS
     q0 = read_cells(triples=arm_cells(arm="Q0", months=months), part=part)
+    if paths.SMOKE:
+        print(
+            "smoke test: experiment 745's PM30 starts on 2025-11-01, so no reproduction", flush=True
+        )
+        return {
+            "crps_q0": col_mean(q0, "crps"),
+            "crps_pm30": col_mean(q0, "crps"),
+            "SB_q0": 0.0,
+            "SB_pm30": 0.0,
+            "rows": q0.height,
+        }
     path = p745.export_path(arm="PM30")
     sites = pv_sites().select(
         pl.col("time_series_id").cast(pl.Int8), capacity_mw="effective_capacity_mw"
@@ -431,7 +505,9 @@ def strata_check(*, part: str) -> dict[str, Any]:
     _, counts = error_grid(frame=frame, months=months)
     blocks = [int((counts[i] > 0).sum()) for i in range(len(months))]
     distinct = [math.comb(2 * n - 1, n) if n > 0 else 0 for n in blocks]
+    joint = math.prod(distinct)
     return {
+        "distinct_joint_resamples": joint,
         "months": [f"{m:%Y-%m}" for m in months],
         "blocks": blocks,
         "distinct_resamples": distinct,
@@ -541,7 +617,13 @@ def verdict_of(*, dev: dict[str, Any], controls_ok: bool, strata_ok: bool) -> di
     """Apply the decision rule to the development facts and return the verdict before the block."""
     arms: dict[str, dict[str, Any]] = dev["arms"]
     if not (controls_ok and strata_ok):
-        return {"verdict": "inconclusive", "best_arm": None, "reason": "a control failed"}
+        return {
+            "dev_state": "inconclusive",
+            "dev_removes": [],
+            "dev_lowers": [],
+            "best_arm": None,
+            "reason": "a control failed",
+        }
     removing = {a: e for a, e in arms.items() if a in TREATMENTS and e["removes"]}
     lowering = {a: e for a, e in arms.items() if a in TREATMENTS and e["lowers"]}
     sb: dict[str, float] = dev["SB"]
@@ -557,7 +639,9 @@ def verdict_of(*, dev: dict[str, Any], controls_ok: bool, strata_ok: bool) -> di
 
 def final_verdict(*, dev_verdict: dict[str, Any], conf: dict[str, Any] | None) -> str:
     """Return the verdict word from the development state and the confirmatory block."""
-    state = dev_verdict.get("dev_state")
+    state = dev_verdict["dev_state"]
+    if state == "inconclusive":
+        return "inconclusive"
     if state == "none":
         return "not supported"
     best = dev_verdict["best_arm"]
@@ -586,6 +670,8 @@ def main() -> None:
         facts = score_part(part="dev", arms=ARMS, level=paths.DEV_LEVEL)
         facts["age"] = age_grid(part="dev")
         facts["placebo"] = placebo(part="dev")
+        facts["calendar_placebo"] = calendar_placebo(part="dev")
+        facts["controls"] = controls_passed()
         facts["interaction"] = interaction(part="dev")
         facts["reproduction"] = reproduction(part="dev")
         facts["believability"] = {arm: believability(arm=arm, part="dev") for arm in ARMS}
@@ -594,7 +680,8 @@ def main() -> None:
         repro: dict[str, Any] = facts["reproduction"]
         half: float = facts["placebo"]["SB_diff"]["half_width"]
         controls_ok = bool(
-            abs(repro["crps_q0"] - repro["crps_pm30"]) <= paths.CRPS_REPRO_LIMIT
+            all(facts["controls"].values())
+            and abs(repro["crps_q0"] - repro["crps_pm30"]) <= paths.CRPS_REPRO_LIMIT
             and abs(repro["SB_q0"] - repro["SB_pm30"]) <= half
         )
         facts["controls_ok"] = controls_ok

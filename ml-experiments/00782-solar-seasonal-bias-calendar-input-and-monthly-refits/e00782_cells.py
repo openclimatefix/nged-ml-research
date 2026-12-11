@@ -18,9 +18,10 @@ of the farm's stored effective capacity (one constant per farm).
 - **Farm-days.** A second table per cell holds, for each day-ahead farm-day, the observed daily
   peak and the largest q99, for the believability share of experiment 775.
 - **Tags.** `N0`, `NC`, and `NP` use every seed of the family; `N0h1` and `N0h2` use seeds 300 to
-  309 and 310 to 319 (the seed placebo) and are built at the ages that the quarterly cadence uses.
+  309 and 310 to 319 (the seed placebo) and are built at the ages that the quarterly cadence uses;
+  `NC5` is family NC on the 5 seeds of NP (300 to 304), the comparison of the NP placebo.
 
-    PYTHONPATH=<folders of experiments 666, 742, 745, 775> E00782 ... \
+    PYTHONPATH=<folders of experiments 666, 742, 745, 775> \
         .venv/bin/python ml-experiments/00782-*/e00782_cells.py --part dev --worker 0 --workers 3
 """
 
@@ -77,12 +78,16 @@ def cell_list(*, part: str) -> list[tuple[str, date, int]]:
     for month in months:
         for age in paths.AGES:
             cells += [("N0", month, age), ("NC", month, age)]
-        cells.append(("NP", month, 0))
+        cells += [("NP", month, 0), ("NC5", month, 0)]
+        cells += [
+            ("N0", month, quarterly_age(month=month)),
+            ("NC", month, quarterly_age(month=month)),
+        ]
         cells += [
             ("N0h1", month, quarterly_age(month=month)),
             ("N0h2", month, quarterly_age(month=month)),
         ]
-    return cells
+    return list(dict.fromkeys(cells))
 
 
 def seeds_of(*, tag: str) -> tuple[int, ...]:
@@ -91,11 +96,15 @@ def seeds_of(*, tag: str) -> tuple[int, ...]:
         return paths.SEED_CELL_HALVES[0]
     if tag == "N0h2":
         return paths.SEED_CELL_HALVES[1]
+    if tag == "NC5":
+        return paths.SEEDS_NP
     return paths.SEEDS_OF[tag]
 
 
 def family_of(*, tag: str) -> str:
     """Return the fitted family behind a cell's tag."""
+    if tag == "NC5":
+        return "NC"
     return "N0" if tag.startswith("N0") else tag
 
 

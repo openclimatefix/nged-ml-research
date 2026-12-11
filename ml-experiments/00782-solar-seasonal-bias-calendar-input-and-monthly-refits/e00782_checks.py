@@ -26,6 +26,7 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 import e00782_analysis as analysis
 import e00782_cells as cells
 import e00782_common as paths
+import e00782_solar_fit as fit
 import numpy as np
 import polars as pl
 
@@ -82,7 +83,9 @@ def check_bootstrap() -> str:
     rng = np.random.default_rng(0)
     counts = np.full((n_months, analysis.N_BLOCKS), 100.0)
     sums = truth[:, None] * counts
-    idx = analysis.draws(n_months=n_months, resamples=500)
+    valid = np.ones((n_months, analysis.N_BLOCKS), dtype=bool)
+    valid[3, 3] = False
+    idx = analysis.draws(valid=valid, resamples=500)
     flat = analysis.monthly_error(sums=sums, counts=counts, idx=idx)
     assert np.allclose(flat, truth[None, :]), "equal blocks must give the known monthly error"
     sb = analysis.seasonal_bias(error=flat, columns=list(range(n_months)))
@@ -99,10 +102,45 @@ def check_bootstrap() -> str:
     for month in range(n_months):
         own = {round(float(b), 6) for b in noisy[month]}
         for r in range(50):
-            drawn = [noisy[month, k] for k in idx[r, month]]
+            drawn = [noisy[month, k] for k in idx[r, month] if k >= 0]
+            assert len(drawn) == valid[month].sum(), "a month draws as many blocks as it holds"
             assert {round(float(d), 6) for d in drawn} <= own
+            assert all(valid[month, k] for k in idx[r, month] if k >= 0), "no empty block drawn"
         assert resampled.shape == (500, n_months)
+    if not paths.SMOKE:
+        june = analysis.block_layout(months=(date(2026, 6, 1),), part="dev")
+        assert june.tolist() == [[True, True, True, False]], (
+            "June origins stop on 16 June: 3 blocks"
+        )
     return "bootstrap known answers ok"
+
+
+def check_lookahead() -> str:
+    """Check that no training row sees the refit's future, and that the assertion catches one."""
+    refit = datetime(2026, 1, 1, tzinfo=UTC)
+    hour = timedelta(hours=1)
+    cutoff = refit - timedelta(days=paths.REFIT_GAP_DAYS)
+    times = [cutoff - 2 * hour, cutoff - hour, cutoff, cutoff + hour, refit + hour]
+    inits = [refit - 2 * hour, refit - hour, refit - hour, refit - hour, refit + hour]
+    frame = pl.DataFrame({"time": times, "init_time": inits, "actual": [1.0] * 5}).with_columns(
+        pl.col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC"),
+        pl.col("init_time").dt.cast_time_unit("us").dt.replace_time_zone("UTC"),
+    )
+    train = fit.training_rows(frame=frame, refit=refit)
+    assert train.height == 2, f"only half-hours before the cut may train, got {train.height}"
+    assert fit.assert_training_cut(train=train, refit=refit) == cutoff - hour
+    late_time = frame.filter(pl.col("time") == cutoff)
+    late_run = frame.filter(pl.col("init_time") >= refit)
+    for bad in (late_time, late_run):
+        try:
+            fit.assert_training_cut(train=bad, refit=refit)
+        except AssertionError:
+            continue
+        msg = "assert_training_cut accepted a row from the refit's future"
+        raise AssertionError(msg)
+    nan_row = frame.head(1).with_columns(actual=pl.lit(float("nan")))
+    assert fit.training_rows(frame=nan_row, refit=refit).height == 0, "a NaN target never trains"
+    return "look-ahead check ok"
 
 
 def check_blocks() -> str:
@@ -133,6 +171,7 @@ def main() -> None:
             ("bookkeeping", check_bookkeeping),
             ("bootstrap", check_bootstrap),
             ("blocks", check_blocks),
+            ("lookahead", check_lookahead),
         )
     }
     for line in results.values():

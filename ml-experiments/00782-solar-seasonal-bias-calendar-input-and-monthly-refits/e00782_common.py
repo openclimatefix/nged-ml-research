@@ -40,7 +40,8 @@ MODEL_DIR: Final[Path] = DATA_DIR / "models"
 CELL_DIR: Final[Path] = DATA_DIR / "cells"
 SCORE_DIR: Final[Path] = DATA_DIR / "scores"
 CHART_DIR: Final[Path] = DATA_DIR / "charts"
-MARKER_DIR: Final[Path] = DATA_DIR / "review_markers"
+MARKER_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / SLUG / "review_markers"
+"""Review markers always live in the real folder, also in a smoke test."""
 TIME_LOG_PATH: Final[Path] = DATA_DIR / "time_log.csv"
 LABELS_PATH: Final[Path] = DATA_DIR / "private" / "labels.json"
 
@@ -101,7 +102,8 @@ HIGH_BIAS_CONF: Final[tuple[int, ...]] = (8, 9, 10)
 """Calendar months of SB_high in each block (pre-registered)."""
 BLOCKS_PER_MONTH: Final[int] = 4
 """A month's origins fall in 4 blocks of 7 days; days 22 to the end of the month form the last."""
-MIN_BLOCKS_PER_MONTH: Final[int] = 3 if SMOKE else 4
+MIN_BLOCKS_PER_MONTH: Final[int] = 3
+"""A development month needs 3 non-empty blocks; June has 3, as its origins stop on 16 June."""
 LOSS_COLUMNS: Final[tuple[str, ...]] = (
     "crps",
     "mae",
