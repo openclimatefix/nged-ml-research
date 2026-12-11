@@ -232,4 +232,6 @@ check passed afterwards, and the release fit is unchanged by the breach.
   (private): fits, networks, climatology, capacity scales, scores, and the environment record of
   each version; the 2.15.0 folder is the comparison.
 - `data/ml-experiments/00785-solar-release-refit-2026-12/bundle/2026-12/` (private, never
-  committed): the exported bundle.
+  committed): the bundle exported from the PyTorch 2.14.1 fits.
+- `data/ml-experiments/00785-solar-release-refit-2026-12/bundle/2026-12-torch-2.15.0/` (private, never
+  committed): the same export from the PyTorch 2.15.0 fits, made later with `E00785_TORCH=2.15.0`.
