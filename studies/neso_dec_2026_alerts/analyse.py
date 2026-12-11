@@ -1166,7 +1166,7 @@ def fou_long(*, fou: pl.DataFrame, targets: pl.DataFrame) -> tuple[pl.DataFrame,
     combined = pl.concat(
         [by_fuel.select("key", "metric", "value"), totals.select("key", "metric", "value")]
     ).with_columns(window=pl.lit("daily"))
-    return combined.select("key", "window", "metric", "value"), latest
+    return combined.select("key", "window", "metric", "value").sort("key", "metric"), latest
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2522,6 +2522,24 @@ def part_e(*, ctx: Context) -> None:
                 }
             out_rows.append(row)
     table = pl.DataFrame(out_rows, infer_schema_length=None)
+    near_subjects = pl.concat(
+        [
+            long.filter(
+                (pl.col("key") == day)
+                & pl.col("metric").is_in(list(PART_E_METRICS))
+                & pl.col("window").is_in([window.key, "daily"])
+            ).select(pl.col("key").cast(pl.String).alias("subject"), "window", "metric", "value")
+            for day, window in hulls.items()
+        ]
+    )
+    day_levels = {
+        str(d): ctx.era5.get(d, ctx.prev2[d]) for d in hulls if d in ctx.prev2 or d in ctx.era5
+    }
+    day_errors = {str(d): ctx.prev2[d] for d in hulls if d in ctx.prev2}
+    save(
+        frame=rank_with(ctx=ctx, subjects=near_subjects, temperatures=(day_levels, day_errors)),
+        name="part_e_ranks_with_near",
+    )
     split_by_status(
         report=report,
         title="Part E, contrast (e): each driver on each notice day",
@@ -2757,6 +2775,12 @@ def timeline_table(*, ctx: Context) -> None:
         hourly_targets=day_targets(days=TIMELINE_DAYS, step=HOUR),
         offset=ctx.offset,
     )
+    save(
+        frame=half.select(
+            "start_time", pl.col("indo").alias("indo_mw"), pl.col("ndf").alias("ndf_mw")
+        ).sort("start_time"),
+        name="timeline_demand_halfhourly",
+    )
     demand = (
         half.with_columns(hour=pl.col("start_time").dt.truncate("1h"))
         .group_by("hour")
@@ -2847,10 +2871,67 @@ def ndf_coverage_table(*, ctx: Context) -> None:
         .sort("hour_bin")
         .with_columns(scope=pl.lit("median over comparison and notice days"))
     )
+    notice_days = set(ctx.notices["day"].to_list())
+    comparison = sorted(set(ctx.days.error_days) | set(ctx.days.levels_days))
+    at_eleven_days = sorted(set(comparison) | notice_days)
+    issues = ndf.select("publish_time").unique().sort("publish_time")
+    per_issue_day = ndf.group_by("publish_time", pl.col("start_time").dt.date().alias("day")).agg(
+        pl.len().alias("half_hours_of_day")
+    )
+    cutoffs = pl.DataFrame(
+        {
+            "day": at_eleven_days,
+            "cutoff": [utc(day=d - timedelta(days=1), hour=11) for d in at_eleven_days],
+        },
+        schema={"day": pl.Date, "cutoff": UTC_DATETIME},
+    ).sort("cutoff")
+    at_eleven = (
+        cutoffs.join_asof(
+            issues.rename({"publish_time": "latest_issue"}).with_columns(
+                publish_time=pl.col("latest_issue")
+            ),
+            left_on="cutoff",
+            right_on="publish_time",
+            strategy="backward",
+        )
+        .join(
+            per_issue_day.rename({"publish_time": "latest_issue"}),
+            on=["latest_issue", "day"],
+            how="left",
+        )
+        .select(
+            "day",
+            pl.col("latest_issue").alias("publish_time"),
+            pl.col("half_hours_of_day").fill_null(0),
+            pl.col("day").is_in(sorted(notice_days)).alias("is_notice_day"),
+            pl.lit("comparison day at 11:00").alias("scope"),
+        )
+        .sort("day")
+    )
+    at_eleven_median = pl.DataFrame(
+        {
+            "scope": ["median over comparison days at 11:00"],
+            "median_half_hours_of_day": [
+                float(
+                    median(
+                        at_eleven.filter(pl.col("day").is_in(comparison))[
+                            "half_hours_of_day"
+                        ].to_list()
+                    )
+                )
+            ],
+            "days_with_issue": [len(comparison)],
+        },
+        schema={
+            "scope": pl.String,
+            "median_half_hours_of_day": pl.Float64,
+            "days_with_issue": pl.UInt32,
+        },
+    )
     save(
-        frame=pl.concat([sample, per_bin], how="diagonal_relaxed").sort(
-            "scope", "day", "publish_time", "hour_bin"
-        ),
+        frame=pl.concat(
+            [sample, per_bin, at_eleven, at_eleven_median], how="diagonal_relaxed"
+        ).sort("scope", "day", "publish_time", "hour_bin"),
         name="ndf_issue_coverage",
     )
 
@@ -2889,11 +2970,30 @@ def band_temperature_table(*, ctx: Context) -> None:
                 "in_levels_band": day in levels,
                 "in_error_band": day in errors,
                 "is_notice_day": day in notice_days,
-                "is_nearest_40": day in nearest[DEC_DAYS[0]],
-                "is_nearest_40_of_8_dec": day in nearest[DEC_DAYS[1]],
+                "is_nearest_40_to_dec7": day in nearest[DEC_DAYS[0]],
+                "is_nearest_40_to_dec8": day in nearest[DEC_DAYS[1]],
             }
         )
     save(frame=pl.DataFrame(rows), name="band_day_temperature")
+    sets: list[dict[str, object]] = []
+    for target, label in zip(DEC_DAYS, ("dec7", "dec8"), strict=True):
+        target_t = ctx.era5.get(target, ctx.prev2.get(target))
+        members = sorted(nearest[target])
+        temps = [ctx.era5[d] for d in members]
+        sets.append(
+            {
+                "set": f"nearest_40_to_{label}",
+                "target_day": target,
+                "target_temperature_c": target_t,
+                "n_days": len(members),
+                "max_gap_c": max(abs(t - target_t) for t in temps)
+                if temps and target_t is not None
+                else None,
+                "t_min_c": min(temps) if temps else None,
+                "t_max_c": max(temps) if temps else None,
+            }
+        )
+    save(frame=pl.DataFrame(sets), name="nearest40_sets")
 
 
 def figure_tables(*, ctx: Context) -> None:
