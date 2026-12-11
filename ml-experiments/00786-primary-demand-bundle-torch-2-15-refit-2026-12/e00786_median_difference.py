@@ -3,7 +3,7 @@
 Reads `outputs_contract.parquet` of every fixture origin in three bundles and joins them on the
 series, the valid time, and the forecast origin. Prints the mean and the largest absolute difference
 of the 50% quantile in points of capacity (percentage points of each Primary's effective capacity),
-for all leads and for the day-ahead leads (15 to 38 hours after the 09:00 forecast origin).
+for all leads and for the day-ahead leads (15 to 38 hours after the 12:00 UTC forecast time).
 
 Usage: python e00786_median_difference.py     (needs DATA_PATH_INTERNAL)
 """
