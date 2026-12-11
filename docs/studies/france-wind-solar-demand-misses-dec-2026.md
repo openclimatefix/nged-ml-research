@@ -1,6 +1,11 @@
 # Why did France's demand and solar forecasts miss on 7 and 8 December 2026?
 
-*Last updated: 11 December 2026, 15:46 UTC.*
+*Last updated: 11 December 2026, 18:16 UTC.*
+
+> **This study is not part of Open Climate Fix's forecasting work for NGED.** NGED (National Grid
+> Electricity Distribution) is the British electricity distribution network operator whose
+> substation forecasts the rest of this site describes. This page sits here only because this
+> repository holds the tools we use to run, review, and publish studies.
 
 ## Summary
 
@@ -101,7 +106,7 @@ issued. This page reads weather forecasts issued one day and two days ahead.
   ICON (ICOsahedral Nonhydrostatic), the weather model of the German weather service (Deutscher
   Wetterdienst, DWD). Our toy solar forecast, given the mean of five of those weather models'
   forecasts issued two days ahead, also over-forecast Monday's midday solar output, by 1.85 GW
-  against RTE's 3.08 GW (Figure 10). A toy solar forecast built on a single weather model's
+  against RTE's 3.08 GW (Figure 12). A toy solar forecast built on a single weather model's
   two-day-ahead forecast over-forecast by 0.68 GW (AIFS, the Artificial Intelligence Forecasting
   System, the machine-learned weather model of the European Centre for Medium-Range Weather
   Forecasts) to 2.63 GW (GFS, the Global Forecast System of the US National Oceanic and Atmospheric
@@ -115,7 +120,7 @@ issued. This page reads weather forecasts issued one day and two days ahead.
   short of electricity. Over Monday that price averaged 788 euros per megawatt-hour (provisional),
   about 3 times the 271 euros per megawatt-hour averaged on 12 other weekdays from 23 November to 10
   December. The day-ahead price, set before the misses were known, was only 19% above normal (Figure
-  11). This page does not test what drove the imbalance price.
+  13). This page does not test what drove the imbalance price.
 - **What the data and methods can and cannot support.** The data show how large the misses were,
   when in the day they built up, and that seven of the eight weather models we examined expected
   unusually much sun and most expected too much warmth. The data cannot show which weather forecast
@@ -272,7 +277,7 @@ Table 1: data sources.
 | [Open-Meteo Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api) | Open-Meteo, serving runs of 8 weather models from ECMWF, DWD, Météo-France, NOAA, the Met Office, and KNMI | Day-ahead and two-day-ahead forecasts of temperature and sunshine at 12 regional points | 1 hour | [CC BY 4.0](https://open-meteo.com/en/terms), weather data by Open-Meteo.com. ARPEGE and AROME © Météo-France, under Licence Ouverte 2.0; IFS and AIFS © ECMWF, under CC BY 4.0; the other weather centres' terms as Open-Meteo [lists them](https://open-meteo.com/en/licence) |
 | [Open-Meteo satellite radiation API](https://open-meteo.com/en/docs/satellite-radiation-api) | Open-Meteo, serving the SARAH-3 retrieval (Surface Solar Radiation Data Set – Heliosat, edition 3), produced by the Satellite Application Facility on Climate Monitoring (CM SAF) of EUMETSAT, the European Organisation for the Exploitation of Meteorological Satellites | Sunshine estimated from satellite images at the 12 regional points | 1 hour | CC BY 4.0, weather data by Open-Meteo.com; Open-Meteo names no separate licence for SARAH-3 |
 | [Météo-France hourly station data](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) | Météo-France | Measured temperature at 20 stations in each of the 12 regions, the stations at or below 800 m that serve the most people, each weighted by the population of the communes nearest to that station; for the cloud checks, visibility, present weather, and global radiation from every station that reports them | 1 hour | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence). Source: Météo-France – Données climatologiques de base horaires, downloaded 10 December 2026 |
-| [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) | NASA (the US National Aeronautics and Space Administration) | The satellite photographs in Figure 9 | Daily | No use restrictions; acknowledgement below |
+| [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) | NASA (the US National Aeronautics and Space Administration) | The satellite photographs in Figure 11 | Daily | No use restrictions; acknowledgement below |
 | [Energy-Charts price API](https://api.energy-charts.info/) | Fraunhofer ISE | The day-ahead price | 15 minutes to 1 hour | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Bundesnetzagentur \| SMARD.de |
 | [Tempo calendar](https://www.api-couleur-tempo.fr/api) | api-couleur-tempo.fr, republishing the day colours that RTE sets for EDF's Tempo tariff | Which days were red, white, or blue | Daily | No licence found; the API page states none |
 | [School-holiday calendar](https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/information/) | French education ministry | School holidays, a column of the toy demand model | Daily | Licence Ouverte 2.0 (etalab-2.0) |
@@ -338,6 +343,14 @@ The toy demand model is one XGBoost model for all of mainland France, with these
   public holiday, the share of France on school holiday, days from Christmas, and the height of the
   sun;
 - the Tempo colour of the day, in the version given measured weather only.
+
+**Each toy model is fitted with the page's primary hyperparameters, and some results are refitted
+with an alternative set as a check.** Hyperparameters are the settings that control how XGBoost
+grows its decision trees. The primary set is 300 trees of depth 5 with a learning rate of 0.05. The
+alternative set was fixed in this repository's shared study code before any result was computed. The
+alternative set is 1,200 trees of depth 4 with a learning rate of 0.03, a larger minimum weight per
+leaf, and a stronger penalty on leaf values. A result that holds under both sets belongs to the
+inputs rather than to the settings.
 
 **The toy demand model's specification was revised after Monday's numbers had been seen, so this
 page shows both versions.** The planned specification (version 3) used a signed count of days to
@@ -436,8 +449,11 @@ week-resampled test covers the day-to-day weather; the test does not cover a cha
 different episode.
 
 **The 41 exploratory results of the section on why demand ran so far above forecast are not
-corrected for multiple comparisons, so some could look real by chance.** The study's code lists the
-41 exploratory results, numbered 1 to 41, in the table at the top of the study's
+corrected for multiple comparisons, so some could look real by chance.** The two subsections at the
+end of that section, on four changes to the toy demand model's inputs and on regional cloud, add
+further exploratory results, which are also uncorrected. The study's code prints those results in
+`report_demand_part_a_d6.md` and `report_explain_d7_satellite.md`. The study's code lists the 41
+exploratory results, numbered 1 to 41, in the table at the top of the study's
 `report_explain_demand.md`. An exploratory result with no real effect behind it still has a 1 in 20
 chance of reaching statistical significance at the 5% level. The 41 exploratory results are all
 computed on the same weeks, so spurious results would cluster rather than fall independently.
@@ -552,7 +568,9 @@ borrow information from 2026.
     forecasts at two days ahead. We report each lead's training rows, and compare the two leads only
     on days both scored.
 12. **ODRÉ's consolidated regional éCO2mix files hold no rows for Centre-Val de Loire before 2025.**
-    The regional tests therefore have 103 normal days for that region against 162 for the others.
+    The regional baseline therefore has 103 normal days for that region against 162 for the others.
+    The straight-line fits of the regional cut need regional temperatures too, which leaves 103
+    normal days in every region.
 13. **Two smaller oddities.** ENTSO-E's measured solar output shows about 0.2 to 0.25 GW in winter
     at the hours starting 06:00, 07:00, 17:00, and 18:00 UTC, when the forecast and éCO2mix are both
     near zero. ENTSO-E's onshore wind output for the hour starting 13:00 UTC on 12 February 2026
@@ -662,19 +680,36 @@ as a disclosed departure from the plan.
 
 **Given the measured weather, the toy demand model still missed Monday's midday demand by 5.1 to 8.2
 GW, so temperature and sunshine, as the toy demand model uses them, leave a large part of the miss
-unexplained.** The range spans the two specifications; the planned specification sits at the upper
-end, at 8.2 GW (contrast c, planned). The upper panels of Figure 3 show both specifications below
-measured demand in every hour of Monday. The revised toy model missed Monday by 5.09 GW, or 4.34 GW
-measured from its usual midday error on 145 normal winter weekdays, at the 98.6th percentile of
-those days. RTE's day-ahead forecast missed by 5.39 GW, or 6.33 GW measured from its own usual
-midday error, at the 100th percentile. The revised model's figures are a revision made after the
-event, not a planned result.
+unexplained.** The range spans the two specifications under the page's primary hyperparameters. The
+planned specification sits at the upper end, at 8.2 GW (contrast c, planned). The alternative
+hyperparameters described below give the revised specification 3.59 GW. The upper panels of Figure 3
+show both specifications below measured demand in every hour of Monday. The revised toy model missed
+Monday by 5.09 GW, or 4.34 GW measured from its usual midday error on 145 normal winter weekdays, at
+the 98.6th percentile of those days. RTE's day-ahead forecast missed by 5.39 GW, or 6.33 GW measured
+from its own usual midday error, at the 100th percentile. The revised model's figures are a revision
+made after the event, not a planned result.
 
 **Part of the miss the measured weather leaves unexplained is the toy model's own under-forecast in
 2026.** On the 44 normal winter weekdays of 2026, the revised toy model ran on average 2.02 GW below
 measured demand at midday. Its 2026 gate ratio of 1.79 already signals that weakness. Measured from
 that 2026 bias, the revised toy model missed Monday by 3.07 GW, at the 97.7th percentile of those
 days, while RTE's forecast missed by 6.20 GW, at the 100th.
+
+**The revised toy model's Monday result depends on its hyperparameters.** With the alternative
+hyperparameters described in [The toy demand model](#the-toy-demand-model), the revised model missed
+Monday by 3.59 GW, against 5.09 GW with the primary hyperparameters. Measured from the revised
+model's usual midday error, Monday's miss is 2.93 GW, at the 93.8th percentile of the 145 normal
+winter weekdays, and 1.65 GW, at the 84.1st percentile of the 44 normal winter weekdays of 2026.
+Under the alternative settings, Monday's miss is large for the toy model but not extreme.
+
+**With the alternative hyperparameters the toy model passes the plan's 1.25 accuracy gate on the 144
+normal days but not on the 44 days of 2026, so the split of Monday's miss stays indicative.** With
+the alternative settings the toy model's mean absolute midday error on the 144 normal days with
+ENTSO-E data is 1.705 GW, against 1.775 GW with the primary settings. No interval was computed for
+the difference between those two errors. With the alternative settings, the toy model's error is
+1.23 times RTE's on the 144 normal days, inside the plan's 1.25 gate, and 1.69 times RTE's on the 44
+days of 2026, outside the gate. The split of Monday's miss into a weather part and a remainder
+therefore stays indicative under either setting.
 
 #### Five of eight day-ahead temperature forecasts were unusually warm on Monday
 
@@ -1004,20 +1039,130 @@ failed would explain only a small part of the excess. The question is listed for
 below.
 
 **A regional cut does not separate the explanations.** For each of the 12 regions, a straight line
-fitted across normal winter weekdays predicts midday consumption from the midday temperature, the
-72-hour mean temperature, and the day of the week. Monday's consumption minus that prediction, per
-head of population, is the region's unexplained demand. Across the 12 regions, the unexplained
-demand has a rank correlation with ARPEGE's regional temperature anomaly of 0.76 when the line is
-fed ARPEGE's forecast temperature, and of 0.68 when it is fed measured temperature. The 0.76 is
-partly built in: a region whose forecast was too warm gets a lower predicted consumption, and so a
-larger unexplained demand. With 12 regions, neither correlation carries an interval.
+fitted across the 103 normal winter weekdays with regional temperature data predicts midday
+consumption from the midday temperature, the 72-hour mean temperature, and the day of the week.
+Monday's consumption minus that prediction, per head of population, is the region's unexplained
+demand. Across the 12 regions, the unexplained demand has a rank correlation with ARPEGE's regional
+temperature anomaly of 0.76 when the line is fed ARPEGE's forecast temperature, and of 0.68 when it
+is fed measured temperature. The 0.76 is partly built in: a region whose forecast was too warm gets
+a lower predicted consumption, and so a larger unexplained demand. Neither correlation is given an
+interval here.
+
+#### Changing how the toy demand model reads temperature or sunshine did not close Monday's miss (exploratory, planned after the event)
+
+**None of four single changes to the toy demand model's weather inputs closed or narrowed Monday's
+midday miss, by rules fixed before the changes were fitted.** Each change swaps one input of the
+revised toy demand model, given measured weather, and refits the model on the same days, folds,
+and two seeds:
+
+- **fitted region weights:** the national mean temperature gives each region a weight set by how
+  strongly the region's consumption rises in the cold, instead of a weight set by population. The
+  weights are fitted on the normal winter weekdays from January 2025 within each fold's training
+  days, because the regional consumption records for all 12 regions start on 31 December 2024;
+- **daily maximum:** the highest temperature of the whole French day, including hours after the
+  hour being forecast, replaces the 24-hour mean temperature. Part A is given the whole day's
+  measured weather, so a later hour is allowed;
+- **12-hour mean:** the mean temperature over the previous 12 hours replaces the 24-hour mean;
+- **clearness:** satellite-estimated sunlight divided by the sunlight a cloudless sky would give
+  replaces satellite-estimated sunlight.
+
+Every change uses the primary hyperparameters. A change closes the miss if Monday's miss, measured
+from the changed model's usual midday error, falls below the 95th percentile of the changed model's
+misses on normal winter weekdays. The unchanged model sits at the 98.6th. A change narrows the miss
+if the miss falls by 1 GW or more from the unchanged model's 4.34 GW. Neither rule is a significance
+test.
+
+![Figure 9: for the unchanged toy demand model and four one-input changes, Monday's and Tuesday's
+midday miss measured from each model's usual error, against each model's 95th percentile of normal
+winter weekdays; beside it, each change's mean absolute midday error on normal days minus the
+unchanged model's, with a 95% interval.](assets/france-dec-2026/fig-demand-a-d6.svg)
+
+**Monday's miss stayed between 3.94 and 5.12 GW, against 4.34 GW for the unchanged model, and stayed
+above every changed model's 95th percentile.** The changed models' Monday misses were 4.32 GW with
+fitted region weights, 4.62 GW with the daily maximum, 5.12 GW with the 12-hour mean, and 3.94 GW
+with clearness, at the 97.9th, 99.3rd, 100th, and 96.6th percentiles. With clearness, Monday's miss
+fell by 0.40 GW and Tuesday's by 0.46 GW, and fell in each seed separately. Both falls are well
+short of the 1 GW the rule set for narrowing. On Monday, the two seeds of one toy model differ by
+about as much as the clearness change moved the miss: the unchanged model's two seeds put Monday's
+raw midday error at 5.24 and 4.95 GW, and the clearness model's at 4.92 and 4.58 GW. On 11% of
+normal winter weekdays the clearness change lowered the midday error by at least as much as on
+Monday, and on 7% by at least as much as on Tuesday. The fall is therefore not distinguishable from
+noise.
+
+**None of the four changes made the toy demand model significantly more or less accurate on normal
+days.** None of the four changes moved the mean absolute midday error on the 144 normal days with
+ENTSO-E data by a statistically significant amount at the 5% level: every 95% interval includes
+zero. On the 44 normal days of 2026 the largest of the four changes was the daily maximum's −0.20 GW
+(95% interval −0.46 to 0.06 GW), also not statistically significant. The daily maximum raised
+Monday's miss. The fitted region weights came close to statistical significance in the direction of
+a larger error (+0.06 GW, 95% interval −0.03 to 0.17 GW). The plan refits any result near the 5%
+level with the alternative hyperparameters as a check, so the toy model with fitted region weights
+was refitted. With the alternative hyperparameters, the fitted region weights raised Monday's miss
+from 2.93 to 3.29 GW. With the alternative hyperparameters the unchanged model already sits at the
+93.8th percentile, so the rule for closing the miss says nothing under those settings.
+
+**These four changes cover only single swaps of temperature and sunshine inputs, in one toy model
+given measured weather.** The test leaves untried combinations of changes, inputs the toy model does
+not hold at all (wind, humidity, snow), and a term for electric lighting, which rises when cloud
+darkens the middle of the day. The test says nothing about RTE's own forecasting model.
+
+**The clear-sky model behind the clearness input gives values close to 1 on clear days, as it
+should; the plan's expected range was set too low.** The clearness input rests on a clear-sky model:
+the Ineichen–Perez model in pvlib, an open-source Python library for solar power, with a monthly
+climatology of atmospheric haze. On the five winter middays of 2025 with the most
+satellite-estimated sunlight, all in February, the median clearness was 0.97. The study plan had
+expected 0.65 to 0.85. Sunlight under a clear sky should come close to the cloudless-sky value, so
+the plan's expected range was set too low. The range was a check on the code, not an input to any
+result.
+
+#### Regional cloud on Monday did not track each region's unexplained demand (exploratory, planned after the event)
+
+**Across the 12 regions, the regions that were cloudier than usual at midday on Monday did not have
+more demand left unexplained by their straight-line models.** The straight line is the line fitted
+for each region in the regional cut above, on midday temperature, the 72-hour mean temperature, and
+the day of the week. For each region, Monday's midday clearness is compared with the region's mean
+midday clearness over the 145 of the 162 normal winter weekdays that have satellite data. Midday
+clearness here is satellite sunlight divided by cloudless-sky sunlight, over the hours starting
+10:00 to 14:00 UTC. The other 17 normal winter weekdays fall before the satellite record begins. The
+straight lines themselves are fitted on 103 of those 162 days, the days with regional temperature
+data. The unexplained demand is the measured-temperature version from the regional cut above.
+
+![Figure 10: for each of France's 12 regions, Monday's midday clearness minus its usual value,
+against Monday's unexplained midday demand per head of population, in two panels: with measured
+temperature in the regional baseline, and with ARPEGE's forecast
+temperature.](assets/france-dec-2026/fig-explain-d7-satellite.svg)
+
+**Ten of the 12 regions were cloudier than usual, but across the 12 regions the cloudier regions did
+not have more unexplained demand.** Cloudier regions sit to the left of Figure 10, so a cloud effect
+would show as a negative correlation. The rank correlation between the clearness anomaly and the
+unexplained demand per head was +0.12, with an approximate 95% interval of −0.50 to 0.66. Both
+approximate 95% intervals in this subsection use the Fisher z transform of the rank correlation,
+with variance 1.06/(n − 3) and n = 12, the number of regions. A rule fixed before the run would have
+read the data as consistent with "the cloudiest regions had the most unexplained demand" only for a
+correlation of −0.5 or below, an interval below zero, and a negative correlation with each region
+left out in turn. With each region left out in turn, the correlation ranged from −0.09 to 0.37. The
+two regions clearer than usual, Normandie and Provence-Alpes-Côte d'Azur, had unexplained demand of
+−1 and −51 W per head, at or below zero.
+
+**Cloud and the warm forecast did not go together across the regions, so the regional cut can in
+principle tell them apart.** The plan fixed in advance that a rank correlation of 0.5 or more
+between a region's clearness anomaly and ARPEGE's regional temperature anomaly would leave the
+regional cut unable to separate cloud from the warm forecast. The measured rank correlation was 0.06
+(approximate 95% interval −0.54 to 0.63). The lower panel of Figure 10, with ARPEGE's forecast
+temperature in the straight line, is drawn for comparison only: as the plan fixed, this page draws
+no conclusion from it. The lower panel's rank correlation is −0.035.
+
+**The regional cut has little power, so the result does not rule out a cloud effect.** With 12
+regions, 10 of them cloudy, the regional cut has little statistical power to detect a cloud effect.
+A cloud effect spread evenly over France would also not show in a comparison between regions. The
+result therefore does not show that cloud had no effect on Monday's demand.
 
 ### Solar
 
 #### Satellite images of France on 6 to 8 December
 
 **Low cloud covered most of northern and central France from Sunday to Tuesday, while the
-Mediterranean coast stayed clear.** Figure 9 shows true-colour satellite photographs, mostly taken
+Mediterranean coast stayed clear.** Figure 11 shows true-colour satellite photographs, mostly taken
 in the early afternoon. The late-November day, Saturday 28 November, shows how the same country
 looks with less cloud. A fixed rule chose Saturday 28 November as the day with the largest whole-day
 mean national solar output in éCO2mix's real-time data in the 14 days before 6 December. Each panel
@@ -1025,7 +1170,7 @@ gives the mean of RTE's day-ahead solar forecast and of measured solar output, b
 over this page's midday. Monday's gap of 3.1 GW therefore matches Figure 1.
 
 **Météo-France's weather stations recorded fog, a visibility below 1 km, at only a minority of
-stations during the episode.** The low cloud itself rests on the satellite images in Figure 9 and on
+stations during the episode.** The low cloud itself rests on the satellite images in Figure 11 and on
 the dull pyranometer readings described under Table 4. The fog shares below count every station that
 reports visibility, 164 on Monday, without weighting by population. At midday, 11.3% of the
 station-hours with a visibility reading had fog on Monday 7 December, at 23 of 164 stations. On
@@ -1036,7 +1181,7 @@ any day of the episode. The share of station-hours reporting fog in the station'
 of the current weather (its present-weather code) agrees closely with the visibility share on every
 day.
 
-![Figure 9: four satellite images of France: Saturday 28 November 2026, and Sunday 6, Monday 7, and
+![Figure 11: four satellite images of France: Saturday 28 November 2026, and Sunday 6, Monday 7, and
 Tuesday 8 December 2026, when low cloud covered most of the north and centre of the country and
 solar output fell short of RTE's day-ahead forecast; a clearer late-November day is shown for
 contrast.](assets/france-dec-2026/fig-satellite.jpg)
@@ -1082,7 +1227,7 @@ days on which SARAH-3 read 20 and 17 W/m² above the stations.
 
 #### A simple solar forecast from public data missed Monday by less than RTE's
 
-![Figure 10: the toy solar forecast given public weather forecasts issued two days ahead, against
+![Figure 12: the toy solar forecast given public weather forecasts issued two days ahead, against
 RTE's day-ahead solar forecast and measured output, hour by hour on Monday 7 and Tuesday
 8 December, with the mean absolute midday error of each weather input on 55 normal winter days
 compared with RTE's.](assets/france-dec-2026/fig-solar-part-c.svg)
@@ -1097,7 +1242,7 @@ of Monday's miss.
 
 **None of the eight weather inputs we tried, five single weather models and three means of several,
 made the toy solar forecast significantly more accurate than RTE's on normal days.** The lower panel
-of Figure 10 draws each weather input's mean absolute midday error minus RTE's, with its 95%
+of Figure 12 draws each weather input's mean absolute midday error minus RTE's, with its 95%
 interval. The toy forecast built on ECMWF's machine-learned AIFS alone has the smallest error, at
 0.75 GW. The 95% interval of its difference from RTE's error, −0.01 to 0.36 GW, includes zero. That
 comparison picks the best of eight weather inputs after the event, so it is exploratory. Open-Meteo
@@ -1106,7 +1251,7 @@ scores therefore carry that extra caveat.
 
 **The toy solar forecast, given the mean of five weather models' forecasts issued two days ahead,
 over-forecast Monday's midday solar output by 1.85 GW, against 3.08 GW for RTE's forecast, on a day
-when every weather model forecast too much sun.** The upper panels of Figure 10 draw measured solar
+when every weather model forecast too much sun.** The upper panels of Figure 12 draw measured solar
 output, RTE's day-ahead forecast, and the toy solar forecast hour by hour through the daylight hours
 of Monday and Tuesday. Both forecasts sit above measured output through the middle of both days. The
 toy forecast sits between RTE's forecast and measured output. Monday's toy error was larger than on
@@ -1138,13 +1283,13 @@ demand misses.
 
 ### The imbalance price rose to about three times normal, while the day-ahead price barely moved
 
-![Figure 11: electricity prices in France from 1 to 10 December 2026: the imbalance price charged to
+![Figure 13: electricity prices in France from 1 to 10 December 2026: the imbalance price charged to
 balance responsible parties short of electricity averaged 788 euros per megawatt-hour on Monday 7
 December, about three times the comparison weekdays' average, while the day-ahead price rose by
 about a fifth.](assets/france-dec-2026/fig-prices.svg)
 
-**Figure 11 draws both prices every 15 minutes from 1 to 10 December, then Monday's hourly prices
-against 12 comparison weekdays, defined below.** Figure 11 alone among the page's figures is in
+**Figure 13 draws both prices every 15 minutes from 1 to 10 December, then Monday's hourly prices
+against 12 comparison weekdays, defined below.** Figure 13 alone among the page's figures is in
 French local time. In the lower panels, the grey band spans the comparison weekdays' lowest to
 highest price at each hour, and a dashed line marks the comparison weekdays' median. On Monday the
 imbalance price rose far above the comparison weekdays' range from the morning to the early evening,
@@ -1228,7 +1373,9 @@ lag, and that RTE's answer to question 1 above might settle the matter faster.
 - **Toy models.** The demand and solar models are simple XGBoost models built for this page, not
   Open Climate Fix's forecasts. The toy demand model is one national model with population-weighted
   temperatures; RTE's forecasting method is not public, and may differ from the toy model in any
-  respect.
+  respect. The toy demand model's Monday miss depends on its hyperparameters: 4.34 GW measured from
+  its usual error with the primary hyperparameters, and 2.93 GW with the alternative
+  hyperparameters.
 - **Provisional values can change.** Monday's measured demand and solar output are real-time
   estimates, and the December imbalance prices are not yet final.
 - **Weather read at points.** Weather forecasts are read at one point per region, and patchy low
@@ -1440,34 +1587,44 @@ Set `DATA_PATH_INTERNAL` and the three dummy `NGED_S3_BUCKET_*` variables as `CL
 put `S=$DATA_PATH_INTERNAL/studies/per_study/france_dec_2026_misses`, and run, in order, with
 `PYTHONPATH=studies/france_dec_2026_misses`:
 
-```bash uv run python studies/france_dec_2026_misses/fetch_data.py uv run python
-studies/france_dec_2026_misses/fetch_extra.py uv run python
-studies/france_dec_2026_misses/fetch_more.py --part all uv run python
-studies/france_dec_2026_misses/fetch_satellite.py --output-dir $S/inputs/satellite \ --eco2mix-dir
-$S/inputs/eco2mix --entsoe-dir $S/inputs/entsoe uv run python
-studies/france_dec_2026_misses/build_eco2mix_hourly.py uv run python
-studies/france_dec_2026_misses/entsoe_check.py uv run python
-studies/france_dec_2026_misses/build_demand_inputs.py uv run --no-sync python
-studies/france_dec_2026_misses/fit_demand.py uv run --no-sync python
-studies/france_dec_2026_misses/fit_demand.py --part-a-d2 uv run --no-sync python
-studies/france_dec_2026_misses/fit_solar.py uv run python
-studies/france_dec_2026_misses/solar_radiation_vs_satellite.py uv run python
-studies/france_dec_2026_misses/explain_demand_miss.py --data-dir $S --output-dir $S uv run python
-studies/france_dec_2026_misses/wind_solar_winters.py --data-dir $S --output-dir $S/figures uv run
-python studies/france_dec_2026_misses/chart_satellite.py --data-dir $S/inputs/satellite \
---entsoe-hourly $S/entsoe_hourly.parquet --output-dir $S/figures uv run python
-studies/france_dec_2026_misses/chart_prices.py --data-dir $S --output-dir $S/figures uv run python
-studies/france_dec_2026_misses/chart_results.py --data-dir $S \ --output-dir $S/figures/results ```
+```bash
+uv run python studies/france_dec_2026_misses/fetch_data.py
+uv run python studies/france_dec_2026_misses/fetch_extra.py
+uv run python studies/france_dec_2026_misses/fetch_more.py --part all
+uv run python studies/france_dec_2026_misses/fetch_satellite.py --output-dir $S/inputs/satellite \
+  --eco2mix-dir $S/inputs/eco2mix --entsoe-dir $S/inputs/entsoe
+uv run python studies/france_dec_2026_misses/build_eco2mix_hourly.py
+uv run python studies/france_dec_2026_misses/entsoe_check.py
+uv run python studies/france_dec_2026_misses/build_demand_inputs.py
+uv run --no-sync python studies/france_dec_2026_misses/fit_demand.py
+uv run --no-sync python studies/france_dec_2026_misses/fit_demand.py --part-a-d2
+uv run --no-sync python studies/france_dec_2026_misses/fit_solar.py
+uv run python studies/france_dec_2026_misses/solar_radiation_vs_satellite.py
+uv run python studies/france_dec_2026_misses/explain_demand_miss.py --data-dir $S --output-dir $S
+uv run python studies/france_dec_2026_misses/explain_demand_d7_satellite.py --data-dir $S \
+  --output-dir $S
+uv run --no-sync python studies/france_dec_2026_misses/fit_demand_d6.py --device cuda --output-dir $S
+uv run --no-sync python studies/france_dec_2026_misses/fit_demand_d6.py --device cuda \
+  --setting sensitivity --variants base,heating_weighted --output-dir $S
+uv run python studies/france_dec_2026_misses/data_problem_checks.py
+uv run python studies/france_dec_2026_misses/wind_solar_winters.py --data-dir $S --output-dir $S/figures
+uv run python studies/france_dec_2026_misses/chart_satellite.py --data-dir $S/inputs/satellite \
+  --entsoe-hourly $S/entsoe_hourly.parquet --output-dir $S/figures
+uv run python studies/france_dec_2026_misses/chart_prices.py --data-dir $S --output-dir $S/figures
+uv run python studies/france_dec_2026_misses/chart_results.py --data-dir $S \
+  --output-dir $S/figures/results
+```
 
 **The ENTSO-E CSV exports were downloaded by hand** from the Transparency Platform's website into
 `$S/inputs/entsoe` and `$S/inputs/entsoe_prices`, before `entsoe_check.py` runs.
 `build_eco2mix_hourly.py` writes Table 3 and the hourly éCO2mix demand tables that
 `build_demand_inputs.py` and `explain_demand_miss.py` read. `fetch_extra.py` also fetches the Tempo
-calendar. `chart_results.py` draws Figures 1, 3, 4, and 10.
+calendar. `chart_results.py` draws Figures 1, 3, 4, and 12.
 
 **Each script writes its figures under `$S`, under names that differ from the page's.** Copy each
 figure into `docs/studies/assets/france-dec-2026/` under the page's name: `fig_satellite.jpg`
 becomes `fig-satellite.jpg`, `wind_solar_winters.svg` becomes `fig-wind-solar-winters.svg`,
-`figure_prices.svg` becomes `fig-prices.svg`, each `explain_*.svg` becomes `fig-explain-*.svg` with
-hyphens for underscores, and the four figures under `$S/figures/results` keep their names. Then run
-each SVG through `npx svgo@4 --multipass --precision=1 --final-newline`.
+`figure_prices.svg` becomes `fig-prices.svg`, `fig_demand_a_d6.svg` becomes `fig-demand-a-d6.svg`,
+each `explain_*.svg` becomes `fig-explain-*.svg` with hyphens for underscores, and the four figures
+under `$S/figures/results` keep their names. Then run each SVG through `npx svgo@4 --multipass
+--precision=1 --final-newline`.
