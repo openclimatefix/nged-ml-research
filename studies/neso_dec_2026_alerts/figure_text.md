@@ -297,7 +297,17 @@ rank, for example "a larger change, up or down, than on [n_above] of [n_band] co
 
 ---
 
-## Figure 6: the November notice days against 7 and 8 December (Part E)
+## Figure 6: the forecasts and margins at each issue, 12:00 on the day before to the cutoff (post hoc)
+
+**Tag.** Post hoc and descriptive: drawn after the main contrasts; no contrast was planned.
+
+**Title (tested against `issue_timeline`).** In the issues where the transmission demand forecast stepped up by more than 1,000 MW, the indicated margin stepped down by about the same amount in [k] of [n] cases. Fallback: "The forecasts and margins at each issue between 12:00 on the day before and the notice".
+
+**Panels.** A: 7 December (N14). B: 8 December (N16). Step lines of the window means of the demand forecast, the transmission demand forecast, the indicated margin, and the de-rated margin at every issue; dotted rules at the large steps (13:18 and 13:48), dashed rule at the notice cutoff. Panel titles give each step's size from the table.
+
+**Subtitle.** States that a step up in the transmission demand forecast with the opposite step in the margin in the same issue is what scheduled exports would produce, and that the published data cannot show whether declared generation also changed. Contains BMRS data (c) Elexon Limited copyright and database right 2026.
+
+## Figure 7: the November notice days against 7 and 8 December (Part E)
 
 **What it plots.** For five inputs (national demand forecast, wind forecast, de-rated margin, indicated
 margin, and wind forecast error), seven dots per row: the five notice days of November (9, 24, 25, 26,
@@ -339,7 +349,7 @@ exploratory".
 
 ---
 
-## Figure 7: interconnector steps by neighbouring system operator
+## Figure 8: interconnector steps by neighbouring system operator
 
 **What it plots.** Two panels, one for each emergency-assistance window on 7 December (12:30 to 14:00,
 17:00 to 18:00). In each, one row per neighbouring system operator (RTE, Elia, TenneT, Statnett,
@@ -385,7 +395,7 @@ text; the figure draws the data behind it. Tag: "planned contrast (d); the test 
 
 ---
 
-## Figure 8: how the comparison days were chosen, by temperature
+## Figure 9: how the comparison days were chosen, by temperature
 
 **What it plots.** One strip of dots, one per comparison day, x: the daily mean GB temperature
 (degrees Celsius). The 40 days nearest 7 December are drawn in a darker shade with an orange outline, and the 40
@@ -431,6 +441,8 @@ degrees", and the same for 8 December from its own set. The two December notice 
 ---
 
 ## Differences between this text and the drawn figures
+
+Round 3: Figure 5 panel E is now the indicated margin plus the transmission demand forecast with signed ranks, and its title names only the de-rated margin and the transmission demand forecast; Figure 6 is new; the later figures are 7, 8, and 9.
 
 Figures were renumbered: the errors figure is Figure 3, the inputs at the cutoff is Figure 4, and the forecast vintage is Figure 5 (now with a fifth panel, the implied sum of maximum export limits, exploratory and approximate). Cross-references inside the planned text above may still use the old numbers; the drawn text in `figtext_drawn.md` is authoritative.
 
