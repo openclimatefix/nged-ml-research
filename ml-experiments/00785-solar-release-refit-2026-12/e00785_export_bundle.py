@@ -4,7 +4,8 @@
 The layout is the one agreed with production on 2026-12-11 (format 2, forecast type `solar`). The
 script reads the 20 network states of the release refit (seeds 100 to 119, trained under torch
 2.14.1), the climatology tables and capacity scales stored beside them, and the merged arm PM
-inputs, and writes `bundle/2026-12/` in experiment 785's data folder:
+inputs, and writes `bundle/2026-12/` in experiment 785's data folder. Another torch version, chosen
+with `E00785_TORCH`, writes `bundle/2026-12-torch-VERSION/`:
 
 - `manifest.json`, `config.json`, `farms.json`, and `reference_check.py`;
 - `components/solar_plp/`: `columns.json`, `standardisers.json`, `weights/seed<N>.npz` with
@@ -73,10 +74,15 @@ from studies.pv_dataset import pv_sites
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 EXPERIMENT_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / "00785-solar-release-refit-2026-12"
-RUN_DIR: Final[Path] = EXPERIMENT_DIR / "runs" / "torch-2.14.1" / "release"
+TORCH_VERSION: Final[str] = os.environ.get("E00785_TORCH", "2.14.1")
+"""The torch version of the fits to export; the interpreter must run this version."""
+RUN_DIR: Final[Path] = EXPERIMENT_DIR / "runs" / f"torch-{TORCH_VERSION}" / "release"
 INPUT_DIR: Final[Path] = EXPERIMENT_DIR / "shared" / "solar_inputs_release" / "PM"
-BUNDLE_DIR: Final[Path] = EXPERIMENT_DIR / "bundle" / "2026-12"
-PARTIAL_DIR: Final[Path] = EXPERIMENT_DIR / "bundle" / "2026-12.partial"
+BUNDLE_NAME: Final[str] = (
+    "2026-12" if TORCH_VERSION == "2.14.1" else f"2026-12-torch-{TORCH_VERSION}"
+)
+BUNDLE_DIR: Final[Path] = EXPERIMENT_DIR / "bundle" / BUNDLE_NAME
+PARTIAL_DIR: Final[Path] = EXPERIMENT_DIR / "bundle" / f"{BUNDLE_NAME}.partial"
 REPO_DIR: Final[Path] = Path(__file__).resolve().parents[2]
 REFERENCE_SCRIPT: Final[Path] = Path(__file__).with_name("e00785_bundle_reference_check.py")
 REFIT: Final[datetime] = datetime(2026, 12, 1, tzinfo=UTC)
