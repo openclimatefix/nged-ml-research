@@ -108,10 +108,13 @@ PRIMARY_D2_MODELS: Final[frozenset[str]] = frozenset(
 `_previous_day2` radiation)."""
 MIN_SELECTION_SHARE: Final[float] = 0.8
 """A selection month set must hold this share of its midday hours for every arm."""
-MAX_LOST_DAYS: Final[int] = 5
-"""A winter test month may lose at most this many days to the common-days rule. December 2025 loses
-5 days (13 to 17 December), on which the `d1` forecasts of some `all`-group weather models are missing;
-the lost days are printed in the report."""
+MAX_LOST_DAYS: Final[int] = 3
+"""A winter test month may lose at most this many days to the common-days rule."""
+RTE_SOLAR_ALIGNED_FROM: Final[date] = date(2026, 1, 9)
+"""ENTSO-E's copy of RTE's day-ahead and intraday solar forecasts is stamped one hour late from 4
+July 2025 to 8 January 2026 (`entsoe_check.survey_lags` prints the windows, found against eCO2mix's
+measured solar). Days before this one leave every normal-day set, so no comparison with RTE uses
+the misaligned forecast."""
 SKIPPED: Final[list[dict[str, object]]] = []
 """Every (arm, region, month) that was not fitted for lack of training rows."""
 GATE_G: Final[float] = 1.5
@@ -128,17 +131,15 @@ SELECTION_MONTHS: Final[dict[str, tuple[date, ...]]] = {
 capacity proxy before 2 March 2025 (the proxy needs 60 days of output), so no earlier month is
 available."""
 WINTER_TEST_MONTHS: Final[tuple[date, ...]] = (
-    date(2025, 12, 1),
     date(2026, 1, 1),
     date(2026, 2, 1),
     date(2026, 12, 1),
 )
-"""The winter 2025-26 months and December 2026. Winter 2024-25 is not scored: the group `all` has no
-history before March 2025, and the weather models are chosen on October and November 2025."""
-ALL_TEST_MONTHS: Final[tuple[date, ...]] = (
-    date(2025, 12, 1),
-    *(date(2026, month, 1) for month in range(1, 13)),
-)
+"""The scored winter months. December 2025 is not scored, because RTE's solar forecast on ENTSO-E is
+one hour out of step that month (`RTE_SOLAR_ALIGNED_FROM`). Winter 2024-25 is not scored either: the
+group `all` has no history before March 2025, and the weather models are chosen on October and
+November 2025."""
+ALL_TEST_MONTHS: Final[tuple[date, ...]] = tuple(date(2026, month, 1) for month in range(1, 13))
 WINTER_MONTHS: Final[tuple[int, ...]] = (12, 1, 2)
 ICON_D2_WINDOW_START: Final[date] = date(2025, 11, 1)
 """ICON-D2's comparison with the all-model mean covers days from this one."""
@@ -646,6 +647,10 @@ def day_scores(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
         One row per arm, setting, purpose, lead, and day.
     """
     keys = ["group", "lead", "arm", "train_lead", "setting", "purpose"]
+    print(
+        f"Days before {RTE_SOLAR_ALIGNED_FROM} leave the solar normal-day sets (RTE's solar forecast "
+        "on ENTSO-E is stamped one hour late until 8 January 2026)."
+    )
     hours = national.select("time").unique().join(entsoe, on="time", how="left")
     dropped_days = missing_rte_solar_days(
         frame=hours.with_columns(
@@ -691,6 +696,7 @@ def day_scores(*, national: pl.DataFrame, entsoe: pl.DataFrame) -> pl.DataFrame:
             & pl.col("day").dt.month().is_in(WINTER_MONTHS)
             & ~pl.col("day").is_in(list(EVENT_DATES))
             & ~pl.col("day").is_in(dropped_days)
+            & (pl.col("day") >= RTE_SOLAR_ALIGNED_FROM)
             & (pl.col("purpose") == "test"),
             is_event_day=pl.col("day").is_in(list(EVENT_DATES)),
         )
@@ -742,11 +748,8 @@ def choose_best_two(
     return (ranking["arm"][0], ranking["arm"][1]) if ranking.height >= 2 else None
 
 
-SCORE_SCOPES: Final[dict[str, pl.Expr]] = {
-    "all scored days": pl.lit(True),
-    "2026 days": pl.col("day").dt.year() == 2026,
-}
-"""`all scored days` adds December 2025 (the start of winter 2025-26) to the 2026 days."""
+SCORE_SCOPES: Final[dict[str, pl.Expr]] = {"all scored days": pl.lit(True)}
+"""One scope: every scored normal winter day, all of which are in 2026."""
 
 
 def score_table(*, days: pl.DataFrame) -> pl.DataFrame:
@@ -1673,6 +1676,11 @@ def analyse() -> list[str]:
         "",
         *common_lines,
         "",
+        "ENTSO-E's archive of RTE's solar forecast is stamped one hour late from 4 July 2025 to "
+        "8 January 2026, against eCO2mix's and ENTSO-E's own measured output, so winter 2025-26 is "
+        f"scored from {RTE_SOLAR_ALIGNED_FROM:%-d %B %Y} (`RTE_SOLAR_ALIGNED_FROM`) and December 2025 is "
+        "not scored.",
+        "",
         "`train_lead` says which lead the region models were fitted on. Difference = our midday "
         "absolute error minus RTE's, per day, with a 95% ISO-week block bootstrap interval. The two "
         "seeds are averaged before the bootstrap, not resampled.",
@@ -1691,8 +1699,7 @@ def analyse() -> list[str]:
         "## Planned: error on 7 and 8 December, and its percentile among normal winter days",
         "",
         "Each weather model's result on Monday is one episode, one day of one weather situation, and "
-        "is described as that, not as a ranking of the models: three of the 12 regions' clouds, not "
-        "a sample of days. Beside the midday error the table gives the mean absolute error over all "
+        "is described as that, not as a ranking of the models. Beside the midday error the table gives the mean absolute error over all "
         "24 hours of the day (`hourly_mae_gw`, and RTE's `rte_hourly_mae_gw`) and the sum over the "
         "regions of the absolute midday error, on the regions' own output (`abs_regional_sum_midday_gw`), "
         "which cannot cancel between regions as the national error can.",
@@ -1701,9 +1708,8 @@ def analyse() -> list[str]:
         "",
         "## Six December sensitivity: the primary forecast with and without early December days",
         "",
-        "The December 2026 days up to 6 December are scored by models that have been refitted on "
-        "autumn data. The primary forecast's scores on the normal winter days, with and without those "
-        "days, show how much of the result they carry. `n_iso_weeks` counts the ISO-week blocks "
+        "The primary forecast's scores on the normal winter days, with and without the first days of "
+        "December 2026, show how much of the result they carry. `n_iso_weeks` counts the ISO-week blocks "
         "that the bootstrap resamples; an interval needs at least "
         f"{MIN_INTERVAL_WEEKS} blocks and is blank below that.",
         "",

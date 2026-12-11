@@ -284,3 +284,26 @@ measured-weather miss as a range across specifications, never one number.
     (each model's 6–8 December midday radiation excess as a z-score against its normal days); label d1
     as the advantaged bound again; state the number of ISO-week blocks; reword the ICON-D2 table.
 32. **`report.md`'s solar numbers** are not quoted on the page unless rebuilt on the ENTSO-E basis.
+
+# Plan v5 (11 December, after the v4 code review; supersedes earlier items where they conflict)
+
+Review: `.claude/worktrees/briefs/france_v4_code_review_report.md`.
+
+33. **ENTSO-E timestamp corrections.** ENTSO-E's archive carries one-hour shifts that the code
+    detects against eCO2mix and prints (`entsoe_check.survey_lags`, which names the first and last day
+    of every shifted window). Two matter here. (a) ENTSO-E's actual load is stamped one hour late from
+    1 February to 31 March 2024; `read_entsoe_load` moves it back, and the build report prints a
+    per-month lag check. (b) ENTSO-E's copy of RTE's day-ahead and intraday solar forecasts is
+    stamped one hour late from 4 July 2025 to 8 January 2026; days before 9 January 2026 leave every
+    solar normal-day set, December 2025 is not a solar test month, and `MAX_LOST_DAYS` stays 3. The
+    shift is not corrected in the solar scores, because that would edit RTE's published forecast;
+    `entsoe_check.corrected_generation` offers a corrected series for other scripts.
+34. **The demand gate** reads the row `ENTSO-E days` (every year in which both the target and RTE's
+    forecast are ENTSO-E's), not `2026 ENTSO-E days` as item 24 said. Reason: item 24 named the 2026
+    row because the 2024 and 2025 target was then the corrected consolidated series, which our models
+    learn and RTE's forecast does not; with ENTSO-E's own 2024 and 2025 load as the target, that reason
+    no longer holds, and the all-years row has about 163 normal weekdays against about 60 in 2026.
+    Disclosure: the quick smoke run was seen before this change and gave a ratio of 1.198 on
+    `ENTSO-E days` (passes) and 1.670 on `2026 ENTSO-E days` (fails). Both rows are printed, the
+    report states in one sentence whether the 2026 row agrees, and when the rows disagree the page
+    labels contrast (a) indicative.

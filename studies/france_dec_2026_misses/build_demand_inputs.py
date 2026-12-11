@@ -423,8 +423,8 @@ def _read_entsoe_file(*, path: Path) -> pl.DataFrame:
     )
 
 
-def read_entsoe_load() -> pl.DataFrame:
-    """Read every ENTSO-E load file in `inputs/entsoe/` as hourly gigawatts in UTC.
+def read_entsoe_load_raw() -> pl.DataFrame:
+    """Read every ENTSO-E load file in `inputs/entsoe/` as hourly gigawatts in UTC, as stamped.
 
     Returns:
         Columns `time`, `entsoe_actual_gw`, and `entsoe_da_gw`, one row per hour.
@@ -439,6 +439,59 @@ def read_entsoe_load() -> pl.DataFrame:
     )
 
 
+ENTSOE_LOAD_ONE_HOUR_LATE: Final[tuple[datetime, datetime]] = (
+    datetime(2024, 2, 1),
+    datetime(2024, 3, 31),
+)
+"""UTC hours whose ENTSO-E actual load is stamped one hour late: the value at `t` is the load of
+`t - 1`, found against cons-def and RTE's day-ahead forecast (`entsoe_check.survey_lags` prints the
+window). The day on which the shift ends, 31 March 2024 (Easter Sunday), is set to null, so it falls
+back to the corrected series."""
+
+
+def read_entsoe_load() -> pl.DataFrame:
+    """Read every ENTSO-E load file in `inputs/entsoe/` as hourly gigawatts in UTC.
+
+    The actual load inside `ENTSOE_LOAD_ONE_HOUR_LATE` is moved one hour earlier.
+
+    Returns:
+        Columns `time`, `entsoe_actual_gw`, and `entsoe_da_gw`, one row per hour.
+    """
+    frame = read_entsoe_load_raw()
+    late = pl.col("time").is_between(*ENTSOE_LOAD_ONE_HOUR_LATE, closed="left")
+    edge = pl.col("time").dt.date() == ENTSOE_LOAD_ONE_HOUR_LATE[1].date()
+    return frame.with_columns(
+        entsoe_actual_gw=pl.when(late)
+        .then(pl.col("entsoe_actual_gw").shift(-1))
+        .when(edge)
+        .then(None)
+        .otherwise(pl.col("entsoe_actual_gw"))
+    )
+
+
+def lag_check(*, merged: pl.DataFrame) -> pl.DataFrame:
+    """Per month, how well ENTSO-E's hourly load changes match cons-def's at lag 0 and lag 1.
+
+    Args:
+        merged: Hours with `time`, `entsoe_actual_gw`, and `cons_def_gw`.
+
+    Returns:
+        One row per month with the mean absolute difference of hourly changes at each lag, and
+        `flagged` where lag 1 fits better than lag 0.
+    """
+    return (
+        merged.sort("time")
+        .with_columns(
+            lag0=(pl.col("entsoe_actual_gw").diff() - pl.col("cons_def_gw").diff()).abs(),
+            lag1=(pl.col("entsoe_actual_gw").diff() - pl.col("cons_def_gw").shift(1).diff()).abs(),
+        )
+        .group_by(pl.col("time").dt.strftime("%Y-%m").alias("month"))
+        .agg(pl.col("lag0").mean(), pl.col("lag1").mean())
+        .with_columns(flagged=pl.col("lag1") < pl.col("lag0"))
+        .sort("month")
+    )
+
+
 def read_eco2mix_national() -> pl.DataFrame:
     """Read eCO2mix's national files as hourly gigawatts.
 
@@ -446,7 +499,7 @@ def read_eco2mix_national() -> pl.DataFrame:
     quarter-hourly) are kept apart, because only the consolidated archive sits above ENTSO-E's load.
 
     Returns:
-        Columns `time`, `cons_def_gw`, `tr_gw`, `eco2mix_solar_gw`, and `prevision_j1_gw`.
+        Columns `time`, `cons_def_gw`, `tr_gw`, `eco2mix_solar_gw`, `eco2mix_wind_gw`, and `prevision_j1_gw`.
     """
     frames = []
     for path in sorted((INPUTS_DIR / "eco2mix").glob("eco2mix-national-*_national_*.parquet")):
@@ -467,6 +520,7 @@ def read_eco2mix_national() -> pl.DataFrame:
                 raw.alias("forecast_stamp"),
                 pl.col("consommation").cast(pl.Float64, strict=False),
                 pl.col("solaire").cast(pl.Float64, strict=False),
+                pl.col("eolien").cast(pl.Float64, strict=False),
                 pl.col("prevision_j1").cast(pl.Float64, strict=False),
                 pl.lit(kind).alias("kind"),
             )
@@ -476,6 +530,7 @@ def read_eco2mix_national() -> pl.DataFrame:
         pl.col("consommation").mean().alias("consumption"),
         pl.col("consommation").count().alias("n_consumption"),
         pl.col("solaire").mean().alias("solar"),
+        pl.col("eolien").mean().alias("wind"),
     )
     forecast_hourly = stacked.group_by(
         pl.col("forecast_stamp").dt.truncate("1h").alias("time"), "kind"
@@ -498,6 +553,12 @@ def read_eco2mix_national() -> pl.DataFrame:
         .unique(subset=["time"], keep="first", maintain_order=True)
         .select("time", (pl.col("solar") / GW).alias("eco2mix_solar_gw"))
     )
+    wind = (
+        measured.filter(pl.col("wind").is_not_null())
+        .sort("kind")
+        .unique(subset=["time"], keep="first", maintain_order=True)
+        .select("time", (pl.col("wind") / GW).alias("eco2mix_wind_gw"))
+    )
     return (
         consolidated.select("time", (pl.col("consumption") / GW).alias("cons_def_gw"))
         .join(
@@ -507,6 +568,7 @@ def read_eco2mix_national() -> pl.DataFrame:
             coalesce=True,
         )
         .join(solar, on="time", how="full", coalesce=True)
+        .join(wind, on="time", how="full", coalesce=True)
         .join(forecast, on="time", how="full", coalesce=True)
         .sort("time")
     )
@@ -665,6 +727,19 @@ def build_target(*, grid: pl.DataFrame) -> tuple[pl.DataFrame, list[str]]:
     coefficients = fit_basis_adjustment(rows=fit_rows)
     older_passes, older_lines = older_entsoe_basis_test(merged=merged)
     lines += older_lines
+    lagged = lag_check(merged=merged.filter(pl.col("time") >= datetime(2024, 1, 1)))
+    lines += [
+        "",
+        "Timestamp check of ENTSO-E's actual load against cons-def, per month: mean absolute "
+        "difference of the hourly changes (GW) at lag 0 and at lag 1 (cons-def moved one hour "
+        "later). A flagged month has a better fit at lag 1, which means ENTSO-E's stamps are one "
+        f"hour late there. Flagged months: {lagged.filter(pl.col('flagged'))['month'].to_list()}. "
+        f"ENTSO-E's actual load in {ENTSOE_LOAD_ONE_HOUR_LATE[0]:%Y-%m-%d} to "
+        f"{ENTSOE_LOAD_ONE_HOUR_LATE[1]:%Y-%m-%d} was moved one hour earlier before this check.",
+        "",
+        markdown_table(frame=lagged, digits=3),
+        "",
+    ]
     corrected = merged["cons_def_gw"].to_numpy() - basis_design(frame=merged) @ coefficients
     merged = merged.with_columns(cons_def_corrected_gw=pl.Series(corrected).fill_nan(None))
     older_entsoe = (pl.col("time") < datetime(2026, 1, 1)) & pl.col(

@@ -14,6 +14,7 @@ Writes `report_entsoe.md`, `entsoe_hourly.parquet`, `entsoe_daily.parquet`, and
 `entsoe_event_table.csv` under the study's data folder.
 """
 
+import functools
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -78,6 +79,9 @@ def utc_times(*, frame: pl.DataFrame, path: Path) -> tuple[pl.Series, timedelta]
     if stamp is None:
         raise ValueError(f"No start stamp in the name of {path.name}")
     origin = datetime.strptime(stamp.group(1), "%Y%m%d%H%M")  # noqa: DTZ007
+    end = re.search(r"-(\d{12})\.csv$", path.name)
+    if end is None or origin + step * frame.height != datetime.strptime(end.group(1), "%Y%m%d%H%M"):  # noqa: DTZ007
+        raise ValueError(f"{path.name}: {frame.height} rows do not fill the file's stamp range")
     times = pl.Series(
         "time", [origin + step * i for i in range(frame.height)], dtype=pl.Datetime("us")
     )
@@ -208,6 +212,281 @@ def daily_summary(*, hourly: pl.DataFrame) -> pl.DataFrame:
 def rank(*, normal: np.ndarray, value: float) -> float:
     """Return the percentage of normal values at or below `value`."""
     return float(100.0 * np.mean(normal <= value))
+
+
+# ---------------------------------------------------------------------------------------------
+# Timestamp-shift check against eCO2mix
+# ---------------------------------------------------------------------------------------------
+
+LAG_RATIO: Final[float] = 0.8
+"""A day is shifted only if its best lagged error is below this share of the unshifted error."""
+MIN_WINDOW_DAYS: Final[int] = 3
+"""A run of shifted days shorter than this is reported as isolated days, not as a window."""
+MAX_GAP_DAYS: Final[int] = 3
+"""Up to this many days between two shifted days of the same lag join the window."""
+MIN_DAY_HOURS: Final[int] = 18
+"""A day needs this many hours of both series to be classified."""
+
+
+def day_lags(
+    *,
+    series: pl.DataFrame,
+    reference: pl.DataFrame,
+    use_changes: bool,
+    lags: tuple[int, ...] = (-1, 0, 1),
+) -> pl.DataFrame:
+    """Find, for each UTC day, the lag at which an ENTSO-E series best matches a reference series.
+
+    A lag of -1 means the series is stamped one hour late: its value at `t` is the value of
+    `t - 1`, so moving its stamps by -1 hour matches the reference. Each day is scored by the mean absolute difference between the series moved by the
+    lag and the reference. With `use_changes`, the scored quantity is the hour-to-hour change,
+    which ignores a constant offset between two measurements of the same quantity. A day takes a
+    non-zero lag only if that lag's error is below `LAG_RATIO` times the unshifted error.
+
+    Args:
+        series: Columns `time` (UTC hour start) and `value`.
+        reference: Columns `time` and `value`, on the same labels, from eCO2mix.
+        use_changes: Compare hourly changes instead of levels.
+        lags: The lags to try, in hours.
+
+    Returns:
+        One row per classified day: `day`, `lag` (non-zero only if the best lag beats the unshifted
+        error by `LAG_RATIO`), `best_lag` (the best lag without that margin), and the error at each
+        tried lag (`mae_<lag>`).
+    """
+    errors = []
+    for lag in lags:
+        moved = series.select((pl.col("time") + pl.duration(hours=lag)).alias("time"), "value")
+        joined = moved.join(reference, on="time", suffix="_ref").sort("time")
+        if use_changes:
+            joined = joined.with_columns(
+                pl.col("value").diff().alias("value"), pl.col("value_ref").diff().alias("value_ref")
+            )
+        errors.append(
+            joined.drop_nulls()
+            .with_columns(
+                day=pl.col("time").dt.date(), error=(pl.col("value") - pl.col("value_ref")).abs()
+            )
+            .group_by("day")
+            .agg(pl.col("error").mean().alias(f"mae_{lag}"), pl.len().alias(f"n_{lag}"))
+        )
+    table = errors[0]
+    for other in errors[1:]:
+        table = table.join(other, on="day", how="inner")
+    names = [f"mae_{lag}" for lag in lags]
+    table = table.filter(pl.col(f"n_{lags[0]}") >= MIN_DAY_HOURS).sort("day")
+    best = pl.concat_list([pl.col(name) for name in names]).list.arg_min()
+    best_lag = best.replace_strict(dict(enumerate(lags)))
+    best_mae = pl.concat_list([pl.col(name) for name in names]).list.min()
+    return table.with_columns(
+        lag=pl.when(best_mae < LAG_RATIO * pl.col("mae_0")).then(best_lag).otherwise(0),
+        best_lag=pl.when(best_mae < pl.col("mae_0")).then(best_lag).otherwise(0),
+    ).select("day", "lag", "best_lag", *names)
+
+
+def lag_windows(*, lags_by_day: pl.DataFrame, name: str) -> pl.DataFrame:
+    """Group consecutive shifted days into windows, and print the first and last day of each.
+
+    Args:
+        lags_by_day: The output of `day_lags`.
+        name: The series' name, for the printout.
+
+    Returns:
+        One row per window of at least `MIN_WINDOW_DAYS` consecutive days with the same non-zero
+        lag: `series`, `lag`, `first_day`, `last_day`, and `n_days`. The printout also counts the
+        shifted days that sit outside a window.
+    """
+    # A day that fails the margin but lies within `MAX_GAP_DAYS` of shifted days on both sides, with
+    # the same lag, belongs to the window (cloudy and calm days carry little evidence).
+    ordered = lags_by_day.sort("day").with_columns(
+        before=pl.col("lag").replace(0, None).forward_fill(limit=MAX_GAP_DAYS),
+        after=pl.col("lag").replace(0, None).backward_fill(limit=MAX_GAP_DAYS),
+    )
+    ordered = ordered.with_columns(
+        lag=pl.when(
+            (pl.col("lag") == 0)
+            & (pl.col("before") == pl.col("after"))
+            & (pl.col("best_lag") == pl.col("before"))
+        )
+        .then(pl.col("before"))
+        .otherwise(pl.col("lag"))
+    )
+    shifted = ordered.filter(pl.col("lag") != 0).sort("day")
+    if shifted.height == 0:
+        print(f"{name}: no shifted day among {lags_by_day.height} days.")
+        return pl.DataFrame(
+            schema={
+                "series": pl.String,
+                "lag": pl.Int64,
+                "first_day": pl.Date,
+                "last_day": pl.Date,
+                "n_days": pl.UInt32,
+            }
+        )
+    runs = shifted.with_columns(
+        run=(
+            (pl.col("day").diff().dt.total_days() > MAX_GAP_DAYS + 1)
+            | (pl.col("lag") != pl.col("lag").shift(1))
+        )
+        .fill_null(True)
+        .cum_sum()
+    )
+    grouped = runs.group_by("run").agg(
+        pl.col("lag").first(),
+        pl.col("day").min().alias("first_day"),
+        pl.col("day").max().alias("last_day"),
+        pl.len().alias("n_days"),
+    )
+    windows = grouped.filter(pl.col("n_days") >= MIN_WINDOW_DAYS).sort("first_day")
+    isolated = int(grouped.filter(pl.col("n_days") < MIN_WINDOW_DAYS)["n_days"].sum())
+    print(f"{name}: {lags_by_day.height} days classified; {isolated} isolated shifted days.")
+    for row in windows.iter_rows(named=True):
+        print(
+            f"  shifted window: lag {row['lag']:+d} h (stamped {row['lag']} h late) from "
+            f"{row['first_day']} to {row['last_day']} ({row['n_days']} days)"
+        )
+    if windows.height == 0:
+        print("  no window.")
+    return windows.select(pl.lit(name).alias("series"), "lag", "first_day", "last_day", "n_days")
+
+
+def correct_shifted(*, series: pl.DataFrame, windows: pl.DataFrame, column: str) -> pl.DataFrame:
+    """Move a series back by its lag inside each window.
+
+    A window's lag is negative when the series is stamped late (see `day_lags`). Inside the window
+    the value stamped `t` becomes the value stamped `t - lag`, so with lag -1 the value of `t + 1`
+    moves to `t`. The last `abs(lag)` hours of the window's last day have no source hour and become
+    null.
+
+    Args:
+        series: Columns `time` and `column`.
+        windows: The rows of `lag_windows` for this series.
+        column: The column to correct.
+
+    Returns:
+        The series with the corrected column, in the same rows.
+    """
+    result = series.sort("time")
+    for row in windows.iter_rows(named=True):
+        lag = row["lag"]
+        start = datetime.combine(row["first_day"], datetime.min.time())
+        end = datetime.combine(row["last_day"], datetime.min.time()) + timedelta(days=1)
+        inside = pl.col("time").is_between(start, end, closed="left")
+        last_hours = pl.col("time") >= end - timedelta(hours=abs(lag))
+        result = result.with_columns(
+            pl.when(inside & last_hours)
+            .then(None)
+            .when(inside)
+            .then(pl.col(column).shift(lag))
+            .otherwise(pl.col(column))
+            .alias(column)
+        )
+    return result
+
+
+def _reference_frames() -> dict[str, pl.DataFrame]:
+    """Read eCO2mix's hourly measured solar, wind, and consumption, and RTE's day-ahead load."""
+    from build_demand_inputs import read_eco2mix_national
+
+    eco = read_eco2mix_national()
+    return {
+        name: eco.select("time", pl.col(column).alias("value")).drop_nulls()
+        for name, column in (
+            ("solar", "eco2mix_solar_gw"),
+            ("wind", "eco2mix_wind_gw"),
+            ("consumption", "cons_def_gw"),
+            ("rte_day_ahead_load", "prevision_j1_gw"),
+        )
+    }
+
+
+def _series_to_check() -> list[tuple[str, pl.DataFrame, str, bool]]:
+    """List every ENTSO-E series the study uses: name, frame, reference name, use changes."""
+    from build_demand_inputs import read_entsoe_load_raw
+
+    load = read_entsoe_load_raw()
+    solar = read_generation(kind="SOLAR")
+    onshore = read_generation(kind="ONSHORE")
+    offshore = read_generation(kind="OFFSHORE")
+    wind = onshore.join(offshore, on="time", suffix="_off").with_columns(
+        da_gw=pl.col("da_gw") + pl.col("da_gw_off"),
+        id_gw=pl.col("id_gw") + pl.col("id_gw_off"),
+        actual_gw=pl.col("actual_gw") + pl.col("actual_gw_off"),
+    )
+    plan: list[tuple[str, pl.DataFrame, str, bool]] = []
+    for name, frame, column, reference, changes in (
+        ("load actual", load, "entsoe_actual_gw", "consumption", True),
+        ("load day-ahead", load, "entsoe_da_gw", "rte_day_ahead_load", True),
+        ("solar actual", solar, "actual_gw", "solar", False),
+        ("solar day-ahead", solar, "da_gw", "solar", False),
+        ("solar intraday", solar, "id_gw", "solar", False),
+        ("onshore wind actual", onshore, "actual_gw", "wind", True),
+        ("onshore wind day-ahead", onshore, "da_gw", "wind", True),
+        ("offshore wind actual", offshore, "actual_gw", "wind", True),
+        ("offshore wind day-ahead", offshore, "da_gw", "wind", True),
+        ("wind (onshore plus offshore) actual", wind, "actual_gw", "wind", True),
+        ("wind (onshore plus offshore) day-ahead", wind, "da_gw", "wind", True),
+    ):
+        plan.append(
+            (
+                name,
+                frame.select("time", pl.col(column).alias("value")).drop_nulls(),
+                reference,
+                changes,
+            )
+        )
+    return plan
+
+
+def survey_lags() -> pl.DataFrame:
+    """Check every ENTSO-E series for one-hour timestamp shifts against eCO2mix, and print them.
+
+    Actual series are compared with eCO2mix's measured solar, wind, or consumption, and day-ahead
+    series with the same measurements or, for load, RTE's own `prevision_j1`. The printout names the
+    first and last day of every shifted window. Run it after any new ENTSO-E download.
+
+    Returns:
+        One row per window, over every series.
+    """
+    references = _reference_frames()
+    pieces = []
+    for name, series, reference, changes in _series_to_check():
+        by_day = day_lags(series=series, reference=references[reference], use_changes=changes)
+        pieces.append(lag_windows(lags_by_day=by_day, name=name))
+    return pl.concat(pieces)
+
+
+@functools.cache
+def detected_windows() -> pl.DataFrame:
+    """Return the shifted windows found by `survey_lags`, computed once per process (prints once)."""
+    return survey_lags()
+
+
+def corrected_generation(*, kind: str) -> pl.DataFrame:
+    """Read one generation kind with every detected shift corrected.
+
+    Call `entsoe_check.corrected_generation(kind="SOLAR")` (or `"ONSHORE"`, `"OFFSHORE"`). The result
+    has the columns of `read_generation` (`time`, `da_gw`, `id_gw`, `actual_gw`; UTC hour starts), and
+    each column is moved back by the lag of every window that `survey_lags` finds for it, so a
+    forecast stamped one hour late inside a window is stamped correctly. The first call runs the
+    survey, which takes a few seconds and prints the windows.
+
+    Args:
+        kind: `SOLAR`, `ONSHORE`, or `OFFSHORE`.
+
+    Returns:
+        The corrected hourly frame.
+    """
+    frame = read_generation(kind=kind)
+    label = {"SOLAR": "solar", "ONSHORE": "onshore wind", "OFFSHORE": "offshore wind"}[kind]
+    windows = detected_windows()
+    for column, suffix in (("da_gw", "day-ahead"), ("id_gw", "intraday"), ("actual_gw", "actual")):
+        mine = windows.filter(pl.col("series") == f"{label} {suffix}")
+        if suffix == "intraday" and mine.height == 0:
+            # Intraday forecasts move with the day-ahead forecast of the same kind.
+            mine = windows.filter(pl.col("series") == f"{label} day-ahead")
+        frame = correct_shifted(series=frame, windows=mine, column=column)
+    return frame
 
 
 def main() -> None:

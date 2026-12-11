@@ -53,8 +53,11 @@ def daily_excess(*, model: str, lead: str, satellite: pl.DataFrame) -> pl.DataFr
             on=["region", "time"],
         )
         .drop_nulls(["forecast", "satellite"])
-        .filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))
-        .with_columns(day=pl.col("time").dt.date(), excess=pl.col("forecast") - pl.col("satellite"))
+        .with_columns(start=pl.col("time") - pl.duration(hours=1))
+        .filter(pl.col("start").dt.hour().is_between(*MIDDAY_HOURS))
+        .with_columns(
+            day=pl.col("start").dt.date(), excess=pl.col("forecast") - pl.col("satellite")
+        )
     )
     n_regions = joined["region"].n_unique()
     return (
@@ -119,7 +122,7 @@ def main() -> None:
         "# Forecast radiation against satellite radiation, 6 to 8 December 2026",
         "",
         "Excess = forecast minus SARAH-3 satellite radiation (W/m2), averaged over the 12 region "
-        "points and over the hours starting 10 to 14 UTC. The z-score compares each day's excess "
+        "points and over the hours starting 10 to 14 UTC (Open-Meteo labels radiation with the end of the hour, so the labels are moved back one hour first). The z-score compares each day's excess "
         "with the same model's excess on its December, January, and February days, leaving out 6 "
         "to 8 December 2026. A positive excess means the forecast promised more sunshine than the "
         "satellite saw.",

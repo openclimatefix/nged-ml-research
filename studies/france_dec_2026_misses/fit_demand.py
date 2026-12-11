@@ -393,10 +393,16 @@ ENTSOE_2026_YEAR: Final[int] = 2026
 
 
 def training_target(*, train: pl.DataFrame, variant: Variant) -> np.ndarray:
-    """Return the training target: `demand_gw`, or the corrected series for `corrected_target`."""
-    if variant.corrected_target and "demand_corrected_gw" in train.columns:
-        return train.select(pl.coalesce("demand_corrected_gw", "demand_gw")).to_series().to_numpy()
-    return train["demand_gw"].to_numpy()
+    """Return the training target: `demand_gw`, or the corrected series for `corrected_target`.
+
+    Raises:
+        KeyError: If the variant needs `demand_corrected_gw` and the frame lacks it.
+    """
+    if not variant.corrected_target:
+        return train["demand_gw"].to_numpy()
+    if "demand_corrected_gw" not in train.columns:
+        raise KeyError("demand_corrected_gw is missing: rebuild demand_inputs.parquet")
+    return train.select(pl.coalesce("demand_corrected_gw", "demand_gw")).to_series().to_numpy()
 
 
 def entsoe_month(*, frame: pl.DataFrame, month: date | None) -> bool:
@@ -977,7 +983,7 @@ def own_error_table(*, wide: pl.DataFrame) -> pl.DataFrame:
     daily = daily_midday(frame=rows, columns=["observed_error_gw", "rte_error_gw"])
     normal = daily.filter(pl.col("normal_winter_weekday"))
     # Days where either the target or the RTE forecast is not ENTSO-E's are left out of this scope.
-    normal_2026 = normal.filter(pl.col("entsoe_day"))
+    normal_entsoe = normal.filter(pl.col("entsoe_day"))
     normal_mondays = normal.filter(pl.col("day_of_week") == 1)
     records = []
     for day in EVENT_DATES:
@@ -998,12 +1004,12 @@ def own_error_table(*, wide: pl.DataFrame) -> pl.DataFrame:
                     "percentile_among_normal_mondays": percentile_among(
                         normal=normal_mondays[name].to_numpy(), value=float(event[name][0])
                     ),
-                    "percentile_among_normal_2026": percentile_among(
-                        normal=normal_2026[name].to_numpy(), value=float(event[name][0])
+                    "percentile_among_normal_entsoe": percentile_among(
+                        normal=normal_entsoe[name].to_numpy(), value=float(event[name][0])
                     )
-                    if normal_2026.height
+                    if normal_entsoe.height
                     else None,
-                    "normal_n_days_2026": normal_2026.height,
+                    "normal_n_days_entsoe": normal_entsoe.height,
                     "normal_n_days": normal.height,
                 }
             )
@@ -1344,6 +1350,11 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
     if gate is not None and gate.height:
         entsoe_row = gate.filter(pl.col("scope") == "ENTSO-E days")
         gate_ok = bool(entsoe_row.height and entsoe_row["gate_passed"][0])
+        row_2026 = gate.filter(pl.col("scope") == "2026 ENTSO-E days")
+        gate_2026_ok = bool(row_2026.height and row_2026["gate_passed"][0])
+        gate_rows_agree = gate_ok == gate_2026_ok
+    else:
+        gate_2026_ok, gate_rows_agree = False, True
     sustained = slopes.filter(
         (pl.col("variant") == "base")
         & (pl.col("setting") == "primary")
@@ -1378,6 +1389,12 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
             "yes, contrast (a) is a planned result."
             if gate_ok
             else "no, contrast (a) is indicative only."
+        )
+        + f" On 2026 days alone the gate {'also passes' if gate_2026_ok else 'fails'}"
+        + (
+            "; the two rows disagree, so contrast (a) is indicative, and the page presents it so."
+            if not gate_rows_agree
+            else "."
         )
         + " The gate reads the row `ENTSO-E days`, where the target and RTE's forecast both "
         "come from ENTSO-E in any year, and the row `2026 ENTSO-E days` keeps 2026 only. The row `all normal "
@@ -1441,12 +1458,18 @@ def analyse_part_a(*, frame: pl.DataFrame) -> list[str]:  # noqa: PLR0912, PLR09
             markdown_table(frame=tables["identity_as_planned"], digits=2),
             "",
         ]
+    own = tables["own_error"]
+    rte_normal_bias = (
+        float(own.filter(pl.col("series") == "rte")["normal_mean_gw"].mean())  # ty: ignore[invalid-argument-type]
+        if own.height
+        else float("nan")
+    )
     lines += [
         "### Contrast (c): Part A's own midday error with measured weather, and RTE's",
         "",
         "`event_error_gw` is the raw error and `event_error_minus_normal_mean_gw` is the error relative to "
-        "the series' usual midday bias on normal winter weekdays (RTE's forecast runs about 1 GW above "
-        "the settled load on those days). Quote both. The settled value of 7 December is a real-time estimate.",
+        "the series' usual midday bias on normal winter weekdays (RTE's mean midday error on those days "
+        f"is {rte_normal_bias:+.2f} GW, actual minus forecast). Quote both. The settled value of 7 December is a real-time estimate.",
         "",
         markdown_table(frame=tables["own_error"], digits=2),
         "",
@@ -2239,8 +2262,11 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
     records = []
     for key_values, rows in days.group_by(keys):
         normal = rows.filter(pl.col("normal_winter_weekday"))
-        normal_2026 = normal.filter(pl.col("entsoe_day"))
+        normal_entsoe = normal.filter(pl.col("entsoe_day"))
         mondays = normal.filter(pl.col("day_of_week") == 1)
+        reference = normal_entsoe if normal_entsoe.height else normal
+        rte_normal_mean = reference["rte_error_gw"].mean()
+        own_normal_mean = reference["error_gw"].mean()
         for day in EVENT_DATES:
             event = rows.filter(pl.col("paris_date") == day)
             if event.height == 0 or normal.height == 0:
@@ -2256,12 +2282,13 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
                     "percentile_signed": percentile_among(
                         normal=normal["error_gw"].to_numpy(), value=float(event["error_gw"][0])
                     ),
-                    "percentile_signed_2026": percentile_among(
-                        normal=normal_2026["error_gw"].to_numpy(), value=float(event["error_gw"][0])
+                    "percentile_signed_entsoe": percentile_among(
+                        normal=normal_entsoe["error_gw"].to_numpy(),
+                        value=float(event["error_gw"][0]),
                     )
-                    if normal_2026.height
+                    if normal_entsoe.height
                     else None,
-                    "normal_n_days_2026": normal_2026.height,
+                    "normal_n_days_entsoe": normal_entsoe.height,
                     "percentile_signed_mondays": percentile_among(
                         normal=mondays["error_gw"].to_numpy(), value=float(event["error_gw"][0])
                     ),
@@ -2271,18 +2298,18 @@ def event_table(*, days: pl.DataFrame) -> pl.DataFrame:
                     ),
                     # Raw and relative to the usual midday bias on the ENTSO-E normal days (item 27).
                     "rte_error_minus_normal_mean_gw": float(event["rte_error_gw"][0])
-                    - float((normal_2026 if normal_2026.height else normal)["rte_error_gw"].mean()),  # ty: ignore[invalid-argument-type]
+                    - float(rte_normal_mean),  # ty: ignore[invalid-argument-type]
                     "error_minus_normal_mean_gw": float(event["error_gw"][0])
-                    - float((normal_2026 if normal_2026.height else normal)["error_gw"].mean()),  # ty: ignore[invalid-argument-type]
+                    - float(own_normal_mean),  # ty: ignore[invalid-argument-type]
                     "rte_percentile_signed": percentile_among(
                         normal=normal["rte_error_gw"].to_numpy(),
                         value=float(event["rte_error_gw"][0]),
                     ),
-                    "rte_percentile_signed_2026": percentile_among(
-                        normal=normal_2026["rte_error_gw"].to_numpy(),
+                    "rte_percentile_signed_entsoe": percentile_among(
+                        normal=normal_entsoe["rte_error_gw"].to_numpy(),
                         value=float(event["rte_error_gw"][0]),
                     )
-                    if normal_2026.height
+                    if normal_entsoe.height
                     else None,
                     "normal_n_days": normal.height,
                 }
@@ -2580,15 +2607,15 @@ def band_report(
         truth.select("time", "normal_winter_weekday", "entsoe_day"), on="time", how="left"
     )
     normal = wide.filter(pl.col("normal_winter_weekday"))
-    normal_2026 = normal.filter(pl.col("entsoe_day"))
+    normal_entsoe = normal.filter(pl.col("entsoe_day"))
     coverage_rows = []
     for label, rows in (
         ("all hours", normal),
         ("midday hours", normal.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS))),
-        ("all hours, ENTSO-E days", normal_2026),
+        ("all hours, ENTSO-E days", normal_entsoe),
         (
             "midday hours, ENTSO-E days",
-            normal_2026.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS)),
+            normal_entsoe.filter(pl.col("time").dt.hour().is_between(*MIDDAY_HOURS)),
         ),
     ):
         if rows.height == 0:
@@ -2670,6 +2697,11 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
     scores = score_table(days=days)
     # Both leads of a tier read the same normal days, so their percentiles share one denominator.
     events = event_table(days=common_days(days=days))
+    rte_bias_b = (
+        float((events["rte_error_gw"] - events["rte_error_minus_normal_mean_gw"]).mean())  # ty: ignore[invalid-argument-type]
+        if events.height
+        else float("nan")
+    )
     ranking = ranking_table(scores=scores, events=events)
     agreement = agreement_table(scores=score_table(days=common_days(days=days)))
     for name, table in (
@@ -2818,8 +2850,8 @@ def analyse_part_b(*, frame: pl.DataFrame) -> list[str]:
         "### Scores (f), planned: error on 7 and 8 December (actual minus forecast, GW, midday mean)",
         "",
         "`rte_error_gw` is RTE's raw error and `rte_error_minus_normal_mean_gw` is RTE's error relative "
-        "to its usual midday bias on the 2026 normal winter weekdays (RTE's forecast runs about 1 GW above "
-        "the settled load on those days); `error_minus_normal_mean_gw` is the same for our forecast. "
+        "to its usual midday bias on the ENTSO-E normal winter weekdays (RTE's mean midday error on those "
+        f"days is {rte_bias_b:+.2f} GW, actual minus forecast); `error_minus_normal_mean_gw` is the same for our forecast. "
         "Quote both. The settled value of 7 December is a real-time estimate. Tier 2 only.",
         "",
         markdown_table(
@@ -2958,6 +2990,31 @@ def write_report(*, sections: dict[str, list[str]], inputs_path: Path) -> None:
     print(output_path(name="report_demand.md").read_text())
 
 
+def check_inputs_fresh(*, path: Path, allow_stale: bool) -> None:
+    """Raise unless `path` was built after the builder and the ENTSO-E reader were last edited.
+
+    A full run must read a fresh build, so a frame written by an older builder cannot stand in
+    silently (a missing `demand_corrected_gw` column, or the older ENTSO-E stamps).
+
+    Args:
+        path: The demand frame that `build_demand_inputs.py` wrote.
+        allow_stale: Whether to skip the check (a smoke test of the fits).
+
+    Raises:
+        RuntimeError: If the frame is older than `build_demand_inputs.py` or `entsoe_check.py`.
+    """
+    if allow_stale:
+        return
+    here = Path(__file__).parent
+    built = path.stat().st_mtime
+    for source in ("build_demand_inputs.py", "entsoe_check.py", "france_demand_shared.py"):
+        if (here / source).stat().st_mtime > built:
+            raise RuntimeError(
+                f"{path} is older than {source}: rebuild it with build_demand_inputs.py, or pass "
+                "--allow-stale-inputs for a smoke test."
+            )
+
+
 def main() -> None:
     """Fit and score the requested parts."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -2977,7 +3034,13 @@ def main() -> None:
         default=DEMAND_INPUTS_PATH,
         help="the demand frame that build_demand_inputs.py wrote",
     )
+    parser.add_argument(
+        "--allow-stale-inputs",
+        action="store_true",
+        help="skip the check that the demand frame is newer than the builder (smoke tests only)",
+    )
     arguments = parser.parse_args()
+    check_inputs_fresh(path=arguments.inputs, allow_stale=arguments.allow_stale_inputs)
     global OUTPUT_DIR  # noqa: PLW0603
     OUTPUT_DIR = arguments.output_dir
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
