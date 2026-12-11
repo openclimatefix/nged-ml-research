@@ -7,8 +7,9 @@ experiment 784 compares, the scores that the plan names and three rule-based che
 labels: the flag rate by ERA5 wind bin, the agreement of each pair of rules, and the flag rate of
 each rule on the rows that 444 defines as clearly generating.
 
-The rules are R0 (experiment 210's wind-speed rule, as 444 ported it: threshold and idle band fitted on the
-opposite-parity years, cut-in speed from experiment 210's fit on all years), D1 and D4 (texture rules), D3 (the power-curve residual rule), and D1 with D3 together.
+The rules are R0 (experiment 210's wind-speed rule, as 444 ported it: threshold and idle band
+fitted on the opposite-parity years, cut-in speed from experiment 210's fit on all years), D1 and
+D4 (texture rules), D3 (the power-curve residual rule), and D1 with D3 together.
 Nothing is fitted here, and no pseudo-label can show whether a flag at moderate wind is a
 whole-farm outage or an error in the ERA5 wind.
 
@@ -64,7 +65,9 @@ def pseudo_label_table() -> pl.DataFrame:
 
 
 def flag_rate_by_wind() -> pl.DataFrame:
-    """Return each rule's share of half-hours flagged, by ERA5 wind bin (2 m/s wide up to 10 m/s, then 10 to 15 and above 15 m/s).
+    """Return each rule's share of half-hours flagged, by ERA5 wind bin.
+
+    The bins are 2 m/s wide up to 10 m/s, then 10 to 15 m/s and above 15 m/s.
 
     Returns:
         One row per rule and wind bin, pooled over the three farms.
