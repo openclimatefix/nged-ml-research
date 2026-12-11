@@ -35,7 +35,13 @@ SEEDS_OLD_ALL: Final[tuple[int, ...]] = tuple(range(100, 130))
 SCORED_BEFORE: Final[str] = "2026-07-01"
 SUBSETS: Final[int] = 500
 OLD: Final[Path] = ML_EXPERIMENTS_DATA_DIR / "00745-ens-interpolation-fast-path-for-shipping-models"
-NEW: Final[Path] = ML_EXPERIMENTS_DATA_DIR / "00785-solar-release-refit-2026-12"
+NEW: Final[Path] = (
+    ML_EXPERIMENTS_DATA_DIR
+    / "00785-solar-release-refit-2026-12"
+    / "runs"
+    / f"torch-{os.environ['E00785_TORCH']}"
+    / "repro"
+)
 LEVELS: Final[np.ndarray] = np.asarray(common.LEVELS, dtype=np.float64)
 
 

@@ -31,6 +31,8 @@ from studies.pv_dataset import pv_sites
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 EXPERIMENT_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / "00785-solar-release-refit-2026-12"
+RUN_DIR: Final[Path] = EXPERIMENT_DIR / "runs" / f"torch-{os.environ['E00785_TORCH']}"
+"""The folder of the run made with one torch version: `repro`, `release`, and `charts`."""
 OLD_DIR: Final[Path] = (
     ML_EXPERIMENTS_DATA_DIR / "00745-ens-interpolation-fast-path-for-shipping-models"
 )
@@ -38,9 +40,9 @@ SEEDS: Final[tuple[int, ...]] = tuple(range(100, 120))
 SCORED_BEFORE: Final[datetime] = datetime(2026, 7, 1, tzinfo=UTC)
 LEVELS: Final[tuple[str, ...]] = ("q05", "q50", "q95")
 SETS: Final[dict[str, tuple[Path, Path, str]]] = {
-    "release": (EXPERIMENT_DIR / "release", EXPERIMENT_DIR / "release", "2026-12-01"),
-    "reproduction": (EXPERIMENT_DIR, EXPERIMENT_DIR, "2026-05-01"),
-    "pm30_stored": (OLD_DIR, EXPERIMENT_DIR, "2026-05-01"),
+    "release": (RUN_DIR / "release", RUN_DIR / "release", "2026-12-01"),
+    "reproduction": (RUN_DIR / "repro", RUN_DIR / "repro", "2026-05-01"),
+    "pm30_stored": (OLD_DIR, RUN_DIR / "repro", "2026-05-01"),
 }
 """Set name to the data folder of its fits, the folder of the inputs, and the refit date."""
 
@@ -92,6 +94,8 @@ def served_frame(*, set_name: str) -> pl.DataFrame:
             )
         )
     frame = pl.concat(pieces).rename({"time": "valid_time"})
+    if set_name == "release":
+        return frame
     return frame.filter(pl.col("valid_time") < SCORED_BEFORE)
 
 
@@ -144,7 +148,7 @@ def main() -> None:
     result = [row for level in LEVELS for row in summarise(frame=frame, level=level)]
     for row in result:
         print(json.dumps(row), flush=True)
-    target = EXPERIMENT_DIR / f"steps_{args.set}.json"
+    target = (SETS[args.set][1]) / f"steps_{args.set}.json"
     tmp = target.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, indent=2))
     tmp.rename(target)
