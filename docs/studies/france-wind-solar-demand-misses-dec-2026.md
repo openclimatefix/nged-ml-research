@@ -127,6 +127,12 @@ normal winter days in 2023 to 2026.
 
 TODO: day-ahead and imbalance prices across 1 to 9 December, against normal weekdays.
 
+![Electricity prices in France from 1 to 10 December 2026: the imbalance price paid by companies
+short of electricity averaged 788 euros per megawatt-hour on Monday 7 December, about three times a
+normal weekday, while the day-ahead price rose by about a fifth.](assets/france-dec-2026/fig-prices.svg)
+
+*Draft figure: its text has not yet been reviewed.*
+
 ## Discussion
 
 TODO: what the findings suggest for anyone forecasting French demand and solar output, limited to
