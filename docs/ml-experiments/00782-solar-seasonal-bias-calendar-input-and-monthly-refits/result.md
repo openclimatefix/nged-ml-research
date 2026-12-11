@@ -244,7 +244,7 @@ set of origins, whose farms share their weather, so a block is the unit of indep
 experiment 775 (which used 14-day blocks of a whole year). Resampling within each month keeps every
 month's count above zero in every draw. The development block holds about 35 blocks, 4 or 5 per
 month, and the confirmatory block about 17. The scorer prints the number of distinct resamples per
-stratum, and a stratum with fewer than 4 blocks makes the run `inconclusive`. SB is not a row mean,
+stratum, and a development stratum with fewer than 4 blocks makes the run `inconclusive` (the confirmatory month of October has 3 blocks, because its last origins are not yet observed for 14 days). SB is not a row mean,
 so the scorer stores, for every arm, farm, block, and origin month, the sum of the errors and the
 count of half-hours, resamples blocks, rebuilds the monthly means from the resampled sums, and takes
 SB from them; the contrasts use the same resampled blocks for both arms. The scorer reads the CRPS,
