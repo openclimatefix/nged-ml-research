@@ -176,13 +176,20 @@ def altitude_of(*, farm: dict) -> float:
 def spa_constants() -> dict:
     """Return the defaults of pvlib's solar-position call, which fix the apparent zenith."""
     parameters = inspect.signature(pvlib.solarposition.get_solarposition).parameters
+    spa = inspect.signature(pvlib.solarposition.spa_python)
     return {
         "function": "pvlib.solarposition.get_solarposition via pvlib.location.Location",
         "defaults": {
             name: parameters[name].default
-            for name in ("pressure", "temperature", "delta_t", "method")
+            for name in ("temperature", "method")
             if name in parameters
         },
+        "delta_t_seconds": spa.parameters["delta_t"].default,
+        "atmos_refract_degrees": spa.parameters["atmos_refract"].default,
+        "delta_t_note": (
+            "get_solarposition passes no delta_t, so spa_python's default applies; "
+            "an atmos_refract of None means pvlib's built-in 0.5667 degrees"
+        ),
         "pressure": (
             "a pressure of None is replaced by pvlib's alt2pres of the farm's altitude, which "
             "Location looks up from pvlib's bundled map; farms.json records both per farm"
@@ -764,6 +771,11 @@ def config_content() -> dict:
                 "rows": RUN_ROWS,
             },
             "contract_rows_per_farm_in_fixtures": RUN_ROWS,
+            "origin_row": (
+                "the half-hour whose end label equals the contract origin is in the fixtures "
+                "(672 rows per farm) but production drops it, because the PowerForecast "
+                "contract needs a valid time strictly after the origin, and writes 671 rows"
+            ),
             "ens_members": common.MEMBERS,
             "ens_stamps_hours": [
                 *range(0, common.THREE_HOURLY_UNTIL_HOURS + 1, 3),
