@@ -1,114 +1,94 @@
----
-id: "00782"
-slug: solar-seasonal-bias-calendar-input-and-monthly-refits
-title: >-
-  Does the solar neural network's seasonal bias, high in spring and low in autumn, go away with
-  monthly refits, with a calendar input (the sine and cosine of the day of year), or with both?
-theme: generator-forecasting
-also_relevant_to:
-  - metered-solar-farms
-  - retraining-and-training-history
-  - calibration-and-uncertainty
-status: planned
-kind: other
-date: 2026-12-11
-size: >-
-  Anything else. (1) Stores private Parquet fit tables (quantiles per refit and seed), fitted-network
-  state files, and per-epoch loss histories in the data folder only. (2) More than one design would
-  test the hypothesis: four separately fitted arms (one per cadence and input set), or two fitted
-  families whose forecasts are served under both cadences (chosen, because a monthly refit's
-  network, scored on the origins of its first, second, and third month, is exactly what a quarterly
-  refit would have served, so one set of fits answers every question and also separates refit age
-  from season). (3) Spans code from experiments 666, 742, 745, and 775, whose input tables, fit
-  loop, and scoring functions this folder imports, and whose callers are listed in those
-  experiments' Files sections. (4) Touches no serving path, no degradation rule, and no production
-  package. (5) Changes no contract. Reviews: a fresh Opus review of this plan, then the full tier
-  (markers `code_review`, `smoke_review`, and `fixed_code_review`, each by a fresh Opus agent), an
-  Opus review of the write-up against the printed report, and a Sonnet prose review.
-hypothesis: >-
-  At least one of three changes removes the seasonal bias. The median forecast of production's
-  solar network (network PLP on production's half-hourly upsampler, 20 seeds) at the six metered
-  solar farms is too high in spring and too low in autumn because the network has no calendar
-  input and refits only once a quarter. A calendar input (the sine and cosine of the day of the
-  year, two extra columns) lowers the seasonal bias, measured as the mean over calendar months of
-  the absolute monthly mean error of the median on daylight half-hours, by at least half. Monthly
-  refits alone lower it by less than a fifth, because the bias is already present in the month
-  that a refit serves first. Neither change raises the daylight continuous ranked probability
-  score (CRPS) by 0.02 points of capacity or more, and the verdict rule asks only whether at least
-  one of the three arms removes the bias.
-prediction: >-
-  Written before any fit of this experiment. The control is the quarterly cadence without the
-  calendar input (arm Q0). (1) In the development block (valid times from 2025-11-01 to before
-  2026-07-01), Q0's seasonal bias SB is between 2.0 and 3.5 points of capacity. (2) Refit age adds
-  little: the mean absolute error of the median at refit age 2 months minus the one at age 0
-  months, averaged over calendar months, is between -0.3 and +0.7 points, and its interval
-  includes zero. (3) Arm M0 (monthly refits, no calendar input) lowers SB by 0% to 20%. (4) Arm QC
-  (quarterly refits, calendar input) lowers SB by 40% to 70%, arm MC (monthly refits, calendar
-  input) by 40% to 75%, and the interval of MC minus QC includes zero. (5) Every arm's daylight
-  CRPS differs from Q0's by less than 0.02 points of capacity, and no arm's share of observations
-  above q99 falls below 0.5%. (6) The placebo arm NP (a calendar pair whose day of the year is
-  permuted) lowers SB by less than 15%. (7) Predicted verdict: `partly supported`, because the
-  autumn half of the bias lies in the confirmatory block, where the interval will be wide. The
-  control's confirmatory numbers were seen in the table below before this prediction was written,
-  so the confirmatory block is sealed for the three treatments only.
-decision_rule: >-
-  Written before any fit. Rows: daylight half-hours at the six metered solar farms (sun above the
-  horizon at the half-hour's midpoint, experiment 745's rows), at every lead from 0 to 14 days,
-  grouped by the calendar month of the origin date, so that every origin month has all its leads and
-  the refit age (whole months from the refit to the origin's month) is exact. Origins whose 14 days
-  are not fully observed are dropped from every arm. Error: 100 times (q50 minus observed power)
-  over the farm's stored effective capacity (one constant per farm), in points of capacity,
-  positive when the median is too high. E(m) is the pooled mean error over the half-hours with sun
-  elevation of 5 degrees or more of origin month m. SB is the mean of |E(m)| over the months of a
-  block; SB_high is the same over the pre-registered high-bias months (origin months February to
-  April in the development block and August to October in the confirmatory block). Dawn and dusk
-  half-hours (elevation under 5 degrees) are reported apart and enter no verdict. Development
-  block: origins from 2025-11-01 to 2026-06-16, so that every valid time is before 2026-07-01 (8
-  months). Confirmatory block: origins from 2026-07-01 to the last origin with 14 observed days,
-  scored once, after the development report is committed; origins from 2026-06-17 to 2026-06-30
-  belong to neither block. Arms: Q0 (control), M0, QC, and MC. The development family holds 13
-  deciding intervals, so each is two-sided at 99.615% (1 - 0.05/13): SB of M0, QC, and MC minus SB
-  of Q0 (3); the daylight CRPS, the q01 pinball loss, and the upper-tail loss T of M0, QC, and MC
-  minus the same metrics of Q0 (9); and the age contrast A, the mean over the 8 development months
-  of |E(m)| at refit age 2 minus |E(m)| at refit age 0 in family N0 (1). T is the mean of the q95
-  and q99 pinball losses on forecast-clear day-ahead rows, as in experiment 775. Intervals come
-  from 100,000 resamples of 7-day blocks of origins, stratified by origin month so that every month
-  keeps its own blocks, paired on run and valid time; the scorer prints the number of distinct
-  resamples. The confirmatory block tests only the arm that the development block names best, at
-  95% (two-sided). An arm passes the harm guard in a block when the upper end of its CRPS interval
-  is below +0.02 points, the upper end of its q01 interval is below +0.05, the upper end of its T
-  interval is below +0.05 (the solar-v1 tolerances), and its pooled share above q99 stays at or
-  above 0.5%; a guard whose interval is wider than its limit is undecided and counts as failed.
-  A treatment removes the seasonal bias in a block when its SB is at most half of Q0's SB, the upper
-  end of its SB-difference interval is below zero, and it passes the harm guard. Verdict, first
-  match: (a) a control fails (the identity check of the fit script against experiment 745's stored
-  fit, the reproduction check of Q0 against experiment 745's PM30 on the development block within
-  0.03 points of CRPS and within the half-width of the placebo's SB interval, the look-ahead test,
-  or fewer than 8 blocks in a development month): `inconclusive`, and the run stops; (b) at least
-  one of M0, QC, and MC removes the seasonal bias in the development block, and the best arm lowers
-  SB by at least 25% with the interval's upper end below zero and passes the harm guard in the
-  confirmatory block: `supported`; (c) at least one arm lowers SB in the development block with the
-  interval's upper end below zero, but removes less than half of it, fails the confirmatory block,
-  or removes half of it and fails the harm guard (the headline then says so): `partly supported`;
-  (d) every other case: `not supported`. If the maintainer's exception for valid times after
-  2026-07-01 is refused, the confirmatory block is not scored and `partly supported` is the highest
-  verdict. The best arm is the arm of the highest verdict with the lowest SB. Contrast A, the
-  interaction (MC minus QC) minus (M0 minus Q0), the table by origin month and refit age, and the
-  placebo arm NP explain the result and decide nothing. The smallest gain worth porting is zero:
-  monthly refits are the production cadence from 2026-12-01 (so M0 adds no cost), and the calendar
-  input adds two columns to a network that is refitted anyway. No arm, month, or threshold changes
-  after the first score of a block; a change after it is post hoc and labelled so.
-benchmark: >-
-  Arm Q0, which is the fresh 20-seed refit of experiment 745's arm PM recipe served quarterly, and
-  experiment 745's stored 30-seed forecast PM30 as an independent reproduction of Q0; month-by-
-  half-hour climatology from experiment 745's scorer.
-row_set_id: year_backtest_2025-11_to_2026-10_v1
-metric: >-
-  SB (mean over calendar months of the absolute monthly mean error of the median, points of
-  capacity, daylight half-hours with sun elevation of 5 degrees or more); the daylight CRPS (11
-  levels); the normalised MAE of the median; the pinball loss at q01, q05, q95, and q99; T; the q99
-  exceedance share; all in points of the stored effective capacity.
----
+--- id: "00782" slug: solar-seasonal-bias-calendar-input-and-monthly-refits title: >- Does the solar
+neural network's seasonal bias, high in spring and low in autumn, go away with monthly refits, with
+a calendar input (the sine and cosine of the day of year), or with both? theme:
+generator-forecasting also_relevant_to: - metered-solar-farms - retraining-and-training-history -
+calibration-and-uncertainty status: planned kind: other date: 2026-12-11 size: >- Anything else. (1)
+Stores private Parquet fit tables (quantiles per refit and seed), fitted-network state files, and
+per-epoch loss histories in the data folder only. (2) More than one design would test the
+hypothesis: four separately fitted arms (one per cadence and input set), or two fitted families
+whose forecasts are served under both cadences (chosen, because a monthly refit's network, scored on
+the origins of its first, second, and third month, is exactly what a quarterly refit would have
+served, so one set of fits answers every question and also separates refit age from season). (3)
+Spans code from experiments 666, 742, 745, and 775, whose input tables, fit loop, and scoring
+functions this folder imports, and whose callers are listed in those experiments' Files sections.
+(4) Touches no serving path, no degradation rule, and no production package. (5) Changes no
+contract. Reviews: a fresh Opus review of this plan, then the full tier (markers `code_review`,
+`smoke_review`, and `fixed_code_review`, each by a fresh Opus agent), an Opus review of the write-up
+against the printed report, and a Sonnet prose review. hypothesis: >- At least one of three changes
+removes the seasonal bias. The median forecast of production's solar network (network PLP on
+production's half-hourly upsampler, 20 seeds) at the six metered solar farms is too high in spring
+and too low in autumn because the network has no calendar input and refits only once a quarter. A
+calendar input (the sine and cosine of the day of the year, two extra columns) lowers the seasonal
+bias, measured as the mean over calendar months of the absolute monthly mean error of the median on
+daylight half-hours, by at least half. Monthly refits alone lower it by less than a fifth, because
+the bias is already present in the month that a refit serves first. Neither change raises the
+daylight continuous ranked probability score (CRPS) by 0.02 points of capacity or more, and the
+verdict rule asks only whether at least one of the three arms removes the bias. prediction: >-
+Written before any fit of this experiment. The control is the quarterly cadence without the calendar
+input (arm Q0). (1) In the development block (valid times from 2025-11-01 to before 2026-07-01),
+Q0's seasonal bias SB is between 2.0 and 3.5 points of capacity. (2) Refit age adds little: the mean
+absolute error of the median at refit age 2 months minus the one at age 0 months, averaged over
+calendar months, is between -0.3 and +0.7 points, and its interval includes zero. (3) Arm M0
+(monthly refits, no calendar input) lowers SB by 0% to 20%. (4) Arm QC (quarterly refits, calendar
+input) lowers SB by 40% to 70%, arm MC (monthly refits, calendar input) by 40% to 75%, and the
+interval of MC minus QC includes zero. (5) Every arm's daylight CRPS differs from Q0's by less than
+0.02 points of capacity, and no arm's share of observations above q99 falls below 0.5%. (6) The
+placebo arm NP (a calendar pair whose day of the year is permuted) lowers SB by less than 15%. (7)
+Predicted verdict: `partly supported`, because the autumn half of the bias lies in the confirmatory
+block, where the interval will be wide. The control's confirmatory numbers were seen in the table
+below before this prediction was written, so the confirmatory block is sealed for the three
+treatments only. decision_rule: >- Written before any fit. Rows: daylight half-hours at the six
+metered solar farms (sun above the horizon at the half-hour's midpoint, experiment 745's rows), at
+every lead from 0 to 14 days, grouped by the calendar month of the origin date, so that every origin
+month has all its leads and the refit age (whole months from the refit to the origin's month) is
+exact. Origins whose 14 days are not fully observed are dropped from every arm. Error: 100 times
+(q50 minus observed power) over the farm's stored effective capacity (one constant per farm), in
+points of capacity, positive when the median is too high. E(m) is the pooled mean error over the
+half-hours with sun elevation of 5 degrees or more of origin month m. SB is the mean of |E(m)| over
+the months of a block; SB_high is the same over the pre-registered high-bias months (origin months
+February to April in the development block and August to October in the confirmatory block). Dawn
+and dusk half-hours (elevation under 5 degrees) are reported apart and enter no verdict. Development
+block: origins from 2025-11-01 to 2026-06-16, so that every valid time is before 2026-07-01 (8
+months). Confirmatory block: origins from 2026-07-01 to the last origin with 14 observed days,
+scored once, after the development report is committed; origins from 2026-06-17 to 2026-06-30 belong
+to neither block. Arms: Q0 (control), M0, QC, and MC. The development family holds 13 deciding
+intervals, so each is two-sided at 99.615% (1 - 0.05/13): SB of M0, QC, and MC minus SB of Q0 (3);
+the daylight CRPS, the q01 pinball loss, and the upper-tail loss T of M0, QC, and MC minus the same
+metrics of Q0 (9); and the age contrast A, the mean over the 8 development months of |E(m)| at refit
+age 2 minus |E(m)| at refit age 0 in family N0 (1). T is the mean of the q95 and q99 pinball losses
+on forecast-clear day-ahead rows, as in experiment 775. Intervals come from 100,000 resamples of
+7-day blocks of origins, stratified by origin month so that every month keeps its own blocks, paired
+on run and valid time; the scorer prints the number of distinct resamples. The confirmatory block
+tests only the arm that the development block names best, at 95% (two-sided). An arm passes the harm
+guard in a block when the upper end of its CRPS interval is below +0.02 points, the upper end of its
+q01 interval is below +0.05, the upper end of its T interval is below +0.05 (the solar-v1
+tolerances), and its pooled share above q99 stays at or above 0.5%; a guard whose interval is wider
+than its limit is undecided and counts as failed. A treatment removes the seasonal bias in a block
+when its SB is at most half of Q0's SB, the upper end of its SB-difference interval is below zero,
+and it passes the harm guard. Verdict, first match: (a) a control fails (the identity check of the
+fit script against experiment 745's stored fit, the reproduction check of Q0 against experiment
+745's PM30 on the development block within 0.03 points of CRPS and within the half-width of the
+placebo's SB interval, the look-ahead test, or fewer than 8 blocks in a development month):
+`inconclusive`, and the run stops; (b) at least one of M0, QC, and MC removes the seasonal bias in
+the development block, and the best arm lowers SB by at least 25% with the interval's upper end
+below zero and passes the harm guard in the confirmatory block: `supported`; (c) at least one arm
+lowers SB in the development block with the interval's upper end below zero, but removes less than
+half of it, fails the confirmatory block, or removes half of it and fails the harm guard (the
+headline then says so): `partly supported`; (d) every other case: `not supported`. If the
+maintainer's exception for valid times after 2026-07-01 is refused, the confirmatory block is not
+scored and `partly supported` is the highest verdict. The best arm is the arm of the highest verdict
+with the lowest SB. Contrast A, the interaction (MC minus QC) minus (M0 minus Q0), the table by
+origin month and refit age, and the placebo arm NP explain the result and decide nothing. The
+smallest gain worth porting is zero: monthly refits are the production cadence from 2026-12-01 (so
+M0 adds no cost), and the calendar input adds two columns to a network that is refitted anyway. No
+arm, month, or threshold changes after the first score of a block; a change after it is post hoc and
+labelled so. benchmark: >- Arm Q0, which is the fresh 20-seed refit of experiment 745's arm PM
+recipe served quarterly, and experiment 745's stored 30-seed forecast PM30 as an independent
+reproduction of Q0; month-by- half-hour climatology from experiment 745's scorer. row_set_id:
+year_backtest_2025-11_to_2026-10_v1 metric: >- SB (mean over calendar months of the absolute monthly
+mean error of the median, points of capacity, daylight half-hours with sun elevation of 5 degrees or
+more); the daylight CRPS (11 levels); the normalised MAE of the median; the pinball loss at q01,
+q05, q95, and q99; T; the q99 exceedance share; all in points of the stored effective capacity. ---
 
 > **Status: plan, no fit has run.** This page is the plan for experiment 782. A draft pull request
 > holds it, and no fit starts before the manager approves the compute slot and the Opus reviews of
