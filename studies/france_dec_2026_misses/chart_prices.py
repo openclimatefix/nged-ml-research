@@ -70,8 +70,8 @@ IMBALANCE: Final[str] = "Imbalance price charged to a party short of electricity
 MONDAY_BAND: Final[str] = "Monday 7 December"
 MONDAY_DAY_AHEAD: Final[str] = "Monday 7 December, day-ahead price"
 MONDAY_IMBALANCE: Final[str] = "Monday 7 December, imbalance price"
-BAND: Final[str] = "Normal weekdays, lowest to highest"
-MEDIAN: Final[str] = "Normal weekdays, median"
+BAND: Final[str] = "Comparison weekdays, lowest to highest"
+MEDIAN: Final[str] = "Comparison weekdays, median"
 PRICE_COLOURS: Final[dict[str, str]] = {DAY_AHEAD: ocf.DATA_BLUE, IMBALANCE: ocf.BRAND_ORANGE}
 MONDAY_COLOURS: Final[dict[str, str]] = {
     MONDAY_DAY_AHEAD: ocf.DATA_BLUE,
@@ -230,7 +230,7 @@ def complete_days(*, prices: pl.DataFrame) -> pl.DataFrame:
 
 
 def reference_days(*, prices: pl.DataFrame) -> pl.DataFrame:
-    """Return the rows of the normal weekdays that the figure compares Monday with.
+    """Return the rows of the comparison weekdays that the figure compares Monday with.
 
     Args:
         prices: The output of `build_prices`.
@@ -267,15 +267,15 @@ def daily_stats(*, frame: pl.DataFrame) -> pl.DataFrame:
 
 
 def build_table(*, prices: pl.DataFrame, reference: pl.DataFrame) -> pl.DataFrame:
-    """Build the table of daily means and maxima for 1 to 9 December and the normal weekdays.
+    """Build the table of daily means and maxima for 1 to 9 December and the comparison weekdays.
 
     Args:
         prices: The output of `build_prices`.
         reference: The output of `reference_days`.
 
     Returns:
-        One row per day, then one row for the normal weekdays: the mean of their daily means, and
-        in the `_max` columns the mean of their daily maxima, not the highest value. Euros per
+        One row per day, then one row for the comparison weekdays: the mean of their daily means,
+        and in the `_max` columns the mean of their daily maxima, not the highest value. Euros per
         megawatt-hour, rounded to 1 decimal place.
     """
     window = prices.filter(pl.col("local_date").is_between(FIRST_DAY, LAST_DAY))
@@ -283,11 +283,11 @@ def build_table(*, prices: pl.DataFrame, reference: pl.DataFrame) -> pl.DataFram
         pl.col("local_date").dt.strftime("%a %d %b %Y").alias("day"), pl.exclude("local_date")
     )
     reference_daily = daily_stats(frame=reference)
-    normal = reference_daily.select(
-        pl.lit(f"Normal weekdays (mean of {reference_daily.height} daily values)").alias("day"),
+    comparison = reference_daily.select(
+        pl.lit(f"Comparison weekdays (mean of {reference_daily.height} daily values)").alias("day"),
         pl.exclude("local_date").mean(),
     )
-    return pl.concat([days, normal]).with_columns(pl.exclude("day").round(1))
+    return pl.concat([days, comparison]).with_columns(pl.exclude("day").round(1))
 
 
 def hourly_profile(*, frame: pl.DataFrame, value: str) -> pl.DataFrame:
@@ -502,18 +502,38 @@ def headline_numbers(*, table: pl.DataFrame) -> dict[str, float]:
         table: The output of `build_table`.
 
     Returns:
-        Monday's and the normal weekdays' mean imbalance and day-ahead prices, and the maxima.
+        Monday's and the comparison weekdays' mean imbalance and day-ahead prices, and the maxima.
     """
     monday = table.filter(pl.col("day").str.contains("07 Dec"))
-    normal = table.filter(pl.col("day").str.starts_with("Normal"))
+    comparison = table.filter(pl.col("day").str.starts_with("Comparison"))
     return {
         "monday_mean": monday["imbalance_mean"].item(),
-        "normal_mean": normal["imbalance_mean"].item(),
+        "comparison_mean": comparison["imbalance_mean"].item(),
         "monday_da": monday["day_ahead_mean"].item(),
-        "normal_da": normal["day_ahead_mean"].item(),
+        "comparison_da": comparison["day_ahead_mean"].item(),
         "monday_max": monday["imbalance_max"].item(),
-        "normal_max": normal["imbalance_max"].item(),
+        "comparison_max": comparison["imbalance_max"].item(),
     }
+
+
+NUMBER_WORDS: Final[tuple[str, ...]] = (
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+)
+"""Each number below 10 in words, for a ratio the title quotes without a unit."""
+
+
+def _in_words(*, number: int) -> str:
+    """Write a number below 10 in words and a larger number as numerals."""
+    return NUMBER_WORDS[number] if 0 <= number < len(NUMBER_WORDS) else str(number)
 
 
 def figure_text(
@@ -523,9 +543,9 @@ def figure_text(
 
     Args:
         numbers: The output of `headline_numbers`.
-        reference_count: How many normal weekdays the comparison holds.
-        first: The first normal weekday.
-        last: The last normal weekday.
+        reference_count: How many comparison weekdays the figure holds.
+        first: The first comparison weekday.
+        last: The last comparison weekday.
 
     Returns:
         The title and the subtitle.
@@ -534,8 +554,10 @@ def figure_text(
     title = (
         f"On Monday 7 December 2026, the imbalance price for a party short of electricity "
         f"averaged {n['monday_mean']:.0f} euros per megawatt-hour over the day, about "
-        f"{n['monday_mean'] / n['normal_mean']:.0f} times the normal weekdays' average; the "
-        f"day-ahead price was {100 * (n['monday_da'] / n['normal_da'] - 1):.0f}% above theirs"
+        f"{_in_words(number=round(n['monday_mean'] / n['comparison_mean']))} times the comparison "
+        "weekdays' average; the day-ahead price was "
+        f"{100 * (n['monday_da'] / n['comparison_da'] - 1):.0f}% above its comparison-weekday "
+        "average"
     )
     subtitle = (
         "Euros per megawatt-hour in France, in French local time (UTC plus 1 hour), unlike the "
@@ -544,15 +566,18 @@ def figure_text(
         "an auction on the day before. The imbalance price is what RTE, the operator of the "
         "French high-voltage grid, charges a balance responsible party (a company answerable "
         "for a group of producers and consumers) whose group put less electricity into the "
-        "grid, or took more out, than it had contracted; a party with a surplus is paid about "
-        "10% less. The title's averages cover the whole French day, all 96 quarter-hours, and "
-        "the normal weekdays' average is the mean of their daily means. RTE may still revise "
+        "grid, or took more out, than it had contracted. A party with a surplus is paid a price "
+        "about 10% below the price charged to a party that is short. The title's averages cover "
+        "the whole French day, "
+        "all 96 quarter-hours. The comparison weekdays' average is the mean of each comparison "
+        "weekday's daily mean. RTE may still revise "
         "these December prices: ENTSO-E "
         "(the European Network of Transmission System Operators for Electricity) marks the "
         "matching imbalance volumes as not yet final. "
-        f"Normal weekdays are the {reference_count} complete weekdays from {first:%-d %B} to "
+        f"Comparison weekdays are the {reference_count} complete weekdays from {first:%-d %B} to "
         f"{last:%-d %B %Y}, without 7 and 8 December. Monday 7 and Tuesday 8 December were red "
-        "days of EDF's Tempo retail tariff, whose day colours RTE sets; red days carry Tempo's "
+        "days of the Tempo retail tariff of EDF (Électricité de France), whose day colours RTE "
+        "sets; red days carry Tempo's "
         "highest price."
     )
     return title, subtitle

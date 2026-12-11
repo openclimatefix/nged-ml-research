@@ -68,8 +68,9 @@ SUBTITLE: Final[str] = (
     "True-colour photographs of mainland France and Corsica from a polar-orbiting satellite. "
     "White is cloud; snow on the Alps and Pyrenees is white too. Each image is the mosaic of "
     "that day's passes, mostly in the early afternoon (about 12:30 to 14:00 UTC, Coordinated "
-    "Universal Time). The clearer day is the day with the largest whole-day mean national solar "
-    "output in RTE's eCO2mix real-time data in the 14 days before 6 December. Above each image: "
+    "Universal Time). The clearer day is the day, of the 14 before 6 December, with the largest "
+    "mean national solar output over the whole day in RTE's real-time éCO2mix data. Above each "
+    "image: "
     "RTE's day-ahead forecast of national solar output, published the day before, and the measured "
     "output, both as means of the hours starting 10:00 to 14:00 UTC."
 )
@@ -82,9 +83,9 @@ CREDIT_TEMPLATE: Final[str] = (
     "(European Network of Transmission System Operators for Electricity) Transparency Platform."
 )
 INSTRUMENTS: Final[dict[str, str]] = {
-    "VIIRS_NOAA20": "VIIRS on NOAA-20",
-    "VIIRS_NOAA21": "VIIRS on NOAA-21",
-    "VIIRS_SNPP": "VIIRS on Suomi NPP",
+    "VIIRS_NOAA20": "the Visible Infrared Imaging Radiometer Suite (VIIRS) on NOAA-20",
+    "VIIRS_NOAA21": "the Visible Infrared Imaging Radiometer Suite (VIIRS) on NOAA-21",
+    "VIIRS_SNPP": "the Visible Infrared Imaging Radiometer Suite (VIIRS) on Suomi NPP",
     "MODIS_Terra": "MODIS on Terra",
     "MODIS_Aqua": "MODIS on Aqua",
 }

@@ -307,7 +307,7 @@ def profile_chart(*, profile: pl.DataFrame) -> alt.LayerChart:
     """Draw Monday's error of each source by hour against the median winter day's."""
     x = alt.X(
         "hour:Q",
-        title="Hour starting (UTC; French local time is one hour later in winter)",
+        title="Hour starting (UTC; French local time is 1 hour later in winter)",
         scale=alt.Scale(domain=[0, 24], nice=False),
         axis=alt.Axis(values=[0, 6, 12, 18, 24]),
     )
@@ -661,18 +661,19 @@ def main() -> None:
         title=(
             f"Monday 7 December 2026 had the {_ordinal(pooled[0])}-largest wind-and-solar "
             f"shortfall of {pooled[1]} winter days, and the {_ordinal(trimmed[0])}-largest of "
-            f"{trimmed[1]} without winter {BIASED_WINTER}"
+            f"{trimmed[1]} days outside winter {BIASED_WINTER}"
         ),
         subtitle=(
             "France. Top panel: for each winter day (December to February) from 1 December 2023 "
             "to 9 December 2026, measured output of solar, onshore wind, and offshore wind added "
             "together, minus the day-ahead forecast of RTE (Réseau de Transport d'Électricité, "
-            "France's transmission system operator), in the hour in which it was lowest; a "
-            "negative value is a shortfall. The second rank leaves out winter 2023-24, because "
-            "RTE's onshore wind forecast ran about 1 GW high on average that winter, which "
-            "deepens its shortfalls. Bottom panel: measured minus forecast output of each source "
+            "France's transmission system operator), in the hour in which that difference was "
+            "lowest. A negative value is a shortfall. The second rank leaves out winter 2023-24, "
+            "because "
+            "RTE's onshore wind forecast ran about 1 GW high on average that winter, deepening "
+            "that winter's shortfalls. Bottom panel: measured minus forecast output of each source "
             "by hour on Monday 7 December only, against the median over all the other winter "
-            "days; Tuesday 8 December appears in the top panel only. Source: the ENTSO-E "
+            "days. Tuesday 8 December appears in the top panel only. Source: the ENTSO-E "
             "(European Network of Transmission System Operators for Electricity) Transparency "
             "Platform."
         ),
