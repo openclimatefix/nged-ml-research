@@ -358,9 +358,9 @@ of the pair itself and gives the network the same information.
   the same refit and seed. Experiment 745's stored fit was made on torch 2.14.1, and the rerun
   differs from it by a mean of 1.3% of capacity in q50, so no fit made now can match the stored
   table (the manager agreed on 2026-12-11). The check runs in the smoke test and as the `identity`
-  phase of the real run, scores no observed power, and passes at 1e-4 of capacity or within twice the spread of two runs of this
-  experiment's code. `controls.json` records the torch version, the gap to the stored fit, and the
-  gap to the rerun.
+  phase of the real run, scores no observed power, and passes at 1e-4 of capacity or within twice
+  the spread of two runs of this experiment's code. `controls.json` records the torch version, the
+  gap to the stored fit, and the gap to the rerun.
 - **Triggers.** An audit runs if a nested arm beats the arm it contains, if one farm's removal flips
   the sign of an SB contrast, or if the quantile-score contrast and the error of the median point in
   different directions. The scorer prints the leave-one-farm-out SB and the paired contrasts, and
