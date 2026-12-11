@@ -3,8 +3,10 @@
 - **Tier:** light (CPU-only prediction and scoring, no fit, no GPU).
 - **Plan's estimate:** CPU only, about 0.3 core-hours for prediction, plus scoring of up to about
   40 minutes; 0 GPU-process-hours.
-- **Commit reviewed:** `3d8ddffad60a933ed475100e9e718439057a43cc` (`e00783_common.py`,
-  `e00783_predict.py`, `e00783_score.py`).
+- **Commit reviewed:** `3387531d438266440dc8a9a40bd9467842c1417f`. The code files
+  (`e00783_common.py`, `e00783_predict.py`, `e00783_score.py`) are unchanged since the first
+  review at `3d8ddffad`; the only other change is the clarified plan text in `result.md`
+  (decision_rule and a new Amendment bullet).
 - **Reused code unchanged:** since experiment 777's merge (`a4dad57b3`), no commit touches
   `e00775_predict.py`, `e00775_rows.py`, `e00775_common.py`, `e00745_score.py`, `e00745_common.py`,
   `e00745_export.py`, or the 618, 666, 742, and 743 folders. The last commit to the 775 files is
@@ -18,14 +20,14 @@
 
 ## Findings
 
-1. **MEDIUM (must fix): T is scored on the wrong farm-days.** `Frame.row_in_clear` takes
-   `self.sel`, which is eligible AND clear. Experiment 775's T (`build_base`: `clear` =
-   K_ens >= 0.75 and day-ahead) and this plan's metric text ("the rows of the forecast-clear
-   day-ahead farm-days") apply no eligibility filter. On the smoke rows this drops 78 of 326
-   forecast-clear farm-days from T. T feeds the harm-guard clause "upper end of PB minus R0 in T
-   below +5% of R0's T", so the deviation can change a verdict. Fix: build a separate mask from
-   `days["clear"]` alone for `row_in_clear` and for the T count row; keep `sel` (eligible and
-   clear) for B.
+1. **REJECTED (was MEDIUM): T's farm-days.** The first review found that `Frame.row_in_clear`
+   scores T only on farm-days that are eligible and forecast-clear, while experiment 775's
+   `build_base` applies no eligibility filter to T. Experiment 777, whose arm PB this experiment
+   confirms, defines T the same way as 783's code. In `e00777_analysis_common.py`, `T_ROWS` (line
+   119) and `RowSpace.t_rows` (line 203) restrict T to the 477 eligible farm-days, and `row_space`
+   (line 221) filters `eligible & clear`. The decision_rule at this commit now states that B and T
+   use the eligible forecast-clear farm-days, as in 777, and the Amendment section discloses the
+   choice. The code matches the clarified rule.
 2. LOW: leakage is clean. `target_rows` reads no `actual` column and asserts 00 UTC runs at least
    9 hours before the origin; `kens_table` calls `assert_origin_time_weather`; `capacity_before`
    is the stored `new_mw` of the same refit and seed, after a key-equality check; `build_rows`
@@ -68,7 +70,9 @@
 11. INFO: `farm_harmed` in `verdict.json` holds indices in alphabetical order of site name, and
     `farm_days.parquet` holds the `farm` column. Both stay in the private data folder; the
     write-up must use 775's shuffled labels.
+12. INFO: the edited `result.md` has lines over 100 characters (lines 48, 50, 98, 107, 109, and
+    129; line 50 is 123 characters). Rewrap before merge if the markdown linter flags them.
 
 ## Verdict
 
-FAIL
+PASS
