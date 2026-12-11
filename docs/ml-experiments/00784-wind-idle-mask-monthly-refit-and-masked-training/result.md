@@ -263,14 +263,14 @@ following month.
   that the verdict map sends forward, at 20 seeds (100 to 119, the seeds of the shipped export).
   Intervals resample blocks of one week of valid time (about 35 blocks on the development screen and
   18 on the sealed block), because 4 monthly blocks would give an interval close to the minimum and
-  maximum of 4 numbers. **The `ml-experiment` skill reserves valid times from 2026-07-01 for a finalist. The manager has
-waived that rule, on the maintainer's standing rule of 2026-12-05 that new experiments may score
-the months after July 2026.** The terms are: the arms and the success rule are fixed on this
-page before the first fit, the sealed block is scored once, nothing is tuned on it, and the
-write-up states the waiver and its reason. Experiments 782 and 783 score the same months for other
-questions (the solar seasonal bias and the solar cap), and experiment 784 does not choose their
-quantities. Other experiments have scored those months too (the demand final test months and
-experiment 666's backtest), so "sealed" means unopened for this question.
+  maximum of 4 numbers. **The `ml-experiment` skill reserves valid times from 2026-07-01 for a
+  finalist. The manager has waived that rule, on the maintainer's standing rule of 2026-12-05 that
+  new experiments may score the months after July 2026.** The terms are: the arms and the success
+  rule are fixed on this page before the first fit, the sealed block is scored once, nothing is
+  tuned on it, and the write-up states the waiver and its reason. Experiments 782 and 783 score the
+  same months for other questions (the solar seasonal bias and the solar cap), and experiment 784
+  does not choose their quantities. Other experiments have scored those months too (the demand final
+  test months and experiment 666's backtest), so "sealed" means unopened for this question.
 - **Mask for scoring and for training.** Each refit trains on R0 as of that refit, and the scoring
   row sets use M_final, so every arm is scored on the same rows. Which half-hours M_final flags is
   not a hand-labelled truth, so every score is a score against that rule.
