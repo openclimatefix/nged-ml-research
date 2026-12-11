@@ -20,17 +20,25 @@ request. A chunk that ends within `RECENT_LAG` of now is neither fetched nor cac
 API answers HTTP 200 with an empty list for data it has not published yet. Re-run the script
 later to fetch such a chunk.
 
-The window of each source is every day from 1 November to the end of February in the winters
-2023/24, 2024/25, and 2025/26, plus 1 November to 12 December 2026, widened by a lead (so that the
-forecasts published up to three days before a day are included) and a trail of one day. Forecast
+The window of each source (except REMIT) is every day from 1 November to the end of February in
+the winters 2023/24, 2024/25, and 2025/26, plus 1 November to 12 December 2026, widened by a lead
+(so that the forecasts published up to three days before a day are included) and a trail of one
+day. Forecast
 sources are chunked by publish time and outturn sources by settlement date or publish time, in
 chunks no longer than the API's own limit for the endpoint (1 day for `NDF`, `TSDF`, and `MELNGC`,
-12 hours for `LOLPDRM`, 4 hours for `UOU2T14D`, 7 days for `AGWS` and `OCNMFD`).
+12 hours for `LOLPDRM`, 7 days for `AGWS` and `OCNMFD`).
 
-**Open-Meteo.** The population-weighted mean temperature of ten named GB cities is built from
-Open-Meteo's ERA5 archive (outturn) and its Previous Runs API
-(`temperature_2m_previous_day1`, the forecast issued one day earlier). The weights are rounded
-populations written in `CITIES`. A chunk that Open-Meteo cannot yet have completed is not cached.
+**REMIT.** The unavailability messages are listed by event time over 1 November to 12 December
+2026 only (`/remit/list/by-event`, at most 7 days per request, every revision). Their full text is
+then fetched in batches of 200 message IDs (`/remit?messageId=...`) into
+`raw/REMIT/ids_<first>_<last>.parquet`. A re-run reads the `id` column of the existing files and
+fetches only the missing IDs.
+
+**Open-Meteo.** The population-weighted mean temperature of eleven GB regions (Scotland has two
+points) is built from Open-Meteo's ERA5 archive (outturn) and its Previous Runs API
+(`temperature_2m_previous_day1` and `temperature_2m_previous_day2`, the forecasts issued one and
+two days earlier). The weights are approximate regional populations written in `CITIES`. A chunk
+that Open-Meteo cannot yet have completed, or whose last day has a missing hour, is not cached.
 A daily quota refusal stops the script, to be resumed later.
 
 Every timestamp is UTC. Column names are the API's names converted to snake case.
@@ -40,7 +48,7 @@ import argparse
 import json
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -71,21 +79,34 @@ WINTER_WINDOWS: Final[tuple[tuple[date, date], ...]] = (
 )
 """The days the study compares, inclusive, from November to the end of February."""
 
+TEMPERATURE_WINDOWS: Final[tuple[tuple[date, date], ...]] = (
+    *WINTER_WINDOWS[:3],
+    (date(2026, 11, 1), date(2026, 12, 4)),
+    (date(2026, 12, 5), date(2026, 12, 8)),
+)
+"""The temperature windows. The 2026 window is split so that the days before 5 December, which
+Open-Meteo has completed, are cached on their own."""
+
 NOTICE_WINDOWS: Final[tuple[tuple[date, date], ...]] = ((date(2026, 11, 1), date(2026, 12, 12)),)
 """The window of the system warnings, inclusive."""
 
 DEFAULT_LEAD_DAYS: Final[int] = 3
 """Forecasts published up to three days before a day are fetched, for `FOU2T14D` (published
 from D-2) and the cutoffs on D-1."""
-REMIT_LEAD_DAYS: Final[int] = 60
-"""A REMIT message can be published weeks before the outage it announces begins."""
+REMIT_WINDOW: Final[tuple[date, date]] = (date(2026, 11, 1), date(2026, 12, 12))
+"""The event-time window of the REMIT messages, inclusive."""
+REMIT_SPAN_DAYS: Final[int] = 7
+"""The longest event-time range the REMIT list endpoint accepts, inclusive."""
+REMIT_BATCH_SIZE: Final[int] = 200
+REMIT_DIR_NAME: Final[str] = "REMIT"
 TRAIL_DAYS: Final[int] = 1
 
 RECENT_LAG: Final[timedelta] = timedelta(hours=24)
 """A chunk ending later than now minus this lag is skipped for the Elexon sources."""
-ERA5_LAG: Final[timedelta] = timedelta(days=7)
+ERA5_LAG: Final[timedelta] = timedelta(days=5)
 """Open-Meteo's ERA5 archive trails real time by about 5 days."""
 PREVIOUS_RUNS_LAG: Final[timedelta] = timedelta(days=1)
+LAST_DAY_HOURS: Final[int] = 24
 
 FETCH_THREADS: Final[int] = 3
 PAUSE_SECONDS: Final[float] = 0.3
@@ -125,6 +146,9 @@ class Source:
     extra_params: tuple[tuple[str, str], ...] = ()
 
 
+MAY_BE_EMPTY: Final[frozenset[str]] = frozenset({"SYSWARN"})
+"""Sources whose past chunks can legitimately hold no rows, because no warning was issued."""
+
 SOURCES: Final[tuple[Source, ...]] = (
     Source(
         name="SYSWARN",
@@ -134,7 +158,7 @@ SOURCES: Final[tuple[Source, ...]] = (
         trail_days=0,
     ),
     Source(name="NDF", path="/datasets/NDF"),
-    Source(name="TSDF", path="/datasets/TSDF"),
+    Source(name="TSDF", path="/datasets/TSDF", extra_params=(("boundary", "N"),)),
     Source(name="INDO", path="/datasets/INDO"),
     Source(name="ITSDO", path="/datasets/ITSDO"),
     Source(name="WINDFOR", path="/datasets/WINDFOR"),
@@ -149,9 +173,7 @@ SOURCES: Final[tuple[Source, ...]] = (
     Source(name="MELNGC", path="/datasets/MELNGC", extra_params=(("boundary", "N"),)),
     Source(name="LOLPDRM", path="/datasets/LOLPDRM", span_hours=12),
     Source(name="FOU2T14D", path="/datasets/FOU2T14D"),
-    Source(name="UOU2T14D", path="/datasets/UOU2T14D", span_hours=4),
     Source(name="OCNMFD", path="/datasets/OCNMFD", span_hours=7 * 24),
-    Source(name="REMIT", path="/datasets/REMIT", lead_days=REMIT_LEAD_DAYS),
 )
 
 TIMESTAMP_COLUMNS: Final[frozenset[str]] = frozenset(
@@ -190,34 +212,39 @@ FLOAT_COLUMNS: Final[frozenset[str]] = frozenset(
 
 
 class City(NamedTuple):
-    """A named GB city used for the temperature average."""
+    """A named GB point used for the temperature average."""
 
     name: str
     latitude: float
     longitude: float
-    population: int
+    population_millions: float
 
 
 CITIES: Final[tuple[City, ...]] = (
-    City(name="London", latitude=51.51, longitude=-0.13, population=8_800_000),
-    City(name="Birmingham", latitude=52.48, longitude=-1.90, population=1_140_000),
-    City(name="Manchester", latitude=53.48, longitude=-2.24, population=550_000),
-    City(name="Leeds", latitude=53.80, longitude=-1.55, population=810_000),
-    City(name="Glasgow", latitude=55.86, longitude=-4.25, population=620_000),
-    City(name="Sheffield", latitude=53.38, longitude=-1.47, population=556_000),
-    City(name="Liverpool", latitude=53.41, longitude=-2.99, population=490_000),
-    City(name="Bristol", latitude=51.45, longitude=-2.59, population=470_000),
-    City(name="Edinburgh", latitude=55.95, longitude=-3.19, population=510_000),
-    City(name="Cardiff", latitude=51.48, longitude=-3.18, population=360_000),
+    City(name="North East", latitude=54.98, longitude=-1.62, population_millions=2.68),
+    City(name="North West", latitude=53.48, longitude=-2.24, population_millions=7.52),
+    City(
+        name="Yorkshire and the Humber", latitude=53.80, longitude=-1.55, population_millions=5.54
+    ),
+    City(name="East Midlands", latitude=52.95, longitude=-1.15, population_millions=4.93),
+    City(name="West Midlands", latitude=52.48, longitude=-1.90, population_millions=6.02),
+    City(name="East of England", latitude=52.21, longitude=0.12, population_millions=6.40),
+    City(name="London", latitude=51.51, longitude=-0.13, population_millions=8.87),
+    City(name="South East", latitude=51.45, longitude=-0.97, population_millions=9.38),
+    City(name="South West", latitude=51.45, longitude=-2.59, population_millions=5.77),
+    City(name="Wales", latitude=51.48, longitude=-3.18, population_millions=3.13),
+    City(name="Scotland Glasgow", latitude=55.86, longitude=-4.25, population_millions=2.90),
+    City(name="Scotland Edinburgh", latitude=55.95, longitude=-3.19, population_millions=2.55),
 )
-"""Ten GB cities with their rounded populations from the 2021 censuses (the Scottish cities are
-rounded from the 2022 census, which is Scotland's equivalent). The populations are those of the
-local authority area, not of the conurbation, so they under-weight London's suburbs and the
-West Midlands. They are weights for a temperature index and do not claim demographic accuracy."""
+"""Eleven GB regions, each represented by one city, with Scotland split between Glasgow and
+Edinburgh. The weights are approximate mid-2022 population estimates of each region in millions
+(approximate; check against ONS before publication). They weight a temperature index and do not
+claim demographic accuracy."""
 
 TEMPERATURE_PRODUCTS: Final[tuple[tuple[str, str, str, timedelta], ...]] = (
     ("era5", ARCHIVE_API, "temperature_2m", ERA5_LAG),
     ("previous_day1", PREVIOUS_RUNS_API, "temperature_2m_previous_day1", PREVIOUS_RUNS_LAG),
+    ("previous_day2", PREVIOUS_RUNS_API, "temperature_2m_previous_day2", PREVIOUS_RUNS_LAG),
 )
 """Per product: the folder name, the API URL, the hourly variable, and the caching lag."""
 
@@ -265,14 +292,14 @@ def source_chunks(*, source: Source) -> list[Chunk]:
                     "settlementDateFrom": cursor.date().isoformat(),
                     "settlementDateTo": last_day.isoformat(),
                 }
-                key = cursor.date().isoformat()
+                key = f"{cursor.date()}_{last_day}"
             else:
                 last_second = chunk_end - timedelta(seconds=1)
                 params = {
                     "publishDateTimeFrom": f"{cursor:{CHUNK_TIME_FORMAT}}",
                     "publishDateTimeTo": f"{last_second:{CHUNK_TIME_FORMAT}}",
                 }
-                key = f"{cursor:{CHUNK_KEY_FORMAT}}"
+                key = f"{cursor:{CHUNK_KEY_FORMAT}}_{chunk_end:{CHUNK_KEY_FORMAT}}"
             chunks.append(
                 Chunk(key=key, params={**params, **dict(source.extra_params)}, ends_at=chunk_end)
             )
@@ -280,12 +307,12 @@ def source_chunks(*, source: Source) -> list[Chunk]:
     return chunks
 
 
-def get_with_retries(*, url: str, params: dict[str, str]) -> httpx.Response:
+def get_with_retries(*, url: str, params: Mapping[str, str | list[str]]) -> httpx.Response:
     """GET `url`, retrying HTTP 429, 5xx, and network errors with exponential backoff.
 
     Args:
         url: The endpoint.
-        params: Query parameters.
+        params: Query parameters. A list value is sent as repeated keys.
 
     Returns:
         The successful response.
@@ -315,7 +342,8 @@ def get_with_retries(*, url: str, params: dict[str, str]) -> httpx.Response:
                 request=response.request,
                 response=response,
             )
-        time.sleep(BACKOFF_BASE_SECONDS * 2**attempt)
+        if attempt < HTTP_RETRIES - 1:
+            time.sleep(BACKOFF_BASE_SECONDS * 2**attempt)
     raise RuntimeError(f"{url} {params} failed {HTTP_RETRIES} times") from last_error
 
 
@@ -404,6 +432,10 @@ def fetch_source_chunk(*, source: Source, chunk: Chunk, now: datetime) -> str:
         return f"{source.name} {chunk.key}: ends within {RECENT_LAG} of now, not fetched"
     fetched = fetch_rows(source=source, chunk=chunk)
     frame = rows_to_frame(rows=fetched.rows)
+    if frame.is_empty() and chunk.ends_at <= now and source.name not in MAY_BE_EMPTY:
+        raise RuntimeError(
+            f"{source.name} {chunk.key}: empty response for a past chunk, not cached"
+        )
     write_parquet_atomically(frame=frame, path=path)
     note = "  EMPTY" if frame.is_empty() else ""
     return f"{source.name} {chunk.key}: {frame.height} rows, {fetched.body_bytes} bytes{note}"
@@ -460,6 +492,109 @@ def measure_source(*, source: Source) -> None:
         f"{len(chunks) * parquet_bytes / 1e9:.3f} GB of parquet",
         flush=True,
     )
+
+
+def remit_event_ranges() -> list[tuple[datetime, datetime]]:
+    """Cut `REMIT_WINDOW` into event-time ranges the list endpoint accepts.
+
+    Returns:
+        The first and last second of each range. The endpoint's range is inclusive and must not
+        exceed 7 days, so each range ends one second before the next one starts.
+    """
+    ranges: list[tuple[datetime, datetime]] = []
+    cursor = utc_midnight(day=REMIT_WINDOW[0])
+    stop = utc_midnight(day=REMIT_WINDOW[1] + timedelta(days=1))
+    while cursor < stop:
+        range_end = min(cursor + timedelta(days=REMIT_SPAN_DAYS), stop)
+        ranges.append((cursor, range_end - timedelta(seconds=1)))
+        cursor = range_end
+    return ranges
+
+
+def list_remit_ids() -> list[int]:
+    """List the ID of every REMIT revision whose event overlaps `REMIT_WINDOW`."""
+    ids: set[int] = set()
+    for first, last in remit_event_ranges():
+        response = get_with_retries(
+            url=f"{ELEXON_API}/remit/list/by-event",
+            params={
+                "from": f"{first:{CHUNK_TIME_FORMAT}}",
+                "to": f"{last:{CHUNK_TIME_FORMAT}}",
+                "latestRevisionOnly": "false",
+            },
+        )
+        time.sleep(PAUSE_SECONDS)
+        listed = {message["id"] for message in response.json()["data"]}
+        print(f"REMIT list {first:{CHUNK_TIME_FORMAT}}: {len(listed)} revisions", flush=True)
+        ids |= listed
+    return sorted(ids)
+
+
+def cached_remit_ids() -> set[int]:
+    """Return the message IDs already held in `raw/REMIT/ids_*.parquet`."""
+    paths = sorted((RAW_DIR / REMIT_DIR_NAME).glob("ids_*.parquet"))
+    cached: set[int] = set()
+    for path in paths:
+        frame = pl.read_parquet(path)
+        if "id" in frame.columns:
+            cached |= set(frame["id"].to_list())
+    return cached
+
+
+def fetch_remit_batch(*, batch: list[int]) -> str:
+    """Fetch the full text of one batch of REMIT messages and cache it.
+
+    Args:
+        batch: The message IDs, in ascending order.
+
+    Returns:
+        A one-line status for the log.
+
+    Raises:
+        TypeError: If the response has no `data` list.
+    """
+    response = get_with_retries(
+        url=f"{ELEXON_API}/remit", params={"messageId": [str(message) for message in batch]}
+    )
+    time.sleep(PAUSE_SECONDS)
+    body = response.json()
+    if not isinstance(body, dict) or not isinstance(body.get("data"), list):
+        raise TypeError(f"REMIT {batch[0]}_{batch[-1]}: no `data` list in the response")
+    frame = rows_to_frame(rows=body["data"])
+    path = RAW_DIR / REMIT_DIR_NAME / f"ids_{batch[0]}_{batch[-1]}.parquet"
+    write_parquet_atomically(frame=frame, path=path)
+    return (
+        f"REMIT ids {batch[0]} to {batch[-1]}: asked {len(batch)}, got {frame.height} rows, "
+        f"{len(response.content)} bytes"
+    )
+
+
+def fetch_remit() -> list[str]:
+    """Fetch every REMIT revision by event time, skipping the IDs already cached.
+
+    Returns:
+        The descriptions of the failed batches.
+    """
+    (RAW_DIR / REMIT_DIR_NAME).mkdir(parents=True, exist_ok=True)
+    missing = sorted(set(list_remit_ids()) - cached_remit_ids())
+    batches = [
+        missing[start : start + REMIT_BATCH_SIZE]
+        for start in range(0, len(missing), REMIT_BATCH_SIZE)
+    ]
+    print(f"REMIT: {len(missing)} missing messages in {len(batches)} batches", flush=True)
+    failures: list[str] = []
+
+    def run(batch: list[int]) -> None:
+        try:
+            print(fetch_remit_batch(batch=batch), flush=True)
+        except Exception as error:  # noqa: BLE001 - log any failure, finish the other batches
+            message = f"REMIT ids {batch[0]}_{batch[-1]}: FAILED {error!r}"
+            print(message, flush=True)
+            failures.append(message)
+
+    with ThreadPoolExecutor(max_workers=FETCH_THREADS) as pool:
+        list(pool.map(run, batches))
+    return failures
 
 
 def city_chunk_path(*, product: str, city: City, window_start: date) -> Path:
@@ -529,8 +664,15 @@ def fetch_city_chunk(
         grid_latitude=pl.lit(body["latitude"]),
         grid_longitude=pl.lit(body["longitude"]),
     )
+    nulls = frame["temperature_c"].null_count()
+    last_day_nulls = frame["temperature_c"].tail(LAST_DAY_HOURS).null_count()
+    if last_day_nulls > 0:
+        return (
+            f"temperature {product} {city.name} {window[0]}: last day incomplete "
+            f"({last_day_nulls} null hours), not cached"
+        )
     write_parquet_atomically(frame=frame, path=path)
-    return f"temperature {product} {city.name} {window[0]}: {frame.height} hours"
+    return f"temperature {product} {city.name} {window[0]}: {frame.height} hours, {nulls} nulls"
 
 
 def daily_gb_mean(*, product: str, windows: Sequence[tuple[date, date]]) -> pl.DataFrame:
@@ -551,7 +693,7 @@ def daily_gb_mean(*, product: str, windows: Sequence[tuple[date, date]]) -> pl.D
         if (path := city_chunk_path(product=product, city=city, window_start=window[0])).exists()
     ]
     weights = pl.DataFrame(
-        {"city": [c.name for c in CITIES], "weight": [float(c.population) for c in CITIES]}
+        {"city": [c.name for c in CITIES], "weight": [c.population_millions for c in CITIES]}
     )
     if not paths:
         return pl.DataFrame(schema={"date": pl.Date, f"{product}_mean_c": pl.Float64})
@@ -623,6 +765,7 @@ def fetch_temperature(*, windows: Sequence[tuple[date, date]]) -> list[str]:
             "variables": {product: variable for product, _, variable, _ in TEMPERATURE_PRODUCTS},
             "windows": [[start.isoformat(), end.isoformat()] for start, end in windows],
             "cities": [city._asdict() for city in CITIES],
+            "weights_note": "approximate; check against ONS before publication",
             "daily_mean_rule": "UTC day; a city needs all 24 hours; a day needs all cities",
         }
         (RAW_DIR / TEMPERATURE_DIR_NAME / "lineage.json").write_text(json.dumps(lineage, indent=2))
@@ -636,7 +779,7 @@ def main() -> int:
     Returns:
         The process exit code: 0 if every chunk succeeded, 1 otherwise.
     """
-    names = [source.name for source in SOURCES] + [TEMPERATURE_DIR_NAME]
+    names = [source.name for source in SOURCES] + [REMIT_DIR_NAME, TEMPERATURE_DIR_NAME]
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--only", nargs="+", choices=names, default=names)
     parser.add_argument("--measure", action="store_true", help="fetch one chunk of each source")
@@ -650,8 +793,10 @@ def main() -> int:
     failures: list[str] = []
     for source in selected:
         failures += fetch_source(source=source, now=now)
+    if REMIT_DIR_NAME in arguments.only and not arguments.measure:
+        failures += fetch_remit()
     if TEMPERATURE_DIR_NAME in arguments.only:
-        failures += fetch_temperature(windows=WINTER_WINDOWS)
+        failures += fetch_temperature(windows=TEMPERATURE_WINDOWS)
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     (RAW_DIR / "ATTRIBUTION.txt").write_text(f"{ELEXON_ATTRIBUTION}\n")
     for failure in failures:
