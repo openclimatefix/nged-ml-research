@@ -1,6 +1,6 @@
 # Why did France's demand and solar forecasts miss on 7 and 8 December 2026?
 
-*Last updated: 11 December 2026, 15:39 UTC.*
+*Last updated: 11 December 2026, 15:46 UTC.*
 
 ## Summary
 
@@ -44,7 +44,7 @@ usual gap matters more than the gap on any one day.** The panel draws the measur
 Météo-France's weather stations, weighted by population, and the day-ahead forecast of ARPEGE,
 Météo-France's global weather model, read at 12 regional points. At midday on normal winter
 weekdays, ARPEGE's forecast reads on average about 2 °C below the stations. Part of that gap comes
-from reading the forecast at the 12 regional points rather than at the stations: over the 15
+from reading the forecast at the 12 regional points rather than at the stations. Over the 15
 weekdays from 16 November to 5 December 2026, ARPEGE's midday forecast read 2.09 °C below the
 measured temperature at the regional points, and still 1.32 °C below when read at the stations
 themselves. Every weather model we examined reads colder at the regional points than at the
@@ -67,8 +67,8 @@ issued. This page reads weather forecasts issued one day and two days ahead.
   ENTSO-E). On nine normal winter weekdays in ten, measured midday solar output lay between 0.8 GW
   below and 1.1 GW above RTE's solar forecast (the 40 normal winter weekdays from 9 January 2026,
   before which ENTSO-E's copy of RTE's solar forecast is mis-timed) (Figure 1). With 40 days, each
-  end of that solar range rests on about two days, and the weekend shading for solar and wind output
-  in Figure 1 rests on 15 days.
+  end of that solar range rests on about 2 days. The weekend shading for solar and wind output in
+  Figure 1 rests on 15 weekend days.
 - **How much of the demand miss can colder-than-forecast weather explain?** Part of it, by our
   estimates, but how much depends on which temperature forecast is assumed. On the 145 normal winter
   weekdays of the toy demand model's comparison, RTE's forecast sits on average 0.95 GW above
@@ -76,15 +76,15 @@ issued. This page reads weather forecasts issued one day and two days ahead.
   alternative biases measured on other sets of days, and label each alternative as such. Measured
   from that usual bias, Monday's miss was 6.3 GW. RTE's usual midday bias depends on temperature: on
   the coldest tenth of normal winter weekdays, RTE's forecast sat on average at about measured
-  demand. Because that cold-day bias is about zero, Monday's miss measured from it, about 5.4 GW,
-  equals the raw miss ([the demand
+  demand. Because that cold-day bias is about zero, Monday's miss measured from the cold-day bias,
+  about 5.4 GW, equals the miss between measured demand and RTE's published forecast ([the demand
   explanation](#why-demand-ran-so-far-above-forecast-exploratory-planned-after-the-event) gives the
-  numbers and a caveat). The temperature errors of the weather forecasts we examined account for
-  −1.5 to +3.1 GW of that 6.3 GW miss at one day ahead and −1.3 to +3.9 GW at two days ahead, when
-  passed through the revised version of our toy demand model. The revised version was specified
-  after Monday's numbers were seen; the planned version is described below. A negative figure comes
-  from a weather forecast that was colder than usual on Monday, which would have pushed the demand
-  forecast up rather than down.
+  cold-day figures and their caveat). The temperature errors of the weather forecasts we examined
+  account for −1.5 to +3.1 GW of that 6.3 GW miss at one day ahead and −1.3 to +3.9 GW at two days
+  ahead, when passed through the revised version of our toy demand model. The revised version was
+  specified after Monday's numbers were seen; the planned version is described below. A negative
+  figure comes from a weather forecast that was colder than usual on Monday, which would have pushed
+  the demand forecast up rather than down.
 - **Would a simple demand forecast built from public data have missed as badly?** About as badly:
   our toy demand forecast, given weather forecasts issued two days ahead and the previous days'
   demand, missed Monday's midday demand by 5.8 GW in its revised specification and 6.4 GW in its
@@ -101,13 +101,14 @@ issued. This page reads weather forecasts issued one day and two days ahead.
   ICON (ICOsahedral Nonhydrostatic), the weather model of the German weather service (Deutscher
   Wetterdienst, DWD). Our toy solar forecast, given the mean of five of those weather models'
   forecasts issued two days ahead, also over-forecast Monday's midday solar output, by 1.85 GW
-  against RTE's 3.08 GW (Figure 10). Built on the two-day-ahead forecast of one of the five weather
-  models that serve one, the toy solar forecast over-forecast by 0.68 GW (AIFS, the machine-learned
-  weather model of the European Centre for Medium-Range Weather Forecasts) to 2.63 GW (GFS, the
-  Global Forecast System of the US National Oceanic and Atmospheric Administration). ICON-EU, the
+  against RTE's 3.08 GW (Figure 10). A toy solar forecast built on a single weather model's
+  two-day-ahead forecast over-forecast by 0.68 GW (AIFS, the Artificial Intelligence Forecasting
+  System, the machine-learned weather model of the European Centre for Medium-Range Weather
+  Forecasts) to 2.63 GW (GFS, the Global Forecast System of the US National Oceanic and Atmospheric
+  Administration), across the five weather models that serve a two-day-ahead forecast. ICON-EU, the
   weather model with the smallest excess sunshine relative to its usual spread, over-forecast by
   0.99 GW. With the toy model's alternative (sensitivity) hyperparameters, ICON-EU and AIFS swap
-  places (0.81 against 0.90 GW), so which single weather model gave the smallest toy miss is not
+  places (0.81 against 0.90 GW). The ranking of single weather models by toy miss is therefore not
   robust.
 - **What happened to electricity prices?** The imbalance price is what RTE charges a balance
   responsible party (a company answerable for a group of producers and consumers) whose group was
@@ -134,9 +135,10 @@ Take-home messages, one per use:
   therefore no substitute for RTE's forecast.
 - **For anyone forecasting French solar output:** averaging weather models did not remove Monday's
   error, because seven of the eight weather models we examined forecast unusually much sun under the
-  low cloud. Toy solar forecasts built on the two-day-ahead forecast of one of five weather models
-  alone over-forecast by 0.68 to 2.63 GW. Which single weather model gave the smallest toy miss
-  changes with the toy model's hyperparameters, so no single weather model stood out.
+  low cloud. Toy solar forecasts, each built on a single weather model's two-day-ahead forecast,
+  over-forecast by 0.68 to 2.63 GW across the five weather models that serve a two-day-ahead
+  forecast. The toy model's hyperparameters change which single weather model gave the smallest toy
+  miss. No single weather model therefore stood out.
 - **For RTE's forecasters:** the page ends with six questions that public data cannot answer, among
   them which temperature forecast fed Monday's demand forecast and how that forecast allows for
   self-consumed solar output and red Tempo days.
@@ -149,11 +151,11 @@ Take-home messages, one per use:
 ## Key findings
 
 - **Five of the eight day-ahead temperature forecasts we examined were unusually warm at midday on
-  Monday.** At the weather stations, read one day ahead, five forecasts were warmer than on any of
-  the 15 reference weekdays of Table 2: GFS, HARMONIE-AROME (the high-resolution weather model of
-  the Royal Netherlands Meteorological Institute), AROME (Météo-France's high-resolution weather
-  model for France), ARPEGE, and IFS (the Integrated Forecasting System of the European Centre for
-  Medium-Range Weather Forecasts, ECMWF). Against about 145 normal winter weekdays, the
+  Monday.** At the weather stations, read one day ahead, five forecasts had a larger warm error than
+  on any of the 15 reference weekdays of Table 2: GFS, HARMONIE-AROME (the high-resolution weather
+  model of the Royal Netherlands Meteorological Institute), AROME (Météo-France's high-resolution
+  weather model for France), ARPEGE, and IFS (the Integrated Forecasting System of the European
+  Centre for Medium-Range Weather Forecasts, ECMWF). Against about 145 normal winter weekdays, the
   one-day-ahead midday temperature anomaly was the largest of those days for ARPEGE (2.43 °C), AROME
   (2.56 °C), and GFS (4.37 °C), and at the 97th percentile for IFS (1.45 °C). Read two days ahead,
   ARPEGE's anomaly was 2.60 °C and GFS's 4.81 °C, again the largest of the normal days. See [the
@@ -182,8 +184,9 @@ Take-home messages, one per use:
 - **The forecasts' excess sunshine had begun by Sunday 6 December.** Most weather models already
   forecast too much midday sunshine on Sunday, at 2.6 to 3.3 times the usual spread of their error
   for 5 of the 8 weather models. Saturday 5 December was as dull as Monday at Météo-France's
-  pyranometers, which measure sunlight at the ground: 130 W/m² at midday against Monday's 127 W/m².
-  See [Table 4](#all-eight-weather-models-we-examined-forecast-too-much-sunshine).
+  pyranometers, which measure sunlight at the ground: 130 watts per square metre (W/m²) at midday
+  against Monday's 127 W/m². See [Table
+  4](#all-eight-weather-models-we-examined-forecast-too-much-sunshine).
 - **Whether the red Tempo day played a part is unresolved.** The excess fell sharply at 22:00 French
   time, where the red day's peak-price hours ended, but that fall cannot be separated from the usual
   evening fall in demand or from the forecast-day boundary at French midnight. Nothing changed at
@@ -240,18 +243,19 @@ ground, in watts per square metre (W/m²).
 
 **Every weather forecast on this page is read through Open-Meteo at one point in each of 12 regions
 of mainland France, except in Table 2, which reads the forecasts at Météo-France's weather
-stations.** Table 2 uses 20 stations in each of the 12 regions, and Open-Meteo adjusts each grid
-cell's 2 m temperature to the station's height at a fixed 6.5 °C per km. Under a winter inversion,
-when the air near the ground is colder than the air above, that fixed adjustment can make a forecast
-read warmer than it should at a low station. The eight weather models come from six weather centres:
-the European Centre for Medium-Range Weather Forecasts (ECMWF), the German weather service
-(Deutscher Wetterdienst, DWD), Météo-France, the US National Oceanic and Atmospheric Administration
-(NOAA), the Met Office, and the Royal Netherlands Meteorological Institute (KNMI). Open-Meteo serves
-each weather model's forecast issued one day ahead, at a lead of about 24 to 29 hours, and two days
-ahead, at a lead about 24 hours longer; Open-Meteo's [Previous Runs API
-documentation](https://open-meteo.com/en/docs/previous-runs-api) describes how the earlier runs are
-served. We assume that RTE issues its day-ahead forecast by 08:00 UTC on the day before. No page we
-read gives RTE's issue time: ENTSO-E's [data
+stations.** Table 2 uses 20 stations in each of the 12 regions. Open-Meteo takes each weather
+model's air temperature 2 m above the ground in the grid cell around a station, and adjusts that
+temperature to the station's height at a fixed 6.5 °C per km. Under a winter inversion, when the air
+near the ground is colder than the air above, that fixed adjustment can make a forecast read warmer
+than it should at a low station. The eight weather models come from six weather centres: the
+European Centre for Medium-Range Weather Forecasts (ECMWF), the German weather service (Deutscher
+Wetterdienst, DWD), Météo-France, the US National Oceanic and Atmospheric Administration (NOAA), the
+Met Office, and the Royal Netherlands Meteorological Institute (KNMI). Open-Meteo serves each
+weather model's forecast issued one day ahead, at a lead of about 24 to 29 hours, and two days
+ahead, at a lead about 24 hours longer. Open-Meteo's [Previous Runs API (application programming
+interface) documentation](https://open-meteo.com/en/docs/previous-runs-api) describes how the
+earlier runs are served. We assume that RTE issues its day-ahead forecast by 08:00 UTC on the day
+before. No page we read gives RTE's issue time: ENTSO-E's [data
 description](https://eepublicdownloads.entsoe.eu/clean-documents/mc-documents/transparency-platform/MOP/DetailedDescriptionDocument.pdf)
 requires only that the day-ahead load forecast be published no later than 2 hours before the
 day-ahead market's gate closure. The one-day-ahead forecast for the midday hours may come from a
@@ -267,7 +271,7 @@ Table 1: data sources.
 | [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), measured load, measured wind and solar generation, and wind and solar forecasts | ENTSO-E; data owner RTE | Measured demand (the target of every demand score); measured solar and wind output; RTE's day-ahead and intraday solar and wind forecasts | 15 minutes to 1 hour | ENTSO-E Transparency Platform, data owner RTE; downloaded 10 and 11 December 2026 |
 | [Open-Meteo Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api) | Open-Meteo, serving runs of 8 weather models from ECMWF, DWD, Météo-France, NOAA, the Met Office, and KNMI | Day-ahead and two-day-ahead forecasts of temperature and sunshine at 12 regional points | 1 hour | [CC BY 4.0](https://open-meteo.com/en/terms), weather data by Open-Meteo.com. ARPEGE and AROME © Météo-France, under Licence Ouverte 2.0; IFS and AIFS © ECMWF, under CC BY 4.0; the other weather centres' terms as Open-Meteo [lists them](https://open-meteo.com/en/licence) |
 | [Open-Meteo satellite radiation API](https://open-meteo.com/en/docs/satellite-radiation-api) | Open-Meteo, serving the SARAH-3 retrieval (Surface Solar Radiation Data Set – Heliosat, edition 3), produced by the Satellite Application Facility on Climate Monitoring (CM SAF) of EUMETSAT, the European Organisation for the Exploitation of Meteorological Satellites | Sunshine estimated from satellite images at the 12 regional points | 1 hour | CC BY 4.0, weather data by Open-Meteo.com; Open-Meteo names no separate licence for SARAH-3 |
-| [Météo-France hourly station data](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) | Météo-France | Measured temperature at 20 stations in each of the 12 regions, the stations at or below 800 m that serve the most people, each weighted by the population of the communes nearest to it; for the cloud checks, visibility, present weather, and global radiation from every station that reports them | 1 hour | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence). Source: Météo-France – Données climatologiques de base horaires, downloaded 10 December 2026 |
+| [Météo-France hourly station data](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) | Météo-France | Measured temperature at 20 stations in each of the 12 regions, the stations at or below 800 m that serve the most people, each weighted by the population of the communes nearest to that station; for the cloud checks, visibility, present weather, and global radiation from every station that reports them | 1 hour | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence). Source: Météo-France – Données climatologiques de base horaires, downloaded 10 December 2026 |
 | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) | NASA (the US National Aeronautics and Space Administration) | The satellite photographs in Figure 9 | Daily | No use restrictions; acknowledgement below |
 | [Energy-Charts price API](https://api.energy-charts.info/) | Fraunhofer ISE | The day-ahead price | 15 minutes to 1 hour | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Bundesnetzagentur \| SMARD.de |
 | [Tempo calendar](https://www.api-couleur-tempo.fr/api) | api-couleur-tempo.fr, republishing the day colours that RTE sets for EDF's Tempo tariff | Which days were red, white, or blue | Daily | No licence found; the API page states none |
@@ -481,17 +485,18 @@ borrow information from 2026.
    August 2023 and on almost every day from 15 September 2023 to 1 April 2024.** We found the shift
    by comparing the centre of each day's solar curve with solar noon, a test that needs no other
    data source. The monthly median centre sits 49 to 66 minutes after solar noon from September 2023
-   to March 2024. In the months before and after the window it sits within about 10 minutes of solar
-   noon, except in some autumn months, when it sits 12 to 16 minutes after. Autumn months centre
-   late in every series. éCO2mix's consolidated solar output, once item 5's 30-minute shift is
-   corrected, centres within a few minutes of solar noon in every month from January 2024 to
-   August 2026. From September 2026 this page uses éCO2mix's real-time solar output, which centres
-   15 to 18 minutes after solar noon in its monthly medians. ENTSO-E's measured solar output
-   centres 8 to 13 minutes after solar noon in the same months, so the real-time series sits about
-   6 minutes after ENTSO-E's. Tests that use hourly values leave those days out, except Figure 2,
-   which moves the late hours one hour earlier rather than dropping them. Tests that use the whole
-   daylight window (06:00 to 18:00 UTC) keep those days, because in winter a curve one hour late
-   keeps all its energy inside that window.
+   to March 2024. In the months before and after the window the monthly median centre sits within
+   about 10 minutes of solar noon, except in some autumn months, when the centre sits 12 to 16
+   minutes after. Autumn months centre late in ENTSO-E's series and in éCO2mix's real-time series.
+   éCO2mix's consolidated solar output, once item 5's 30-minute shift is corrected, centres within a
+   few minutes of solar noon in every month from January 2024 to August 2026. From September 2026
+   this page uses éCO2mix's real-time solar output, which centres 15 to 18 minutes after solar noon
+   in its monthly medians. ENTSO-E's measured solar output centres 8 to 13 minutes after solar noon
+   in the same months, so the real-time series sits about 6 minutes after ENTSO-E's. Tests that use
+   hourly values leave out the days that ENTSO-E stamped one hour late, except Figure 2, which moves
+   the late hours one hour earlier rather than dropping them. Tests that use the whole daylight
+   window (06:00 to 18:00 UTC) keep those days, because in winter a curve one hour late keeps all
+   its energy inside that window.
 3. **ENTSO-E's measured onshore wind output for France is probably stamped one hour late from
    15 September 2023 to 1 April 2024.** We did not measure this shift: we inferred it by analogy
    with the solar output in item 2, which is late on almost every day of the same window. Figure 2
@@ -532,13 +537,13 @@ borrow information from 2026.
 9. **The hour starting 23:00 UTC on 31 December 2025 is missing from ENTSO-E's generation files.**
    The 2025 file ends at French midnight and the 2026 file starts at 00:00 UTC, so neither holds
    that hour. The day keeps 23 hours and no result changes.
-10. **Open-Meteo's archive of the LSA SAF satellite radiation retrieval holds no values for 2024.**
-    The study plan named the Land Surface Analysis Satellite Application Facility's (LSA SAF's)
-    radiation retrieval, read through Open-Meteo, as the measured sunshine, but Open-Meteo's archive
-    returns no 2024 values. We did not check LSA SAF's own archive, so the gap may be only in
-    Open-Meteo's copy. We used the SARAH-3 retrieval (Surface Solar Radiation Data Set – Heliosat,
-    edition 3) of EUMETSAT's Satellite Application Facility on Climate Monitoring (CM SAF) in its
-    place. The measured weather used on this page starts on 25 January 2024.
+10. **Open-Meteo's archive of the satellite radiation retrieval of the Land Surface Analysis
+    Satellite Application Facility (LSA SAF) holds no values for 2024.** The study plan named LSA
+    SAF's radiation retrieval, read through Open-Meteo, as the measured sunshine. We did not check
+    LSA SAF's own archive, so the gap may be only in Open-Meteo's copy. We used the SARAH-3
+    retrieval (Surface Solar Radiation Data Set – Heliosat, edition 3) of EUMETSAT's Satellite
+    Application Facility on Climate Monitoring (CM SAF) in its place. The measured weather used on
+    this page starts on 25 January 2024.
 11. **Open-Meteo's one-day-ahead forecasts from the Met Office's global weather model and from
     HARMONIE-AROME, KNMI's high-resolution weather model for Europe, have gaps.** Part B's
     short-history forecasts, trained from June 2025 on the weather models that have data from
@@ -548,11 +553,11 @@ borrow information from 2026.
     on days both scored.
 12. **ODRÉ's consolidated regional éCO2mix files hold no rows for Centre-Val de Loire before 2025.**
     The regional tests therefore have 103 normal days for that region against 162 for the others.
-13. **Two smaller oddities.** ENTSO-E's measured solar output shows about 0.2 to 0.25 GW in winter at
-    the hours starting 06:00, 07:00, 17:00, and 18:00 UTC, when the forecast and éCO2mix are both
+13. **Two smaller oddities.** ENTSO-E's measured solar output shows about 0.2 to 0.25 GW in winter
+    at the hours starting 06:00, 07:00, 17:00, and 18:00 UTC, when the forecast and éCO2mix are both
     near zero. ENTSO-E's onshore wind output for the hour starting 13:00 UTC on 12 February 2026
-    reads 8.58 GW between neighbours of 13.27 and 14.36 GW, where éCO2mix shows a shallower storm dip
-    to about 13.6 GW. Neither oddity touches a result on this page.
+    reads 8.58 GW between neighbours of 13.27 and 14.36 GW, where éCO2mix shows a shallower storm
+    dip to about 13.6 GW. Neither oddity touches a result on this page.
 
 **Two approximations in our own processing borrow information from 2026.** Both approximations are
 small:
@@ -582,18 +587,20 @@ output against RTE's day-ahead forecast; Monday 7 December 2026 ranks among the 
 shortfall came almost entirely from solar output.](assets/france-dec-2026/fig-wind-solar-winters.svg)
 
 **éCO2mix and ENTSO-E describe the same solar output and the same demand on two different levels.**
-On the 50 of the 55 normal winter days used for the solar scores that fall in January and February
-2026, éCO2mix's consolidated national solar output sat 0.70 GW above ENTSO-E's at midday in January
-and 1.23 GW above in February. The other 5 normal days fall in December 2026, for which no
-consolidated data exist yet. Part of that gap appears on every sunny hour, which fits the
-self-consumed output described in [What RTE's and ENTSO-E's solar and consumption figures
-include](#what-rtes-and-entso-es-solar-and-consumption-figures-include). The ratio of éCO2mix's to
-ENTSO-E's midday solar output on hours with a day-ahead price at or below zero is higher than on
-other hours in 6 of the 7 months from February to August 2026, by 0.013 to 0.077, and lower in
-April, by 0.035. This comparison cannot separate curtailment from other differences between those
-hours. éCO2mix's consolidated consumption, published to 31 August 2026, sits about 0.8 to 1.7 GW
-above ENTSO-E's load in a monthly average over all hours from January to August 2026, and about 1.5
-to 3.1 GW above at midday.
+Of the 55 normal winter days used for the solar scores, 50 fall in January and February
+2026. On those 50 days, éCO2mix's consolidated national solar output sat 0.70 GW above ENTSO-E's at
+      midday in January and 1.23 GW above in February. The other 5 normal days fall in December
+      2026, for which no consolidated data exist yet. Part of that gap appears on every sunny hour,
+      which fits the self-consumed output described in [What RTE's and ENTSO-E's solar and
+      consumption figures include](#what-rtes-and-entso-es-solar-and-consumption-figures-include).
+      In 6 of the 7 months from February to August 2026, the ratio of éCO2mix's to ENTSO-E's midday
+      solar output is higher on hours with a day-ahead price at or below zero than on other hours,
+      by 0.013 to 0.077. In April the ratio is lower on those hours, by 0.035. This comparison
+      cannot separate curtailment (solar output switched off when prices fall to zero or below,
+      which one series may count and the other may not) from other differences between those hours.
+      éCO2mix's consolidated consumption, published to 31 August 2026, sits about 0.8 to 1.7 GW
+      above ENTSO-E's load in a monthly average over all hours from January to August 2026, and
+      about 1.5 to 3.1 GW above at midday.
 
 **Our inference, from the data rather than from any document, is that ENTSO-E's French load and
 solar figures leave out much of the self-consumed rooftop output that éCO2mix's consolidated figures
@@ -681,19 +688,19 @@ France (100th of 148), 4.37 °C for NOAA's GFS (100th of 148), 1.45 °C for IFS 
 °C warmer (100th of 148), GFS 4.81 °C (100th of 148), IFS 1.86 °C (97th of 138), and ICON-EU 1.54 °C
 (99th of 148). Open-Meteo's archive holds no two-day-ahead values for AROME or HARMONIE-AROME.
 
-**Table 2 splits each forecast's error at the stations into two parts, measured against IFS's
-short-range forecast: each forecast's departure from IFS's short-range forecast, and a 0.53 °C gap
-between IFS's short-range forecast and the stations.** IFS's short-range forecast, on this page, is
-the freshest run of ECMWF's IFS as Open-Meteo's historical-forecast archive serves it. Table 2 uses
-IFS's short-range forecast as a common reference for every weather model (contrast d, planned). The
-first part, forecast minus IFS's short-range forecast, shows how far each forecast departed from
-that reference. The second part, IFS's short-range forecast minus the stations, is the same for
-every weather model: on Monday IFS's short-range forecast was 0.53 °C warmer than the stations,
-relative to its usual difference. A gap of 0.53 °C is consistent with low cloud and still air near
-the ground keeping the stations colder than the grid around them. Open-Meteo's fixed height
-correction of 6.5 °C per km, which goes wrong under a winter inversion, could account for part of
-the 0.53 °C. IFS's short-range forecast could itself have thinned the low cloud too early, so the
-first part is not a measure of each weather model's whole error.
+**Table 2 splits each forecast's error at the stations into two parts: each forecast's departure
+from IFS's short-range forecast, and a 0.53 °C gap between IFS's short-range forecast and the
+stations.** IFS's short-range forecast, on this page, is the freshest run of ECMWF's IFS as
+Open-Meteo's historical-forecast archive serves it. Table 2 uses IFS's short-range forecast as a
+common reference for every weather model (contrast d, planned). The first part, forecast minus IFS's
+short-range forecast, shows how far each forecast departed from that reference. The second part,
+IFS's short-range forecast minus the stations, is the same for every weather model: on Monday IFS's
+short-range forecast was 0.53 °C warmer than the stations, relative to its usual difference. A gap
+of 0.53 °C is consistent with low cloud and still air near the ground keeping the stations colder
+than the grid around them. Open-Meteo's fixed height correction of 6.5 °C per km, which goes wrong
+under a winter inversion, could account for part of the 0.53 °C. IFS's short-range forecast could
+itself have thinned the low cloud too early. The first part is therefore not a measure of each
+weather model's whole error.
 
 **Table 2 measures the usual error over a shorter reference period, the 15 weekdays from
 16 November to 5 December 2026, so its totals differ from the anomalies above.** ARPEGE's total is
@@ -717,9 +724,9 @@ its mean over the 15 weekdays from 16 November to 5 December 2026, split into tw
 | Global deterministic (Met Office) | −0.48 | 0.53 | 0.05 |
 | AIFS (ECMWF, machine-learned) | −0.92 | 0.53 | −0.38 |
 
-**Monday is one weather episode, not a ranking of weather models.** Which weather model was closest
-on one day of low cloud says little about which is closest on most days, and the regional points
-sample patchy low cloud and fog at one place per region.
+**Monday is one weather episode, not a ranking of weather models.** One day of low cloud says little
+about which weather model is closest on most days. The regional points also sample patchy low cloud
+and fog at only one place per region.
 
 #### How much of the demand miss the temperature forecasts explain depends on the forecast
 
@@ -737,17 +744,18 @@ model's forecast, keeps the measured sunshine, and measures the change in Monday
 against the change on that weather model's own normal days. At one day ahead the low end is ECMWF's
 AIFS, which forecast colder than its usual error (69 normal days), and the high end is GFS (138
 normal days). At two days ahead AIFS and GFS again set the two ends (68 and 138 normal days). AIFS's
-midday temperature anomaly was negative on every day from Saturday 5 to Tuesday 8 December, and its
+midday temperature anomaly was negative on every day from Saturday 5 to Tuesday 8 December. AIFS's
 usual error rests on a short baseline of about 69 days. The low end therefore may reflect a shift in
 AIFS's usual error since that baseline, or an error across the whole episode, more than a cold
 forecast for Monday alone. Against Table 2's 15 reference weekdays, AIFS's Monday error at the
 stations is −0.38 °C. Open-Meteo also interpolates AIFS's 6-hourly output to hours, which can
-flatten the midday peak of a forecast. In between, at one day ahead, the temperature part is 0.83 GW
-for ICON-EU, 1.16 GW for IFS, and 2.19 GW for ARPEGE. The revised specification's figures are
-revisions made after the event. The planned specification gives 0.15 GW for ICON-EU, 0.6 GW for IFS,
-and 1.2 GW for ARPEGE at one day ahead (the temperature part of contrast a, indicative only), which
-is consistent with that specification taking most of its response to temperature from the 72-hour
-mean, which the forecasts changed much less than the hourly temperature.
+flatten the midday peak of a forecast. Between the AIFS and GFS ends, at one day ahead, the
+temperature part is 0.83 GW for ICON-EU, 1.16 GW for IFS, and 2.19 GW for ARPEGE. The revised
+specification's figures are revisions made after the event. The planned specification gives 0.15 GW
+for ICON-EU, 0.6 GW for IFS, and 1.2 GW for ARPEGE at one day ahead (the temperature part of
+contrast a, indicative only), which is consistent with that specification taking most of its
+response to temperature from the 72-hour mean, which the forecasts changed much less than the hourly
+temperature.
 
 **The toy model's figures assume demand reacts to temperature slowly; if demand reacts at once, the
 same errors imply more.** Applying the revised specification's sensitivity in full to ARPEGE's
@@ -760,10 +768,10 @@ same way, is 1.40 to 1.80 GW per °C, and gives 3.4 to 4.4 GW at one day ahead. 
 larger error at two days ahead, the same construction gives 10.3 GW, more than the whole miss, so
 this way of reading the errors overstates them for at least one weather model. ARPEGE serves here as
 one of the forecasts that were unusually warm, not as RTE's input. ARPEGE was chosen for this test
-and for the hour-by-hour tests below after Monday's numbers were seen, because ARPEGE had the
-largest Monday anomaly of the three weather models (ARPEGE, IFS, and ICON-EU) whose 2024 forecasts
-had been downloaded when the tests were planned. Which response speed is right, and which forecast
-RTE used, these data cannot settle.
+and for the hour-by-hour tests below after Monday's numbers were seen. The choice rested on ARPEGE
+having the largest Monday anomaly of the three weather models (ARPEGE, IFS, and ICON-EU) whose 2024
+forecasts had been downloaded when the tests were planned. Which response speed is right, and which
+forecast RTE used, these data cannot settle.
 
 #### A simple demand forecast from public data missed Monday by about as much as RTE's
 
@@ -871,11 +879,11 @@ and about 5.4 GW measured from RTE's usual bias on cold days.** RTE's midday err
 minus RTE's forecast) depends on temperature. On 158 normal winter weekdays with a measured midday
 temperature, the error rises by 0.098 GW for each degree Celsius colder (95% interval 0.023 to
 0.172 GW per °C). The error averages −0.94 GW over all 158 days, but 0.03 GW, about zero, over the
-coldest tenth of them: 16 days with a midday temperature at or below 4.75 °C. Measured from that
-cold-day bias, Monday's midday miss was 5.35 GW rather than 6.32 GW. The cold-day figure may remove
-part of the effect being measured: if temperature forecasts usually run warm on cold days, that
-warm error may be why RTE's forecast sits lower on cold days. The rest of this section measures
-from the all-day bias, and gives the cold-day result for the size test below.
+coldest tenth of those 158 days: the 16 days with a midday temperature at or below 4.75 °C. Measured
+from that cold-day bias, Monday's midday miss was 5.35 GW rather than 6.32 GW. The cold-day figure
+may remove part of the effect being measured: if temperature forecasts usually run warm on cold
+days, that warm error may be why RTE's forecast sits lower on cold days. The rest of this section
+measures from the all-day bias, and gives the cold-day result for the size test below.
 
 **The excess may have begun at the weekend, and most of it did not follow sunshine.** Saturday and
 Sunday ran 1.4 and 1.8 GW above their usual weekend error at midday, at the 81st and 84th
@@ -888,33 +896,34 @@ temperature anomalies below.](assets/france-dec-2026/fig-explain-temperature-ano
 
 **Several day-ahead temperature forecasts, ARPEGE's among them, had a positive temperature anomaly
 on Monday afternoon, in a daytime shape like the extra demand, but the demand they imply is smaller
-than the excess.** The warm error and the excess sunshine of the same forecasts may be linked: a
-forecast that thins the low cloud by day lets the afternoon warm. The data are consistent with that
-link, but this page does not test it. The lower panel of Figure 6 draws the anomaly: ARPEGE's rose
-from 0.1 to 0.3 °C overnight to 2.6 to 2.9 °C from 12:00 to 14:00 UTC, and had faded to about zero
-by 20:00 UTC. The upper panel converts each anomaly to demand in two ways. The first conversion
-fits, across normal days, how RTE's error moves with ARPEGE's temperature error. At midday, ARPEGE's
-anomaly then implies 1.7 GW (95% interval 0.9 to 2.7). Monday's midday anomaly, at the 100th
-percentile of the 145 normal winter weekdays with an ARPEGE forecast, was larger than on any normal
-day behind the slope, so applying the slope to Monday extrapolates beyond the fitted range. That 1.7
-GW is biased low if RTE's forecast did not use ARPEGE: ARPEGE is then only a stand-in for whichever
-forecast RTE used. The scatter between ARPEGE and RTE's real input weakens the fitted link and makes
-the slope too shallow. The second conversion applies the revised toy demand model's sensitivity of
-1.81 to 2.14 GW per °C, the range built from three groups of days in [How much of the demand miss
-the temperature forecasts
+than the excess.** The lower panel of Figure 6 draws the anomaly: ARPEGE's rose from 0.1 to 0.3 °C
+overnight to 2.6 to 2.9 °C from 12:00 to 14:00 UTC, and had faded to about zero by 20:00 UTC. The
+upper panel converts each anomaly to demand in two ways. The first conversion fits, across normal
+days, how RTE's error moves with ARPEGE's temperature error. At midday, ARPEGE's anomaly then
+implies 1.7 GW (95% interval 0.9 to 2.7). Monday's midday anomaly sat at the 100th percentile of the
+145 normal winter weekdays with an ARPEGE forecast, the days behind the slope. Applying the slope to
+Monday therefore extrapolates beyond the fitted range. That 1.7 GW is biased low if RTE's forecast
+did not use ARPEGE: ARPEGE is then only a stand-in for whichever forecast RTE used. The scatter
+between ARPEGE and RTE's real input weakens the fitted link and makes the slope too shallow. The
+second conversion applies the revised toy demand model's sensitivity of 1.81 to 2.14 GW per °C, the
+range built from three groups of days in [How much of the demand miss the temperature forecasts
 explain](#how-much-of-the-demand-miss-the-temperature-forecasts-explain-depends-on-the-forecast),
 which gives 4.4 to 5.2 GW, against an excess of 6.3 GW. Figure 6 draws that second conversion as an
 orange band.
+
+**The warm temperature error and the excess sunshine of the same forecasts may share one cause.** A
+forecast that thins the low cloud by day lets the afternoon warm. The data are consistent with that
+link, but this page does not test the link.
 
 **By a rule fixed before this test was run, the temperature error matches the shape of the excess
 but not its size.** The rule asked whether the excess lies between the two implied curves (the
 fitted-slope curve and the top of Figure 6's orange band) in at least 7 of the 11 hours from 08:00
 to 18:00 UTC, and whether the shapes correlate at 0.8 or more. The shapes correlate at 0.91, but the
-excess lies above the top of the orange band in all 11 hours. The result holds, at 11 of 11 hours,
-when both RTE's usual load error and ARPEGE's usual temperature error are taken from the coldest
-tenth of normal winter weekdays. Taking only the load bias from the coldest tenth, and keeping
-ARPEGE's all-day temperature baseline, leaves the excess above the band in 8 of the 11 hours and
-inside it in the other 3.
+excess lies above the top of the orange band in all 11 hours. The excess still lies above the band
+in 11 of 11 hours when both RTE's usual load error and ARPEGE's usual temperature error are taken
+from the coldest tenth of normal winter weekdays. When only the load bias comes from the coldest
+tenth, and ARPEGE's temperature baseline still comes from all days, the excess lies above the band
+in 8 of the 11 hours and inside the band in the other 3.
 
 **Letting demand follow temperature slowly carries only 1.1 GW of the temperature error into the
 evening, against an evening excess of 4.4 GW.** That figure smooths ARPEGE's anomaly over about
@@ -952,11 +961,11 @@ Figure 8 has one panel for Monday and one for Tuesday, and draws each day's midd
 forecast as one dot per day. Monday lies outside the pool of normal days on ARPEGE's anomaly: its
 2.43 °C was larger than on any normal winter weekday, against 0.39 to 1.66 °C for its 10 nearest
 neighbours. Monday's midday temperature of 2.8 °C was also colder than every one of those neighbours
-(3.4 to 8.7 °C), although the pool holds colder days. One of them, 5 January 2026, a cold, dull day
-at 0.2 °C and one of Tuesday's nearest neighbours, had a midday excess of 4.47 GW. Monday's 10
-nearest neighbours are therefore the closest normal days, not days like Monday. Monday's midday
-excess was 6.3 GW, against a mean of 0.9 GW for those neighbours, so the closest normal days were
-not unusually hard for RTE's forecast.
+(3.4 to 8.7 °C), although the pool holds colder days. One of those colder days, 5 January 2026, was
+dull, at 0.2 °C, and had a midday excess of 4.47 GW. The same day is among Tuesday's nearest
+neighbours. Monday's 10 nearest neighbours are therefore the closest normal days, not days like
+Monday. Monday's midday excess was 6.3 GW, against a mean of 0.9 GW for those neighbours. The
+closest normal days were therefore not unusually hard for RTE's forecast.
 
 **The Tempo evidence is weak: the excess fell sharply where the red day's peak-price hours ended,
 but that fall coincides with the evening fall in demand, and nothing changed where the hours
@@ -1023,12 +1032,13 @@ station-hours with a visibility reading had fog on Monday 7 December, at 23 of 1
 Sunday 6 December the share was 1.4%, at 5 of 157 stations, and on Tuesday 8 December 4.1%, at 12 of
 158 stations. On most days from 15 November to 5 December the share was below 2%. Fog was more
 widespread on Monday 30 November, at 17.7% of midday station-hours and 43 of 159 stations, than on
-any day of the episode. The share of station-hours reporting a fog code as present weather agrees
-closely with the visibility share on every day.
+any day of the episode. The share of station-hours reporting fog in the station's coded description
+of the current weather (its present-weather code) agrees closely with the visibility share on every
+day.
 
 ![Figure 9: four satellite images of France: Saturday 28 November 2026, and Sunday 6, Monday 7, and
-Tuesday 8 December 2026, when low cloud covered most of the north and centre of the country and solar
-output fell short of RTE's day-ahead forecast; a clearer late-November day is shown for
+Tuesday 8 December 2026, when low cloud covered most of the north and centre of the country and
+solar output fell short of RTE's day-ahead forecast; a clearer late-November day is shown for
 contrast.](assets/france-dec-2026/fig-satellite.jpg)
 
 #### All eight weather models we examined forecast too much sunshine
@@ -1091,8 +1101,8 @@ of Figure 10 draws each weather input's mean absolute midday error minus RTE's, 
 interval. The toy forecast built on ECMWF's machine-learned AIFS alone has the smallest error, at
 0.75 GW. The 95% interval of its difference from RTE's error, −0.01 to 0.36 GW, includes zero. That
 comparison picks the best of eight weather inputs after the event, so it is exploratory. Open-Meteo
-interpolates AIFS's 6-hourly output to hours, which can flatten the midday peak, so AIFS's midday
-scores carry that extra caveat.
+interpolates AIFS's 6-hourly output to hours, which can flatten the midday peak. AIFS's midday
+scores therefore carry that extra caveat.
 
 **The toy solar forecast, given the mean of five weather models' forecasts issued two days ahead,
 over-forecast Monday's midday solar output by 1.85 GW, against 3.08 GW for RTE's forecast, on a day
@@ -1168,13 +1178,14 @@ on this page run from below zero to more than the whole miss. RTE's same-day for
 much closer to measured demand, but the data do not record when each value was issued.
 
 **For anyone forecasting French solar output, averaging weather models did not remove Monday's
-error, because seven of the eight weather models we examined forecast unusually much sun.** Toy
-solar forecasts built on the two-day-ahead forecast of one of the five weather models that serve one
-over-forecast Monday's midday output by 0.68 GW (AIFS) to 2.63 GW (GFS). Which of those five gave
-the smallest toy miss changes with the toy model's hyperparameters: ICON-EU and AIFS swap places
-(0.99 against 0.68 GW, and 0.81 against 0.90 GW with the alternative hyperparameters). The weather
-models disagreed about how much too much sun to expect. That disagreement may itself be a useful
-warning sign, but this page has not tested whether it is.
+error, because seven of the eight weather models we examined forecast unusually much sun.** A toy
+solar forecast built on a single weather model's two-day-ahead forecast over-forecast Monday's
+midday output by 0.68 GW (AIFS) to 2.63 GW (GFS), across the five weather models that serve a
+two-day-ahead forecast. The toy model's hyperparameters change which of those five weather models
+gave the smallest toy miss: ICON-EU and AIFS swap places (0.99 against 0.68 GW, and 0.81 against
+0.90 GW with the alternative hyperparameters). The weather models disagreed about how much too much
+sun to expect. That disagreement may itself be a useful warning sign, but this page has not tested
+whether it is.
 
 **These questions for RTE's forecasters could settle what public data cannot:**
 
@@ -1429,27 +1440,24 @@ Set `DATA_PATH_INTERNAL` and the three dummy `NGED_S3_BUCKET_*` variables as `CL
 put `S=$DATA_PATH_INTERNAL/studies/per_study/france_dec_2026_misses`, and run, in order, with
 `PYTHONPATH=studies/france_dec_2026_misses`:
 
-```bash
-uv run python studies/france_dec_2026_misses/fetch_data.py
-uv run python studies/france_dec_2026_misses/fetch_extra.py
-uv run python studies/france_dec_2026_misses/fetch_more.py --part all
-uv run python studies/france_dec_2026_misses/fetch_satellite.py --output-dir $S/inputs/satellite \
-    --eco2mix-dir $S/inputs/eco2mix --entsoe-dir $S/inputs/entsoe
-uv run python studies/france_dec_2026_misses/build_eco2mix_hourly.py
-uv run python studies/france_dec_2026_misses/entsoe_check.py
-uv run python studies/france_dec_2026_misses/build_demand_inputs.py
-uv run --no-sync python studies/france_dec_2026_misses/fit_demand.py
-uv run --no-sync python studies/france_dec_2026_misses/fit_demand.py --part-a-d2
-uv run --no-sync python studies/france_dec_2026_misses/fit_solar.py
-uv run python studies/france_dec_2026_misses/solar_radiation_vs_satellite.py
-uv run python studies/france_dec_2026_misses/explain_demand_miss.py --data-dir $S --output-dir $S
-uv run python studies/france_dec_2026_misses/wind_solar_winters.py --data-dir $S --output-dir $S/figures
-uv run python studies/france_dec_2026_misses/chart_satellite.py --data-dir $S/inputs/satellite \
-    --entsoe-hourly $S/entsoe_hourly.parquet --output-dir $S/figures
-uv run python studies/france_dec_2026_misses/chart_prices.py --data-dir $S --output-dir $S/figures
-uv run python studies/france_dec_2026_misses/chart_results.py --data-dir $S \
-    --output-dir $S/figures/results
-```
+```bash uv run python studies/france_dec_2026_misses/fetch_data.py uv run python
+studies/france_dec_2026_misses/fetch_extra.py uv run python
+studies/france_dec_2026_misses/fetch_more.py --part all uv run python
+studies/france_dec_2026_misses/fetch_satellite.py --output-dir $S/inputs/satellite \ --eco2mix-dir
+$S/inputs/eco2mix --entsoe-dir $S/inputs/entsoe uv run python
+studies/france_dec_2026_misses/build_eco2mix_hourly.py uv run python
+studies/france_dec_2026_misses/entsoe_check.py uv run python
+studies/france_dec_2026_misses/build_demand_inputs.py uv run --no-sync python
+studies/france_dec_2026_misses/fit_demand.py uv run --no-sync python
+studies/france_dec_2026_misses/fit_demand.py --part-a-d2 uv run --no-sync python
+studies/france_dec_2026_misses/fit_solar.py uv run python
+studies/france_dec_2026_misses/solar_radiation_vs_satellite.py uv run python
+studies/france_dec_2026_misses/explain_demand_miss.py --data-dir $S --output-dir $S uv run python
+studies/france_dec_2026_misses/wind_solar_winters.py --data-dir $S --output-dir $S/figures uv run
+python studies/france_dec_2026_misses/chart_satellite.py --data-dir $S/inputs/satellite \
+--entsoe-hourly $S/entsoe_hourly.parquet --output-dir $S/figures uv run python
+studies/france_dec_2026_misses/chart_prices.py --data-dir $S --output-dir $S/figures uv run python
+studies/france_dec_2026_misses/chart_results.py --data-dir $S \ --output-dir $S/figures/results ```
 
 **The ENTSO-E CSV exports were downloaded by hand** from the Transparency Platform's website into
 `$S/inputs/entsoe` and `$S/inputs/entsoe_prices`, before `entsoe_check.py` runs.
