@@ -163,7 +163,7 @@ N_COLUMNS: Final[int] = 12
 STATIC_COLUMNS: Final[tuple[str, ...]] = ("temperature_daily_max", "temperature_12h", "clearness")
 """The swapped columns that do not depend on the fold."""
 VARIANT_LABELS: Final[dict[str, str]] = {
-    "base": "Base",
+    "base": "Base (unchanged model)",
     "heating_weighted": "Fitted region weights",
     "daily_max": "Daily maximum",
     "smoothed_12h": "12-hour mean",
@@ -229,23 +229,35 @@ TUESDAY_LABEL: Final[str] = "Tuesday 8 December"
 P95_LABEL: Final[str] = "95th percentile of normal weekdays"
 ZERO_LEFT_LABEL: Final[str] = "Model's usual midday error (zero)"
 DIFFERENCE_LABEL: Final[str] = "Mean difference from base"
-INTERVAL_LABEL: Final[str] = "95% interval (resampled ISO weeks)"
+INTERVAL_LABEL: Final[str] = "95% interval (resampling whole weeks)"
 ZERO_RIGHT_LABEL: Final[str] = "Same error as the base (zero)"
-LEFT_AXIS_TITLE: Final[str] = "Midday miss (GW), measured from the model's usual error"
-RIGHT_AXIS_TITLE: Final[str] = "Mean midday error minus base's (GW; negative is better)"
+LEFT_AXIS_TITLE: Final[list[str]] = [
+    "Midday miss: demand above forecast,",
+    "beyond the model's usual error (GW;",
+    "further right is a bigger miss)",
+]
+RIGHT_AXIS_TITLE: Final[list[str]] = [
+    "Mean absolute midday error",
+    "minus the base's (GW;",
+    "negative is better)",
+]
 FIGURE_TITLE: Final[str] = (
-    "Four one-input changes to the demand model, and what each did to Monday's and Tuesday's "
-    "midday miss"
+    "None of four one-input changes to the toy demand model brought Monday's midday miss inside "
+    "its normal range"
 )
+SUBTITLE_HYPERPARAMETERS: Final[dict[str, str]] = {
+    "primary": "the page's primary hyperparameters",
+    "sensitivity": "the alternative (sensitivity) hyperparameters",
+}
 FIGURE_SUBTITLE: Final[str] = (
-    "France, demand models trained on measured weather. Each row changes one input of the base "
-    "model, which uses population-weighted station temperature: fitted region weights replace the "
-    "population weights, the day's maximum or the 12-hour mean replaces the 24-hour mean, and "
-    "measured over clear-sky radiation replaces radiation. Left: the midday error (hours starting "
-    "10:00 to 14:00 UTC) of Monday 7 and Tuesday 8 December 2026, minus the model's mean midday "
-    "error on the normal winter weekdays. Right: the mean absolute midday error on the normal "
-    "winter weekdays with ENTSO-E data, minus the base model's. Exploratory, planned after the "
-    "event."
+    'France, demand models trained on measured weather, using {hyperparameters}. "Base" is the '
+    "unchanged model, which uses population-weighted station temperature. Each other row changes "
+    "one input: fitted region weights replace the population weights, the day's maximum or the "
+    "12-hour mean replaces the 24-hour mean, and satellite sunlight divided by cloudless-sky "
+    "sunlight replaces satellite sunlight. Left: the midday error (hours starting 10:00 to 14:00 "
+    "UTC) of Monday 7 and Tuesday 8 December 2026, minus the model's mean midday error on the 145 "
+    "normal winter weekdays. Right: the mean absolute midday error on the 144 normal winter "
+    "weekdays with ENTSO-E data, minus the base model's. Exploratory, planned after the event."
 )
 TITLE_LINE_CHARS: Final[int] = 100
 SUBTITLE_LINE_CHARS: Final[int] = 125
@@ -1795,7 +1807,12 @@ def base_miss(*, verdict: pl.DataFrame) -> float:
 
 
 def _wrap(*, text: str, width: int) -> list[str]:
-    return textwrap.wrap(text, width)
+    """Wrap `text` to `width` characters, keeping a space at the end of every line but the last.
+
+    Vega writes each line as a `tspan`, and a reader that joins the `tspan` texts needs the space.
+    """
+    lines = textwrap.wrap(text, width, break_on_hyphens=False)
+    return [line + " " for line in lines[:-1]] + lines[-1:]
 
 
 def legend_y(*, rows: int) -> int:
@@ -1818,7 +1835,9 @@ def _legend(*, symbol: str, y: int, size: int, stroke: float = 2.0) -> alt.Legen
     )
 
 
-def figure(*, event: pl.DataFrame, mae: pl.DataFrame, output_dir: Path, name: str) -> None:
+def figure(
+    *, event: pl.DataFrame, mae: pl.DataFrame, output_dir: Path, name: str, setting: SettingNameType
+) -> None:
     """Draw the figure: Monday's and Tuesday's miss on the left, the error difference on the right.
 
     Rows are the base and the four variants. The right panel has no dot for the base, which is the
@@ -1832,6 +1851,7 @@ def figure(*, event: pl.DataFrame, mae: pl.DataFrame, output_dir: Path, name: st
         mae: The mean-absolute-error table.
         output_dir: The folder to write the SVG and the PNG preview into.
         name: The file name without extension.
+        setting: The hyperparameter setting, which the subtitle names.
     """
     rows = pl.DataFrame(
         {
@@ -2024,7 +2044,10 @@ def figure(*, event: pl.DataFrame, mae: pl.DataFrame, output_dir: Path, name: st
     )
     title = alt.TitleParams(
         _wrap(text=FIGURE_TITLE, width=TITLE_LINE_CHARS),
-        subtitle=_wrap(text=FIGURE_SUBTITLE, width=SUBTITLE_LINE_CHARS),
+        subtitle=_wrap(
+            text=FIGURE_SUBTITLE.format(hyperparameters=SUBTITLE_HYPERPARAMETERS[setting]),
+            width=SUBTITLE_LINE_CHARS,
+        ),
         anchor="start",
         fontSize=14,
         subtitleFontSize=11,
@@ -2259,6 +2282,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         mae=tables["normal_mae"],
         output_dir=output_dir,
         name=paths["figure_svg"].stem,
+        setting=setting_name,
     )
     for key, table in tables.items():
         table.write_csv(paths[key])

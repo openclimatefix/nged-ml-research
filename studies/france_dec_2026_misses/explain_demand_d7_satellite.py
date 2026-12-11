@@ -89,21 +89,21 @@ FIGURE_STEM: Final[str] = "explain_d7_satellite"
 
 # Figure text and style.
 FIGURE_TITLE: Final[str] = (
-    "Regional midday cloud on Monday 7 December 2026, set against each region's unexplained demand"
+    "Regional midday cloud on Monday 7 December 2026 did not track each region's unexplained demand"
 )
 FIGURE_SUBTITLE: Final[str] = (
     "France, 12 regions, one dot each. Horizontal: the region's midday clearness on Monday "
-    "(satellite "
-    "radiation over clear-sky radiation, hours starting 10:00 to 14:00 UTC) minus its mean on the "
-    "normal winter weekdays that D7 uses as baseline; to the left is cloudier than usual. "
-    "Vertical: "
-    "Monday's midday consumption per head of population minus a regression prediction fitted on "
-    "those baseline days, positive when demand was higher than predicted. A description of 12 "
-    "points, not a test. Exploratory, planned after the event."
+    "(satellite sunlight divided by cloudless-sky sunlight, hours starting 10:00 to 14:00 UTC, on "
+    "a scale where 1 is a cloudless sky) minus its mean on the 145 normal winter weekdays; to the "
+    "left is cloudier than usual. Vertical: Monday's midday consumption per head of population "
+    "minus the prediction of a straight line fitted per region on midday temperature, 72-hour "
+    "mean temperature, and day of week, over those weekdays; positive when demand was higher than "
+    "predicted. 12 points: a description with little statistical power. Exploratory, planned "
+    "after the event."
 )
 PANEL_TITLES: Final[tuple[str, str]] = (
-    "Measured temperature in the baseline (the pairing we read)",
-    "ARPEGE's day-ahead temperature forecast in the baseline (printed, not read)",
+    "Measured temperature in the straight line (the panel the text reads)",
+    "ARPEGE's day-ahead forecast temperature in the straight line (shown for comparison, not read)",
 )
 X_TITLE: Final[str] = "Clearness anomaly on Monday (0 = the usual midday clearness of that region)"
 Y_TITLES: Final[tuple[str, str]] = (
@@ -482,7 +482,12 @@ def report_lines(
 
 
 def _wrap(*, text: str, width: int) -> list[str]:
-    return textwrap.wrap(text, width)
+    """Wrap `text` to `width` characters, keeping a space at the end of every line but the last.
+
+    Vega writes each line as a `tspan`, and a reader that joins the `tspan` texts needs the space.
+    """
+    lines = textwrap.wrap(text, width, break_on_hyphens=False)
+    return [line + " " for line in lines[:-1]] + lines[-1:]
 
 
 def _legend(*, symbol: str, row: int, size: int, stroke: float) -> alt.Legend:
