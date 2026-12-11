@@ -26,8 +26,8 @@ The half-hourly values and the inputs come from experiment 745's functions, whic
 seeds on every release row, compares each fixture's inputs with the stored merged inputs, and runs
 the bundle's `reference_check.py` with Python's isolated mode (`-I`). It refuses to run when the
 research checkout has uncommitted changes under `ml-experiments/` or `docs/`, so the recorded
-commit names this code. The bundle is written to `bundle/2026-12.partial` and renamed on success; a rerun
-refuses when `bundle/2026-12` is not empty.
+commit names this code. The bundle is written to `bundle/2026-12.partial` and renamed on
+success; a rerun refuses when `bundle/2026-12` is not empty.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
     PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00743-<slug>:\
