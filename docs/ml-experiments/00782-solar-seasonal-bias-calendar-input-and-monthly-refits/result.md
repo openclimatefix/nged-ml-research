@@ -357,8 +357,8 @@ of the pair itself and gives the network the same information.
   compared with experiment 745's own unedited script rerun on the current lock (torch 2.15.0), for
   the same refit and seed. Experiment 745's stored fit was made on torch 2.14.1, and the rerun
   differs from it by a mean of 1.3% of capacity in q50, so no fit made now can match the stored
-  table (the manager was told on 2026-12-11). The check runs in the smoke test, scores no observed
-  power, and passes at 1e-4 of capacity or within twice the spread of two runs of this
+  table (the manager agreed on 2026-12-11). The check runs in the smoke test and as the `identity`
+  phase of the real run, scores no observed power, and passes at 1e-4 of capacity or within twice the spread of two runs of this
   experiment's code. `controls.json` records the torch version, the gap to the stored fit, and the
   gap to the rerun.
 - **Triggers.** An audit runs if a nested arm beats the arm it contains, if one farm's removal flips

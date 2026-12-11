@@ -54,6 +54,7 @@ if [[ $SMOKE == 1 ]]; then
     export E00782_SMOKE=1 E00782_DATA_DIR="$ROOT/.claude/scratch/782-smoke"
     DATA_DIR="$E00782_DATA_DIR"
 else
+    unset E00782_SMOKE E00782_DATA_DIR
     DATA_DIR="$REAL_DIR"
 fi
 MARKER_DIR="$REAL_DIR/review_markers"
@@ -166,8 +167,8 @@ fi
 if want fits; then
     PHASE=fits
     need smoke_review fixed_code_review
-    if [[ ! -f "$DATA_DIR/controls.json" ]]; then
-        echo "e00782_phases.sh: controls.json is missing; run the identity phase first" >&2
+    if ! grep -q '"passed": true' "$DATA_DIR/controls.json" 2>/dev/null; then
+        echo "e00782_phases.sh: controls.json is missing or the identity check failed" >&2
         exit 3
     fi
     run_phase fits GPU fit_all
