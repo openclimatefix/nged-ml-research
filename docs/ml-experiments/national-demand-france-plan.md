@@ -362,6 +362,37 @@ Regional solar output from Sheffield Solar's PV_Live could be a second target. T
 Great Britain are already on disk. The code of this series is written so that a settings file for
 Great Britain can reuse it.
 
+### Leads from the France study for parts 2 and 3
+
+**The France study's exploratory fits suggest two inputs worth an ablation, and suggest tuning the
+neural networks' training settings on cold days before adding inputs.** The fits were post hoc. Each
+was a 12-column XGBoost model of demand on measured weather, fitted in 36 folds that each held out
+one month from 2024 to November 2026. Each was scored on the midday hours (10:00 to 14:00 UTC) of
+145 ordinary winter weekdays. None of the leads below is adopted, and none changes a planned arm.
+
+- **Weak lead, the daily maximum temperature:** in place of the 24-hour mean, the daily maximum
+  lowered the MAE by 0.20 GW on the 44 ordinary days of 2026 (95% interval -0.46 to +0.06 GW), and
+  by 0.04 GW over all years. Part 2's temperature-history columns already include the target day's
+  forecast maximum.
+- **Weak lead, a clearness index:** satellite sunlight divided by a clear-sky estimate (the
+  Ineichen model in pvlib), in place of raw radiation. The index lowered the MAE by 0.02 GW on
+  ordinary days, and by about 0.4 GW on the misses of 7 and 8 December 2026, which is about the
+  size of seed noise. A clearness index from ENS short-wave would be a candidate ablation for
+  part 3.
+- **No gain, heating-slope weights:** weighting each region's temperature by its fitted heating
+  slope instead of its population changed the MAE by +0.06 GW (-0.03 to +0.17 GW). Population
+  weights stay.
+- **No gain, a shorter trailing mean:** a 12-hour trailing mean temperature in place of the
+  24-hour mean changed the MAE by +0.004 GW.
+- **No signal, regional cloud:** on 7 December 2026, regional cloud did not track the demand that
+  the weather left unexplained in each region (Spearman correlation +0.12 across the 12 regions),
+  though 12 regions give the test little power.
+- **Training settings mattered more than any input:** a second set of XGBoost hyperparameters
+  lowered the MAE from 1.775 to 1.705 GW and moved the miss on Monday 7 December by 1.5 GW. The
+  input swaps moved it by 0.4 to 0.8 GW. That Monday lies at the cold, dark edge of the training
+  data. Parts 2 and 3 keep the recipes of experiments 710 and 713, so the cold-tenth slice and the
+  error by temperature decile are where a weakness at the cold edge would show.
+
 ## Reviews, compute, and stop lines
 
 **Each part is a new fit, so each runs at the full review tier.** Opus writes the code of each part,
