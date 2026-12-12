@@ -82,6 +82,59 @@ on French demand.
   any difference left between the rescaled regional series and ENTSO-E's national load.
 - **K1:** experiment 779's own forecast for the France series, the benchmark the hypothesis names.
 
+## Amendments before the first fit
+
+**The code departs from the plan above in the ways listed here, each written before any fit or
+score existed.** The planned text above is left as it was, so the commit order still shows what
+was planned first.
+
+- **The loss is the negative log-likelihood of the three-Gaussian mixture, not a quantile loss.**
+  K1 trains on that likelihood (`e00779_train.py` in [experiment
+  779](../00779-national-demand-france-part-2-k1-network/result.md)), and the plan asks for K1's
+  loss, so "quantile loss" in the plan was a slip.
+- **Each input column is standardised by its own training mean and standard deviation, and the
+  target by the training mean and standard deviation of France's actual load.** K1 standardises
+  its target the same way. The plan's division of every quantile by the France series' training
+  mean puts the 12 regional columns on scales about 5 to 20 times smaller than the France columns, so
+  per-column standardisation gives every input the same scale at the first gradient step. The
+  stored quantiles are already in MW on ENTSO-E's basis, so no input is multiplied back to MW.
+- **The networks run on the CPU, and the stop line of 3 process-hours counts every device.** Each
+  network has about 15,000 weights and trains on 8,000 to 24,000 rows, so reading the stored
+  forecasts takes longer than the fit, and the GPU is shared with other experiments. A `measure`
+  phase times one chain of each arm before the screen and projects the whole run; `--device cuda`
+  stays available.
+- **Four hyperparameters the plan leaves open are fixed here:** AdamW's weight decay 0.001 (K1's
+  value), 1,024 rows per gradient step, a gradient-norm clip of 1.0, and an improvement of more
+  than 0.00001 in the held-out loss to reset the patience count.
+- **The scaled sum `S` gives a median only, and its 24 hourly lines are fitted on the training and
+  held-out rows together.** A closed-form line needs no early stopping. `S` therefore enters C3
+  and the MAE tables, and has no CRPS, coverage, or pinball loss.
+- **A training row must have a known actual load that experiment 778 did not fill, lie outside
+  every lockdown, and have a temperature.** The plan names only the 3-day embargo.
+- **Each stored month is accepted only if its chain is finished, is not a smoke run, has no epoch
+  cap, covers the whole month for all 13 series, and held out no day on or after its own month's
+  first day.** The look-ahead test repeats the last condition on every training, held-out, and
+  test row.
+- **The verdict mapping treats a C2 interval above zero beside a gain over K1 as inconclusive.**
+  The plan's mapping does not name that case.
+- **A bound counts as below or above zero only when the bootstrap bound and the t bound agree.**
+  The plan requires the two to agree in sign; an interval where they disagree counts as
+  containing zero.
+- **The scorer also prints the MAE of the seed-averaged median of every seeded system.** The
+  planned contrasts keep the per-seed pairing, as experiment 779 asks later experiments to state.
+- **The reference rows add experiment 778's additive model without a Kalman filter (`G`) and the
+  same-hour-last-week forecast** to the benchmarks the plan names.
+- **No 09:00 UTC twin of `N` is fitted.** This experiment's plan names none, although the series
+  plan asks every part to score a twin; a twin of `N` would read experiment 779's stored twin
+  forecasts and can follow if `N` wins.
+- **The figures add a single day-ahead forecast with its 1% to 99% and 10% to 90% bands, the error
+  by hour of the French day and by month, and `N`'s attributions by input group.** An attribution
+  is the absolute gradient of the mixture mean times each standardised input, summed over a group
+  (France, each region, hour, day type, temperature) and shown as a share. The day-ahead forecast
+  is the whole horizon of one forecast, since every forecast covers one French day.
+- **Each network chain also writes `attributions.json`, and the look-ahead test writes
+  `lookahead/counts.json`.**
+
 ## Method (planned)
 
 ### Architecture
@@ -122,6 +175,62 @@ on French demand.
 - **Figures:** a winter week of `N`, `S`, K1, and RTE against measured demand; the correlation of
   the regional errors across regions; and the training and validation losses of one fold and
   seed per arm.
+
+## Method (draft)
+
+**This draft describes the code as written; the numbers it promises are filled in after the
+run.**
+
+### Architecture
+
+- **Inputs of `N` (173 columns):** the 11 quantiles (1% to 99%) of experiment 779's K1 forecast for
+  France and for each of the 12 regions, in MW on ENTSO-E's basis; 24 one-hot columns for the hour
+  of the French day; 5 one-hot columns for the day type (weekday, Saturday, Sunday, public holiday,
+  bridge day, where a holiday overrides a bridge day); and the national population-weighted mean
+  2 m temperature of the ENS 00:00 UTC run of two days before, from experiment 778's
+  `weather_08utc` table.
+- **Inputs of `F` (41 columns):** the same, without the 12 regional forecasts.
+- **Network:** experiment 397's multi-layer perceptron as K1 uses it, with two hidden layers of
+  width 64 and GELU activations, and a head giving a mixture of three Gaussian components, with
+  the log standard deviation clamped to between -3 and 3. The 11 quantiles are read from the
+  mixture by bisection and sorted.
+- **`S`:** for each hour of the French day, an ordinary least-squares line from the sum of the 12
+  regional medians to ENTSO-E's actual load.
+- **Origin time:** every stored forecast was issued at 08:00 UTC on the day before its target day
+  by the K1 fold whose test month is the forecast's own month. The look-ahead test refuses any
+  training or held-out row from the test month or later, any row whose stored forecast came from a
+  chain that trained into the row's own month, any training row less than 3 days before the test
+  month, any test row outside the test month, and any test row that carries an actual load.
+
+### Training regime
+
+- **Training rows:** for each test month, every stored month from July 2023 to the month before
+  the test month (12 to 35 months), with the last 3 days before the test month removed. Rows with
+  a missing or filled actual load, a lockdown, or no temperature are dropped.
+- **Early stopping:** one week in 12, by experiment 779's held-week rule, is held out; every hour
+  of a held week is held together.
+- **Fit:** the mixture's negative log-likelihood, AdamW at learning rate 0.001 and weight decay
+  0.001, batches of 1,024 rows, a gradient-norm clip of 1.0, up to 200 epochs, and patience 20.
+  The kept state is the epoch with the lowest held-out loss.
+- **Folds and seeds:** 24 monthly folds, July 2024 to June 2026, and seeds 0, 1, and 2. Seed `s`
+  of each arm reads seed `s` of experiment 779's forecasts. 4 screen months (36 chains) run first,
+  and the other 20 months (180 chains) run only if `N`'s screen MAE is within 10% of K1's.
+- **Compute:** CPU, one thread per chain, with a stop line of 3 process-hours. Every fitted
+  network, its loss history, and its attributions are saved in the data folder.
+
+### Measurement
+
+- **Rows:** every national hour that experiment 778 scores in the 24 development months, at the
+  08:00 UTC origin. No forecast from 1 July 2026 is read.
+- **Metrics:** the MAE of the median in MW, the MAE normalised by mean load, the mean absolute
+  percentage error, the CRPS approximated from 11 quantiles, and coverage and pinball loss at the
+  1%, 5%, 95%, and 99% quantiles, against ENTSO-E's actual load for France.
+- **Intervals:** each planned contrast at 98.33% from 20,000 resamples of whole target months and
+  the three seeds, with each seed of an arm paired with the same seed of K1, through
+  `studies.bootstrap.bootstrap_difference_at_level`; a t interval over the 24 monthly differences
+  at the same level must agree.
+- **Reference rows:** K1, experiment 778's `GK` and `G`, RTE's day-ahead forecast, the debiased
+  RTE forecast, the same hour last week, and the month-by-hour climatology.
 
 ## Files (planned)
 
