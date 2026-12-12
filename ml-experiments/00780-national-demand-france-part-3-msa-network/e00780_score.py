@@ -28,11 +28,16 @@ Modes (`--mode`):
     - the plain contrast, M against K1 (factor 1.0), beside C1.
 
   The verdict, with the bootstrap and t bounds agreeing in every branch (`verdict`): `supported`
-  if C1's and C2's upper bounds are below zero; `small gain` if C1 contains zero, and the plain
-  contrast's and C2's upper bounds are below zero; `partly supported` if C1's or the plain
-  contrast's upper bound is below zero and C2 contains zero; `refuted` if the plain contrast's
-  lower bound is above zero; otherwise `inconclusive`. Writes `scores/final.json`,
-  `scores/verdict.json`, the slice and decile tables, and `scores/rows.parquet`.
+  if C1's and C2's upper bounds are below zero; `small gain` if C1's upper bound is not below
+  zero, and the plain contrast's and C2's upper bounds are below zero; `partly supported` if C1's
+  or the plain contrast's upper bound is below zero and C2 contains zero; `refuted` if the plain
+  contrast's lower bound is above zero; otherwise `inconclusive`. C1 pairs M and K1 seed by seed.
+  K1's and M's MAE are each reported twice (`seed_maes`): the mean of the per-seed MAEs, and the
+  MAE of the median averaged over seeds. Writes `scores/final.json`, `scores/verdict.json`, the
+  slice and decile tables, and `scores/rows.parquet`.
+- `controls`: the calendar control (M without the day of year) against M on the screen months,
+  seed 0, interim, with 95% intervals resampling ISO weeks. Experiment 779's audit trigger fires
+  when the control's MAE differs from M's by more than 5%. Writes `scores/controls.json`.
 - `ablation`: the ablation arm (`e00780_gate.ranked_ablation_arm` unless `--ablation-arm` names
   one) against M on experiment 779's six ablation months, every seed, with
   95% intervals resampling ISO weeks, on 779's four scopes (ordinary winter weekdays and the coldest
@@ -52,6 +57,7 @@ from typing import Final, Literal
 import polars as pl
 from e00779_gate import chain_dir
 from e00779_score import (
+    AUDIT_SHARE,
     C1_FACTOR,
     MEDIAN_COLUMN,
     QUANTILE_COLUMNS,
@@ -72,11 +78,17 @@ from e00779_score import (
 )
 from e00779_settings import QUANTILE_LEVELS
 from e00780_gate import add_common_arguments, check_months, gate_or_smoke, ranked_ablation_arm
-from e00780_settings import PLANNED_ARMS, SCREEN_ONLY_ARMS, SETTINGS_BY_NAME, MsaSettings
+from e00780_settings import (
+    CONTROL_ARMS,
+    PLANNED_ARMS,
+    SCREEN_ONLY_ARMS,
+    SETTINGS_BY_NAME,
+    MsaSettings,
+)
 from studies.experiment_store import read_predictions, write_predictions
 
-ModeType = Literal["screen", "final", "ablation", "export"]
-MODES: Final[tuple[ModeType, ...]] = ("screen", "final", "ablation", "export")
+ModeType = Literal["screen", "controls", "final", "ablation", "export"]
+MODES: Final[tuple[ModeType, ...]] = ("screen", "controls", "final", "ablation", "export")
 N_PLANNED: Final[int] = 3
 """The planned contrasts C1, C2, and C3."""
 CONTRAST_LEVEL: Final[float] = 100.0 - 5.0 / N_PLANNED
@@ -193,6 +205,30 @@ def gather(
     )
 
 
+def seed_maes(*, losses: pl.DataFrame, origin: str, system: str) -> dict[str, float | int]:
+    """Return a system's MAE as the mean of its per-seed MAEs and as its seed-averaged median's.
+
+    Args:
+        losses: The per-row losses, with `MEDIAN_COLUMN`.
+        origin: The origin.
+        system: The system.
+
+    Returns:
+        `mean_of_seed_maes_mw`, `seed_averaged_median_mae_mw`, and `seeds`.
+    """
+    rows = losses.filter((pl.col("origin") == origin) & (pl.col("system") == system))
+    per_seed = rows.group_by("seed").agg(mae=pl.col("ae").mean())
+    averaged = rows.group_by("time").agg(
+        median=pl.col(MEDIAN_COLUMN).mean(), actual=pl.col("actual_mw").first()
+    )
+    errors = (averaged["median"] - averaged["actual"]).abs().to_numpy()
+    return {
+        "mean_of_seed_maes_mw": float(per_seed["mae"].to_numpy().mean()),
+        "seed_averaged_median_mae_mw": float(errors.mean()),
+        "seeds": per_seed.height,
+    }
+
+
 def below(*, result: dict) -> bool:
     """Return whether a contrast's bootstrap and t upper bounds are both below zero."""
     return result["bootstrap_upper"] < 0 and result["t_upper"] < 0
@@ -221,7 +257,7 @@ def verdict(*, c1: dict, c2: dict, plain: dict) -> VerdictType:
     """
     if below(result=c1) and below(result=c2):
         return "supported"
-    if contains_zero(result=c1) and below(result=plain) and below(result=c2):
+    if not below(result=c1) and below(result=plain) and below(result=c2):
         return "small gain"
     if (below(result=c1) or below(result=plain)) and contains_zero(result=c2):
         return "partly supported"
@@ -288,6 +324,32 @@ def score_screen(*, settings: MsaSettings, root: Path, national: pl.DataFrame) -
     write_json(path=root / "scores" / "screen.json", payload=payload)
 
 
+def score_controls(*, settings: MsaSettings, root: Path, national: pl.DataFrame) -> None:
+    """Score the calendar control against M on the screen months (interim), with its audit."""
+    seeds = settings.control_seeds
+    losses = gather(
+        settings=settings,
+        root=root,
+        arms_seeds={MAIN_ARM: seeds} | dict.fromkeys(CONTROL_ARMS, seeds),
+        months=list(settings.country.screen_months),
+        national=national,
+        references=False,
+    )
+    origin = settings.arm(name=MAIN_ARM).origin
+    results = {}
+    for control, result in interim_against_m(
+        losses=losses, origin=origin, arms=list(CONTROL_ARMS)
+    ).items():
+        change = float(result["treatment_mean"]) / float(result["reference_mean"]) - 1
+        audit = abs(change) > AUDIT_SHARE
+        results[control] = result | {"mae_change_share": change, "audit_trigger": audit}
+        print(f"  {control}: MAE change {change:+.2%} against M; audit trigger: {audit}")
+    write_json(
+        path=root / "scores" / "controls.json",
+        payload={"interim": True, "seeds": list(seeds), "controls": results},
+    )
+
+
 def score_final(*, settings: MsaSettings, root: Path, national: pl.DataFrame) -> None:
     """Score every development month: C1 to C3, the plain contrast, the verdict, and the slices."""
     months = list(settings.country.dev_months)
@@ -323,6 +385,16 @@ def score_final(*, settings: MsaSettings, root: Path, national: pl.DataFrame) ->
     }
     for name, result in results.items():
         print_contrast(name=name, result=result)
+    maes = {
+        system: seed_maes(losses=losses, origin=origin, system=system) for system in (K1, MAIN_ARM)
+    }
+    for system, pair in maes.items():
+        print(
+            f"{system} MAE: mean of {pair['seeds']} per-seed MAEs "
+            f"{pair['mean_of_seed_maes_mw']:.0f} MW; seed-averaged median "
+            f"{pair['seed_averaged_median_mae_mw']:.0f} MW",
+            flush=True,
+        )
     decision = verdict(c1=results["C1"], c2=results["C2"], plain=results["plain_m_vs_k1"])
     attention = below(result=results["C3"])
     print(f"Verdict: {decision}; attention credited by C3: {attention}", flush=True)
@@ -334,7 +406,12 @@ def score_final(*, settings: MsaSettings, root: Path, national: pl.DataFrame) ->
     print(slices.filter(pl.col("slice") == "all"))
     write_json(
         path=out / "final.json",
-        payload={"months": months, "level_pct": CONTRAST_LEVEL, "contrasts": results},
+        payload={
+            "months": months,
+            "level_pct": CONTRAST_LEVEL,
+            "contrasts": results,
+            "maes": maes,
+        },
     )
     write_json(
         path=out / "verdict.json",
@@ -497,7 +574,11 @@ def export(*, settings: MsaSettings, root: Path) -> None:
         print(f"Wrote {path} ({long.height} rows).")
 
 
-SCORERS: Final[dict[str, Callable[..., None]]] = {"screen": score_screen, "final": score_final}
+SCORERS: Final[dict[str, Callable[..., None]]] = {
+    "screen": score_screen,
+    "controls": score_controls,
+    "final": score_final,
+}
 
 
 def main() -> None:
@@ -518,6 +599,7 @@ def main() -> None:
         return
     months = {
         "screen": settings.country.screen_months,
+        "controls": settings.country.screen_months,
         "final": settings.country.dev_months,
         "export": settings.country.dev_months,
         "ablation": settings.base.ablation_months,

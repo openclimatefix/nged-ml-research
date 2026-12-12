@@ -24,7 +24,9 @@ The arms:
 - `m-t-max`, `m-t-min`, and `m-t-mean`: `m` with experiment 779's daily temperature summary of
   `T-max`, `T-min`, or `T-mean`. Only one of the three runs: the one that experiment 779's
   ablation ranks best (lowest MAE averaged over its four scopes), or `m-t-mean` where 779's `T-mm`
-  ranks best. `e00780_gate.ranked_ablation_arm` reads the ranking.
+  ranks best. `e00780_gate.ranked_ablation_arm` reads the ranking;
+- `m-no-doy`, the calendar control: `m` without the day-of-year columns `doy_sin` and `doy_cos` in
+  every row, on the screen months with seed 0 only, read as an interim control against `m`.
 """
 
 from dataclasses import dataclass, replace
@@ -32,6 +34,7 @@ from typing import Final, Literal
 
 from e00778_settings import CountrySettings, OriginNameType
 from e00779_settings import (
+    DAY_OF_YEAR,
     FRANCE_779,
     HISTORY_DAY_MAX,
     HISTORY_DAY_MEAN,
@@ -47,7 +50,7 @@ from e00779_settings import (
 
 HistoryDrawType = Literal["recent", "placebo_keep_day_and_week", "placebo_all"]
 SwitchesType = Literal["M", "K"]
-MsaArmKindType = Literal["main", "placebo", "full_placebo", "readout", "ablation"]
+MsaArmKindType = Literal["main", "placebo", "full_placebo", "readout", "ablation", "control"]
 MsaPhaseType = Literal["screen", "main", "ablation"]
 
 N_HISTORY: Final[int] = 14
@@ -59,6 +62,8 @@ EXTRA_COLUMN: Final[int] = 24
 KEPT_PLACEBO_AGES: Final[tuple[int, ...]] = (1, 7)
 """The ages (days before the target day) that the placebo `q` keeps: the day before and the week
 before, which K1 also reads."""
+CALENDAR_CONTROL: Final[str] = "m-no-doy"
+"""The calendar control: `m` without the day-of-year columns."""
 BATCH_SAMPLES: Final[int] = 256
 """Samples per batch, experiment 713's `BATCH`."""
 
@@ -71,8 +76,8 @@ class MsaArm:
         name: The arm's name in folder and prediction-set names.
         label: The arm's name on the plan page.
         origin: The forecast origin.
-        kind: `main` (`M`), `placebo` (`Q`), `full_placebo` (`P`), `readout` (`K`), or
-            `ablation`.
+        kind: `main` (`M`), `placebo` (`Q`), `full_placebo` (`P`), `readout` (`K`),
+            `ablation`, or `control`.
         switches: The key of experiment 713's `ARM_SWITCHES`: `M` (both attentions) or `K` (none).
         draw: How the 14 history rows are chosen.
         drop: Input columns the arm removes from experiment 779's K1 layout.
@@ -123,7 +128,8 @@ class MsaSettings:
         ablation_arms: The three candidate arms of the daily temperature ablation.
         reference_experiment_id: The experiment whose stored K1 forecasts are the reference.
         reference_names: Each origin mapped to the name of K1's stored prediction set.
-        seeds: The seeds of every arm.
+        seeds: The seeds of every arm except the calendar control.
+        control_seeds: The seeds of the calendar control.
         stop_line_gpu_hours: The plan's stop line, in GPU-process-hours.
         estimate_gpu_hours_per_chain: The plan's estimate of one chain, in GPU-process-hours.
         screen_ratio_limit: `m` advances unless its screen MAE exceeds this times K1's.
@@ -142,6 +148,7 @@ class MsaSettings:
     reference_experiment_id: int = 779
     reference_names: tuple[tuple[str, str], ...] = (("08utc", "k1-08utc"), ("09utc", "k1-09utc"))
     seeds: tuple[int, ...] = (0, 1, 2)
+    control_seeds: tuple[int, ...] = (0,)
     stop_line_gpu_hours: float = 75.0
     estimate_gpu_hours_per_chain: float = 0.24
     screen_ratio_limit: float = 1.20
@@ -222,13 +229,22 @@ FRANCE_ARMS: Final[tuple[MsaArm, ...]] = (
         drop=(HISTORY_DAY_MIN, HISTORY_DAY_MAX),
         add_history=(HISTORY_DAY_MEAN,),
     ),
+    MsaArm(
+        name=CALENDAR_CONTROL,
+        label="M without day of year",
+        origin="08utc",
+        kind="control",
+        drop=DAY_OF_YEAR,
+    ),
 )
 """The arms. `m` reads experiment 779's K1 inputs, so `T-mm` is `m` itself."""
 ABLATION_ARMS: Final[tuple[str, ...]] = ("m-t-max", "m-t-min", "m-t-mean")
 PLANNED_ARMS: Final[tuple[str, ...]] = ("m", "q", "k")
 """The arms of every development month."""
 SCREEN_ONLY_ARMS: Final[tuple[str, ...]] = ("p",)
-"""The arms of the screen months only."""
+"""The arms of the screen months only, every seed."""
+CONTROL_ARMS: Final[tuple[str, ...]] = (CALENDAR_CONTROL,)
+"""The controls, on the screen months with `control_seeds` only."""
 
 FRANCE_780: Final[MsaSettings] = MsaSettings(
     base=replace(
@@ -256,7 +272,8 @@ def plan_jobs(
 
     Args:
         settings: The run settings.
-        phase: `screen` (`m`, `q`, `k`, and `p` on the four screen months), `main` (`m`, `q`, and
+        phase: `screen` (`m`, `q`, `k`, and `p` on the four screen months, and the calendar
+            control `m-no-doy` there with seed 0), `main` (`m`, `q`, and
             `k` on the other 20 development months), or `ablation` (the chosen ablation arm on the
             six winter months), every seed.
         ablation_arm: The ablation arm, which the `ablation` phase needs.
@@ -275,6 +292,10 @@ def plan_jobs(
                 jobs += [
                     Job(phase="screen", arm=arm, month=month, seed=seed)
                     for arm in (*PLANNED_ARMS, *SCREEN_ONLY_ARMS)
+                ]
+            for seed in settings.control_seeds:
+                jobs += [
+                    Job(phase="screen", arm=arm, month=month, seed=seed) for arm in CONTROL_ARMS
                 ]
     elif phase == "main":
         months = [month for month in country.dev_months if month not in country.screen_months]

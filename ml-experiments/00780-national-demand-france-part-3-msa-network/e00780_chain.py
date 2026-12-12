@@ -13,7 +13,8 @@ Outputs, in `chains/<arm>/<month>/s<seed>/` under the output root:
 
 - `model_<step>.pt`: the state dict after each step, and `summary.json`: the layout, the
   standardiser, the target scale, the sample and token counts, the history checks, each step's
-  result, the device, the peak GPU memory, and the seconds;
+  result, its kept epoch, and whether it ran to its epoch cap, the device, the peak GPU memory,
+  and the seconds;
 - `losses.json`: each step's training and held-out loss per epoch, and the kept epoch;
 - `predictions.parquet`: `series_id`, `time`, `valid_time` (UTC), `local_date`, `row_kind`
   (`test` or `val`), `target_mw`, and the 11 quantiles `q01` to `q99`, in MW;
@@ -24,9 +25,10 @@ Outputs, in `chains/<arm>/<month>/s<seed>/` under the output root:
 - `done.json`, written last.
 
 The folder is written under a temporary name and renamed into place, so an interrupted chain
-leaves no folder, and a rerun skips a chain whose `done.json` exists. A chain that raises writes
-`s<seed>.failure.json` beside the folder (the exception message and the traceback) and exits with
-`EXIT_CHAIN_FAILED`.
+leaves no folder, and a rerun skips a chain whose `done.json` exists. A chain that raises, an
+unknown `--arm` included, writes `s<seed>.failure.json` beside the folder (the exception message
+and the traceback) and exits with `EXIT_CHAIN_FAILED`. A real run given a smoke cap
+(`--max-epochs` or `--limit-days`) is refused with `EXIT_PHASE_REFUSED`.
 
 Usage:
 
@@ -69,6 +71,7 @@ from e00779_world import (
 )
 from e00780_gate import (
     EXIT_CHAIN_FAILED,
+    EXIT_PHASE_REFUSED,
     add_common_arguments,
     check_months,
     gate_or_smoke,
@@ -608,6 +611,10 @@ def run_chain(
             {key: value for key, value in asdict(result).items() if key != "log"}
             for result in trained.results
         ],
+        "kept_epochs": {result.step: result.best_epoch for result in trained.results},
+        "hit_epoch_cap": {
+            result.step: result.stopped_by == "epoch_limit" for result in trained.results
+        },
         "build_seconds": built_seconds,
         "peak_gpu_memory_gb": (
             torch.cuda.max_memory_allocated() / 1e9 if device.startswith("cuda") else 0.0
@@ -648,21 +655,21 @@ def main() -> None:
     parser.add_argument("--limit-days", type=int, default=None, help="a smoke cap on the rows")
     args = parser.parse_args()
     settings = SETTINGS_BY_NAME[args.country]
-    root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
-    check_months(settings=settings, months=[args.month], sealed=args.sealed)
     if not args.smoke and (args.max_epochs is not None or args.limit_days is not None):
         print("Refused: --max-epochs and --limit-days are for a smoke run only.", file=sys.stderr)
-        sys.exit(EXIT_CHAIN_FAILED)
-    arm = settings.arm(name=args.arm)
-    destination = chain_dir(root=root, arm=arm.name, month=args.month, seed=args.seed)
-    failure = failure_path(root=root, arm=arm.name, month=args.month, seed=args.seed)
-    if (destination / "done.json").exists():
-        print(f"Skipped: {destination} is finished.", flush=True)
-        return
-    if args.device.startswith("cuda") and args.gpu_memory_gb is not None:
-        total = torch.cuda.get_device_properties(0).total_memory / 1e9
-        torch.cuda.set_per_process_memory_fraction(min(1.0, args.gpu_memory_gb / total))
+        sys.exit(EXIT_PHASE_REFUSED)
+    root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
+    destination = chain_dir(root=root, arm=args.arm, month=args.month, seed=args.seed)
+    failure = failure_path(root=root, arm=args.arm, month=args.month, seed=args.seed)
     try:
+        check_months(settings=settings, months=[args.month], sealed=args.sealed)
+        arm = settings.arm(name=args.arm)
+        if (destination / "done.json").exists():
+            print(f"Skipped: {destination} is finished.", flush=True)
+            return
+        if args.device.startswith("cuda") and args.gpu_memory_gb is not None:
+            total = torch.cuda.get_device_properties(0).total_memory / 1e9
+            torch.cuda.set_per_process_memory_fraction(min(1.0, args.gpu_memory_gb / total))
         run_chain(
             settings=settings,
             arm=arm,
@@ -680,7 +687,7 @@ def main() -> None:
             path=failure,
             text=json.dumps(
                 {
-                    "arm": arm.name,
+                    "arm": args.arm,
                     "month": args.month,
                     "seed": args.seed,
                     "message": f"{type(error).__name__}: {error}",

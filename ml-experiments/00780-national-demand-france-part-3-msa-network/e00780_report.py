@@ -43,6 +43,7 @@ from plotting.ocf_theme import (
     BLACK_1,
     BRAND_ORANGE,
     BRAND_ORANGE_LIGHT,
+    DATA_AMBER,
     DATA_BLUE,
     DATA_GREEN,
     DATA_PURPLE,
@@ -58,6 +59,7 @@ ARM_COLOURS: Final[dict[str, str]] = {
     "m-t-max": DATA_BLUE,
     "m-t-min": DATA_BLUE,
     "m-t-mean": DATA_BLUE,
+    "m-no-doy": DATA_AMBER,
 }
 SYSTEM_COLOURS: Final[dict[str, str]] = {
     "m": BRAND_ORANGE,
@@ -130,6 +132,38 @@ def print_tables(*, scores: Path) -> None:
                 if name == "slices":
                     print(CRPS_LABEL)
                 print(pl.read_parquet(path))
+
+
+def epoch_caps(*, root: Path) -> dict[str, int]:
+    """Count the chains, and the training steps of each name, that stopped at the epoch cap.
+
+    Args:
+        root: The output folder holding `chains/`.
+
+    Returns:
+        `chains`, `chains_hitting_a_cap`, and one count of capped steps per step name.
+    """
+    counts: dict[str, int] = {"chains": 0, "chains_hitting_a_cap": 0}
+    for path in sorted((root / "chains").glob("*/*/s*/summary.json")):
+        capped = json.loads(path.read_text()).get("hit_epoch_cap", {})
+        counts["chains"] += 1
+        counts["chains_hitting_a_cap"] += int(any(capped.values()))
+        for step, hit in capped.items():
+            counts[f"capped_{step}"] = counts.get(f"capped_{step}", 0) + int(hit)
+    return counts
+
+
+def print_maes(*, final: dict | None) -> None:
+    """Print K1's and M's MAE as the mean of the per-seed MAEs and as the seed-averaged median's."""
+    if final is None:
+        return
+    print("\n== MAE two ways ==")
+    for system, pair in final["maes"].items():
+        print(
+            f"{system}: mean of {pair['seeds']} per-seed MAEs "
+            f"{pair['mean_of_seed_maes_mw']:.0f} MW;"
+            f" seed-averaged median {pair['seed_averaged_median_mae_mw']:.0f} MW"
+        )
 
 
 def chain_months(*, settings: MsaSettings, smoke: bool) -> list[str]:
@@ -545,12 +579,20 @@ def main() -> None:
     scores = root / "scores"
     for name, title in (
         ("screen", "Screen, interim"),
+        ("controls", "Calendar control, interim"),
         ("final", "Planned contrasts"),
         ("verdict", "Verdict"),
         ("ablation", "Daily temperature ablation"),
         ("validation", "Validation rows (smoke)"),
     ):
-        print_json(path=scores / f"{name}.json", title=title)
+        payload = print_json(path=scores / f"{name}.json", title=title)
+        if name == "final":
+            print_maes(final=payload)
+    caps = epoch_caps(root=root)
+    print(
+        f"\n{caps['chains_hitting_a_cap']} of {caps['chains']} chains stopped at an epoch cap "
+        f"in at least one step: {caps}"
+    )
     print_tables(scores=scores)
     figures = root / "figures"
     figures.mkdir(parents=True, exist_ok=True)

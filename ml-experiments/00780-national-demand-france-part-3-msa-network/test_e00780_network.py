@@ -150,6 +150,7 @@ def _contrast(lower: float, upper: float) -> dict[str, float]:
     [
         ((-30, -5), (-20, -1), (-50, -20), "supported"),
         ((-10, 5), (-20, -1), (-50, -2), "small gain"),
+        ((5, 30), (-20, -1), (-50, -2), "small gain"),
         ((-30, -5), (-10, 10), (-50, -20), "partly supported"),
         ((-10, 5), (-10, 10), (-50, -2), "partly supported"),
         ((10, 50), (-10, 10), (5, 30), "refuted"),
@@ -174,6 +175,25 @@ def test_the_verdict_needs_the_t_interval_to_agree() -> None:
     assert verdict(c1=c1, c2=_contrast(-20, -1), plain=_contrast(-10, 5)) == "inconclusive"
 
 
+def test_seed_maes_reports_the_mean_of_seed_maes_and_the_seed_averaged_median() -> None:
+    """Two seeds erring by +10 and -10 MW: per-seed MAE 10 MW, seed-averaged median MAE 0 MW."""
+    from e00780_score import seed_maes
+
+    losses = pl.DataFrame(
+        {
+            "origin": ["08utc"] * 4,
+            "system": ["k1"] * 4,
+            "seed": [0, 0, 1, 1],
+            "time": [1, 2, 1, 2],
+            "actual_mw": [100.0, 200.0, 100.0, 200.0],
+            "q50": [110.0, 210.0, 90.0, 190.0],
+            "ae": [10.0, 10.0, 10.0, 10.0],
+        }
+    )
+    result = seed_maes(losses=losses, origin="08utc", system="k1")
+    assert result == {"mean_of_seed_maes_mw": 10.0, "seed_averaged_median_mae_mw": 0.0, "seeds": 2}
+
+
 def test_the_planned_level_is_bonferroni_across_three() -> None:
     """Three planned contrasts at 5% overall give 98.33% each."""
     from e00780_score import CONTRAST_LEVEL
@@ -196,10 +216,98 @@ def test_the_launcher_refuses_a_main_phase_without_an_advancing_screen(tmp_path:
     (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": True}))
     assert refuse_phase(settings=FRANCE_780, root=tmp_path, phase="main", ablation_arm=None) is None
     assert refuse_phase(settings=FRANCE_780, root=tmp_path, phase="ablation", ablation_arm=None)
-    assert (
+    assert "no finished chain" in str(
         refuse_phase(settings=FRANCE_780, root=tmp_path, phase="ablation", ablation_arm="m-t-min")
+    )
+
+
+def test_the_launcher_refuses_an_ablation_without_ms_chains(tmp_path: Path) -> None:
+    """`ablation` needs an advancing screen and M's finished chains on every ablation month."""
+    from e00779_gate import chain_dir
+    from e00780_launch import refuse_phase
+
+    (tmp_path / "scores").mkdir()
+    (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": True}))
+    reason = refuse_phase(
+        settings=FRANCE_780, root=tmp_path, phase="ablation", ablation_arm="m-t-mean"
+    )
+    assert "no finished chain" in str(reason)
+    for month in FRANCE_780.base.ablation_months:
+        for seed in FRANCE_780.seeds:
+            folder = chain_dir(root=tmp_path, arm="m", month=month, seed=seed)
+            folder.mkdir(parents=True)
+            (folder / "done.json").write_text("{}")
+    assert (
+        refuse_phase(settings=FRANCE_780, root=tmp_path, phase="ablation", ablation_arm="m-t-mean")
         is None
     )
+    (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": False}))
+    assert refuse_phase(
+        settings=FRANCE_780, root=tmp_path, phase="ablation", ablation_arm="m-t-mean"
+    )
+
+
+def test_the_projection_scales_a_measured_chain_to_250_chains() -> None:
+    """The projection divides each step's seconds by its epochs and multiplies by 250 chains."""
+    from e00780_launch import projection, total_chains
+
+    assert total_chains(settings=FRANCE_780) == 250
+    steps = FRANCE_780.arm(name="m").steps
+    summary = {
+        "seconds": 400.0,
+        "steps": [
+            {"step": steps[0].name, "seconds": 200.0, "epochs": 10},
+            {"step": steps[1].name, "seconds": 100.0, "epochs": 5},
+        ],
+        "peak_gpu_memory_gb": 2.0,
+    }
+    result = projection(settings=FRANCE_780, summary=summary)
+    assert result[f"seconds_per_epoch_{steps[0].name}"] == 20.0
+    assert result["chains"] == 250
+    assert result["projected_hours"] == pytest.approx(400 / 3600 * 250)
+    capped = 100 + 20 * steps[0].max_epochs + 20 * steps[1].max_epochs
+    assert result["chain_hours_at_epoch_caps"] == pytest.approx(capped / 3600)
+
+
+def test_the_chain_writes_a_failure_for_an_unknown_arm(tmp_path: Path, monkeypatch: Any) -> None:
+    """An unknown `--arm` writes `failure.json` and exits with the failed-chain code."""
+    import e00780_chain
+    import e00780_gate
+    from e00779_gate import failure_path
+
+    monkeypatch.setattr(e00780_gate, "SCRATCH_DIR", tmp_path)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "e00780_chain.py",
+            "--arm=nope",
+            "--month=2025-07",
+            "--seed=0",
+            "--smoke",
+            f"--smoke-dir={tmp_path}",
+        ],
+    )
+    with pytest.raises(SystemExit) as raised:
+        e00780_chain.main()
+    assert raised.value.code == EXIT_CHAIN_FAILED
+    assert failure_path(root=tmp_path, arm="nope", month="2025-07", seed=0).exists()
+
+
+def test_the_chain_refuses_an_epoch_cap_outside_a_smoke_run(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    """`--max-epochs` without `--smoke` takes the phase-refused code."""
+    import e00780_chain
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["e00780_chain.py", "--arm=m", "--month=2025-07", "--seed=0", "--max-epochs=1"],
+    )
+    with pytest.raises(SystemExit) as raised:
+        e00780_chain.main()
+    assert raised.value.code == EXIT_PHASE_REFUSED
 
 
 def test_the_smoke_phase_runs_every_screen_arm_and_passes_its_caps(tmp_path: Path) -> None:
@@ -207,7 +315,7 @@ def test_the_smoke_phase_runs_every_screen_arm_and_passes_its_caps(tmp_path: Pat
     from e00780_launch import chain_command, phase_jobs
 
     jobs = phase_jobs(settings=FRANCE_780, phase="smoke", ablation_arm="m-t-mean")
-    assert [job.arm for job in jobs] == ["m", "q", "k", "p", "m-t-mean"]
+    assert [job.arm for job in jobs] == ["m", "q", "k", "p", "m-no-doy", "m-t-mean"]
     command = chain_command(
         job=Job(phase="screen", arm="m", month="2025-07", seed=0),
         device="cpu",
@@ -299,6 +407,21 @@ def _model(switches: str) -> Any:
     return FranceMsaNet(widths=widths, switches=switches)
 
 
+def _perturbed_model(switches: str) -> Any:
+    """Return a model with every parameter redrawn, so no layer is zero as at initialisation.
+
+    At initialisation the attention output, the transition's last layer, and `w_k` are zero, so a
+    test on an unperturbed model checks only the read-out.
+    """
+    torch = pytest.importorskip("torch")
+    model = _model(switches)
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.normal_(0, 0.1)
+    model.eval()
+    return model
+
+
 @pytest.mark.parametrize("switches", ["M", "K"])
 def test_one_batch_forward_and_backward_per_switch(switches: str) -> None:
     """M and K run forward and backward with finite gradients; M records across-day attention."""
@@ -328,19 +451,20 @@ def test_one_batch_forward_and_backward_per_switch(switches: str) -> None:
     assert all(torch.isfinite(grad).all() for grad in grads)
 
 
-def test_the_forecast_does_not_read_demand_it_must_not_see() -> None:
+@pytest.mark.parametrize("switches", ["M", "K"])
+def test_the_forecast_does_not_read_demand_it_must_not_see(switches: str) -> None:
     """Changing the demand a sample may not see leaves that sample's forecast unchanged.
 
     Each sample is checked alone, because a token hidden from one sample (row 1 after the cutoff)
-    is visible to a later sample (as its row 2).
+    is visible to a later sample (as its row 2). Changing a visible token does change the forecast,
+    which shows the perturbed model reads the history.
     """
     torch = pytest.importorskip("torch")
     from e00780_train import assemble
 
     world = tiny_world()
     source, tensors, *_ = _source_and_samples(world=world)
-    model = _model("M")
-    model.eval()
+    model = _perturbed_model(switches)
     clean = source.demand_mw.clone()
     for k in (0, 7, 30):
         idx = torch.tensor([k])
@@ -353,6 +477,10 @@ def test_the_forecast_does_not_read_demand_it_must_not_see() -> None:
         source.demand_mw[:, int(tensors.day[k]) :] = 1e9
         after = model(assemble(source=source, samples=tensors, idx=idx)[0]).out
         assert torch.equal(before, after)
+        visible = tensors.visible[k].nonzero()[0]
+        source.demand_mw[tensors.series[k], tensors.hist_day[k][visible[0]], visible[1]] += 1000.0
+        changed = model(assemble(source=source, samples=tensors, idx=idx)[0]).out
+        assert not torch.equal(after, changed)
 
 
 def test_one_training_step_runs_on_cpu() -> None:
@@ -378,15 +506,15 @@ def test_one_training_step_runs_on_cpu() -> None:
     assert len(result.log) == 1
 
 
-def test_a_samples_forecast_does_not_depend_on_its_batch() -> None:
+@pytest.mark.parametrize("switches", ["M", "K"])
+def test_a_samples_forecast_does_not_depend_on_its_batch(switches: str) -> None:
     """A sample forecast in a batch equals the same sample forecast alone."""
     torch = pytest.importorskip("torch")
     from e00780_train import assemble
 
     world = tiny_world()
     source, tensors, *_ = _source_and_samples(world=world)
-    model = _model("M")
-    model.eval()
+    model = _perturbed_model(switches)
     together = model(assemble(source=source, samples=tensors, idx=torch.arange(12))[0]).out
     for k in (0, 5, 11):
         alone = model(assemble(source=source, samples=tensors, idx=torch.tensor([k]))[0]).out

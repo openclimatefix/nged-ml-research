@@ -21,9 +21,10 @@ from e00780_paths import add_to_sys_path
 
 add_to_sys_path()
 
-from e00779_world import OriginError
+from e00779_world import OriginError, layout_for
 from e00780_settings import (
     ABLATION_ARMS,
+    CONTROL_ARMS,
     EXTRA_COLUMN,
     FRANCE_780,
     N_COLUMNS,
@@ -311,15 +312,18 @@ def test_row_1_reads_the_permitted_run_and_rows_2_to_14_their_own_run() -> None:
     assert np.allclose(demand[0, 1, :EXTRA_COLUMN], world.demand_mw[1, 28, :EXTRA_COLUMN] * 0.1)
 
 
-def test_the_phases_plan_246_chains() -> None:
-    """The screen plans 48 chains, the main phase 180, and the ablation 18: 216 + 12 + 18."""
+def test_the_phases_plan_250_chains() -> None:
+    """The screen plans 52 chains, the main phase 180, and the ablation 18: 216 + 12 + 4 + 18."""
     screen = plan_jobs(settings=FRANCE_780, phase="screen")
     main = plan_jobs(settings=FRANCE_780, phase="main")
     ablation = plan_jobs(settings=FRANCE_780, phase="ablation", ablation_arm="m-t-mean")
-    assert (len(screen), len(main), len(ablation)) == (48, 180, 18)
+    assert (len(screen), len(main), len(ablation)) == (52, 180, 18)
     placebo = [job for job in screen if job.arm in SCREEN_ONLY_ARMS]
     assert len(placebo) == 12
-    assert len(screen) + len(main) - len(placebo) == 216
+    controls = [job for job in screen if job.arm in CONTROL_ARMS]
+    assert len(controls) == 4
+    assert {job.seed for job in controls} == {0}
+    assert len(screen) + len(main) - len(placebo) - len(controls) == 216
     assert {job.month for job in ablation} == set(FRANCE_780.base.ablation_months)
     with pytest.raises(ValueError, match="ablation phase"):
         plan_jobs(settings=FRANCE_780, phase="ablation")
@@ -334,4 +338,12 @@ def test_every_arm_maps_to_a_779_arm_with_its_column_changes() -> None:
     assert len(mean.drop) == 2
     assert len(mean.add_history) == 1
     assert FRANCE_780.base.experiment_id == 780
+    step = FRANCE_780.arm(name="m").steps[-1]
+    with_doy = layout_for(settings=FRANCE_780.base, arm=m, step=step)
+    no_doy = layout_for(
+        settings=FRANCE_780.base, arm=FRANCE_780.arm(name="m-no-doy").as_k1_arm(), step=step
+    )
+    assert {"doy_sin", "doy_cos"} <= set(with_doy.datetime)
+    assert set(with_doy.datetime) - set(no_doy.datetime) == {"doy_sin", "doy_cos"}
+    assert no_doy.weather == with_doy.weather
     assert FRANCE_780.base.stop_line_gpu_hours == 75.0
