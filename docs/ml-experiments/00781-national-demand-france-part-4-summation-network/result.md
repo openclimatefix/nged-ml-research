@@ -67,7 +67,8 @@ headline: >-
   interval contains zero, so the verdict is inconclusive, but every point estimate goes against
   the prediction that the regions would lower the error by 1% to 4%. The summation network's
   quantile bands are too narrow: its 1% and 99% quantiles cover 3.6% and 95.6% of the hours. A
-  post hoc audit found that the regional quantiles other than the medians drive the loss.
+  post hoc audit found that the 120 regional quantile columns other than the medians cause `N`'s
+  extra error.
 lessons: >-
   The interim screen on 4 months put `N`'s MAE 5.0% below K1's (ratio 0.950), and the 24 months
   put it 4.9% above, so 4 months of one country's demand did not predict the sign of the full
@@ -77,15 +78,17 @@ lessons: >-
   (held-out MAE `N` 692, `F` 717, K1 754 MW; test MAE 896, 860, and 854 MW), so held-out weeks
   inside the training months did not show how the networks carry over to a new month. A post hoc
   variant given the regional medians only, not every regional quantile, scored 859 MW, level with
-  `F`, so the 132 other regional quantile columns drive `N`'s loss and the regional medians add
-  nothing measurable over the France forecast. `N`'s quantile bands are too narrow at both ends.
+  `F`, so the 120 other regional quantile columns cause `N`'s extra error and the regional medians
+  add nothing measurable over the France forecast. `N`'s quantile bands are too narrow at both ends.
 take_home_message: >-
-  Combining the 12 French regional forecasts with a small neural network did not make the
-  forecast of French national demand more accurate: its average error was 896 MW against 854 MW
-  for the existing national forecast, and the difference is within the noise of 24 months. The
-  same network given only the national forecast did no worse, so the regions added nothing
-  measurable. A post hoc audit found that the network fitted its training months too closely,
-  which the weeks held out inside those months could not reveal.
+  Combining forecasts of electricity demand for France's 12 regions and for France with a small
+  neural network did not make the forecast of French national demand more accurate: the combined
+  forecast's average error was 896 MW against 854 MW for the existing national forecast, a
+  difference small enough to be chance over the 24 months scored. The same network given only the
+  national forecast did no worse, so the regional forecasts added nothing measurable. An audit run
+  after the results found that the network learned patterns peculiar to its training months that
+  did not carry over to new months; the check used during training scored weeks set aside from
+  those same months, so it could not reveal the problem.
 production_status: not-for-production
 adopted_in: none
 advice:
@@ -101,8 +104,8 @@ advice:
     final months ranked `N` (818 MW) behind `F` (800 MW) as the test did (post hoc audit, Checks).
   - >-
     Feed a learned combiner the regional medians, not every regional quantile: a post hoc variant
-    on France's 11 quantiles and the 12 regional medians scored 859 MW, level with `F` (-0.6 MW,
-    95% interval -33 to +31 MW) and 37 MW below `N` (post hoc audit, Checks).
+    on France's 11 quantiles and the 12 regional medians (53 inputs) scored 859 MW, level with
+    `F` (-0.6 MW, 95% interval -33 to +31 MW) and 37 MW below `N` (post hoc audit, Checks).
   - >-
     Report the tail coverage of any network trained on another network's quantiles: `N`'s 1%
     and 99% quantiles cover 3.6% and 95.6% of the hours against 1.5% and 99.3% for K1 (absolute
@@ -111,74 +114,96 @@ advice:
     Do not advance a French national demand arm on a 4-month screen alone: `N`'s interim MAE was
     5.0% below K1's on 4 months and 4.9% above on 24 months (screen and C1).
   - >-
-    Expect GB part 4 (the GSP-group summation network) not to run under the draft GB plan's gate,
-    which needs C2's upper bound below zero; C2's is +116.4 MW (C2, carrying the finding to Great
-    Britain).
+    Expect GB part 4 (the summation network over groups of grid supply points) not to run under
+    the draft GB plan's gate, which needs C2's upper bound below zero; C2's is +116.4 MW (C2,
+    carrying the finding to Great Britain).
 ---
 
 **We asked whether a forecast of France's electricity demand for the next day becomes more accurate
 when a small neural network combines separate forecasts for the 12 administrative regions of
 mainland France.** A neural network is a computer program that learns patterns from past data. The
 forecasts it combined come from an earlier neural network, which forecasts the demand of each region
-and of France as a whole every day. The question was whether the combining network, given all 13
-forecasts, could forecast France's demand better than the earlier network's forecast for France
-alone. The idea comes from Great Britain, where Open Climate Fix's national solar forecast combines
-the forecasts for small areas of the electricity network through a neural network of this kind
-([Open Climate Fix's PVNet summation model](https://github.com/openclimatefix/pvnet-summation)).
+and of France as a whole every day. The question was whether the combining network, given the 12
+regional forecasts and the forecast for France, could forecast France's demand better than the
+earlier network's forecast for France alone. The idea comes from Great Britain, where Open Climate
+Fix's national solar forecast combines the forecasts for small areas of the electricity network
+through a combining neural network ([Open Climate Fix's PVNet summation
+model](https://github.com/openclimatefix/pvnet-summation)).
 
-**We trained the combining network on the earlier network's forecasts of the months before each
-test month, and scored it on every hour from 1 July 2024 to 30 June 2026.** Every forecast covers
-the 24 hours of the next French calendar day and is made at 08:00 UTC (Coordinated Universal Time)
-on the day before. We measured each forecast by its average error: the mean, over the 17,514 scored
-hours, of the absolute difference in megawatts (MW) between the forecast and France's measured
-demand.
+**We trained the combining network to turn the earlier network's past forecasts into the demand
+actually measured, using only months before the month being forecast, and then scored it on that
+unseen month.** Repeating this for each month from July 2024 to June 2026 scored every hour of those
+two years. Every forecast covers the 24 hours of the next French calendar day and is made at 08:00
+UTC (Coordinated Universal Time) on the day before. We measured each forecast by its average error
+(the [mean absolute error, MAE](#arms-and-terms)): the mean, over the 17,514 hours with measured
+demand, of the absolute difference in megawatts (MW) between the forecast and the demand that
+ENTSO-E (the European Network of Transmission System Operators for Electricity) publishes as
+France's actual load. The other 6 hours of the two years have no published measurement.
 
 **The combined forecast's average error was 896 MW, against 854 MW for the earlier network's own
 forecast for France, so combining the regions did not help.** French demand averaged about 49,500 MW
-over those hours (restated by hand from the printed MAE and normalised MAE), so both errors are
-under 2% of demand. The difference of 42 MW is small enough to be chance, but it points the wrong
-way. The same combining network given only the forecast for France, without the 12 regions, scored
-860 MW, and a plain sum of the 12 regional forecasts, rescaled to the national total, scored 887 MW.
-The day-ahead forecast published by RTE (Réseau de Transport d'Électricité, which runs France's
-high-voltage electricity network) scored 884 MW on the same hours.
+over those hours, so both errors are under 2% of average demand. The difference of 42 MW is small
+enough to be chance, but the combined forecast is the less accurate of the two. The same combining
+network given only the forecast for France, without the 12 regional forecasts, scored 860 MW, so the
+regional forecasts made the forecast no better. A plain sum of the 12 regional forecasts, converted
+to a national figure by a straight line fitted to past national demand for each hour of the day,
+scored 887 MW.
+
+**The day-ahead forecast published by RTE (Réseau de Transport d'Électricité, which runs France's
+high-voltage electricity network) scored 884 MW on the same hours.** RTE does not state when it
+issues its forecast, and in winter RTE very probably reads a fresher weather forecast than the
+08:00 UTC forecasts here, so the comparison with RTE is not like for like.
 
 ## Arms and terms
 
-- **K1:** the demand neural network of [experiment 779 (national demand France part 2: the K1 neural
-  network on France and its regions)](../00779-national-demand-france-part-2-k1-network/result.md),
-  trained on France and its 12 regions. This experiment reads K1's stored forecasts and fits no K1.
-  K1's forecast for the France series is the benchmark the hypothesis names.
+**An arm is one of the forecasts this experiment trains and compares; the other forecasts are
+benchmarks that earlier experiments or RTE made.**
+
+- **Quantile, median, and coverage:** a forecast's 1% quantile is the value it expects demand to
+  fall below in 1% of hours. The 50% quantile is the median, and the MAE scores the median. The
+  coverage of a quantile is the share of hours in which demand actually fell below it.
+- **K1:** the earlier neural network of the opening paragraphs, named K1 in [experiment 779
+  (national demand France part 2: the K1 neural network on France and its
+  regions)](../00779-national-demand-france-part-2-k1-network/result.md), trained on France and its
+  12 regions. This experiment reads K1's stored forecasts and fits no K1. K1's forecast for the
+  France series is the benchmark the hypothesis names.
 - **`N`, the summation network:** a small neural network that reads the 11 quantiles of K1's
   forecasts for the 12 regions and for France, the hour, the day type, and the forecast national
   temperature, and outputs the national forecast.
 - **`F`, the France-only twin:** `N` without the 12 regional forecasts. `F` can learn the same
-  correction of K1's past errors as `N`, so `N` against `F` credits the regions alone.
+  correction of K1's past errors as `N`, so any gain of `N` over `F` comes from the regional
+  forecasts alone.
 - **`S`, the scaled sum:** the sum of K1's 12 regional medians, mapped to the national load by a
   straight line fitted for each hour of the French day. `S` gives a median and no quantiles.
-- **`GK` and `G`:** the additive model with a Kalman filter, and the same model without the filter,
-  of [experiment 778 (national demand France part 1: data, benchmarks, and a GAM with a Kalman
+- **`GK` and `G`:** benchmarks from [experiment 778 (national demand France part 1: data,
+  benchmarks, and a GAM with a Kalman
   filter)](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md), which
-  re-implements [Obst, de Vilmarest, and Goude (2020)](https://arxiv.org/abs/2009.06527).
+  re-implements [Obst, de Vilmarest, and Goude (2020)](https://arxiv.org/abs/2009.06527). `G` is a
+  generalised additive model (GAM) of French demand: a sum of smooth curves in temperature, time of
+  year, and past demand. `GK` adds a Kalman filter, which each day adjusts how much each curve
+  contributes, to match the latest demand.
 - **RTE and RTE debiased:** RTE's published day-ahead forecast, and the same forecast with its mean
   error at each hour over the previous 28 days subtracted.
 - **Same hour last week and climatology:** the demand at the same hour 7 days before, and the mean
   demand of the same month, hour, and kind of day in the training rows.
 - **MAE:** the mean absolute error of the median forecast in MW, against the actual load that
-  ENTSO-E (the European Network of Transmission System Operators for Electricity) publishes for
-  France on its [transparency platform](https://transparency.entsoe.eu/).
-- **Quantile and coverage:** a forecast's 1% quantile is the value it expects demand to fall below
-  in 1% of hours. The coverage of a quantile is the share of hours in which demand actually fell
-  below it.
+  ENTSO-E publishes for France on its [transparency platform](https://transparency.entsoe.eu/).
 - **Pinball loss and CRPS:** the pinball loss of a quantile at level τ is τ times the amount by
   which demand exceeds the quantile, or 1 − τ times the amount by which demand falls short of it.
   The continuous ranked probability score (CRPS) is here approximated as twice the mean pinball loss
   over the 11 quantiles, in MW. Smaller is better for both, and only a forecast with quantiles has a
   CRPS.
-- **Fold, test month, chain, and seed:** a fold fits each arm on the rows before one test month, so
-  24 folds cover July 2024 to June 2026. A chain is one fit of one arm for one test month and one
-  seed. Seed `s` of each arm reads seed `s` of K1's stored forecasts, and seeds 0, 1, and 2 run.
-- **Screen months:** 2025-07, 2025-10, 2026-01, and 2026-04, one per season, which ran and were
-  scored first. Every number from the screen is interim.
+- **Row, fold, test month, and chain:** a row is one target hour. A fold fits each arm on the rows
+  before one test month and forecasts the test month, so 24 folds cover July 2024 to June 2026. A
+  chain is one fit of one arm for one test month and one seed.
+- **Seed:** the number that sets the random starting weights and the order of the training rows.
+  Seed `s` of each arm reads seed `s` of K1's stored forecasts, and seeds 0, 1, and 2 run.
+- **Day type and bridge day:** the day type is a weekday, Saturday, Sunday, public holiday, or
+  bridge day. A bridge day is a Friday after a Thursday holiday or a Monday before a Tuesday
+  holiday, as experiment 778 defines it.
+- **Screen and screen months:** the screen is a first look at 4 months, 2025-07, 2025-10, 2026-01,
+  and 2026-04 (one per season), which decided whether to run the other 20 months. Every number from
+  the screen is interim.
 
 ## Verdict
 
@@ -186,41 +211,48 @@ high-voltage electricity network) scored 884 MW on the same hours.
 prediction.** The pre-registered mapping reads C1, C2, and the plain difference of `N` and K1. C1's
 interval contains zero, the plain difference's interval contains zero, and C2's interval contains
 zero, so the mapping gives none of "supported", "small gain", "partly supported", or "refuted".
-A positive contrast means `N` has the larger error. Each interval is at 98.33% (Bonferroni across
-three contrasts), from 20,000 resamples of whole calendar months of target days and the three seeds,
-with each seed of an arm paired with the same seed of K1; a t interval over the 24 monthly
-differences must agree in sign.
 
-| Contrast | Difference (MW) | Share of the reference MAE | 98.33% bootstrap interval (MW) | t interval (MW) |
+**Each contrast is a difference of mean absolute errors in MW, and a positive contrast means `N` has
+the larger error.** C1 asks whether `N` beat K1 by at least 1%: it is `N`'s error minus 0.99 times
+K1's error, so a negative C1 means a gain of more than 1%. The plain contrast is `N` minus K1
+without the 1%. C2 is `N` minus `F` and asks whether the regional forecasts help; C3 is `N` minus
+`S` and asks whether a learned combination beats the plain scaled sum. Each interval is at 98.33%,
+not 95%, because the 5% chance of a false finding is split across the three planned contrasts (a
+Bonferroni correction). The bootstrap interval comes from 20,000 resamples that draw whole calendar
+months of target days, and the three seeds, with each seed of an arm paired with the same seed of
+K1. The t interval is a second interval, from Student's t-distribution over the 24 monthly
+differences, and a bound counts as below or above zero only if both intervals agree.
+
+| Contrast | Difference (MW) | Share of the reference MAE (worked out by hand) | 98.33% bootstrap interval (MW) | t interval (MW) |
 |---|---|---|---|---|
 | C1: `N` minus 0.99 times K1 | +50.3 | — | -15.3 to +118.1 | -12.0 to +114.5 |
 | `N` minus K1 (plain) | +41.8 | +4.9% of K1's | -24.4 to +109.5 | -20.9 to +106.3 |
 | C2: `N` minus `F` | +36.1 | +4.2% of `F`'s | -35.6 to +116.4 | -13.7 to +87.4 |
 | C3: `N` minus `S` (sets no verdict) | +9.0 | +1.0% of `S`'s | -47.2 to +64.6 | -44.0 to +62.9 |
 
-The shares are restatements by hand of the printed differences and MAEs. **None of the three
-pre-registered predictions held** (shares restated by hand): C1 predicted `N`'s MAE 1% to 4% below
+**None of the three pre-registered predictions held.** C1 predicted `N`'s MAE 1% to 4% below
 K1's and found it 4.9% above; C2 predicted -0.5% to -3% of `F`'s MAE and found +4.2%; C3 predicted
 -2% to -6% of `S`'s MAE and found +1.0%.
 
 **The interim screen pointed the other way.** On the 4 screen months, `N`'s MAE was 836 MW against
-K1's 880 MW, a ratio of 0.950, so the screen advanced under its rule (advance unless the ratio
-exceeds 1.10). `F` scored 824 MW and `S` 858 MW on the same 4 months. These screen numbers are
-interim. Over the 24 months the ratio is 1.049 (896 over 854, restated by hand).
+K1's 880 MW, a ratio of 0.950, so the full 24-month run went ahead under the screen's rule (go ahead
+unless the ratio exceeds 1.10). `F` scored 824 MW and `S` 858 MW on the same 4 months. These screen
+numbers are interim. Over the 24 months the ratio is 1.049 (896 over 854, restated by hand).
 
 **Three amendments made before the first fit matter most for reading the result.** First, `N` and
 `F` train on the negative log-likelihood of a mixture of three Gaussian components, K1's loss, so
-neither network is trained on the absolute error that scores the median. Second, no 09:00 UTC twin
-of `N` exists, so in winter, when RTE very probably reads a fresher weather forecast, the comparison
-with RTE is not like for like. Third, `S` is a median only, so C3 compares medians and `S` has no
-CRPS or coverage. The full list of amendments is under Method.
+neither network is trained on the absolute error that scores the median. Second, no version of `N`
+trained on K1's 09:00 UTC forecasts exists. In winter RTE very probably reads a fresher weather
+forecast than the 08:00 UTC forecasts here, so the comparison with RTE is not like for like. Third,
+`S` is a median only, so C3 compares medians and `S` has no CRPS or coverage. The full list of
+amendments is under Method.
 
 ### Absolute scores
 
 **K1, `F`, and RTE debiased are the three most accurate forecasts, and `N` is the least accurate of
-the neural network forecasts.** Every row is scored on the same 17,514 hours at the 08:00 UTC
-origin. The networks' rows are the mean of the per-seed scores over seeds 0, 1, and 2. A positive
-mean error means the forecast was too low.
+the neural network forecasts.** Every row is scored on the same 17,514 hours, for forecasts issued
+at 08:00 UTC on the day before. The networks' rows are the mean of the per-seed scores over seeds 0,
+1, and 2. A positive mean error means the forecast was too low.
 
 | Forecast | MAE (MW) | MAE / mean load | Mean error, actual minus median (MW) | CRPS (MW) | Coverage of 1%, 5%, 95%, 99% quantiles |
 |---|---|---|---|---|---|
@@ -235,10 +267,10 @@ mean error means the forecast was too low.
 | Same hour last week | 3,452 | 6.97% | +58 | — | — |
 | Month-by-hour climatology | 3,978 | 8.03% | -2,719 | — | — |
 
-**The MAE of the seed-averaged median keeps K1 and `F` ahead of `N` and `S`.** Averaging the
-three seeds' medians before scoring gives 875 MW for `N`, 842 MW for `F`, 877 MW for `S`, and 840 MW
-for K1. The
-planned contrasts use the per-seed pairing above, as experiment 779 asks later experiments to state.
+**The MAE of the seed-averaged median keeps K1 and `F` ahead of `N` and `S`.** Averaging the three
+seeds' medians before scoring gives 875 MW for `N`, 842 MW for `F`, 877 MW for `S`, and 840 MW for
+K1. The planned contrasts use the per-seed pairing above, as experiment 779 asks later experiments
+to state.
 
 **`N`'s quantile bands are too narrow at both ends.** The pinball loss at the 1%, 5%, 95%, and 99%
 quantiles is 46, 136, 138, and 45 MW for `N`, against 36, 125, 111, and 30 MW for K1 and 42, 131,
@@ -249,7 +281,7 @@ quantile). The audit's findings under Checks trace the narrow bands to the held-
 
 ### Where `N` wins and loses (exploratory)
 
-**`N` is ahead of K1 on bridge days and at the evening peak, and behind it or level with it in
+**`N` is ahead of K1 on bridge days and at the evening peak, and behind K1 or level with K1 in
 every season and on cold days.** These slice comparisons are exploratory: they carry no intervals
 and were not planned contrasts. The slices are those of experiment 778 (national demand France
 part 1). A cold day has a national mean measured temperature below 3 °C, and a dull day is one whose
@@ -272,30 +304,21 @@ forecast sunshine lies in the lowest third of winter days. The table gives the M
 | Midday | 2,920 | 1,124 | 1,067 | 1,144 | 1,054 | 1,096 | 1,022 |
 
 **The learned correction helps at the evening peak, and the regions do not add to it.** At the
-evening peak K1 forecasts 523 MW too low on average, `F` 107 MW too high, and `N` 33 MW too high,
-and both networks lower K1's MAE there. On the coldest tenth of days and on days below 3 °C, every
-K1-based forecast is 266 to 487 MW behind RTE (restated by hand from the table), as in experiment
-779. The cold, dull slice is 3
-days, so its numbers carry little weight.
+evening peak K1 forecasts 523 MW too low on average, `F` 107 MW too high, and `N` 33 MW too high.
+Both networks lower K1's MAE at the evening peak. On the coldest tenth of days and on days below 3
+°C, every K1-based forecast is 266 to 487 MW behind RTE (restated by hand from the table), as in
+experiment 779. The cold, dull slice is 3 days, so its numbers carry little weight.
 
 ## Figures
-
-**Four faults of the figures are stated here rather than fixed, because fixing them needs an edit
-to the reviewed report script.** The time axes of the week and day figures use 12-hour labels ("12
-PM", "03 AM") instead of the 24-hour labels 0, 6, 12, and 18 that this repository's charting rules
-ask for, and both say "UTC" although each French day starts at 23:00 UTC in winter. The week figure
-labels the last day of each week by month ("Jan 18", "Jul 13") and the other days by weekday. The
-correlation figure's subtitle does not name its months, which are July 2024 to June 2026. The day
-figure and the error figure draw a point marker on each value, but their legends show a plain
-line.
 
 ![French national demand and its day-ahead forecasts in a winter week and a summer week](forecast_weeks.svg)
 
 **The figure draws measured demand, `N` with its 10% to 90% band, `S`, K1, and RTE's forecast for
 the week from Monday 12 January 2026 (top) and the week from Monday 7 July 2025 (bottom).** Every
 day is forecast at 08:00 UTC on the day before, and every network is seed 0. In the summer week `N`,
-`S`, and K1 all sit above measured demand at the weekday peaks of 7 to 11 July, so combining the
-regions keeps K1's level error rather than removing it.
+`S`, and K1 all sit above measured demand at the weekday peaks of 7 to 11 July. A level error is a
+forecast that runs too high or too low by about the same amount for days or weeks on end, and
+combining the regions keeps K1's level error rather than removing it.
 
 ![The 24 hours of one forecast of 12 January 2026, with N's bands](forecast_day.svg)
 
@@ -311,14 +334,18 @@ demand stays inside the 1% to 99% band.
 target month (bottom), with the three seeds pooled.** The networks and `S` are close to one another
 at night and in the evening. `N` and `S` are above K1 and `F` from late morning to mid-afternoon,
 which the midday slice in the table above also shows. The month-to-month swings of `N`, `F`, and
-`S` follow K1's, which experiment 779 (national demand France part 2) traced to its monthly
-offset knots holding the previous month's level (a post hoc explanation in experiment 779).
+`S` follow K1's. Experiment 779 (national demand France part 2) traced K1's month-to-month swings
+to its monthly offset knots: K1 learns one level adjustment for each month of its training data,
+and forecasts a new month with the previous month's adjustment (a post hoc explanation in
+experiment 779).
 
 ![Training and held-out loss of N and F against the epoch](losses.svg)
 
 **The figure draws the training and held-out loss of `N` and `F` for the test month July 2025 and
-seed 0, with the kept epoch marked by a dot.** `S` is a closed-form line and has no loss curve. In
-this chain `N` kept epoch 48 with a held-out loss of -1.147, and `F` kept epoch 80 with -1.099.
+seed 0, with the kept epoch marked by a dot.** The loss is the negative log-likelihood, which can be
+negative, and lower is better. `S` is a closed-form line and has no loss curve. In this chain `N`
+kept epoch 48 with a held-out loss of -1.147, and `F` kept epoch 80 with -1.099.
+
 **Post hoc, from the audit: the held-out weeks ranked the forecasts in the opposite order to the
 test months.** On the held-out weeks the MAE is 692 MW for `N`, 717 MW for `F`, and 754 MW for K1,
 against test MAEs of 896, 860, and 854 MW. Across folds, the held-out `N` minus `F` does not
@@ -329,12 +356,13 @@ months do.
 
 ![Share of N's attributions by input group](attributions.svg)
 
-**The figure draws each input group's share of `N`'s attribution: the absolute gradient of the
-mixture mean times each standardised input, summed over the group and averaged over all 72 `N`
-chains.** France's forecast takes the largest share, 21.6%, and the 12 regions together take about
-70% (restated by hand as the sum of the printed shares), led by Île-de-France at 9.9%. The hour,
-temperature, and day type take 3.0%, 2.8%, and 2.6%. `N` therefore uses the regional forecasts, and
-the C2 contrast says that using them did not lower the error.
+**`N` leans on the 12 regional forecasts for about 70% of its attribution, and on the forecast for
+France for 21.6%.** The attribution of an input group is the absolute gradient of the mixture mean
+times each standardised input, summed over the group and averaged over all 72 `N` chains; the figure
+draws each group's share. The 12 regions together take about 70% (restated by hand as the sum of the
+printed shares), led by Île-de-France at 9.9%. The hour, temperature, and day type take 3.0%, 2.8%,
+and 2.6%. `N` therefore uses the regional forecasts, and the C2 contrast says that using them did
+not lower the error.
 
 ![Correlation of K1's hourly regional errors between pairs of regions](regional_error_correlation.svg)
 
@@ -342,8 +370,22 @@ the C2 contrast says that using them did not lower the error.
 every pair of regions, seed 0, July 2024 to June 2026.** The correlations run from 0.13 (Bretagne
 with Provence-Alpes-Côte d'Azur) to 0.60 (Bourgogne-Franche-Comté with Auvergne-Rhône-Alpes, and
 Pays de la Loire with Bretagne), and neighbouring regions correlate most. Correlated errors were
-the plan's reason to expect a learned combination to beat a plain sum, and the plain sum `S` is
-within 9.0 MW of `N` (C3).
+the plan's reason to expect a learned combination to beat a plain sum. The plain sum `S` is within
+9.0 MW of `N` (C3).
+
+**Five faults of the figures are stated here rather than fixed, because fixing them needs an edit
+to the report script, which has passed code review.**
+
+1. The time axes of the week and day figures use 12-hour labels ("12 PM", "03 AM") instead of the
+   24-hour labels 0, 6, 12, and 18 that this repository's charting rules ask for.
+2. The same axes are correctly in UTC, but neither figure marks where each French day starts, at
+   23:00 UTC in winter and 22:00 UTC in summer, so the day figure's 24 hours run from 23:00 UTC on
+   11 January to 22:00 UTC on 12 January without saying so.
+3. The week figure labels the last day of each week by month ("Jan 18", "Jul 13") and the other
+   days by weekday.
+4. The correlation figure's subtitle does not name its months, which are July 2024 to June 2026.
+5. The day figure and the error figure draw a point marker on each value, but their legends show a
+   plain line.
 
 ## Checks
 
@@ -366,28 +408,32 @@ within 9.0 MW of `N` (C3).
   by hand for this page.
 - **Failures:** 216 chains ran (72 per arm) and none failed; the time log holds 216 entries, each
   with exit code 0.
-- **Compute:** 0.70 CPU-process-hours in all for the measure, screen, and main phases, on one
-  thread per chain, from 14:49 to 14:57 UTC on 12 December 2026. The measure phase projected 0.26
-  process-hours (0.70 at the epoch cap), against a stop line of 3. No GPU was used.
-- **Reviews:** two Opus code reviews (the first failed on the verdict mapping, which was fixed) and
-  a smoke review wrote their markers before the real run, and every phase checked the markers and
-  the hashes of 13 scripts before it started.
+- **Compute:** 0.70 CPU-process-hours in all for the measure, screen, and main phases, on one thread
+  per chain, from 14:49 to 14:57 UTC on 12 December 2026. The measure phase projected 0.26
+  process-hours (0.70 at the epoch cap), against a stop line of 3. No graphics processing unit (GPU)
+  was used.
+- **Reviews:** two code reviews by an Opus model (Anthropic's Claude), of which the first failed on
+  the verdict mapping, which was fixed, and a review of the smoke test wrote their markers before
+  the real run, and every phase checked the markers and the hashes of 13 scripts before it started.
 - **Data bugs:** no new input bug showed up in this experiment. `N`, `F`, and `S` read K1's stored
   forecasts, which carry the September 2024 bug of 3 hours with a missing weather input that
   experiment 779 (national demand France part 2) documents, and the bugs and corrections of
   experiment 778 (national demand France part 1).
-- **Audit triggers that fired:** trigger 2, a result that contradicts its own prediction (every
-  point estimate goes against the predicted direction); trigger 5, a nested arm that beats the arm
-  containing it (`F`, which is `N` without the regions, scores 36.1 MW below `N`); and trigger 7, a
-  later design that depends on this result (the draft Great Britain plan gates its part 4 on C2).
-  The other triggers did not fire: no positive control exists (1); the CRPS and the MAE agree in
-  direction (3); France is one series, so no leave-one-out applies (4); and no sister experiment has
-  the same contrast on the same rows to compare interval widths with (6). A fresh agent audited the
-  experiment on 12 December 2026 by its own code and found no blocking finding; the report is the
-  private file `data/ml-experiments/briefs/781_audit_2026-12-12.md`. Triage: trigger 2 is explained
-  in part by the held-out ranking and the regional quantile columns below (accepted, post hoc);
-  trigger 5 is the same finding (accepted); trigger 7 is reported in the Great Britain paragraph
-  (accepted).
+
+**Three audit triggers fired, and the audit's findings below explain the first two in part.** A
+result contradicted its own prediction, because every point estimate goes against the predicted
+direction (trigger 2). A nested arm beat the arm that contains it, because `F`, which is `N`
+without the regions, scores 36.1 MW below `N` (trigger 5). A later design depends on this result,
+because the draft Great Britain plan gates its part 4 on C2 (trigger 7). The other triggers did not
+fire. No positive control exists (trigger 1). The CRPS and the MAE agree in direction (trigger 3).
+France is one series, so no leave-one-out applies (trigger 4). No sister experiment has the same
+contrast on the same rows to compare interval widths with (trigger 6).
+
+**A fresh agent audited the experiment on 12 December 2026 with its own code and found no blocking
+finding.** The report is the private file `data/ml-experiments/briefs/781_audit_2026-12-12.md`.
+Triage: trigger 2 is explained in part by the held-out ranking and the regional quantile columns
+below (accepted, post hoc); trigger 5 is the same finding (accepted); and trigger 7 is reported in
+the Great Britain paragraph (accepted).
 
 ### Audit findings (post hoc)
 
@@ -401,23 +447,25 @@ finding below is post hoc and comes from the audit.
 - **The held-out weeks ranked the forecasts the wrong way round:** see the loss figure's caption.
   Neither the held-out loss nor the held-out MAE could flag that `N` fits its training months more
   closely than `F` does.
-- **The regional quantiles other than the medians drive `N`'s loss:** a refit with France's 11
-  quantiles and only the 12 regional medians (54 inputs, the same code, 3 seeds) scored 859 MW.
+- **The 120 regional quantile columns other than the medians cause `N`'s extra error:** a refit
+  with France's 11 quantiles and only the 12 regional medians (53 inputs: those 23 forecast columns,
+  the temperature, the 24 hour columns, and the 5 day-type columns; the same code; 3 seeds) scored
+  859 MW.
   Against `F` it is -0.6 MW (95% interval -33 to +31 MW), against K1 +5.1 MW (-42 to +47 MW), and
   against `N` -36.7 MW (-85 to +2 MW). The regional medians add nothing measurable over the France
   forecast. The intervals are exploratory.
-- **Part of `N`'s loss is a month-level offset:** across months, `N` minus `F` correlates with `S`
-  minus K1 at r = 0.70, and the worst months for `N` (June 2025, January 2025, and June 2026) are
-  months where the regional sum `S` is also far worse than K1. Removing each system's monthly mean
-  error, as a diagnostic only, shrinks `N` minus `F` from 36 to 27 MW, so about a quarter of the gap
-  is a month-level offset. The effect of the training window's length cannot be separated from
-  month-to-month noise.
+- **Part of `N`'s extra error is a month-level offset:** across months, `N` minus `F` correlates
+  with `S` minus K1 at r = 0.70, and the worst months for `N` (June 2025, January 2025, and June
+  2026) are months where the regional sum `S` is also far worse than K1. Removing each system's
+  monthly mean error, as a diagnostic only, shrinks `N` minus `F` from 36 to 27 MW, so about a
+  quarter of the gap is a month-level offset. The effect of the training window's length cannot be
+  separated from month-to-month noise.
 - **Calibration:** `N`'s tails are too narrow at both ends on the test months, with 4.4% of hours
   above its 99% quantile and 3.6% below its 1% quantile. On the held-out weeks, `N`'s coverage is
   close to nominal (1.1%, 4.5%, 96.4%, and 98.8%), so the mixture learns the spread of the training
-  months. August 2024 alone holds 389 of `N`'s 1,885 hours below its 1% quantile, a month in which
-  every system forecasts too high. The audit ruled out the quantile computation (no crossings), the
-  target scaling, and the size of the held-out set.
+  months. August 2024 alone holds 389 of `N`'s 1,885 misses below its 1% quantile (each hour counted
+  once per seed), a month in which every system forecasts too high. The audit ruled out the quantile
+  computation (no crossings), the target scaling, and the size of the held-out set.
 - **Assumption checks passed:** every stored K1 chain's held-out days end at least 7 days before
   its own month; the 3-day embargo holds exactly; the standardisation uses training rows only; and
   `S` is fitted before the test month, with slopes from 0.965 to 1.052. The one minor finding,
@@ -428,12 +476,13 @@ finding below is post hoc and comes from the audit.
 **The two code reviews left these findings, which the code does not fix.**
 
 - **The look-ahead test's check on the training end is weak.** The test compares each source
-  chain's newest held-out day with the target month, but held weeks are one in 12, so that day
+  chain's newest held-out day with the target month, but held weeks are 1 in 12, so that day
   falls weeks before the month (for the June 2026 chain, 19 April 2026). The check could miss a
   chain that trained into its own month. Experiment 779's own look-ahead test makes the full check
   on the stored forecasts this experiment reads.
-- **The look-ahead test uses experiment 778's fixed 9-hour ENS publication delay, not Dynamical's
-  commit times.** Every forecast reads the 00:00 UTC ENS run of two days before the target day and
+- **The look-ahead test uses experiment 778's fixed 9-hour publication delay for ENS (the ensemble
+  forecast of the European Centre for Medium-Range Weather Forecasts), not Dynamical's commit
+  times.** Every forecast reads the 00:00 UTC ENS run of two days before the target day and
   is issued at 08:00 UTC on the day before, so the margin is about 23 hours and the result does not
   change. The fall-back to an earlier run on a late day comes from experiment 778's weather table.
 - **The scaled sum `S` is exported with the quantile kind but holds only the 0.5 quantile.** `S`
@@ -452,33 +501,38 @@ finding below is post hoc and comes from the audit.
 
 **The audit narrows the question: a combiner given only the regional medians ties the France-only
 twin, so the regions add nothing measurable as `N` reads them, and held-out weeks inside the
-training months cannot show this.** A next French test of the regions would read the regional
-medians rather than every regional quantile, and would early-stop and calibrate on held-out months
-that follow the training months. Both choices rest on post hoc evidence from one country. `N`, `F`,
-and `S` all read K1's forecasts, whose monthly level error experiment 779 (national demand France
-part 2) traced to the monthly offset knots that hold the previous month's level (a post hoc
-explanation in experiment 779). About a quarter of `N`'s gap to `F` is a month-level offset, so a
-test on forecasts with a daily level correction would show whether the regions help once the level
-is right; that link is untested. The debiased RTE forecast, which corrects only its level, scores
-817 MW. The axial-attention network of [experiment 780 (national demand France part 3: the
-axial-attention neural network on France and its
+training months cannot reveal that shortfall.** A next French test of the regions would read the
+regional medians rather than every regional quantile, and would early-stop and calibrate on
+held-out months that follow the training months. Both choices rest on post hoc evidence from one
+country.
+
+**The regions may help once K1's monthly level error is corrected, and that has not been tested.**
+`N`, `F`, and `S` all read K1's forecasts, whose monthly level error experiment 779 (national
+demand France part 2) traced to the monthly offset knots that hold the previous month's level (a
+post hoc explanation in experiment 779). About a quarter of `N`'s gap to `F` is a month-level
+offset. A test on forecasts with a daily level correction would show whether the regions help, and
+whether the regions help once the level is right is untested. The debiased RTE forecast, which
+corrects only its level, scores 817 MW.
+
+**Experiment 780's network offers a second test of the regions that needs no new data.** The
+axial-attention network of [experiment 780 (national demand France part 3: the axial-attention
+neural network on France and its
 regions)](../00780-national-demand-france-part-3-msa-network/result.md) trains on the same 13
-series, so if its chains store the regional forecasts, a summation network over them is a second
-test that needs no new data.
+series, so if its chains store the regional forecasts, a summation network can read them.
 
 **Carrying the finding to Great Britain: under the draft Great Britain plan's own gate, its part 4
-(the GSP-group summation network) does not run as planned.** The draft plan,
-`docs/ml-experiments/national-demand-gb-plan.md` on the branch `gb-national-demand-plan` (PR #526,
-"Plan: national demand GB series (follow-on to the France series)", not yet merged), runs Great
-Britain part 4 if and only if this experiment's C2 (`N` minus `F`) has an upper bound below zero.
-C2's upper bound is +116.4 MW. Great Britain part 4 would combine the forecasts of about 14 GSP
-groups, each the sum of the grid supply points (GSPs) in one group.
+(the summation network over groups of grid supply points, GSPs) does not run as planned.** The
+draft plan, `docs/ml-experiments/national-demand-gb-plan.md` on the branch `gb-national-demand-plan`
+(PR #526, "Plan: national demand GB series (follow-on to the France series)", not yet merged), runs
+Great Britain part 4 if and only if this experiment's C2 (`N` minus `F`) has an upper bound below
+zero. C2's upper bound is +116.4 MW. Great Britain part 4 would combine the forecasts of about 14
+GSP groups, each the sum of the GSPs in one group.
 
 **The audit's evidence supports four design points for any Great Britain regional arm, all post hoc
 and from one country:**
 
 - **Regional medians only:** 11 quantiles from each of 14 groups would be 154 columns, and in
-  France the medians-only refit recovered all of `N`'s 37 MW loss.
+  France the medians-only refit recovered all of `N`'s 37 MW of extra error.
 - **Early stopping and tail calibration on held-out months that follow the training months:** in
   France, interleaved weeks ranked `N` above `F` and K1, the opposite of the test, and two held-out
   final months ranked them as the test did.
@@ -508,10 +562,10 @@ series, is on the [national demand plan page](../national-demand-france-plan.md)
   and standard deviation over the fold's training rows, and the target by the training mean and
   standard deviation of France's actual load.
 - **Network:** the multi-layer perceptron of experiment 397 as K1 uses it, with two hidden layers of
-  width 64 and GELU activations (`N` about 15,900 and `F` about 7,400 weights), and a head giving a
-  mixture of three Gaussian components, with the log standard deviation clamped to between -3 and 3.
-  The 11 quantiles are read from the mixture by bisection and sorted. Nothing is frozen or reused
-  from K1 apart from its stored forecasts.
+  width 64 and GELU (Gaussian error linear unit) activations (`N` about 15,900 and `F` about 7,400
+  weights), and a head giving a mixture of three Gaussian components, with the log standard
+  deviation clamped to between -3 and 3. The 11 quantiles are read from the mixture by bisection and
+  sorted. Nothing is frozen or reused from K1 apart from its stored forecasts.
 - **Origin time:** every stored forecast was issued at 08:00 UTC on the day before its target day by
   the K1 fold whose test month is the forecast's own month, so no training forecast saw its own
   month. The ENS run is issued at 00:00 UTC two days before the target day. The look-ahead test
@@ -532,7 +586,7 @@ series, is on the [national demand plan page](../national-demand-france-plan.md)
   lockdown, and rows with no temperature are dropped. The regional forecasts sit on ENTSO-E's basis
   through experiment 778's trailing rescaling. No synthetic data is used.
 - **Target:** ENTSO-E's actual load for France, hourly.
-- **Early stopping:** one week in 12 is held out by experiment 779's held-week rule, with every
+- **Early stopping:** 1 week in 12 is held out by experiment 779's held-week rule, with every
   hour of a held week held together; the kept state is the epoch with the lowest held-out loss.
 - **Loss and optimiser:** the mixture's negative log-likelihood, AdamW at learning rate 0.001 and
   weight decay 0.001, batches of 1,024 rows, a gradient-norm clip of 1.0, up to 200 epochs, and
