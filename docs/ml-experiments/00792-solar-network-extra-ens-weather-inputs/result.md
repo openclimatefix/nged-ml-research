@@ -122,8 +122,8 @@ advice:
     intervals are as wide as the gains it tests (confirmatory block).
 ---
 
-**Adding cloud cover, humidity, and other ENS columns to the solar neural network did not give a
-gain that carries over, because a placebo that scrambled the cloud values gained as much as cloud cover.** We
+**Adding cloud cover, humidity, and other ENS columns to the solar neural network gave no gain that
+carries over, because a placebo that scrambled the cloud values gained as much as cloud cover.** We
 asked whether the solar neural network, which forecasts the power of six metered solar farms,
 forecasts better when it reads more of the weather columns that production's ensemble forecast (ENS,
 from the European Centre for Medium-Range Weather Forecasts) already holds. We refitted the network
