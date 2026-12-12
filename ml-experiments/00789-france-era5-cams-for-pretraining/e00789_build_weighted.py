@@ -113,10 +113,13 @@ def build_era5() -> None:
 
 
 def build_cams() -> None:
-    """Write the per-point Parquet files and the population-weighted CAMS table."""
+    """Write the per-point Parquet files and the population-weighted CAMS table.
+
+    The weighting runs one calendar year at a time, so the join of the points with their series
+    weights stays small.
+    """
     points = common.cams_points(weights=common.load_cell_weights())
     cams.POINT_DIR.mkdir(parents=True, exist_ok=True)
-    point_frames: list[pl.DataFrame] = []
     for point_id in sorted(points["point_id"].unique()):
         parts = [
             cams.read_chunk(path=cams.PointChunk(point_id, 0.0, 0.0, first, last).path)
@@ -128,26 +131,35 @@ def build_cams() -> None:
             msg = f"{point_id}: {duplicated} duplicated 15-minute stamps"
             raise ValueError(msg)
         frame.write_parquet(cams.POINT_DIR / f"{point_id}.parquet", compression="zstd")
-        point_frames.append(frame)
-    all_points = pl.concat(point_frames)
-    all_points.write_parquet(common.CAMS_DIR / "cams15_all_points.parquet", compression="zstd")
-    flux = [c for c in all_points.columns if c.endswith("_w_m2")] + ["reliability"]
-    joined = all_points.join(points.select("point_id", "series_id", "weight"), on="point_id")
-    present = pl.col("ghi_w_m2").is_not_null()
-    table = (
-        joined.group_by("series_id", "time")
-        .agg(
-            *[
-                (
-                    (pl.col(c) * pl.col("weight")).sum()
-                    / pl.col("weight").filter(pl.col(c).is_not_null()).sum()
-                ).alias(c)
-                for c in flux
-            ],
-            (pl.col("weight").filter(present).sum()).alias("weight_present"),
+    lazy = pl.scan_parquet(cams.POINT_DIR / "*.parquet")
+    flux = [c for c in lazy.collect_schema().names() if c.endswith("_w_m2")] + ["reliability"]
+    weights = points.select("point_id", "series_id", "weight").lazy()
+    yearly: list[pl.DataFrame] = []
+    for year in range(common.FIRST_DATE.year, common.LAST_DATE.year + 1):
+        in_year = lazy.filter(
+            (pl.col("time") > pl.datetime(year, 1, 1, time_zone="UTC"))
+            & (pl.col("time") <= pl.datetime(year + 1, 1, 1, time_zone="UTC"))
         )
-        .sort("series_id", "time")
-    )
+        joined = in_year.join(weights, on="point_id")
+        yearly.append(
+            joined.group_by("series_id", "time")
+            .agg(
+                *[
+                    (
+                        (pl.col(c) * pl.col("weight")).sum()
+                        / pl.col("weight").filter(pl.col(c).is_not_null()).sum()
+                    ).alias(c)
+                    for c in flux
+                ],
+                pl.col("weight")
+                .filter(pl.col("ghi_w_m2").is_not_null())
+                .sum()
+                .alias("weight_present"),
+            )
+            .collect()
+        )
+        _LOG.info("CAMS weighted %d", year)
+    table = pl.concat(yearly).sort("series_id", "time")
     common.TABLES_DIR.mkdir(parents=True, exist_ok=True)
     partial = CAMS_OUTPUT.with_suffix(".parquet.partial")
     table.write_parquet(partial, compression="zstd")
