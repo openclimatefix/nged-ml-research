@@ -25,33 +25,57 @@ hypothesis: >-
   ground-measured global horizontal irradiance at the Met Office's radiation stations, the ENS
   day-ahead bias falls from 2024 to 2025 by more than CAMS's bias changes.
 prediction: >-
-  Written before any product is compared with a station. (1) At the 10 stations, April to October,
-  2025 minus 2024: the ENS bias (ENS minus station, W/m2 on matched daytime windows) falls by 5 to
-  15 W/m2 (about 2% to 5% of mean daytime irradiance), CAMS's bias changes by less than 3 W/m2 in
-  absolute value, SARAH-3's by less than 3 W/m2, and ERA5's by less than 5 W/m2. (2) The ENS bias
-  against the stations is positive in 2024 (ENS too bright) and near zero in 2025. (3) Predicted
-  verdict: `supported` (ENS drifted, CAMS did not). The 2026 part cannot be predicted, because no
-  2026 ground truth is known to exist; the prediction for it is that none is free.
+  Written before any product is compared with a station. (1) Gate: the ENS-to-CAMS ratio on the
+  matched station windows, April to October, falls from 2024 to 2025 by 3% to 5% (the ratio of
+  experiment 792 fell 4.4% at other points). (2) At the 10 stations, 2025 minus 2024: the ENS bias
+  (ENS minus station, W/m2 on matched daytime windows) falls by 5 to 15 W/m2 (about 2% to 5% of mean
+  daytime irradiance); CAMS's bias changes by less than 3 W/m2 in absolute value; SARAH-3's by less
+  than 3 W/m2; ERA5's by less than 5 W/m2. ERA5 and SARAH-3 serve as controls for station drift and
+  for the weather year, and a shift common to all products is read as station drift, not product
+  drift. (3) The ENS bias is positive in 2024 (ENS too bright) and below 3 W/m2 in absolute value
+  in 2025. (4) The change-point is a step at IFS cycle 49r1 (12 November 2024) or later, so the
+  wording is "changed", not "drifted gradually". (5) Predicted verdict: `ENS changed`. (6) No free
+  2026 ground truth exists for the 10 stations, because MIDAS Open's newest version (202607) stops
+  on 2025-12-31.
 decision_rule: >-
-  Fixed before the comparison. The unit is the bias of a product at a station month on matched
-  rows, where every product is compared on the same station windows (a window is kept only if the
-  station and every product have a value). Daylight windows only (sun at least 5 degrees up at
-  the window centre). Rows whose MIDAS quality flag is not 6, 106, or the flag set the data
-  validation shows to be the ordinary code are counted and reported, and the ones that mark
-  suspect data are dropped. The statistic is D_p, the mean over April to October of the bias of
-  product p in 2025 minus the same in 2024, over all 10 stations, in W/m2 and as a percentage of
-  the stations' mean daytime irradiance in the two windows. Intervals resample days in 7-day
-  blocks, 20,000 times, at 95%, and resample whole stations in a leave-one-station-out check. ENS
-  drifted when the interval of D_ENS excludes zero on the negative side and the interval of D_CAMS
-  includes zero or has a smaller magnitude than D_ENS by more than the half-width of the interval
-  of D_ENS minus D_CAMS. CAMS drifted when the mirror holds. Both drifted when both intervals
-  exclude zero and the interval of D_ENS minus D_CAMS includes zero. The data cannot say when both
-  intervals include zero, or when leaving out one station flips the sign of a decision. The
-  smallest drift worth reporting is 1% of mean daytime irradiance, because a drift of that size
-  moves a solar forecast's mean error by about 1% of capacity. The same rule runs for 2026 against
-  2025 when a free 2026 ground truth is found. If none is found, SARAH-3 is the only 2026
-  reference, and the page states that SARAH-3 and CAMS share the Meteosat SEVIRI sensor, so
-  SARAH-3 can confirm an ENS change but cannot separate a CAMS drift from a sensor drift.
+  Fixed before the comparison. Unit: the bias of product p (ENS, CAMS, SARAH-3, ERA5) at a station,
+  on matched daytime rows: a row is a 3-hour ENS window of the day-ahead run (00 UTC run, valid 24
+  to 48 hours after it, ensemble mean) with all three MIDAS hours present, and a row is kept only
+  if every product has a value (sun at least 5 degrees up at the window centre, the same for every
+  product). Station-months get equal weight. Rows with `ob_hour_count` not 1 or a negative total are
+  dropped, with counts by MIDAS flag code reported; the sensitivity keeps flag 6 only. D_p is the
+  mean over April to October of bias in 2025 minus 2024, in W/m2 and as a percentage of the pooled
+  2024 and 2025 matched station mean, the same denominator for every product. The primary D_p is
+  regime-adjusted: windows are binned into 5 bins of the station clear-sky index (Haurwitz clear
+  sky from experiment 744), each product's bias change is taken in each bin, and the bins are
+  reweighted to the pooled 2024 and 2025 distribution. The raw D_p is reported beside it. If the raw
+  and adjusted verdicts differ, the verdict is `cannot say`. Intervals resample 7-day blocks of days
+  20,000 times at 95%, jointly across stations (stations are spatially correlated), separately for
+  each year. GATE: the ratio of mean ENS to mean CAMS on the matched windows must fall 2025 against
+  2024 with an interval that excludes zero; otherwise the verdict is `stations do not show the
+  effect; cannot attribute`. Floor: a change counts only if its point estimate is at least 1% of
+  mean daytime irradiance in the direction the ratio fall needs (D_ENS negative, D_CAMS positive).
+  Verdicts, mutually exclusive and checked in this order after the gate: (a) `ENS changed`: the
+  interval of D_ENS lies below zero and beyond the floor, and D_CAMS is within the floor or its
+  interval includes zero. (b) `CAMS changed`: the interval of D_CAMS lies above zero and beyond the
+  floor, and D_ENS is within the floor or its interval includes zero. (c) `both changed`: both
+  intervals exclude zero on the needed side and both beyond the floor. (d) `inconsistent with the
+  ratio fall`: any interval excludes zero in the direction that would raise the ratio, or the
+  product moves do not account for the gate's fall; cannot attribute. (e) `cannot say`: everything
+  else. A verdict is also `cannot say` when removing any one station gives a different verdict
+  (leave-one-station-out), or when ERA5, SARAH-3, CAMS, and ENS all shift the same way at one
+  station by more than 2%, which flags that station as drifting and which is then dropped and the
+  rule rerun (both results are reported). D_p minus D_ERA5 is reported as a sensitivity. The 2026
+  part runs the same rule for 2026 against 2025 if a free ground truth is found. If none is, ERA5
+  and SARAH-3 are the 2026 references. SARAH-3 and CAMS share the Meteosat SEVIRI sensor, so a
+  move of ENS against SARAH-3 is either an ENS change or a shared-sensor drift, and the verdict
+  says so; SARAH-3 can detect only a CAMS-only algorithm change, as a move of CAMS against SARAH-3.
+  ERA5 is the sensor-independent reference, with the caveat of the weather year. The page lists
+  the licensed products that would settle 2026 (full MIDAS under the CEDA licence and Met Office
+  commercial data). The CAMS version of the new fetch is recorded, and 2 or 3 stored farm points are
+  refetched to confirm that the new fetch agrees with the stored CAMS; the hour-end label is checked
+  with a lag scan against MIDAS; CAMS hours with reliability below 1 are kept in the primary run and
+  dropped in a sensitivity.
 benchmark: >-
   The bias of each product against the same station windows in 2024; no earlier experiment is
   beaten.
