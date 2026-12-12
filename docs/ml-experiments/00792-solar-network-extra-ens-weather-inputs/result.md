@@ -238,6 +238,9 @@ pooled over the farms (daylight half-hours, 00 UTC runs, leads 12 to 347.5 hours
   In autumn 2026 CAMS irradiance rose 8% over 2025 while ENS rose 4%. These shifts are one to two
   month-to-month standard deviations, and swings that large occur in other months with no model
   change.
+- **Experiment 790 agrees.** [Experiment 790 (solar autumn data glitch and ENS model
+  change)](../00790-solar-autumn-data-glitch-and-ens-model-change/result.md) found no step in the
+  ensemble irradiance at cycle 50r1 either.
 - **Reading.** The data favours weather variation or a slow drift between ENS and CAMS over a model
   change, and cannot rule out a drift in CAMS itself. A network trained on years when ENS overstated
   autumn irradiance may learn to scale it down, which would fit a 2026 under-forecast.
