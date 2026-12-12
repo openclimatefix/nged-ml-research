@@ -1191,7 +1191,7 @@ def test_the_tables_refuse_a_last_day_in_the_sealed_months(monkeypatch):
 
 
 def test_two_writers_of_the_same_chunk_never_rename_each_others_partial_file(tmp_path):
-    market_common = pytest.importorskip("market_common")
+    fetch_module = pytest.importorskip("e00793_fetch")
     path = tmp_path / "19000.parquet"
     frame = pl.DataFrame({"code": ["E00000001"], "easting": [1.0], "northing": [2.0]})
     barrier = threading.Barrier(4)
@@ -1201,7 +1201,7 @@ def test_two_writers_of_the_same_chunk_never_rename_each_others_partial_file(tmp
         try:
             for _ in range(20):
                 barrier.wait()
-                market_common.write_parquet_atomic(frame=frame, path=path)
+                fetch_module.write_parquet_atomic(frame=frame, path=path)
         except BaseException as error:  # noqa: BLE001  # the test reports any writer's failure
             errors.append(error)
 

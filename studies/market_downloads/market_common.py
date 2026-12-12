@@ -13,7 +13,6 @@ so a day has 48 periods, except the day the clocks go forward (46 periods) and t
 
 import json
 import time
-import uuid
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
@@ -240,13 +239,9 @@ def get_json(*, url: str, params: QueryParams | None = None) -> Any:
 
 
 def write_parquet_atomic(*, frame: pl.DataFrame, path: Path) -> None:
-    """Write `frame` to `path` through a `.partial` file, so a crash leaves no partial chunk.
-
-    The partial file's name is unique to the writer, so two writers of the same chunk (two
-    threads, or two processes running the same fetch) never rename each other's file.
-    """
+    """Write `frame` to `path` through a `.partial` file, so a crash leaves no partial chunk."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(f"{path.name}.{uuid.uuid4().hex}.partial")
+    partial = path.with_suffix(".parquet.partial")
     frame.write_parquet(partial, compression="zstd")
     partial.rename(path)
 

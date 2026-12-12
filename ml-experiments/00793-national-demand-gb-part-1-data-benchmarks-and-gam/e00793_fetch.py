@@ -31,8 +31,10 @@ import argparse
 import io
 import json
 import struct
+import uuid
 import zipfile
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -48,7 +50,6 @@ from market_common import (
     get_response,
     read_chunks,
     write_lineage,
-    write_parquet_atomic,
     write_readme,
 )
 from shapely.geometry import shape
@@ -533,10 +534,24 @@ def _arcgis_page(key: str, *, url: str, page: int, centroid: bool) -> pl.DataFra
     )
 
 
+def write_parquet_atomic(*, frame: pl.DataFrame, path: Path) -> None:
+    """Write `frame` to `path` through a partial file whose name is unique to this writer.
+
+    Two writers of the same file (two threads, or two processes running the same fetch) then
+    never rename each other's partial file away.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial_path = path.with_name(f"{path.name}.{uuid.uuid4().hex}.partial")
+    frame.write_parquet(partial_path, compression="zstd")
+    partial_path.rename(path)
+
+
 def _paged(
     *, cache_dir: Path, total: int, page: int, fetch: Callable[[str], pl.DataFrame], label: str
 ) -> pl.DataFrame:
-    """Fetch every page of a paged source into a cache and combine the pages.
+    """Fetch every page of a paged source into a cache, two at a time, and combine the pages.
+
+    A page already in the cache is not fetched again, so a re-run resumes.
 
     Args:
         cache_dir: The page cache.
@@ -549,7 +564,17 @@ def _paged(
         Every page's rows.
     """
     keys = list(dict.fromkeys(str(offset) for offset in range(0, total, page)))
-    fetch_missing_chunks(cache_dir=cache_dir, keys=keys, fetch=fetch, label=label, threads=2)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    todo = [key for key in keys if not (cache_dir / f"{key}.parquet").exists()]
+    print(f"{label}: {len(keys) - len(todo)} pages cached, {len(todo)} to fetch", flush=True)
+
+    def one(key: str) -> None:
+        write_parquet_atomic(frame=fetch(key), path=cache_dir / f"{key}.parquet")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for done, _ in enumerate(pool.map(one, todo), start=1):
+            if done % 25 == 0 or done == len(todo):
+                print(f"{label}: {done}/{len(todo)} pages", flush=True)
     return pl.concat([pl.read_parquet(cache_dir / f"{key}.parquet") for key in keys])
 
 
