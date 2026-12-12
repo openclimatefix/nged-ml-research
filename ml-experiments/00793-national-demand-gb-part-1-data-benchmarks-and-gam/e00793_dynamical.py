@@ -619,6 +619,9 @@ class TransferTally:
     def reserve(self, *, requested: int) -> None:
         """Check the caps and count a run's transfer before it is downloaded.
 
+        Args:
+            requested: The run's transfer, from `requested_bytes`.
+
         Raises:
             RuntimeError: If a cap is reached.
         """
