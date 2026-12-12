@@ -198,13 +198,22 @@ def figure_autumn(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
     )
 
 
+MIN_MONTH_ROWS: Final = 500
+
+
 def figure_physics(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
     """Draw the physics-lite power's mean error on analysis weather, by month."""
+    names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     rows = [
-        {"month": month, "error": value["mean_error"]}
+        {
+            "month": f"Y{int(month[:4]) - 2024} {names[int(month[5:7]) - 1]}",
+            "year": f"Year {int(month[:4]) - 2024}",
+            "error": value["mean_error"],
+        }
         for month, value in checks["physics_lite_error_by_month"].items()
+        if value["rows"] >= MIN_MONTH_ROWS
     ]
-    data = pl.DataFrame(rows).with_columns(year=pl.col("month").str.slice(0, 4))
+    data = pl.DataFrame(rows)
     colour = alt.Color(
         "year:N",
         scale=alt.Scale(
@@ -213,13 +222,18 @@ def figure_physics(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
                 : data["year"].n_unique()
             ],
         ),
-        legend=alt.Legend(title="Dot: mean error, by calendar year", orient="top"),
+        legend=alt.Legend(title="Dot: mean error, by year", orient="top"),
     )
     dots = (
         alt.Chart(data)
         .mark_point(filled=True, size=60)
         .encode(  # ty: ignore[missing-attribute]
-            x=alt.X("month:N", title="Valid month", axis=alt.Axis(labelAngle=-60)),
+            x=alt.X(
+                "month:N",
+                sort=data["month"].to_list(),
+                title="Valid month (year 0 is the first year shown)",
+                axis=alt.Axis(labelAngle=-60),
+            ),
             y=alt.Y(
                 "error:Q",
                 title="Physics-lite error on analysis weather (points; positive is too high)",
@@ -240,7 +254,8 @@ def figure_physics(*, checks: dict[str, Any]) -> alt.TopLevelMixin:
             title=alt.TitleParams(
                 "Physics-lite power on CAMS and ERA5 weather, error by month",
                 subtitle=[
-                    "Daylight half-hours with the sun at least 5 degrees up, six farms pooled."
+                    "Daylight half-hours with the sun at least 5 degrees up, six farms pooled.",
+                    "Months with fewer than 500 rows are left out.",
                 ],
             ),
         )

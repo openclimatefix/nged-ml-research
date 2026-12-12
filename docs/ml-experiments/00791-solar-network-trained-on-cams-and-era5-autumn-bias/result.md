@@ -75,7 +75,7 @@ decision_rule: >-
   porting is not applicable: the experiment changes nothing in production.
 benchmark: >-
   Experiment 788's stored errors of reference R (experiment 782's family N0 at refit age 0,
-  seeds 300 to 309), and a month-by-half-hour climatology scored on the same rows.
+  seeds 300 to 319), and a month-by-half-hour climatology scored on the same rows.
 row_set_id: year_backtest_2025-11_to_2026-10_v1
 metric: >-
   Pooled mean error of the median, E(y, m), in points of stored effective capacity, by origin month
@@ -89,24 +89,25 @@ headline: >-
   Trained and fed on estimates of past weather, the solar network's second-autumn under-forecast
   falls from 8.4 to 1.8 points of capacity (difference 6.6 points, 97.5% interval 3.4 to 9.2).
 lessons: >-
-  The autumn under-forecast comes from the ENS weather the network learns from and reads, not from
-  the farms, the cleaning rule, or the stored capacity alone, but 1.8 points remain even on analysis
-  weather, so a farm-side drift of about 2 points is not excluded. A network trained on analysis
-  weather and fed the ENS forecast (arm A2) also lost most of the bias (-1.65, interval -3.39 to
-  +0.26), which makes "train on analysis weather, forecast with ENS" a candidate recipe.
+  Most of the autumn under-forecast comes from the ENS weather the network learns from and reads.
+  A farm-side drop of about 2 to 4 points relative to irradiance also appears in the second autumn
+  (physics-lite check), and A1 still errs by -1.83 points. A network trained on analysis weather and
+  fed the ENS forecast (arm A2, descriptive) lost most of the bias in the second autumn (-1.65,
+  interval -3.39 to +0.26) but over-forecast by 2.31 points in the first, so "train on analysis
+  weather, forecast with ENS" is a recipe to test, not a result.
 take_home_message: >-
   The solar forecast's autumn under-forecast is mostly caused by the ensemble weather forecast the
-  network is trained on, not by the farms. The same network, trained on estimates of past weather
-  and fed them, errs by 1.8 points of capacity in the second autumn instead of 8.4. About 2 points of
-  the drop in the second autumn remain even then, so a smaller farm-side cause may exist. Training
-  on past-weather estimates and forecasting with the ensemble is the next recipe to test.
+  network is trained on and reads. The same network, trained and fed on estimates of past weather,
+  errs by 1.8 points of capacity in the second autumn instead of 8.4. The farms' output also fell
+  relative to irradiance by 2 to 4 points, so a smaller farm-side cause remains. Training on
+  past-weather estimates and forecasting with the ensemble is the next recipe to test.
 production_status: not-for-production
 adopted_in: none
 advice:
   - >-
     Test a network trained on CAMS and ERA5 estimates of past weather and fed the ENS forecast at
-    forecast time, with the same 11 inputs, as a production candidate for the solar farms (A2 in
-    the autumn contrast, descriptive).
+    forecast time, with the same 11 inputs, as a production candidate for the solar farms (A2, which
+    over-forecasts by 2.3 points in the first autumn and is descriptive).
   - >-
     Do not read the analysis-fed arm A1 as forecast skill: it reads weather valid after the origin,
     so use it only to separate weather-input causes from farm causes (arm A1 against E0).
@@ -115,7 +116,7 @@ advice:
     experiment, because it shows the raw bias without a fitted network (checks, physics-lite figure).
   - >-
     When the remaining 1.8 points of autumn error matter, test a farm-side cause (capacity, panel
-    degradation, soiling) against analysis weather, not against ENS weather (A1 step of -2.4).
+    degradation, soiling) against analysis weather, not against ENS weather (A1 step of -2.38).
 ---
 
 ## A solar network trained on estimates of past weather has a much smaller autumn under-forecast
@@ -125,8 +126,8 @@ autumn. The network's median forecast was too low by about 3 points of capacity 
 of the test period and by about 8 points in the second. We trained the same network again on
 estimates of past weather, not on ensemble weather forecasts, and checked whether the under-forecast
 went away. It fell from 8.4 to 1.8 points of capacity in the second autumn. The ensemble weather
-forecast the network learns from is therefore the main cause, and a smaller cause of about 2 points
-may remain in the farms or in the stored capacities.
+forecast the network learns from and reads is therefore the main cause. A smaller farm-side cause
+may remain, because the farms' output also fell relative to irradiance between the two autumns.
 
 ## Verdict: supported
 
@@ -167,10 +168,11 @@ The text below defines each arm and each contrast where it first appears.
 - **Control: R minus E0 in year 2 is +0.09 points (-0.30 to 0.50).** Dropping the seven ENS-only
   inputs changed nothing, so the two arms are comparable.
 - **A2 minus E0 in year 2 is +6.75 points (5.37 to 8.18), descriptive.** A network trained on
-  analysis weather loses most of the bias even when fed ENS inputs, which points at the training
-  inputs and not only at the scoring inputs.
-- **Caveat.** The 1.8-point remainder of A1 is a bias that no weather source explains, so a
-  farm-side drift of about 2 points is not excluded. A1's year 1 mean error is +0.56, so the
+  analysis weather loses most of the bias in year 2 even when fed ENS inputs, which suggests the
+  training inputs matter, but the contrast cannot separate training from scoring weather. In year
+  1 the same networks over-forecast by 2.31 points (interval 0.68 to 4.22).
+- **Caveat.** The 1.8-point remainder on analysis weather (CAMS and ERA5 only) is not explained,
+  so a farm-side drift of about 2 points is not excluded. A1's year 1 mean error is +0.56, so the
   remainder is new in year 2.
 
 ## Figures
@@ -184,11 +186,12 @@ The text below defines each arm and each contrast where it first appears.
 ## Checks
 
 - **Physics-lite on analysis weather (no network).** The physics-lite power (a closed-form PV model)
-  computed from CAMS and ERA5 under-forecasts the observed power in autumn by 4.1 and 4.7 points in
-  September and October of 2024, 6.0 and 4.9 in 2025, and 7.5 and 10.9 in 2026. The farms'
-  observed output therefore fell relative to irradiance in the latest autumn, before any network
-  was fitted. This gives a farm-side or capacity-side cause for part of the error, which the
-  networks on analysis weather absorb (A1's remainder is smaller than the physics-lite error).
+  computed from CAMS and ERA5 under-forecasts the observed power in September and October by 4.1
+  and 4.7 points in the first year shown (year 0), 6.0 and 4.9 in year 1, and 7.5 and 10.9 in year
+  2. The two autumns of the test period are years 1 and 2. The autumn mean falls from -5.4 to -9.2
+  points, so the farms' observed output fell about 3.8 points relative to irradiance before any
+  network was fitted. The rows differ from those of the networks' scores (all valid times against
+  origin months and leads), so the physics-lite error and A1's -1.83 are not a contrast.
 - **Median minus mean, pooled.** The seed-averaged median minus the seed-averaged mean forecast is
   0.23 points for E0, 1.16 for A1, and 0.36 for A2. A1's gap is larger, and the mean error of A1 is
   more negative than its median error by that amount. The deciding contrast uses the median, as
@@ -198,18 +201,20 @@ The text below defines each arm and each contrast where it first appears.
   disagree with it.
 - **Leave-one-farm-out.** Dropping any one of the six farms leaves C1 between +6.25 and +6.85
   points. No farm flips the sign.
-- **Look-ahead.** E0's and A2's inputs equal arm PM's stored columns at the same keys. A1's inputs
-  depend on the valid time alone and carry no valid time after 2026-10-31 23:00 UTC. A1 is
-  labelled a hindcast throughout.
+- **Look-ahead.** E0 and A2 read arm PM's stored files directly. The assertions (leads 12 to 347.5
+  hours, 00 UTC runs only, analysis inputs identical across the runs that contain a half-hour, no
+  valid time after 2026-10-31 23:00 UTC) passed on 447,752 rows of two farms with origins to
+  2025-12. A1 is labelled a hindcast throughout.
 - **Loader and known answers.** The scorer reproduces 782's stored quantiles to a maximum
-  difference of 1.3e-5 points. Lead hours run from 12 to 347.5, energy conservation holds in a
-  share of 1.0 of the checked half-hours, and a hand-computed CAMS value matches the join.
-- **Audit triggers.** Trigger 2 (a result contradicts its prediction) is borderline. We predicted
-  A1 at -6 to -2 points in year 2 and `partly supported`. The result is -1.83, just outside the
-  range, and `supported`. The write-up records the explanation tested (the physics-lite check and
-  the A2 contrast above). Triggers 1, 3, 4, 5, 6, and 7 did not fire: the controls passed, no
-  quantile contrast exists, the leave-one-farm-out range holds, and the nested arm R matches E0.
-  The manager decides whether to audit.
+  difference of 1.3e-5 points. At one farm, the two half-hours of each of 7,186 sunny hours average
+  to the CAMS hourly irradiance (a share of 1.0). No hand-computed CAMS value was checked.
+- **Audit triggers.** Trigger 2 (a result contradicts its prediction) fired. We predicted `partly
+  supported`, with A1 between -6 and -2 points in year 2 and removing 30% to 75% of E0's error, and
+  A2 between A1 and E0. The result is `supported`, A1 is -1.83 (just outside the range) and
+  removes 78%, and A2 lies between A1 and E0 in neither autumn. The A2 contrast above and the
+  physics-lite check are the explanations tested. Triggers 1, 3, 4, 5, 6, and 7 did not fire:
+  the controls passed, no quantile contrast exists, the leave-one-farm-out range holds, and the
+  nested arm R matches E0. An Opus audit was requested by the manager.
 
 ## Data bugs found and how they were corrected
 
@@ -217,8 +222,9 @@ The text below defines each arm and each contrast where it first appears.
   0.9996 after multiplying by 100.
 - **Precipitation units.** Open-Meteo gives mm per hour and the ensemble gives kg m-2 s-1. The
   ratio is 0.96 after dividing by 3,600.
-- **Night-time irradiance.** 2,498 rows had irradiance where the hour's mean cosine of the zenith
-  was under 0.02. The build sets those to zero.
+- **Night-time irradiance.** 2,498 rows (counted during the input build; no stored file holds the
+  count) had irradiance where the hour's mean cosine of the zenith was under 0.02. The build sets
+  those to zero.
 - **Missing CAMS hour.** CAMS has no 2026-11-01 00:00 hour, so scoring stops at valid time
   2026-10-31 23:00 UTC.
 - **CAMS is hourly.** No 15-minute CAMS exists for the six farms, so the plan used the hourly
