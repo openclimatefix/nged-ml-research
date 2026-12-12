@@ -128,7 +128,8 @@ asked whether the solar neural network, which forecasts the power of six metered
 forecasts better when it reads more of the weather columns that production's ensemble forecast (ENS,
 from the European Centre for Medium-Range Weather Forecasts) already holds. We refitted the network
 with five input sets, from March to October 2026 (the development block), and scored one further
-month, November 2026, once (the confirmatory block). Cloud cover lowered the median's error in
+month, November 2026, once (the confirmatory block). Adding cloud cover lowered the median's error
+in
 autumn by 1.2 points of capacity, but the placebo lowered it by 1.3, so the cloud values are not
 what
 helped.
@@ -156,7 +157,7 @@ does not come from cloud cover.
 - **Confirmatory month (95% intervals).** C1 -0.23 (-0.46 to +0.12), C2 -0.14 (-0.31 to +0.01), C3
   +0.25 (+0.06 to +0.44, a harm), C4 -0.10 (-0.28 to +0.06), C1p -0.26 (-0.51 to +0.08). C1 fails
   its harm guard on the CRPS interval's upper end (+0.08 against a limit of +0.02).
-- **Caveat.** The development block holds 8 months of one weather regime, the confirmatory block
+- **Caveat.** The development block holds 8 months of one year, the confirmatory block
   holds 27 origin days, and C0's six seeds range from 14.15 to 14.53 in mean absolute error over
   all months.
 
@@ -168,20 +169,32 @@ does not come from cloud cover.
 
 ## Checks
 
-- **The presence flag moves the autumn bias.** The autumn mean error of the median is -8.56 for C0,
-  -3.21 for C1, -2.81 for C1p, and -4.67 for C4, and the share of rows above the q99 quantile is
-  1.9% for C0, 2.4% for C1, and 3.3% for C4. The flag marks runs from 2025-11-21 on, so it can
-  stand in for recency.
-- **Median minus mean.** The seed-averaged median minus mean forecast ranges from about -13 to +20
-  points per half-hour across the arms and is not shown per farm.
+- **C1 and C1p raise the median all year, not only in autumn.** The autumn mean error of the median
+  is -8.56 for C0, -3.21 for C1, -2.81 for C1p, and -4.67 for C4. Over all development months,
+  C1 minus C0 is +2.64 (+2.02 to +3.15) and C1p minus C0 is +2.76 (+2.14 to +3.27), and in months 5
+  and 6 C1's mean error is +5.4 against -1.9 and -2.0 for C0. The share of rows above the q99
+  quantile is 1.9% for C0, 2.4% for C1, and 3.3% for C4. This is a level shift of the median, so
+  the autumn gain may come from the shift and not from a better forecast. A suggested reading is
+  that the presence flag, which is 1 only for runs from 2025-11-21 on, stands in for how recent the
+  run is, but no arm isolates the flag, and the constant fill of the cloud columns carries the same
+  pattern.
+- **Median minus mean.** The seed-averaged median minus mean forecast ranges from -19.3 to +20.9
+  points across arms in the development block and from -12.8 to +12.4 in the confirmatory block.
+  Its sign and size per farm are not computed.
 - **Quantile-score contrasts.** The CRPS contrast agrees in sign with the mean absolute error
   contrast for C1 in the development autumn (-0.52) and in the confirmatory month (-0.11).
 - **Controls.** C0's inputs equal experiment 745's arm PM inputs (worst relative difference 0.0
   over 335,361 rows), the look-ahead test passed for 32 columns, and the placebo changed 99.6% of the
   permuted cloud values.
-- **Audit triggers.** Trigger 5 (a control that should change nothing moves the score by more than
-  its own interval) fired: the placebo C1p gained as much as C1. The plan registered the placebo as
-  an explanation and not a decider, so the verdict stands, and an audit is the manager's decision.
+- **Audit triggers.** Four of the seven triggers fire, so an audit is required before merge.
+    - Trigger 1 and trigger 5: the placebo C1p, a control that should change nothing, moves the
+      score as much as C1 does, which is more than the paired interval's half-width.
+    - Trigger 2: predictions 1, 3, 4, 5, and 6 are contradicted. The recency explanation is a
+      suggestion that no arm tested.
+    - Trigger 3: for C4 in the confirmatory month, the mean absolute error (-0.10) and the CRPS
+      (+0.01) point in different directions.
+    - Trigger 4: leave-one-farm-out is not computed.
+    An Opus audit and a post hoc check of the ENS inputs follow in the next two sections.
 - **The mean error contrast.** In the confirmatory month the mean error of C1 minus C0 is +1.10
   (+0.05 to +1.96), so C1 moves the median up by about 1 point there.
 
@@ -193,7 +206,7 @@ does not come from cloud cover.
 - **The precipitation type is absent before 2024-11-13.** Handled the same way, with a presence
   flag.
 - **`actual` differs between experiment 666's stored table and the current power table.** One farm's
-  28,741 early half-hours and several half-hours of November differ. Training reads 666's value
+  28,741 half-hours and 143 to 297 newly observed half-hours per farm differ. Training reads 666's value
   where it holds one, to match experiments 745 and 782, and scoring reads the current power.
 - **The cloud-cover share of fit rows is small at the first refits** (about 3% at 2026-03 and 6% at
   2026-04), so C1's early refits rest on few cloud rows.
@@ -229,7 +242,9 @@ type is null for runs 2024-04-01 to 2024-11-12. The other candidate columns have
   rain, snow, and other precipitation types, mean sea-level pressure, and the 500 hPa height (7,
   with a precipitation-type presence flag, 8).
 - **C4, all.** C0 plus every column of C1, C2, and C3 (14, with both flags).
-- **C1p, placebo.** C1 with its cloud cover columns permuted across runs, which controls for the
+- **C1p, placebo.** C1 with its cloud cover columns permuted within each farm, day band, and half-hour of the day among the rows that hold cloud cover,
+  so it keeps each farm's seasonal and daily cloud pattern while breaking the link to the weather of
+  the run. It controls for the
   extra columns.
 
 ### How the gap is handled
@@ -254,7 +269,7 @@ if the cloud cover arm shows a gain.
 - **Training.** Each fit is experiment 745's mixture-density network (two hidden layers of 64 units,
   3 Gaussian components, 11 quantiles) with 782's regime: AdamW, 20 epochs, a 61-day stopping
   window, and a 1-day gap before each monthly refit.
-- **Fits.** Six arms, 9 refits, and 6 seeds (300 to 305) are 324 fits of 25 to 29 seconds each. They
+- **Fits.** Six arms, 9 refits, and 6 seeds (300 to 305) are 324 fits of 22 to 37 seconds each. They
   took 8,478 seconds (2.4 GPU-process-hours, against a stop line of 6), on a GPU shared with
   another experiment.
 - **Origin-time rule.** Every added column comes from the half-hour's own 00 UTC run. A test asserts
@@ -303,6 +318,6 @@ differences favour the arm with the extra inputs.
 - **The presence flag appears to act as a recency marker.** The mean error of the median in
   autumn is -8.56 for C0, -3.21 for C1, and -2.81 for C1p, so the flag moves the bias.
 - **The seed spread of C0 (six seeds) is 14.15 to 14.53 over all months**, so differences under
-  about 0.4 are within a refit-to-refit range.
+  about 0.4 are within a seed-to-seed range (C1's seeds range from 14.29 to 15.13).
 - **Verdict if the confirmatory block shows no gain: `partly supported`** (the registered mapping),
   which the placebo makes a weak reading.
