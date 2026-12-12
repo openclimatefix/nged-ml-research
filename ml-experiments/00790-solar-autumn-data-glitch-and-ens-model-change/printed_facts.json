@@ -1,0 +1,210 @@
+{
+  "part1": {
+    "errors": {
+      "D_pooled": -5.736403135383862,
+      "D_equal_weight_over_farms": -6.587416044949957,
+      "farms_with_same_sign_as_D": 6,
+      "farms": 6,
+      "farm_change_min_max": [
+        -14.081267684267663,
+        -2.7984540776870737
+      ],
+      "leave_one_farm_out_D_min_max": [
+        -6.419643711539222,
+        -4.922574954031925
+      ],
+      "largest_relative_move_when_dropping_one_farm": 0.1418708138436087
+    },
+    "cleaning": {
+      "share_without_cleaned_reading_first_autumn_min_max": [
+        0.0,
+        0.6547131147540983
+      ],
+      "share_without_cleaned_reading_second_autumn_min_max": [
+        0.0,
+        0.4641393442622951
+      ],
+      "change_of_share_min_max": [
+        -0.19057377049180324,
+        0.01741803278688525
+      ],
+      "farms_with_change_of_10_points_or_more": 1,
+      "largest_share_flagged_by_a_cleaning_rule_in_one_autumn": 0.0
+    },
+    "yield_index": {
+      "farms_compared": 6,
+      "relative_change_of_index_min_max": [
+        0.08608415644574574,
+        0.14407176831795354
+      ],
+      "farms_with_a_fall_of_10_percent_or_more": 0,
+      "fewest_near_clear_days_in_an_autumn_over_farms": 3
+    }
+  },
+  "part2": {
+    "cycles_from_ecmwf_change_log": {
+      "IFS cycle 49r1 (stochastic perturbations, land surface)": "2024-11-12",
+      "IFS cycle 50r1 (revised convection and cloud microphysics)": "2026-05-12"
+    },
+    "against_CAMS": {
+      "S2_second_year_minus_first_year_window": {
+        "first_window_mean": 0.0395224951564444,
+        "second_window_mean": 0.022352943900421918,
+        "change": -0.01716955125602248,
+        "interval": [
+          -0.04645903921327928,
+          0.011349859997021032
+        ],
+        "days_per_window": [
+          1038,
+          1038
+        ]
+      },
+      "S1_first_year_minus_year_before_window": {
+        "first_window_mean": 0.05322075935633916,
+        "second_window_mean": 0.0395224951564444,
+        "change": -0.013698264199894762,
+        "interval": [
+          -0.04237109242736942,
+          0.015269237637941626
+        ],
+        "days_per_window": [
+          1038,
+          1038
+        ]
+      },
+      "S2_autumn_months_only": {
+        "first_window_mean": 0.03186908739277411,
+        "second_window_mean": -0.006716141237032568,
+        "change": -0.03858522862980668,
+        "interval": [
+          -0.09203469119135026,
+          0.012024542035057026
+        ],
+        "days_per_window": [
+          366,
+          366
+        ]
+      },
+      "monthly_change_point": {
+        "months_in_series": 18,
+        "series_first_month_index": "5 of year 1",
+        "best_split_before": "month 9 of year 1",
+        "share_of_variance_removed": 0.05316946105331499,
+        "mean_difference_before": -0.005265288984514133,
+        "mean_difference_after": -0.02836648739854677,
+        "seasonal_differences": [
+          -0.03581313848047593,
+          -0.041414430328097954,
+          0.05365099031178237,
+          0.0025154225587349782,
+          -0.06531686458910166,
+          -0.003600936856355659,
+          -0.12106279564183761,
+          -0.016633581577382487,
+          -0.015367294414347789,
+          -0.06543441586064519,
+          -5.838686487628225e-06,
+          -0.01729383488585453,
+          -0.01170317680181034,
+          0.04387870160561841,
+          -0.015610652443378371,
+          -0.03340802371280199,
+          0.010963545244841133,
+          -0.08653565496011104
+        ]
+      }
+    },
+    "against_ERA5_to_9_September": {
+      "S2_second_year_minus_first_year_window": {
+        "first_window_mean": 0.033776935744469466,
+        "second_window_mean": 0.04471158675225815,
+        "change": 0.010934651007788683,
+        "interval": [
+          -0.010050713142643393,
+          0.03284550494152798
+        ],
+        "days_per_window": [
+          726,
+          726
+        ]
+      },
+      "S1_first_year_minus_year_before_window": {
+        "first_window_mean": 0.05401194671905723,
+        "second_window_mean": 0.033776935744469466,
+        "change": -0.020235010974587762,
+        "interval": [
+          -0.04430849731106869,
+          0.003029640450117018
+        ],
+        "days_per_window": [
+          726,
+          726
+        ]
+      },
+      "S2_autumn_months_only": {
+        "first_window_mean": 0.03175601881238907,
+        "second_window_mean": 0.09566873710668229,
+        "change": 0.06391271829429322,
+        "interval": [
+          0.03110741473045956,
+          0.178731280767711
+        ],
+        "days_per_window": [
+          54,
+          54
+        ]
+      },
+      "monthly_change_point": {
+        "months_in_series": 16,
+        "series_first_month_index": "5 of year 1",
+        "best_split_before": "month 3 of year 2",
+        "share_of_variance_removed": 0.38282789739140477,
+        "mean_difference_before": -0.02120517023862063,
+        "mean_difference_after": 0.006045638070386745,
+        "seasonal_differences": [
+          -0.02958864559710093,
+          -0.023357803477223812,
+          -0.006208519381334619,
+          -0.014761415648597488,
+          -0.024389285167663408,
+          -0.03721234353400519,
+          -0.03921740064586903,
+          0.0002754948489182771,
+          -0.021619277791720872,
+          -0.015972505991609202,
+          0.007316494615682791,
+          -0.002952273364633608,
+          0.0030633308969762896,
+          0.05141167268061591,
+          0.0013315188499188751,
+          -0.023896915256239784
+        ]
+      }
+    },
+    "monthly_mean_K_ens_autumn": {
+      "month 9 of year 1": 0.6934130627000281,
+      "month 10 of year 1": 0.6039917729699517,
+      "month 9 of year 2": 0.7127518891573299,
+      "month 10 of year 2": 0.6345785847314818
+    },
+    "monthly_mean_K_CAMS_autumn": {
+      "month 9 of year 1": 0.6801795073359851,
+      "month 10 of year 1": 0.5540882997429218,
+      "month 9 of year 2": 0.6885547885484457,
+      "month 10 of year 2": 0.671210766464563
+    },
+    "monthly_mean_K_ERA5_autumn": {
+      "month 9 of year 1": 0.6514819328866469,
+      "month 10 of year 1": 0.5721938029868172,
+      "month 9 of year 2": 0.5696281689751009
+    }
+  },
+  "decision": {
+    "S2_interval_below_zero": false,
+    "S1_under_half_of_S2": false,
+    "best_split_in_May_or_June_of_second_year": false,
+    "data_fault_flagged": true,
+    "verdict": "refuted"
+  }
+}
