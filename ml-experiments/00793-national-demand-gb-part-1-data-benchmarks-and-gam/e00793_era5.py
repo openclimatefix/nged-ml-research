@@ -18,8 +18,15 @@ instantaneous field and short-wave radiation an accumulated field, and the CDS k
 different step types. A half-year of one variable costs about 26,000 fields, under the store's
 limit of 121,000 (6 fields per variable-hour, measured by experiment 789's source module). The
 plan runs from 1 January 2016 (three months before `gam_training_start`, so the temperature
-smoothers warm up) to 30 November 2026: 22 half-years, 44 requests. At most 2 requests are in
-flight at once. ERA5's hourly accumulations cover the hour that ends at the stamp.
+smoothers warm up) to 30 November 2026: 22 half-years, 44 requests. `--max-requests` sets how
+many requests are in flight at once: 1 by default, because experiment 789's ERA5 fetch shares the
+CDS account, and at most 2. `--first-chunks N` fetches only the first N requests, for the
+validation of the first chunks. ERA5's hourly accumulations cover the hour that ends at the stamp.
+
+**Stopping.** SIGTERM or Ctrl-C sets a shared stop event. Each worker's wait for its CDS job
+checks the event between polls and raises once it is set, so `retrieve_with_cleanup` deletes the
+job on the server; the requests not yet started are cancelled. A request still queued at the CDS
+after 12 hours is deleted and logged as a failure, and a re-run resumes from the checkpoints.
 
 **Checkpointing and stops.** Each request's archive is parsed into one Parquet file per variable
 under `ERA5_DIR/chunks/<variable>/`, written to a `.partial` name and renamed, and the archive is
@@ -35,7 +42,8 @@ a lineage note.
 ```bash
 PYTHONPATH=studies/weather_downloads:ml-experiments/<this folder>:<experiment 778's folder> \
   uv run --no-sync --with cdsapi --with netCDF4 python \
-  ml-experiments/<this folder>/e00793_era5.py {plan,fetch,build} [--max-requests N]
+  ml-experiments/<this folder>/e00793_era5.py {plan,fetch,build} [--max-requests 1|2] \
+  [--first-chunks N]
 ```
 """
 
@@ -45,11 +53,13 @@ import importlib
 import json
 import logging
 import signal
+import threading
 import time
 import zipfile
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Final, NamedTuple
+from typing import Any, Final, NamedTuple
 
 import numpy as np
 import polars as pl
@@ -84,6 +94,13 @@ CELLS_PER_HOUR: Final[int] = LATITUDES * LONGITUDES
 FIELD_LIMIT: Final[int] = 121_000
 FIELDS_PER_VARIABLE_HOUR: Final[int] = 6
 MAX_CONCURRENT_REQUESTS: Final[int] = 2
+DEFAULT_REQUESTS_IN_FLIGHT: Final[int] = 1
+MAX_WAIT_SECONDS: Final[float] = 12 * 3600
+LICENCE: Final[str] = (
+    "CC-BY-4.0 (https://spdx.org/licenses/CC-BY-4.0), as the CDS catalogue lists "
+    "reanalysis-era5-single-levels; contains modified Copernicus Climate Change Service "
+    "information."
+)
 STORED_STOP_BYTES: Final[float] = 30e9
 J_PER_M2_TO_W_PER_M2: Final[float] = 1 / 3600
 WEIGHT_TOLERANCE: Final[float] = 1e-6
@@ -219,9 +236,32 @@ def _credentials() -> tuple[str, str]:
     return values["url"], values["key"]
 
 
-def _raise_keyboard_interrupt(signum: int, frame: object) -> None:
-    """Turn `SIGTERM` into `KeyboardInterrupt`, so the running job is deleted on the way out."""
-    raise KeyboardInterrupt
+def stoppable_sleep(*, stop: threading.Event) -> Callable[[float], None]:
+    """Return a pause function that raises `KeyboardInterrupt` once `stop` is set.
+
+    `retrieve_with_cleanup` deletes its CDS job on any exception raised while it waits, so a stop
+    deletes every job in flight.
+
+    Args:
+        stop: The shared stop event.
+
+    Returns:
+        A function that waits up to its argument in seconds, raising as soon as `stop` is set.
+    """
+
+    def pause(seconds: float) -> None:
+        if stop.wait(timeout=seconds):
+            raise KeyboardInterrupt
+
+    return pause
+
+
+def write_json_atomic(*, payload: dict[str, object], path: Path) -> None:
+    """Write a JSON file to a `.partial` name and rename it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(json.dumps(payload, indent=2, default=str))
+    partial.rename(path)
 
 
 def parse_archive(*, archive: Path, chunk: Chunk) -> pl.DataFrame:
@@ -316,35 +356,48 @@ def check_chunk(*, frame: pl.DataFrame, chunk: Chunk) -> dict[str, object]:
     }
 
 
-def run_chunk(*, chunk: Chunk) -> dict[str, object]:
-    """Fetch, parse, check, and store one request, unless its Parquet file exists.
+def cds_client() -> Any:  # the CDS client is imported only under `--with cdsapi`
+    """Return an `ecmwf.datastores.Client` from `~/.cdsapirc`; the key is never logged."""
+    url, key = _credentials()
+    return importlib.import_module("ecmwf.datastores").Client(url=url, key=key, progress=False)
+
+
+def run_chunk(
+    *, chunk: Chunk, stop: threading.Event, client_factory: Callable[[], Any] = cds_client
+) -> dict[str, object]:
+    """Fetch, parse, check, and store one request, unless its Parquet file exists or a stop is set.
 
     Args:
         chunk: The request.
+        stop: The shared stop event; once set, the request is not started, or its job is deleted.
+        client_factory: Returns the CDS client.
 
     Returns:
         The request's record.
 
     Raises:
         RuntimeError: If the stored bytes are above `STORED_STOP_BYTES` before the request.
+        KeyboardInterrupt: If the stop is set while the job waits.
     """
     if chunk.path.exists():
         return {"label": chunk.label, "skipped": True}
+    if stop.is_set():
+        return {"label": chunk.label, "stopped": True}
     if stored_bytes() > STORED_STOP_BYTES:
         msg = f"more than {STORED_STOP_BYTES / 1e9:.0f} GB stored under {ERA5_DIR}; stop and ask"
         raise RuntimeError(msg)
-    client_class = importlib.import_module("ecmwf.datastores").Client
     started = time.monotonic()
-    url, key = _credentials()
     SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
     archive = SCRATCH_DIR / f"{chunk.label}.zip"
     archive.unlink(missing_ok=True)
     retrieve_with_cleanup(
-        client=client_class(url=url, key=key, progress=False),
+        client=client_factory(),
         collection=SINGLE_LEVELS,
         request=request_body(chunk=chunk),
         destination=archive,
         log=lambda message: _LOG.info("%s: %s", chunk.label, message),
+        max_wait_seconds=MAX_WAIT_SECONDS,
+        sleep=stoppable_sleep(stop=stop),
     )
     size = archive.stat().st_size
     frame = parse_archive(archive=archive, chunk=chunk).sort(
@@ -367,34 +420,68 @@ def run_chunk(*, chunk: Chunk) -> dict[str, object]:
         "archive_bytes": size,
         "seconds": round(time.monotonic() - started),
     }
-    RECORD_DIR.mkdir(parents=True, exist_ok=True)
-    (RECORD_DIR / f"{chunk.label}.json").write_text(json.dumps(record, indent=2, default=str))
+    write_json_atomic(payload=record, path=RECORD_DIR / f"{chunk.label}.json")
     _LOG.info("%s done, archive %.1f MB", chunk.label, size / 1e6)
     return record
 
 
-def fetch(*, chunks: list[Chunk]) -> None:
-    """Run the requests, at most `MAX_CONCURRENT_REQUESTS` at once, after the review gate.
+def fetch(
+    *,
+    chunks: list[Chunk],
+    in_flight: int = DEFAULT_REQUESTS_IN_FLIGHT,
+    client_factory: Callable[[], Any] = cds_client,
+) -> None:
+    """Run the requests, `in_flight` at a time, after the review gate; stop cleanly on a signal.
 
     Args:
         chunks: The requests.
+        in_flight: Requests in flight at once, 1 or 2.
+        client_factory: Returns the CDS client.
 
     Raises:
-        SystemExit: If the review's verdict is missing or does not pass, or a request failed.
+        SystemExit: If the review's verdict is missing or does not pass, `in_flight` is out of
+            range, a request failed, or the fetch was stopped.
     """
     if not DOWNLOAD_VERDICT.exists() or not DOWNLOAD_VERDICT.read_text().rstrip().endswith("PASS"):
         msg = f"the download review's verdict {DOWNLOAD_VERDICT} is missing or does not pass"
         raise SystemExit(msg)
-    signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
+    if not 1 <= in_flight <= MAX_CONCURRENT_REQUESTS:
+        msg = f"--max-requests must be 1 to {MAX_CONCURRENT_REQUESTS}, not {in_flight}"
+        raise SystemExit(msg)
+    stop = threading.Event()
+
+    def on_sigterm(signum: int, frame: object) -> None:
+        """Set the stop and interrupt the main thread, as Ctrl-C would."""
+        stop.set()
+        raise KeyboardInterrupt
+
+    on_main_thread = threading.current_thread() is threading.main_thread()
+    previous_handler = signal.getsignal(signal.SIGTERM)
+    if on_main_thread:
+        signal.signal(signal.SIGTERM, on_sigterm)
     failures = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_CONCURRENT_REQUESTS) as pool:
-        futures = {pool.submit(run_chunk, chunk=chunk): chunk for chunk in chunks}
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=in_flight)
+    futures = {
+        pool.submit(run_chunk, chunk=chunk, stop=stop, client_factory=client_factory): chunk
+        for chunk in chunks
+    }
+    try:
         for future in concurrent.futures.as_completed(futures):
             try:
                 future.result()
             except Exception:  # noqa: BLE001  # one failed request must not stop the others
                 _LOG.exception("=== FAILED %s", futures[future].label)
                 failures.append(futures[future].label)
+    except KeyboardInterrupt:
+        stop.set()
+        _LOG.warning("stopping: deleting the jobs in flight and cancelling the rest")
+        pool.shutdown(wait=True, cancel_futures=True)
+        msg = "stopped by a signal; re-run to resume from the checkpoints"
+        raise SystemExit(msg) from None
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+        if on_main_thread:
+            signal.signal(signal.SIGTERM, previous_handler)
     if failures:
         msg = f"FAILED: {failures}"
         raise SystemExit(msg)
@@ -524,10 +611,7 @@ def build(*, chunks: list[Chunk]) -> pl.DataFrame:
             "rows": table.height,
             "series": sorted(table["series_id"].unique().to_list()),
             "requests": len(chunks),
-            "licence": (
-                "Copernicus licence (https://cds.climate.copernicus.eu/licences/ec-copernicus); "
-                "contains modified Copernicus Climate Change Service information."
-            ),
+            "licence": LICENCE,
             "source_adapted_from": "e00789_fetch_era5.py and e00789_build_weighted.py",
         },
     )
@@ -578,7 +662,15 @@ def main() -> None:
     """Print the plan, run the fetch, or build the weighted table."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["plan", "fetch", "build"])
-    parser.add_argument("--max-requests", type=int, default=None)
+    parser.add_argument(
+        "--max-requests",
+        type=int,
+        default=DEFAULT_REQUESTS_IN_FLIGHT,
+        help="CDS requests in flight at once (1 or 2); 1 while experiment 789's fetch runs.",
+    )
+    parser.add_argument(
+        "--first-chunks", type=int, default=None, help="Fetch only the first N requests."
+    )
     args = parser.parse_args()
     chunks = plan_chunks()
     too_big = [chunk.label for chunk in chunks if expected_cost(chunk=chunk) > FIELD_LIMIT]
@@ -590,7 +682,10 @@ def main() -> None:
             print(chunk.label, expected_cost(chunk=chunk))
         print(f"{len(chunks)} requests; first body {json.dumps(request_body(chunk=chunks[0]))}")
     elif args.command == "fetch":
-        fetch(chunks=chunks[: args.max_requests] if args.max_requests else chunks)
+        fetch(
+            chunks=chunks[: args.first_chunks] if args.first_chunks else chunks,
+            in_flight=args.max_requests,
+        )
     else:
         build(chunks=chunks)
 
