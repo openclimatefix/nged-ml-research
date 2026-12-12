@@ -93,9 +93,10 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   experiments 559, 560, 574, 591, and 677; the input widths change. A row after the newest knot
   reads that knot, as in K1, so the test month holds the level of the last training month.
 - **Series:** France and its 12 regions, 13 series in all. Each region is first rescaled to
-  ENTSO-E's basis by experiment 778's trailing ratio, and each series is divided by its mean over
-  the fold's training window. Only France is scored here; the regional forecasts are stored for
-  experiment 781.
+  ENTSO-E's basis by experiment 778's trailing ratio, and each series' target is standardised as
+  K1 does: the series' mean over the fold's training rows is subtracted and the result divided by
+  the series' standard deviation. The lags are scaled the same way. Only France is scored here;
+  the regional forecasts are stored for experiment 781.
 - **Weather encoder inputs:** for each series, the population-weighted ENS mean over the series'
   area of all 8 variables (2 m temperature, 2 m dew point, downward short-wave and long-wave
   radiation, the two 10 m wind components, precipitation, and the 925 hPa temperature), and the
@@ -122,7 +123,9 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   the Tempo columns known at the origin (the colour of the day before and the red days left in the
   season).
 - **Lag inputs:** the 24 hours of demand ending at 06:00 UTC on the day before, and the target
-  day's hours 7 days earlier.
+  day's hours 7 days earlier. 779 builds the day lag itself: each target hour reads the same hour
+  on the newest day whose hour ends by the cutoff, so a target day's 24 lags are the 24 hours
+  ending at the cutoff. The week lag is experiment 778's.
 - **Origin time:** every ENS value comes from the 00:00 UTC run of two days before the target day
   (leads 47 to 71 hours, or 46 to 70 in summer), and every measured value is from 06:00 UTC on the
   day before or earlier, which experiment 778's look-ahead test asserts row by row.
@@ -151,12 +154,16 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   resamples of whole ISO weeks, on two slices, the ordinary winter weekdays (Monday to Friday,
   December to February, not a public holiday, a bridge day, or 20 December to 5 January) and the
   days of the series' coldest tenth that fall in those months, each at all hours and at midday
-  (10:00 to 14:00 UTC). The page also plots the errors on the days that combine cold with dull
-  weather, the rare combination behind the miss of 7 December 2026.
+  (the four hours starting 10:00, 11:00, 12:00, and 13:00 UTC). The page also plots the errors on
+  the days that combine cold with dull weather, the rare combination behind the miss of 7 December
+  2026.
 - **Station pre-training control:** K1's three-step recipe, with a first step that pre-trains on
   station weather from 2015 (the population-weighted temperature and the dew point computed from
-  temperature and humidity, with the other six ENS variables entering the step-2 mixer only), then
-  the ENS step with frozen encoders, then the fine-tune. Global radiation is left out because the
+  temperature and humidity), then the ENS step with frozen encoders, then the fine-tune. From the
+  ENS step on, the weather encoder reads the ENS temperature and dew point on the station scale,
+  and the mixer alone reads the other six ENS variables, the inversion column, and the
+  temperature-history columns. Every step runs up to 60 epochs with patience 8, as in experiment
+  702. Global radiation is left out because the
   backfill found only 2 of Auvergne-Rhône-Alpes's 20 stations measuring it on 90% of hours. The
   control tests whether a longer measured history adds to 5.7 years of ENS.
 
@@ -168,9 +175,9 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   apparent-power Primaries and none at the signed-megawatt Primaries.
 - **Step 1** trains every weight from scratch on the ENS forecasts from 15 October 2020 to the
   fold's training end minus a 3-day embargo: AdamW at learning rate 0.0005, batch 16,384, weight
-  decay 0.001, gradient clip 1.0, up to 60 epochs, patience 6. K1 reads 730 days of ENS; the
-  longer history departs from experiment 751's advice to retest it first, because France has no
-  shorter history that would allow a fair test.
+  decay 0.001, gradient clip 1.0, up to 60 epochs (experiment 710 used 40), patience 6. K1 reads
+  730 days of ENS; the longer history departs from experiment 751's advice to retest it first,
+  because France has no shorter history that would allow a fair test.
 - **Step 2** fine-tunes every weight at learning rate 0.0002 with a 90-day half-life, a 7-day
   embargo, and half weight on the next 7 days, without K1's synthetic load shifts.
 - **Lockdowns:** the three COVID-19 lockdowns are dropped from every training set.
