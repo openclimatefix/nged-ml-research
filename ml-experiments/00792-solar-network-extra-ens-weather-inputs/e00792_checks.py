@@ -8,7 +8,9 @@ r"""Controls of experiment 792 that run before any fit.
    before 2024-11-13 and 1 from then on, and the columns of a flagged-off variable are NaN.
 3. **Identity with experiment 745.** On the rows the two tables share (runs before 2026-11-01), the
    18 base columns equal experiment 745's arm PM files and `actual` equals experiment 666's stored
-   `actual`, relative to the value (tolerance 1e-6), and the two tables hold the same keys.
+   `actual` where both hold it (tolerance 1e-6; half-hours that experiment 666 stored as null
+   and the power data now holds are counted, and the reverse raises), and the two tables hold the
+   same keys.
 4. **Placebo.** Arm C1p's permuted cloud cover columns hold the same values as the originals within
    each (farm, day band, half-hour) group, and differ from the originals in most rows.
 5. **Fill.** A NaN in a training column is replaced by the mean of that column over the fit rows
@@ -127,15 +129,24 @@ def check_identity(*, site: str, full: pl.DataFrame) -> dict[str, object]:
     joined = ours.select("init_time", "time", "actual").join(
         theirs_666, on=["init_time", "time"], how="inner", suffix="_666"
     )
-    worst["actual"] = relative_difference(
-        a=joined["actual"].cast(pl.Float64).to_numpy(),
-        b=joined["actual_666"].cast(pl.Float64).to_numpy(),
-    )
+    mine = joined["actual"].cast(pl.Float64).to_numpy()
+    theirs = joined["actual_666"].cast(pl.Float64).to_numpy()
+    lost = int((np.isnan(mine) & ~np.isnan(theirs)).sum())
+    newly_observed = int((~np.isnan(mine) & np.isnan(theirs)).sum())
+    if lost:
+        msg = f"{site}: {lost} half-hours observed in experiment 666's table are null here"
+        raise AssertionError(msg)
+    both = ~np.isnan(mine) & ~np.isnan(theirs)
+    worst["actual"] = relative_difference(a=mine[both], b=theirs[both])
     bad = {k: v for k, v in worst.items() if v > TOLERANCE}
     if bad:
         msg = f"{site}: columns differ from experiment 745 or 666: {bad}"
         raise AssertionError(msg)
-    return {"rows": ours.height, "worst_relative_difference": max(worst.values())}
+    return {
+        "rows": ours.height,
+        "worst_relative_difference": max(worst.values()),
+        "observed_since_666": newly_observed,
+    }
 
 
 def check_placebo(*, frame: pl.DataFrame) -> dict[str, float]:

@@ -15,8 +15,12 @@ experiment 666), with:
   mixture), `share_other` (any other non-zero type), `mslp_mean`, and `z500_mean`;
 - the presence flags `has_tcc` and `has_ptype`, which are 1 where the run holds the variable. A
   missing variable leaves its columns NaN here; the fit script fills them with the training mean;
-- `actual`, the farm's cleaned power over its effective capacity from `studies.power.scan_power`
-  (null where unobserved), the same definition as experiment 666's.
+- `actual`, the farm's cleaned power over its effective capacity. Where experiment 666's stored
+  table holds a value for the half-hour, that value is used, so every arm trains on the target that
+  experiments 745 and 782 trained on (the current `studies.power.scan_power` has since dropped
+  early-2024 half-hours at some farms). Where experiment 666's value is null, the current
+  `scan_power` value over the effective capacity is used (null where unobserved), which covers the
+  half-hours observed after experiment 666 was built.
 
 Every value of a half-hour comes from that half-hour's own 00 UTC run, so every input is known at
 the run's 12:00 UTC origin. `e00792_checks.py` asserts this per column and compares the 18 inputs
@@ -269,6 +273,14 @@ def build_farm(*, site: str, init_from: datetime, init_to: datetime, out_dir: Pa
         .filter(pl.col("time_series_id") == row["time_series_id"])
         .select("time", actual=pl.col("power") / row["effective_capacity_mw"])
         .collect()
+    )
+    stored = (
+        pl.read_parquet(common.SOLAR_DIR / f"{site}.parquet", columns=["time", "actual"])
+        .unique("time")
+        .rename({"actual": "actual_666"})
+    )
+    actual = actual.join(stored, on="time", how="full", coalesce=True).select(
+        "time", actual=pl.coalesce(pl.col("actual_666").cast(pl.Float64), pl.col("actual"))
     )
     table = (
         rows.join(computed, on=["init_time", "time"], how="left", validate="1:1")
