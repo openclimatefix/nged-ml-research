@@ -225,10 +225,48 @@ def same_keys() -> dict[str, Any]:
     return out
 
 
+def verdict_mapping() -> dict[str, bool]:
+    """Test the verdict rows of the pre-fit decision of 2026-12-13 on synthetic contrasts."""
+    import e00795_score as score
+
+    def entry(point: float, half: float) -> dict[str, Any]:
+        return {"point": point, "interval": [point - half, point + half]}
+
+    def dev(*, bias: float, mae: float, mae_half: float = 0.65) -> dict[str, Any]:
+        contrast = {"bias": entry(bias, 2.28), "mae": entry(mae, mae_half)}
+        seeds = {str(i): {"bias": 1.0, "mae": mae} for i in range(10)}
+        return {
+            "seeds_finished": 10,
+            "sparse_blocks": False,
+            "D": {
+                "A2_vs_E0": contrast,
+                "A2_vs_E0B": {"bias": entry(0.5, 2.0), "mae": entry(0.0, 0.5)},
+            },
+            "autumns": {y: {"bias_contrast": {"point": 3.0}} for y in ("year1", "year2")},
+            "per_seed": seeds,
+            "harm_guard": {"a": {"interval": [-1.0, 1.0]}},
+        }
+
+    def verdict(**kwargs: float) -> str:
+        return score.decide(dev=dev(**kwargs), confirm=None, checks_ok=True)["verdict"]
+
+    out = {
+        "bias_gain_mae_tie_supported": verdict(bias=3.5, mae=0.0) == "supported",
+        "mae_worse_by_0_19_supported": verdict(bias=3.5, mae=-0.19) == "supported",
+        "mae_worse_by_0_21_not_supported": verdict(bias=3.5, mae=-0.21) == "partly supported",
+        "bias_not_gain_partly": verdict(bias=1.0, mae=0.0) != "supported",
+        "mae_loss_refuted": verdict(bias=3.5, mae=-1.0, mae_half=0.3) == "refuted",
+    }
+    assert all(out.values()), f"verdict mapping test failed: {out}"
+    return out
+
+
 def main() -> None:
     """Run one part of the checks and write its section of `checks.json`."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--part", choices=["inputs", "known-answer", "keys"], required=True)
+    parser.add_argument(
+        "--part", choices=["inputs", "known-answer", "keys", "verdict"], required=True
+    )
     parser.add_argument("--sites", nargs="+", default=None)
     args = parser.parse_args()
     if args.part == "inputs":
@@ -252,6 +290,8 @@ def main() -> None:
         if not all(v["passed"] for v in result.values()):
             msg = f"known-answer control failed: {result}"
             raise AssertionError(msg)
+    elif args.part == "verdict":
+        merge_checks(name="verdict_mapping", content=verdict_mapping())
     else:
         merge_checks(name="same_keys_e0_a2", content=same_keys())
     print(json.dumps(json.loads(paths.CHECKS_PATH.read_text()), indent=1, default=str)[:4000])

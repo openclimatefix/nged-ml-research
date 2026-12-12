@@ -203,6 +203,7 @@ fi
 if want checks; then
     PHASE=checks
     run_phase checks CPU scoped "$SCORE_CAP" 18-19 "$PY" "$HERE/e00795_checks.py" --part inputs
+    run_phase verdict_test CPU scoped "$SCORE_CAP" 18-19 "$PY" "$HERE/e00795_checks.py" --part verdict
 fi
 if want fits; then
     PHASE=fits

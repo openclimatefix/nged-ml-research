@@ -496,17 +496,18 @@ def decide(*, dev: dict[str, Any], confirm: dict[str, Any] | None, checks_ok: bo
         return {"verdict": "inconclusive", "reasons": {"a control or the seed count failed": True}}
     d = dev["D"]["A2_vs_E0"]
     gain_b, gain_m = gain(d["bias"]), gain(d["mae"])
-    bars = d["bias"]["point"] >= paths.BIAS_BAR_POINTS and d["mae"]["point"] >= paths.MAE_BAR_POINTS
+    bias_bar = d["bias"]["point"] >= paths.BIAS_BAR_POINTS
+    mae_ok = d["mae"]["point"] >= -paths.MAE_NO_HARM_POINTS
     y1 = dev["autumns"]["year1"]["bias_contrast"]["point"] > 0
     y2 = dev["autumns"]["year2"]["bias_contrast"]["point"] > 0
     seeds = dev["per_seed"]
     need = math.ceil(paths.MIN_SEED_SHARE * len(seeds))
     seeds_ok = (
         sum(v["bias"] > 0 for v in seeds.values()) >= need
-        and sum(v["mae"] > 0 for v in seeds.values()) >= need
+        and sum(v["mae"] >= -paths.MAE_NO_HARM_POINTS for v in seeds.values()) >= need
     )
     control = dev["D"]["A2_vs_E0B"]
-    control_ok = gain(control["mae"]) and not loss(control["bias"])
+    control_ok = not loss(control["mae"]) and not loss(control["bias"])
     harm = dev["harm_guard"]
     harm_ok = not any(v["interval"][0] > 0.0 for v in harm.values())
     k_ok = True
@@ -515,14 +516,16 @@ def decide(*, dev: dict[str, Any], confirm: dict[str, Any] | None, checks_ok: bo
         k = confirm["K"]["A2_vs_E0"]
         k_ok = (
             k["bias"]["point"] >= 0
-            and k["mae"]["point"] >= 0
+            and k["mae"]["point"] >= -paths.MAE_NO_HARM_POINTS
             and not (loss(k["bias"]) or loss(k["mae"]))
         )
         k_loss = loss(k["bias"]) or loss(k["mae"])
     reasons = {
         "gain_bias_D": gain_b,
         "gain_mae_D": gain_m,
-        "both_bars_met": bars,
+        "bias_bar_met": bias_bar,
+        "mae_no_harm_D": mae_ok,
+        "mae_bonus_D": d["mae"]["point"] > paths.MAE_NO_HARM_POINTS,
         "both_autumns_bias_positive": y1 and y2,
         "K_conditions": k_ok,
         "control_E0B": control_ok,
@@ -532,9 +535,9 @@ def decide(*, dev: dict[str, Any], confirm: dict[str, Any] | None, checks_ok: bo
     rest_ok = reasons["both_autumns_bias_positive"] and k_ok and control_ok and harm_ok and seeds_ok
     if loss(d["bias"]) or loss(d["mae"]):
         verdict = "refuted"
-    elif gain_b and gain_m and rest_ok and bars:
+    elif gain_b and mae_ok and rest_ok and bias_bar:
         verdict = "supported"
-    elif gain_b and gain_m and rest_ok:
+    elif gain_b and mae_ok and rest_ok:
         verdict = "small gain"
     elif (gain_b or gain_m) and not k_loss:
         verdict = "partly supported"
@@ -600,7 +603,7 @@ def power_check(*, sites: list[str]) -> None:
         for name in ("bias", "mae")
     }
     result["half_widths_inflated"] = half
-    result["bars"] = {"bias": paths.BIAS_BAR_POINTS, "mae": paths.MAE_BAR_POINTS}
+    result["bars"] = {"bias": paths.BIAS_BAR_POINTS, "mae": paths.MAE_NO_HARM_POINTS}
     write_facts(part="power_check_791", facts=result)
     print(json.dumps(result["half_widths_inflated"]), flush=True)
 

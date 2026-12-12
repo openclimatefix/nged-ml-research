@@ -122,7 +122,9 @@ INFLATION: Final[float] = math.sqrt(4.0 / 3.0)
 DECIDING_LEVEL: Final[float] = 97.5
 CONTROL_LEVEL: Final[float] = 95.0
 BIAS_BAR_POINTS: Final[float] = 1.0
-MAE_BAR_POINTS: Final[float] = 0.20
+MAE_NO_HARM_POINTS: Final[float] = 0.20
+"""Pre-fit decision 2026-12-13 (manager): `supported` needs the mean-absolute-error contrast
+(E0 minus A2) to be at least minus this many points. A value above plus this many is a bonus."""
 MIN_SEED_SHARE: Final[float] = 0.8
 
 E0B_WINDOW_DAYS: Final[int] = 28

@@ -87,8 +87,11 @@ decision_rule: >-
   applies to the point estimate of the contrast, and a gain also needs the inflated interval to
   exclude zero. Smallest gain worth porting, because A2
   adds two training data sources to the production retrain and nothing at forecast time: 1.0
-  points of capacity on the bias contrast and 0.20 points on the contrast on the mean absolute error
-  (about 1.3% of the second-autumn error of about 16 points).
+  points of capacity on the bias contrast. The contrast on the mean absolute error carries a no-harm
+  limit instead of a bar: its point estimate, E0 minus A2, must be at least -0.20 points
+  (about 1.3% of the second-autumn error of about 16 points). Pre-fit decision of 2026-12-13
+  (manager): the expected interval half-width on that contrast is 0.65 points, so a gain on it
+  cannot be decided at this sample size.
 benchmark: >-
   Arm E0 (the 11-input network trained and fed on ENS, seeds 310 to 319), arm E0B (E0 with a
   trailing 28-day multiplicative bias correction), a second control E0S (E0 trained on leads 12 to
@@ -214,9 +217,10 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
   half-width of 2.28 points for the bias contrast and 0.65 points for the contrast on the mean
   absolute error (`scores/facts_power_check_791.json`). A gain on the bias contrast therefore needs
   a point estimate above 2.28, and a gain on the contrast on the mean absolute error needs one
-  above 0.65, so the bar of 0.20 points cannot bind and `small gain` is reachable only through the
-  bias contrast. The predicted +0.4 on the mean absolute error would not count as a gain, and the
-  predicted verdict `partly supported` follows from that as much as from any other condition.
+  above 0.65, so the mean absolute error cannot be decided at this sample size. Pre-fit decision of
+  2026-12-13 (manager): the deciding condition is the bias contrast, and the contrast on the mean
+  absolute error is a no-harm condition (point estimate at least -0.20 points). A point estimate
+  above +0.20 is reported as a bonus line, not required.
 - **Holdout rule.** The ml-experiment skill's rule that no experiment scores a valid time on or
   after 2026-07-01 does not apply to the solar farms, because the maintainer decided on 2026-12-05
   to use data to November 2026.
@@ -230,13 +234,17 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
   finished seeds of either family at a refit, or the stop line is reached before every deciding fit
   exists.
 - **(c) `refuted`:** a loss on the bias contrast or the contrast on the mean absolute error in D.
-- **(d) `supported`:** all of: gains on both D contrasts, each at least its bar; the per-autumn bias
-  contrast positive in both autumns (point estimates); both K contrasts at least zero in point
-  estimate and neither a loss; the control shows a gain of A2 over E0B on the contrast on the mean
-  absolute error in D and no loss on the bias contrast; the harm guard passes (none of its four
-  intervals lies wholly above zero); and both D contrasts favour A2 in at least 8 of the 10 per-seed
-  readings.
-- **(e) `small gain`:** every condition of (d) holds except that a bar is missed.
+- **(d) `supported`:** all of: a gain on the D bias contrast of at least 1.0 point, and a D contrast
+  on the mean absolute error (E0 minus A2) of at least -0.20 points in point estimate (pre-fit
+  decision of 2026-12-13, manager; a point estimate above +0.20 is a bonus line); the per-autumn
+  bias
+  contrast positive in both autumns (point estimates); the K bias contrast at least zero and the K
+  mean-absolute-error contrast at least -0.20 in point estimate, neither a loss; the control shows
+  no loss of A2 against E0B on either D contrast; the harm guard passes (none of its four
+  intervals lies wholly above zero); and the D bias contrast favours A2, and the D contrast on the
+  mean absolute error is at least -0.20, in at least 8 of the 10 per-seed readings.
+- **(e) `small gain`:** every condition of (d) holds except that the bias bar of 1.0 point is
+  missed.
 - **(f) `partly supported`:** a gain on a D contrast, but (d) and (e) fail for any reason except a
   confirmatory loss. The verdict sentence names every failed condition.
 - **(g) `not supported`:** neither D contrast is a gain, or a D gain is contradicted by a loss on a
@@ -244,9 +252,8 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
   contrast.
 
 "A gain" means the inflated interval excludes zero in A2's favour, and "a loss" means it excludes
-zero against A2. The second control E0S and the descriptive rows decide nothing. A tie or a loss
-against E0B on the contrast on the mean absolute error, or a loss against E0B on the bias contrast,
-gives at most (f), with the reading "a trailing bias correction gets as
+zero against A2. The second control E0S and the descriptive rows decide nothing. A loss against E0B
+on either D contrast gives at most (f), with the reading "a trailing bias correction gets as
 much" and `production_status: not-for-production`. Where the case table below and this list
 disagree, this list governs.
 
