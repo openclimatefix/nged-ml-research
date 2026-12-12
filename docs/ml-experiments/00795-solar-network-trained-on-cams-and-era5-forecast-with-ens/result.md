@@ -1,0 +1,218 @@
+---
+id: "00795"
+slug: solar-network-trained-on-cams-and-era5-forecast-with-ens
+title: >-
+  Does a solar network trained on CAMS and ERA5 estimates of past weather and fed the ENS forecast
+  have a smaller autumn bias and a smaller error than the same network trained on ENS, by more than a
+  trailing bias correction achieves?
+theme: generator-forecasting
+also_relevant_to:
+  - metered-solar-farms
+  - retraining-and-training-history
+status: planned
+kind: other
+date: 2026-12-12
+size: >-
+  Anything else, full tier. (1) Stores private Parquet tables (a 15-minute CAMS extension, the
+  analysis-weather inputs rebuilt from it, quantile tables per refit and seed, network state files,
+  and per-epoch loss histories) in the data folder only. (2) More than one design would test the
+  hypothesis: the plan fixes the training weather (15-minute CAMS plus ERA5), the control for a level
+  effect (a trailing 28-day bias correction of the ENS-trained arm), and a second control (the
+  ENS-trained network trained on short leads only) and asks the plan reviewer to challenge each.
+  (3) Spans code from experiments 666, 742, 744, 745, 782, 788, 791, and 792. (4) Touches no serving
+  path, no degradation rule, and no production package. (5) Changes no contract. Reviews: a fresh
+  Opus review of this plan, of the download wrapper (passed), of the reused code (a diff against the
+  reviewed commit), and of the write-up; the full tier (markers `code_review`, `smoke_review`, and
+  `fixed_code_review`, each by a fresh Opus agent, recorded by the manager); the manager's audit;
+  and a Sonnet prose review.
+hypothesis: >-
+  A solar network trained on estimates of past weather (15-minute CAMS irradiance and ERA5) and fed
+  the ENS forecast at forecast time (arm A2) has a smaller bias and a smaller mean absolute error of
+  its median than the same network trained and fed on ENS (arm E0), pooled over the first and second
+  autumns and on a fresh confirmatory month, by more than a trailing 28-day bias correction of E0
+  (arm E0B) achieves. The mechanism is that the network learns the map from irradiance to power
+  without learning the bias of the ENS irradiance in its training years.
+prediction: >-
+  Written before any fit. M(arm, y) is the mean error of the median over September and October of
+  autumn y, in points of capacity (positive when too high). (1) M(E0, year 1) is -2.4 (-4 to -1) and
+  M(E0, year 2) is -8.4 (-10 to -6); both copy experiment 791's E0, because the recipe is unchanged
+  and only the seeds differ. (2) M(A2, year 1) is +2.0 (-0.5 to +4) and M(A2, year 2) is -1.7 (-3.5 to
+  0); both copy experiment 791's A2, which used hourly CAMS, because 15-minute CAMS should change
+  the training irradiance by little. (3) The block statistic B (the mean over months of the absolute
+  monthly mean error) falls from about 5.5 for E0 to about 2.5 for A2, so the contrast on bias, in
+  the development block D, is +3.0 (+1.0 to +4.5). (4) The contrast on the mean absolute error is
+  smaller, because bias is a small share of the error: +0.4 (-0.2 to +1.2) points. (5) On November
+  2026 the ENS-to-CAMS irradiance ratio is near 1.01, so A2's level should be about right: the
+  contrast on bias is +1.5 (-1 to +4), the contrast on the mean absolute error +0.2 (-0.3 to +0.7).
+  (6) The control E0B removes most of E0's level error, so A2 minus E0B is +0.8 on bias (-1 to +3)
+  and +0.2 on the mean absolute error (-0.3 to +0.7). (7) Predicted verdict: `partly supported`,
+  most likely because A2's year 1 error (+2.0) is almost as far from zero as E0's (-2.4), so the
+  contrast in year 1 sits near zero, or because E0B matches A2. The ENS-to-CAMS ratio fell from
+  1.088 (2024) to 1.040 (2025) to 1.009 (2026) in experiment 794, which would give A2 a positive
+  error in year 1 and a negative one in year 2, as in experiment 791.
+decision_rule: >-
+  Written before any fit. See the verdict mapping below, which is part of the decision rule. Rows are
+  the daylight half-hours (sun at least 5 degrees up) of the six metered solar farms on 00 UTC runs,
+  leads 12 to 347.5 hours, at refit age 0, in four blocks. D (development): origin months 2025-09,
+  2025-10, 2026-09, and 2026-10. K (confirmatory): runs 2026-11-01 to 2026-11-27, scored once, after
+  the D facts are committed. Y (harm guard): the 14 origin months 2025-09 to 2026-10, without
+  experiment 788's data gap. Intervals resample the four origin blocks of each month (days 1 to 7, 8
+  to 14, 15 to 21, 22 to month end) within each month, 20,000 resamples, one set of draws for every
+  arm, seed 795, and every deciding and control interval inflates each draw's deviation from the
+  point estimate by the square root of 4/3 (the small-sample correction of experiment 791's audit)
+  and prints the uninflated interval beside it. Deciding contrasts (97.5%): the bias contrast and the
+  contrast on the mean absolute error, E0 minus A2, on D and on K. Control contrasts (95%): the
+  same two contrasts for E0B minus A2 on D and K. Harm guard (95%): A2 minus E0 on the mean absolute
+  error and on the continuous ranked probability score over Y. Smallest gain worth porting, because A2
+  adds two training data sources to the production retrain and nothing at forecast time: 1.0
+  points of capacity on the bias contrast and 0.20 points on the contrast on the mean absolute error
+  (about 1.3% of the second-autumn error of about 16 points).
+benchmark: >-
+  Arm E0 (the 11-input network trained and fed on ENS, seeds 310 to 319), arm E0B (E0 with a
+  trailing 28-day multiplicative bias correction), a second control E0S (E0 trained on leads 12 to
+  35.5 hours only, run after the main arms), experiment 791's stored A2 on hourly CAMS (descriptive),
+  the production-like 18-input network (experiment 788's reference R and experiment 792's C0,
+  descriptive), a seed-split null, and a month-by-half-hour climatology on the same rows.
+row_set_id: solar_origins_2025-09_to_2026-11_v1
+metric: >-
+  The mean error of the median by origin month and the block statistic B (the mean over the block's
+  months of the absolute monthly mean error), the mean absolute error of the median (MAE), and the
+  daylight continuous ranked probability score (CRPS), each in points of stored effective capacity,
+  with the q01, q05, q95, and q99 pinball losses and the share of observations above q99.
+---
+
+**Plan.** This page is the plan of experiment 795. It holds no result yet.
+
+We ask whether the solar neural network that forecasts the power of six metered solar farms is
+better when it trains on estimates of past weather (CAMS irradiance and ERA5 weather) than when it
+trains on the ENS ensemble forecast it will later be fed. CAMS is the Copernicus Atmosphere
+Monitoring Service's satellite-derived irradiance, ERA5 is the European Centre for Medium-Range
+Weather Forecasts' (ECMWF's) reanalysis of past weather, and ENS is ECMWF's 51-member ensemble
+forecast. [Experiment 791](../00791-solar-network-trained-on-cams-and-era5-autumn-bias/result.md)
+scored that arm only descriptively, with hourly CAMS, and found a bias that changed sign between the
+two autumns. This experiment repeats the arm with 15-minute CAMS, adds a fresh month, adds a control
+that corrects E0's level without new data, and pre-registers the bars.
+
+## Arms
+
+Every fitted arm uses experiment 791's network and training regime unchanged.
+
+- **E0, trained on ENS, forecasts with ENS.** The control. It trains on the ENS ensemble means of
+  the 11 columns of experiment 791 and forecasts from the same columns of each run.
+- **A2, trained on CAMS and ERA5, forecasts with ENS.** The candidate. It trains on each training
+  half-hour's analysis weather: 15-minute CAMS irradiance averaged to the half-hour, ERA5
+  temperature, wind, dew point (giving relative humidity), pressure, and precipitation, plus the
+  physics-lite power and Faiman cell temperature recomputed on that irradiance, and the sun's
+  position. At forecast time it reads exactly E0's ENS inputs for the run.
+- **E0B, E0 with a trailing bias correction.** For each farm and run, every quantile and the mixture
+  mean of E0 are multiplied by r, the ratio of observed power to E0's seed-averaged median summed
+  over that farm's daylight half-hours whose valid time lies in the 28 days ending 1 day before the
+  origin (run time plus 12 hours), taken from every stored E0 forecast whose run is before the
+  origin. r is clipped to [0.5, 2.0], set to 1 when the window has under 50 daylight rows, and the
+  result is capped at the capacity as E0's tables are. The same correction applied to A2 (A2B) is
+  descriptive.
+- **E0S, E0 trained on short leads only (second control).** E0 trained on rows with leads 12 to
+  35.5 hours, which tests whether A2's gain comes from training on inputs with little forecast error
+  and not from the analysis source. It is run after the main arms.
+- **Descriptive rows.** A2h (experiment 791's stored A2 on hourly CAMS, development months), P (the
+  production-like 18-input network: experiment 788's reference R and experiment 792's C0), a
+  seed-split null (E0 seeds 310 to 314 against 315 to 319 through the same bootstrap), and the
+  month-by-half-hour climatology.
+
+## Design
+
+- **Refits.** 16 first-of-month refits, 2025-08-01 to 2026-11-01, ten seeds each (310 to 319), two
+  families (E0 and A2's training family), so 320 fits. The 2025-08-01 refit exists only so that E0B
+  has E0 forecasts in the 28 days before the September 2025 origins.
+- **Data.** ENS inputs and observed power are experiment 792's tables. The analysis half-hours are
+  experiment 791's, with `ghi_mean`, `pl_mean`, and `cell_mean` replaced by values built from
+  15-minute CAMS (the mean of the two 15-minute rows ending at the half-hour's stamp minus 15 minutes
+  and at the stamp, then experiment 666's `physics_lite` on that irradiance and the table's
+  temperature and wind). The 15-minute CAMS is the shared file to 2026-07-01 and an extension fetched
+  for this experiment (six requests, validated; `review/download_review.md` records the wrapper's
+  review).
+- **Look-ahead.** Every scored row's ENS inputs come from its own 00 UTC run at or before the
+  origin; the design matrix scored for A2 and E0 is byte-identical to the 11 ENS columns of
+  experiment 792's table; every training row has a valid time before the refit minus one day and a
+  run before the refit; E0B's window uses only valid times at least one day before the origin and
+  runs before the origin. A check script asserts each, row by row, and prints one example per block.
+- **Known-answer control.** E0 refitted at 2025-09-01 with seed 300 on experiment 792's tables must
+  match experiment 791's stored table: the month's mean error within 0.10 points and the same keys.
+
+## Verdict mapping (first match)
+
+- **(a) `invalid`:** any leakage found.
+- **(b) `inconclusive`:** a control fails (a look-ahead assertion, the E0 known-answer refit, the
+  15-minute CAMS validation), fewer than 3 non-empty blocks in a scored origin month, fewer than 3
+  finished seeds of either family at a refit, or the stop line is reached before every deciding fit
+  exists.
+- **(c) `refuted`:** a loss on the bias contrast or the contrast on the mean absolute error in D.
+- **(d) `supported`:** all of: gains on both D contrasts, each at least its bar; the per-autumn bias
+  contrast positive in both autumns (point estimates); both K contrasts at least zero in point
+  estimate and neither a loss; the control shows a gain of A2 over E0B on the contrast on the mean
+  absolute error in D and no loss on the bias contrast; the harm guard passes (neither Y interval
+  lies wholly above zero); and both D contrasts favour A2 in at least 8 of the 10 per-seed readings.
+- **(e) `small gain`:** every condition of (d) holds except that a bar is missed.
+- **(f) `partly supported`:** a gain on a D contrast, but (d) and (e) fail for any reason except a
+  confirmatory loss. The verdict sentence names every failed condition.
+- **(g) `not supported`:** neither D contrast is a gain, or a D gain is contradicted by a loss on a K
+  contrast.
+
+"A gain" means the inflated interval excludes zero in A2's favour, and "a loss" means it excludes
+zero against A2. The second control E0S and the descriptive rows decide nothing.
+
+**Opposite signs across the two autumns.** M(arm, y) is the mean of the monthly mean errors of
+September and October of year y, and S_y = M(A2, y) - M(E0, y).
+
+| Case | Example | Effect on the verdict |
+|---|---|---|
+| A2 closer to zero in both autumns, same sign as E0 | A2 -1, E0 -3 (year 1); A2 -2, E0 -8 (year 2) | Allows (d). |
+| A2 closer to zero in both autumns, but A2's own error changes sign | A2 +2.3, E0 -2.4 (year 1); A2 -1.7, E0 -8.4 (year 2) | Allows (d); the verdict sentence must say A2's level is not stable from year to year, and the advice names the ENS-to-CAMS irradiance ratio as the monitor. |
+| A2 closer to zero in one autumn, further in the other | bias contrast negative in year 1, positive in year 2 | Blocks (d) and (e); at best (f) "gain in one autumn only". |
+| The shift S_y has opposite signs in the two autumns | S_year 1 < 0, S_year 2 > 0 | A2 is not a consistent upward correction of E0; report it; the verdict follows the other rows. |
+| A2 further from zero in both autumns | bias contrast negative in both | (c) if the D contrast is a loss, otherwise (g). |
+| D gain, but K contradicts it | D bias gain, K bias loss | (g). |
+| D gain, K points the same way without a gain | K bias contrast positive, interval includes zero | Allows (d); K is a one-month check. |
+
+No arm, threshold, month, or row filter changes after the first score of a block; a later reading is
+labelled post hoc and reported after the registered one.
+
+## Previous experiments that trained on estimates of past weather
+
+- Experiments [1](../00001-era5-trained-stage1a-vs-ens-trained/result.md) (ERA5-trained stage 1a
+  against ENS-trained, solar mean absolute error -0.57, supported to day 6),
+  [12](../00012-solar-wind-stage1a-inputs-cams-and-training-start/result.md) (CAMS-trained against
+  ERA5-trained, solar -0.140, inconclusive), and
+  [20](../00020-solar-wind-stack-cams-stage0-spread-margin/result.md) (the full stack with CAMS,
+  solar +0.035, no change) trained on analysis weather and fed ENS with the XGBoost staged recipe,
+  on 53 Tuesday runs from July 2025 to June 2026. They cover the first autumn only and never scored
+  the autumn bias.
+- This experiment adds experiment 745's neural network, the second autumn, a confirmatory month, and
+  a bias-correction control. [Experiment 791](../00791-solar-network-trained-on-cams-and-era5-autumn-bias/result.md)
+  is its direct predecessor, and
+  [experiment 794](../00794-surface-irradiance-drift-of-ens-and-cams/result.md) gives the mechanism
+  (the ENS-to-CAMS irradiance ratio fell from 1.088 in 2024 to 1.009 in 2026).
+
+## Advice followed and standing practices
+
+- **Followed.** Experiment 792's advice to include a control for a level or recency effect (E0B and
+  E0S), to score a one-month confirmatory block only as a check against harm (K), and experiment
+  791's advice to test the ENS-fed analysis-trained network as a production candidate. Experiment
+  791's audit, which found that the four-block bootstrap understates variance, gives the inflation.
+- **Standing practices.** Monthly refits; cleaned data (the `substation_zero` flags enter through
+  experiment 666's observed power); a per-phase time log; saved models and loss histories; a
+  climatology row; tails and the median-minus-mean check; example forecast plots; draft pull
+  request; no `# ty: ignore` in new code except the two the `ty` rules force on imported modules
+  without stubs.
+- **Departs from.** None.
+
+## GPU and CPU estimate, memory, and stop lines
+
+- **GPU.** 320 fits at 23 s each, plus the known-answer fit, is about 2.1 GPU-process-hours; plan on
+  2.5. The second control E0S adds about 160 fits and 1 GPU-process-hour. Warn the manager at 4
+  GPU-process-hours and stop at 6. At most three GPU processes, each in its own `systemd-run` scope
+  with `MemoryMax=12G` on cores 14 to 19.
+- **CPU.** About 3 CPU-process-hours for the inputs, the checks, and the scoring; warn at 4 and stop
+  at 6. Scoring streams one refit at a time; the expected peak is under 8 GB (about 700,000 rows per
+  arm, 11 quantiles, 10 seeds read one at a time).
+- **Wall clock.** Tell the manager if the fits have not finished by 2026-12-13 06:00 UTC.
