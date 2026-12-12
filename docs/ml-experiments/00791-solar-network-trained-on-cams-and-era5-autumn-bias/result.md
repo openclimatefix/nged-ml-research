@@ -165,7 +165,7 @@ The text below defines each arm and each contrast where it first appears.
   network's error is 78% smaller, which exceeds the half-size margin of 4.2 points.
 - **C2: the step is smaller on analysis weather.** The step is year 2 minus year 1. The step of A1
   is -2.38 and the step of E0 is -6.01, so C2 is +3.63 points (97.5% interval 0.16 to 6.47).
-- **Control: R minus E0 in year 2 is +0.09 points (-0.30 to 0.50).** Dropping the seven ENS-only
+- **Control: E0 minus R in year 2 is +0.09 points (-0.30 to 0.50).** Dropping the seven ENS-only
   inputs changed nothing, so the two arms are comparable.
 - **A2 minus E0 in year 2 is +6.75 points (5.37 to 8.18), descriptive.** A network trained on
   analysis weather loses most of the bias in year 2 even when fed ENS inputs, which suggests the
@@ -188,10 +188,20 @@ The text below defines each arm and each contrast where it first appears.
 - **Physics-lite on analysis weather (no network).** The physics-lite power (a closed-form PV model)
   computed from CAMS and ERA5 under-forecasts the observed power in September and October by 4.1
   and 4.7 points in the first year shown (year 0), 6.0 and 4.9 in year 1, and 7.5 and 10.9 in year
-  2. The two autumns of the test period are years 1 and 2. The autumn mean falls from -5.4 to -9.2
+  2. The two autumns of the test period are years 1 and 2 here, which are calendar autumns 2025 and 2026 and match the first and second autumn of the other figures. The autumn mean falls from -5.4 to -9.2
   points, so the farms' observed output fell about 3.8 points relative to irradiance before any
   network was fitted. The rows differ from those of the networks' scores (all valid times against
   origin months and leads), so the physics-lite error and A1's -1.83 are not a contrast.
+- **The verdict rests on a thin step margin.** The audit's own bootstrap gives C2 as 0.12 to 6.52.
+  A small-sample correction for the 4 blocks per month (days 1 to 7, 8 to 14, 15 to 21, and 22 to
+  month end, inherited from experiment 788) widens C2 to -0.42 to 6.96, which would give `partly
+  supported`. C1 survives the same correction (2.87 to 9.66). The `supported` verdict is as
+  registered, and the safer reading is that A1's error is clearly smaller (C1) while the step
+  difference is uncertain.
+- **Mean forecast instead of median.** C1 on the mean forecast is +3.96, not +6.57. In year 2, E0's
+  median sits 1.7 points below its own mean, so about 2.6 of the 6.6 points come from the shape of
+  the forecast distribution and not its centre. The pooled median-minus-mean figures below hide
+  this, because they pool all months.
 - **Median minus mean, pooled.** The seed-averaged median minus the seed-averaged mean forecast is
   0.23 points for E0, 1.16 for A1, and 0.36 for A2. A1's gap is larger, and the mean error of A1 is
   more negative than its median error by that amount. The deciding contrast uses the median, as
@@ -208,7 +218,9 @@ The text below defines each arm and each contrast where it first appears.
 - **Loader and known answers.** The scorer reproduces 782's stored quantiles to a maximum
   difference of 1.3e-5 points. At one farm, the two half-hours of each of 7,186 sunny hours average
   to the CAMS hourly irradiance (a share of 1.0). No hand-computed CAMS value was checked.
-- **Audit triggers.** Trigger 2 (a result contradicts its prediction) fired. We predicted `partly
+- **Audit triggers.** An Opus audit re-derived every printed number from the stored tables and
+  confirmed the leakage claims; its report is in the private briefs folder. Trigger 2 (a result
+  contradicts its prediction) fired. We predicted `partly
   supported`, with A1 between -6 and -2 points in year 2 and removing 30% to 75% of E0's error, and
   A2 between A1 and E0. The result is `supported`, A1 is -1.83 (just outside the range) and
   removes 78%, and A2 lies between A1 and E0 in neither autumn. The A2 contrast above and the
