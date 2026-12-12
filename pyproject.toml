@@ -374,6 +374,7 @@ extra-paths = [
     "studies/weather_downloads",
     "studies/wind_storage",
     "tests/studies/past_weather",
+    "ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather",
 ]
 
 [[tool.ty.overrides]]
