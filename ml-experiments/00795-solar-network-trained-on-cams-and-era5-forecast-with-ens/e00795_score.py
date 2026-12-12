@@ -274,6 +274,8 @@ class ArmSource(TableSet):
             }
         half = len(seeds) // 2
         for name, part in (("E0a", seeds[:half]), ("E0b", seeds[half : half * 2])):
+            if not part:
+                continue
             self.tables[name] = {
                 r: served(family="E0", refit=r, seeds=part)
                 for r in paths.REFITS
@@ -648,6 +650,147 @@ def write_facts(*, part: str, facts: dict[str, Any]) -> None:
     print(f"wrote {out}", flush=True)
 
 
+def dev_facts(
+    *,
+    facts: dict[str, Any],
+    stats: Contrasts,
+    rows: pl.DataFrame,
+    source: ArmSource,
+    sites: list[str],
+) -> None:
+    """Add the development block's facts (block D, harm guard Y, autumns, seeds, references)."""
+    arms = source.arms
+    level = paths.DECIDING_LEVEL
+    blocks = {"D": paths.D_MONTHS, "Y": paths.Y_MONTHS}
+    outside = tuple(m for m in paths.Y_MONTHS if m not in paths.D_MONTHS)
+    facts["arm_table"] = arm_table(
+        stats=stats,
+        arms=arms,
+        blocks={
+            **blocks,
+            "year1": paths.YEAR1_MONTHS,
+            "year2": paths.YEAR2_MONTHS,
+            "Y_outside_D": outside,
+        },
+    )
+    facts["D"] = {
+        "A2_vs_E0": block_contrasts(
+            stats=stats, months=paths.D_MONTHS, first="E0", second="A2", level=level
+        ),
+        "A2_vs_E0B": block_contrasts(
+            stats=stats,
+            months=paths.D_MONTHS,
+            first="E0B",
+            second="A2",
+            level=paths.CONTROL_LEVEL,
+        ),
+        "A2B_vs_E0B": block_contrasts(
+            stats=stats,
+            months=paths.D_MONTHS,
+            first="E0B",
+            second="A2B",
+            level=paths.CONTROL_LEVEL,
+        ),
+        "null_E0a_vs_E0b": block_contrasts(
+            stats=stats, months=paths.D_MONTHS, first="E0a", second="E0b", level=level
+        ),
+    }
+    if "E0S" in arms:
+        facts["D"]["E0S_vs_E0"] = block_contrasts(
+            stats=stats,
+            months=paths.D_MONTHS,
+            first="E0",
+            second="E0S",
+            level=paths.CONTROL_LEVEL,
+        )
+        facts["D"]["A2_vs_E0S"] = block_contrasts(
+            stats=stats,
+            months=paths.D_MONTHS,
+            first="E0S",
+            second="A2",
+            level=paths.CONTROL_LEVEL,
+        )
+    harm_pos = {"Y": stats.pos(months=paths.Y_MONTHS), "Y_outside_D": stats.pos(months=outside)}
+    facts["harm_guard"] = {
+        f"{stat}_{name}": stats.facts(
+            fn=lambda a, stat=stat, pos=pos: (
+                stats.stat(a, "A2", stat, pos) - stats.stat(a, "E0", stat, pos)
+            ),
+            level=paths.CONTROL_LEVEL,
+        )
+        for name, pos in harm_pos.items()
+        for stat in ("abs", "crps")
+    }
+    facts["autumns"] = {}
+    for label, months_y in (("year1", paths.YEAR1_MONTHS), ("year2", paths.YEAR2_MONTHS)):
+        pos = stats.pos(months=months_y)
+        facts["autumns"][label] = {
+            "bias_contrast": stats.facts(
+                fn=stats.diff("E0", "A2", "bias", pos), level=paths.CONTROL_LEVEL
+            ),
+            "bias_contrast_brief_definition": stats.facts(
+                fn=lambda a, pos=pos: (
+                    np.abs(stats.stat(a, "E0", "err", pos))
+                    - np.abs(stats.stat(a, "A2", "err", pos))
+                ),
+                level=paths.CONTROL_LEVEL,
+            ),
+            "shift_S": stats.facts(
+                fn=lambda a, pos=pos: (
+                    stats.stat(a, "A2", "err", pos) - stats.stat(a, "E0", "err", pos)
+                ),
+                level=paths.CONTROL_LEVEL,
+            ),
+        }
+    facts["per_seed"] = per_seed_readings(rows=rows, source=source, months=paths.D_MONTHS)
+    facts["leave_one_farm_out"] = leave_one_farm_out(rows=rows, months=paths.D_MONTHS)
+    facts["lead_bands"] = {
+        "year1": lead_bands(rows=rows, arms=("E0", "A2"), months=paths.YEAR1_MONTHS),
+        "year2": lead_bands(rows=rows, arms=("E0", "A2"), months=paths.YEAR2_MONTHS),
+    }
+    cut = rows.filter(pl.col("time") <= paths.LAST_VALID_791)
+    facts["cut_791"] = {
+        arm: {
+            f"{m:%Y-%m}": mean_of(cut.filter(pl.col("month_start") == m)[f"err_{arm}"])
+            for m in paths.D_MONTHS
+        }
+        for arm in ("E0", "A2")
+    }
+    facts["climatology_mae"] = e792.climatology_mae(rows=rows, sites=sites)
+    facts["reference_A2_hourly_791"] = reference_791(rows=rows)
+    facts["reference_production_like_R"] = reference_production_like(rows=rows)
+    facts["decision_interim"] = decide(
+        dev=facts, confirm=None, checks_ok=checks_pass() and not paths.SMOKE
+    )
+
+
+def confirm_facts(
+    *, facts: dict[str, Any], stats: Contrasts, rows: pl.DataFrame, arms: tuple
+) -> None:
+    """Add the confirmatory block's facts (block K) and the verdict."""
+    level = paths.DECIDING_LEVEL
+    facts["K"] = {
+        "A2_vs_E0": block_contrasts(
+            stats=stats, months=paths.K_MONTHS, first="E0", second="A2", level=level
+        ),
+        "A2_vs_E0B": block_contrasts(
+            stats=stats,
+            months=paths.K_MONTHS,
+            first="E0B",
+            second="A2",
+            level=paths.CONTROL_LEVEL,
+        ),
+    }
+    facts["arm_table"] = arm_table(stats=stats, arms=arms, blocks={"K": paths.K_MONTHS})
+    late = rows.filter(
+        (pl.col("month_start") == paths.K_MONTHS[0]) & (pl.col("time") >= paths.K_LATE_VALID_AFTER)
+    )
+    facts["K_valid_from_2026_11_15"] = {arm: mean_of(late[f"err_{arm}"]) for arm in ("E0", "A2")}
+    facts["lead_bands"] = lead_bands(rows=rows, arms=("E0", "A2"), months=paths.K_MONTHS)
+    dev = json.loads((paths.SCORE_DIR / "facts_dev.json").read_text())
+    facts["decision"] = decide(dev=dev, confirm=facts, checks_ok=checks_pass() and not paths.SMOKE)
+
+
 def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
     """Score the development or the confirmatory block and write its facts file."""
     seeds = finished_seeds(families=paths.MAIN_FAMILIES)
@@ -665,7 +808,6 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
             raise
         write_facts(part=part, facts={"verdict": "inconclusive", "reason": f"{error}"})
         return
-    level = paths.DECIDING_LEVEL
     facts: dict[str, Any] = {
         "part": part,
         "head_sha": head_sha(),
@@ -674,134 +816,14 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
         "months": [f"{m:%Y-%m}" for m in months],
         "per_month": per_month(stats=stats, arms=arms),
     }
+    if paths.SMOKE:
+        facts["arm_table"] = arm_table(stats=stats, arms=arms, blocks={"smoke": tuple(months)})
+        write_facts(part=part, facts=facts)
+        return
     if part == "dev":
-        blocks = {"D": paths.D_MONTHS, "Y": paths.Y_MONTHS}
-        outside = tuple(m for m in paths.Y_MONTHS if m not in paths.D_MONTHS)
-        facts["arm_table"] = arm_table(
-            stats=stats,
-            arms=arms,
-            blocks={
-                **blocks,
-                "year1": paths.YEAR1_MONTHS,
-                "year2": paths.YEAR2_MONTHS,
-                "Y_outside_D": outside,
-            },
-        )
-        facts["D"] = {
-            "A2_vs_E0": block_contrasts(
-                stats=stats, months=paths.D_MONTHS, first="E0", second="A2", level=level
-            ),
-            "A2_vs_E0B": block_contrasts(
-                stats=stats,
-                months=paths.D_MONTHS,
-                first="E0B",
-                second="A2",
-                level=paths.CONTROL_LEVEL,
-            ),
-            "A2B_vs_E0B": block_contrasts(
-                stats=stats,
-                months=paths.D_MONTHS,
-                first="E0B",
-                second="A2B",
-                level=paths.CONTROL_LEVEL,
-            ),
-            "null_E0a_vs_E0b": block_contrasts(
-                stats=stats, months=paths.D_MONTHS, first="E0a", second="E0b", level=level
-            ),
-        }
-        if "E0S" in arms:
-            facts["D"]["E0S_vs_E0"] = block_contrasts(
-                stats=stats,
-                months=paths.D_MONTHS,
-                first="E0",
-                second="E0S",
-                level=paths.CONTROL_LEVEL,
-            )
-            facts["D"]["A2_vs_E0S"] = block_contrasts(
-                stats=stats,
-                months=paths.D_MONTHS,
-                first="E0S",
-                second="A2",
-                level=paths.CONTROL_LEVEL,
-            )
-        harm_pos = {"Y": stats.pos(months=paths.Y_MONTHS), "Y_outside_D": stats.pos(months=outside)}
-        facts["harm_guard"] = {
-            f"{stat}_{name}": stats.facts(
-                fn=lambda a, stat=stat, pos=pos: (
-                    stats.stat(a, "A2", stat, pos) - stats.stat(a, "E0", stat, pos)
-                ),
-                level=paths.CONTROL_LEVEL,
-            )
-            for name, pos in harm_pos.items()
-            for stat in ("abs", "crps")
-        }
-        facts["autumns"] = {}
-        for label, months_y in (("year1", paths.YEAR1_MONTHS), ("year2", paths.YEAR2_MONTHS)):
-            pos = stats.pos(months=months_y)
-            facts["autumns"][label] = {
-                "bias_contrast": stats.facts(
-                    fn=stats.diff("E0", "A2", "bias", pos), level=paths.CONTROL_LEVEL
-                ),
-                "bias_contrast_brief_definition": stats.facts(
-                    fn=lambda a, pos=pos: (
-                        np.abs(stats.stat(a, "E0", "err", pos))
-                        - np.abs(stats.stat(a, "A2", "err", pos))
-                    ),
-                    level=paths.CONTROL_LEVEL,
-                ),
-                "shift_S": stats.facts(
-                    fn=lambda a, pos=pos: (
-                        stats.stat(a, "A2", "err", pos) - stats.stat(a, "E0", "err", pos)
-                    ),
-                    level=paths.CONTROL_LEVEL,
-                ),
-            }
-        facts["per_seed"] = per_seed_readings(rows=rows, source=source, months=paths.D_MONTHS)
-        facts["leave_one_farm_out"] = leave_one_farm_out(rows=rows, months=paths.D_MONTHS)
-        facts["lead_bands"] = {
-            "year1": lead_bands(rows=rows, arms=("E0", "A2"), months=paths.YEAR1_MONTHS),
-            "year2": lead_bands(rows=rows, arms=("E0", "A2"), months=paths.YEAR2_MONTHS),
-        }
-        cut = rows.filter(pl.col("time") <= paths.LAST_VALID_791)
-        facts["cut_791"] = {
-            arm: {
-                f"{m:%Y-%m}": mean_of(cut.filter(pl.col("month_start") == m)[f"err_{arm}"])
-                for m in paths.D_MONTHS
-            }
-            for arm in ("E0", "A2")
-        }
-        facts["climatology_mae"] = e792.climatology_mae(rows=rows, sites=sites)
-        facts["reference_A2_hourly_791"] = reference_791(rows=rows)
-        facts["reference_production_like_R"] = reference_production_like(rows=rows)
-        facts["decision_interim"] = decide(
-            dev=facts, confirm=None, checks_ok=checks_pass() and not paths.SMOKE
-        )
+        dev_facts(facts=facts, stats=stats, rows=rows, source=source, sites=sites)
     else:
-        facts["K"] = {
-            "A2_vs_E0": block_contrasts(
-                stats=stats, months=paths.K_MONTHS, first="E0", second="A2", level=level
-            ),
-            "A2_vs_E0B": block_contrasts(
-                stats=stats,
-                months=paths.K_MONTHS,
-                first="E0B",
-                second="A2",
-                level=paths.CONTROL_LEVEL,
-            ),
-        }
-        facts["arm_table"] = arm_table(stats=stats, arms=arms, blocks={"K": paths.K_MONTHS})
-        late = rows.filter(
-            (pl.col("month_start") == paths.K_MONTHS[0])
-            & (pl.col("time") >= paths.K_LATE_VALID_AFTER)
-        )
-        facts["K_valid_from_2026_11_15"] = {
-            arm: mean_of(late[f"err_{arm}"]) for arm in ("E0", "A2")
-        }
-        facts["lead_bands"] = lead_bands(rows=rows, arms=("E0", "A2"), months=paths.K_MONTHS)
-        dev = json.loads((paths.SCORE_DIR / "facts_dev.json").read_text())
-        facts["decision"] = decide(
-            dev=dev, confirm=facts, checks_ok=checks_pass() and not paths.SMOKE
-        )
+        confirm_facts(facts=facts, stats=stats, rows=rows, arms=arms)
     write_facts(part=part, facts=facts)
 
 
