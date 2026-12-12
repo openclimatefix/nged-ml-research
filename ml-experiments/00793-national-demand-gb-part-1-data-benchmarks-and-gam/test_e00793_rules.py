@@ -1518,3 +1518,95 @@ def test_smoke_and_sealed_together_are_refused():
         gate.check_months(months=["2025-01"], sealed=True, smoke=True)
     assert refused.value.code == gate.EXIT_GATE
     gate.check_months(months=["2025-01"], sealed=False, smoke=True)
+
+
+def _fake_ens_run(
+    *, tmp_path: Path, init: datetime, with_tcc: bool
+) -> tuple[list[str], pl.DataFrame]:
+    """Write a fake production ENS run on two H3 cells, and weights giving every series both."""
+    import h3 as h3lib
+
+    ens = pytest.importorskip("e00793_ens")
+    cells = [h3lib.str_to_int(h3lib.latlng_to_cell(lat, -1.5, 5)) for lat in (52.0, 53.0)]
+    leads = np.arange(0, settings.GB.ens_max_lead_hours + 1, settings.GB.ens_step_hours)
+    rows = []
+    rng = np.random.default_rng(seed=0)
+    for lead in leads:
+        for member in range(ens.MEMBERS):
+            for cell in cells:
+                values = {
+                    "temperature_2m": 280.0 + rng.normal(),
+                    "dew_point_temperature_2m": 276.0,
+                    "downward_short_wave_radiation_flux_surface": 0.0 if lead == 0 else 150.0,
+                    "downward_long_wave_radiation_flux_surface": 0.0 if lead == 0 else 300.0,
+                    "wind_u_10m": 3.0,
+                    "wind_v_10m": 1.0,
+                    "wind_u_100m": 6.0,
+                    "wind_v_100m": 2.0,
+                    "precipitation_surface": 0.0,
+                }
+                if with_tcc:
+                    values["total_cloud_cover_atmosphere"] = 0.5
+                rows.append(
+                    {
+                        "h3_index": cell,
+                        "ensemble_member": member,
+                        "valid_time": datetime(init.year, init.month, init.day, tzinfo=UTC)
+                        + timedelta(hours=int(lead)),
+                        **values,
+                    }
+                )
+    path = tmp_path / f"run_{'with' if with_tcc else 'without'}.parquet"
+    pl.DataFrame(rows).with_columns(pl.col("h3_index").cast(pl.UInt64)).write_parquet(path)
+    weights = pl.DataFrame(
+        {
+            "series_id": [series for series in ens.SERIES_IDS for _ in cells],
+            "h3_index": [cell for _ in ens.SERIES_IDS for cell in cells],
+            "weight": [0.5 for _ in ens.SERIES_IDS for _ in cells],
+        }
+    ).with_columns(pl.col("h3_index").cast(pl.UInt64))
+    return [str(path)], weights
+
+
+@pytest.mark.parametrize("with_tcc", [False, True])
+def test_a_run_without_cloud_cover_is_flagged_and_a_run_with_it_is_not(
+    tmp_path, monkeypatch, with_tcc
+):
+    ens = pytest.importorskip("e00793_ens")
+    monkeypatch.setattr(ens, "T925_DIR", tmp_path / "no_925")
+    init = datetime(2024, 6, 1)
+    files, weights = _fake_ens_run(tmp_path=tmp_path, init=init, with_tcc=with_tcc)
+    frame = ens.reduce_run(
+        init=init,
+        files=files,
+        weights=weights,
+        era5_weights=pl.DataFrame(),
+        centres=ens.series_centres(weights=weights),
+    )
+    assert frame[ens.MISSING_TCC].to_list() == [not with_tcc] * frame.height
+    cloud = frame["total_cloud_cover_atmosphere_mean"]
+    assert cloud.is_nan().all() if not with_tcc else not cloud.is_nan().any()
+    assert not frame["temperature_2m_mean"].is_nan().any()
+
+
+def test_a_run_missing_a_required_variable_is_refused(tmp_path):
+    ens = pytest.importorskip("e00793_ens")
+    files, weights = _fake_ens_run(tmp_path=tmp_path, init=datetime(2024, 6, 1), with_tcc=True)
+    pl.read_parquet(files[0]).drop("wind_u_10m").write_parquet(files[0])
+    with pytest.raises(RuntimeError, match="lack"):
+        ens.regional_stamps(files=files, init=datetime(2024, 6, 1), weights=weights)
+
+
+def test_old_hourly_files_without_the_flag_read_as_not_missing(tmp_path):
+    ens = pytest.importorskip("e00793_ens")
+    base = {"init_time": [datetime(2024, 3, 1)], "temperature_2m_mean": [280.0]}
+    pl.DataFrame(base).write_parquet(tmp_path / "20240301T00.parquet")
+    pl.DataFrame(
+        {"init_time": [datetime(2024, 4, 1)], "temperature_2m_mean": [281.0], "missing_tcc": [True]}
+    ).write_parquet(tmp_path / "20240401T00.parquet")
+    frame = ens.read_ens_hourly(folder=tmp_path).sort("init_time").collect()
+    assert frame["missing_tcc"].to_list() == [False, True]
+    ens.write_lineage(folder=tmp_path)
+    lineage = json.loads((tmp_path / ens.LINEAGE_NAME).read_text())
+    assert lineage["runs_missing_tcc"] == 1
+    assert lineage["first_run_missing_tcc"] == "2024-04-01"

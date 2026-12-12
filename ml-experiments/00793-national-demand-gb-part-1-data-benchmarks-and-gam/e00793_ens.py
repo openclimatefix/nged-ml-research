@@ -14,9 +14,14 @@ table gains `temperature_925hpa` and the inversion `t925_minus_t2m`. Wind speed 
 member from the 10 m components.
 
 Each run is written to `tables/ens_hourly/<init>.parquet` as soon as it is reduced, so a re-run
-resumes. Columns: `init_time`, `valid_time` (the hour's start), `lead_hours`, `series_id`, and
+resumes. Columns: `init_time`, `valid_time` (the hour's start), `lead_hours`, `series_id`,
 `<variable>_mean` and `<variable>_spread` (standard deviation across members, `ddof=0`) as
-Float32.
+Float32, and `missing_tcc` (bool, one value per run). The production table has no
+`total_cloud_cover_atmosphere` column for the runs of 1 April 2024 to 20 November 2025; for a run
+whose files lack the column, the cloud-cover columns are NaN and `missing_tcc` is true. Files
+written before the flag existed lack the column, and `read_ens_hourly` reads it as false for them,
+because every such run has the cloud cover. `lineage.json` in the folder records the columns and
+the runs that lack cloud cover.
 
 ```bash
 .venv/bin/python ml-experiments/<this folder>/e00793_ens.py --workers 6
@@ -24,6 +29,7 @@ Float32.
 """
 
 import argparse
+import json
 import time as clock
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta
@@ -57,6 +63,10 @@ from scipy.interpolate import PchipInterpolator
 TABLES_DIR: Final[Path] = EXPERIMENT_DIR / "tables"
 ENS_HOURLY_DIR: Final[Path] = TABLES_DIR / "ens_hourly"
 MEMBERS: Final[int] = 51
+OPTIONAL_ENS_VARIABLES: Final[frozenset[str]] = frozenset({"total_cloud_cover_atmosphere"})
+"""The variables a run's files may lack; the run then gets NaN for them and `missing_tcc`."""
+MISSING_TCC: Final[str] = "missing_tcc"
+LINEAGE_NAME: Final[str] = "lineage.json"
 SERIES_IDS: Final[tuple[str, ...]] = GB.series_ids
 """The national series first, then the 14 groups."""
 
@@ -118,7 +128,7 @@ def weight_matrix(*, weights: pl.DataFrame, cells: np.ndarray) -> np.ndarray:
 
 def regional_stamps(
     *, files: list[str], init: datetime, weights: pl.DataFrame
-) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+) -> tuple[np.ndarray, dict[str, np.ndarray], frozenset[str]]:
     """Return the leads and each variable's population-weighted value per stamp, member, series.
 
     Args:
@@ -127,17 +137,25 @@ def regional_stamps(
         weights: `population_h3.parquet`.
 
     Returns:
-        The leads in hours and, per variable, an array (leads, members, series). The window
-        variables' lead-0 value is NaN. Precipitation is in mm/h.
+        The leads in hours; per variable, an array (leads, members, series); and the variables
+        of `OPTIONAL_ENS_VARIABLES` that the run's files lack, whose arrays are all NaN. The
+        window variables' lead-0 value is NaN. Precipitation is in mm/h.
 
     Raises:
-        RuntimeError: If the run's leads, members, or values are not as expected.
+        RuntimeError: If the run's leads, members, or values are not as expected, or its files
+            lack a variable outside `OPTIONAL_ENS_VARIABLES`.
     """
     last = init + timedelta(hours=GB.ens_max_lead_hours)
+    scan = pl.scan_parquet(files)
+    names = set(scan.collect_schema().names())
+    absent = frozenset(variable for variable in GB.ens_variables if variable not in names)
+    if absent - OPTIONAL_ENS_VARIABLES:
+        msg = f"{init}: the run's files lack {sorted(absent - OPTIONAL_ENS_VARIABLES)}"
+        raise RuntimeError(msg)
+    present = [variable for variable in GB.ens_variables if variable not in absent]
     frame = (
-        pl.scan_parquet(files)
-        .filter(pl.col("valid_time").dt.replace_time_zone(None) <= last)
-        .select("h3_index", "ensemble_member", "valid_time", *GB.ens_variables)
+        scan.filter(pl.col("valid_time").dt.replace_time_zone(None) <= last)
+        .select("h3_index", "ensemble_member", "valid_time", *present)
         .collect()
         .sort("valid_time", "ensemble_member", "h3_index")
     )
@@ -156,7 +174,9 @@ def regional_stamps(
         raise RuntimeError(msg)
     matrix = weight_matrix(weights=weights, cells=cells)
     regional: dict[str, np.ndarray] = {}
-    for variable in GB.ens_variables:
+    for variable in absent:
+        regional[variable] = np.full((leads.size, MEMBERS, matrix.shape[1]), np.nan)
+    for variable in present:
         values = frame[variable].cast(pl.Float64).fill_null(np.nan).to_numpy()
         values = values.reshape(leads.size, MEMBERS, cells.size)
         window = GB.ens_interpolation[variable] != "pchip_at_stamp"
@@ -168,7 +188,7 @@ def regional_stamps(
         if variable == GB.precipitation_variable:
             reduced *= SECONDS_PER_HOUR
         regional[variable] = reduced
-    return leads, regional
+    return leads, regional, absent
 
 
 def t925_stamps(*, init: datetime, era5_weights: pl.DataFrame) -> np.ndarray | None:
@@ -236,6 +256,9 @@ def interpolate_half_hours(
     half: dict[str, np.ndarray] = {}
     for variable, values in regional.items():
         rule = GB.ens_interpolation.get(variable)
+        if np.isnan(values).all():
+            half[variable] = np.full((count, *values.shape[1:]), np.nan)
+            continue
         if rule == "pchip_at_stamp":
             half[variable] = PchipInterpolator(leads, values, axis=0)(midpoints)
         elif rule in {"short_wave_window", "pchip_at_window_midpoint"}:
@@ -302,9 +325,9 @@ def reduce_run(
         centres: The output of `series_centres`.
 
     Returns:
-        One row per series and hour, leads 0 to `ens_max_lead_hours - 1`.
+        One row per series and hour, leads 0 to `ens_max_lead_hours - 1`, with `missing_tcc`.
     """
-    leads, regional = regional_stamps(files=files, init=init, weights=weights)
+    leads, regional, absent = regional_stamps(files=files, init=init, weights=weights)
     t925 = t925_stamps(init=init, era5_weights=era5_weights)
     if t925 is not None:
         regional[T925_VARIABLE] = t925
@@ -326,6 +349,7 @@ def reduce_run(
             "lead_hours": np.repeat(hours, n_series).astype(np.int16),
             "series_id": np.tile(np.array(SERIES_IDS), hours.size),
             **columns,
+            MISSING_TCC: np.full(hours.size * n_series, bool(absent)),
         }
     )
 
@@ -369,15 +393,78 @@ def build_ens_hourly(*, out_dir: Path, workers: int, limit: int | None) -> None:
     if workers <= 1:
         for job in jobs:
             print(_job(job), flush=True)
-        return
-    with ProcessPoolExecutor(max_workers=workers) as pool:
-        for line in pool.map(_job, jobs):
-            print(line, flush=True)
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            for line in pool.map(_job, jobs):
+                print(line, flush=True)
+    write_lineage(folder=out_dir)
 
 
 def read_ens_hourly(*, folder: Path = ENS_HOURLY_DIR) -> pl.LazyFrame:
-    """Scan every reduced run lazily; a column missing from a run (the 925 hPa) reads as null."""
-    return pl.scan_parquet(sorted(folder.glob("*.parquet")), missing_columns="insert")
+    """Scan every reduced run lazily, with the union of the runs' columns.
+
+    A column missing from a run (the 925 hPa) reads as null, except `missing_tcc`, which reads as
+    false for the files written before the flag existed.
+
+    Args:
+        folder: The `ens_hourly` folder.
+
+    Returns:
+        Every run's rows.
+    """
+    paths = sorted(folder.glob("*.parquet"))
+    schema: dict[str, pl.DataType] = {}
+    for path in paths:
+        for name, dtype in pl.read_parquet_schema(path).items():
+            schema.setdefault(name, dtype)
+    schema.setdefault(MISSING_TCC, pl.Boolean())
+    return pl.scan_parquet(paths, schema=schema, missing_columns="insert").with_columns(
+        pl.col(MISSING_TCC).fill_null(value=False)
+    )
+
+
+def write_lineage(*, folder: Path) -> None:
+    """Write `lineage.json`: the columns and the runs whose files lack cloud cover; print the count.
+
+    Args:
+        folder: The `ens_hourly` folder.
+    """
+    runs = (
+        read_ens_hourly(folder=folder)
+        .group_by("init_time")
+        .agg(pl.col(MISSING_TCC).any())
+        .sort("init_time")
+        .collect()
+    )
+    missing = runs.filter(pl.col(MISSING_TCC))["init_time"]
+    first = None if missing.is_empty() else f"{missing.min():%Y-%m-%d}"
+    last = None if missing.is_empty() else f"{missing.max():%Y-%m-%d}"
+    print(f"{missing.len()} of {runs.height} runs lack total cloud cover ({first} to {last})")
+    payload = {
+        "source": f"production table {PRODUCTION_ENS_TABLE}, model {PRODUCTION_ENS_MODEL_ID}",
+        "script": "e00793_ens.py",
+        "columns": {
+            "init_time": "the ENS run (00:00 UTC), naive UTC",
+            "valid_time": "the start of the hour, naive UTC",
+            "lead_hours": "hours from init_time to valid_time",
+            "series_id": "GSP group or Great Britain",
+            "<variable>_mean": "ensemble mean of the population-weighted hourly value, Float32",
+            "<variable>_spread": "standard deviation across the 51 members (ddof=0), Float32",
+            MISSING_TCC: (
+                "true where the production run has no total_cloud_cover_atmosphere column; the "
+                "cloud-cover columns are then NaN. Files written before this column existed lack "
+                "it and read as false through read_ens_hourly."
+            ),
+        },
+        "runs": runs.height,
+        "runs_missing_tcc": missing.len(),
+        "first_run_missing_tcc": first,
+        "last_run_missing_tcc": last,
+    }
+    path = folder / LINEAGE_NAME
+    partial = path.with_suffix(".json.partial")
+    partial.write_text(json.dumps(payload, indent=2) + "\n")
+    partial.rename(path)
 
 
 def main() -> None:
