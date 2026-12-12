@@ -548,7 +548,7 @@ def _paged(
     Returns:
         Every page's rows.
     """
-    keys = [str(offset) for offset in range(0, total, page)]
+    keys = list(dict.fromkeys(str(offset) for offset in range(0, total, page)))
     fetch_missing_chunks(cache_dir=cache_dir, keys=keys, fetch=fetch, label=label, threads=2)
     return pl.concat([pl.read_parquet(cache_dir / f"{key}.parquet") for key in keys])
 
