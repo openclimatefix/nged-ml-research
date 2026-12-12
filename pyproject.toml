@@ -349,6 +349,7 @@ extra-paths = [
     "ml-experiments/00707-ens-backfill-pretraining-gain-against-ens-history-length",
     "ml-experiments/00725-msa-live-buildable-history-weather",
     "ml-experiments/00666-one-year-backtest-of-simple-wind-and-solar-networks",
+    "ml-experiments/00782-solar-seasonal-bias-calendar-input-and-monthly-refits",
     "ml-experiments/00742-solar-backtest-with-interpolated-cloudiness",
     "ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models",
     "ml-experiments/00775-solar-effective-capacity-part-1",
