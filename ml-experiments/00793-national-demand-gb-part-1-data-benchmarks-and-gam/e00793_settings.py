@@ -20,6 +20,7 @@ its own: prediction P0 re-runs experiment 778's control with experiment 778's se
 """
 
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -105,6 +106,9 @@ class GbOrigin:
         row_set_id: The id of the scored row set at this origin.
         gam_only: Whether only the GAM and the benchmarks run at this origin, with no scored
             contrast (the 08:00 UTC origin, kept for comparison with France).
+        months_of_year: The calendar months of the development window whose folds run at this
+            origin, or None for every month. The 08:00 UTC origin runs April to September only,
+            to keep the fits within the CPU line.
     """
 
     name: GbOriginNameType
@@ -112,6 +116,13 @@ class GbOrigin:
     ens_run_days_before: int
     row_set_id: str
     gam_only: bool = False
+    months_of_year: tuple[int, ...] | None = None
+
+    def fold_months(self, *, months: Sequence[str]) -> list[str]:
+        """Return the months (`YYYY-MM`) of `months` whose folds run at this origin."""
+        if self.months_of_year is None:
+            return list(months)
+        return [month for month in months if int(month[5:7]) in self.months_of_year]
 
 
 @dataclass(frozen=True)
@@ -208,6 +219,10 @@ class GbSettings:
         n_resamples: Bootstrap resamples of whole months.
         pv_live_share_date: The date of PV_Live's capacity shares, held fixed for every row.
         live_capture_window_utc: The first and last minute of the NDF live capture, `HH:MM`.
+        era5_check_months: The development months (`YYYY-MM`) of the `GK-era5` check at the
+            headline origin: 12 consecutive months, to keep the fits within the CPU line.
+        max_weather_fill_share: A fold refuses to fit when more than this share of its training,
+            update, and test rows had a missing temperature or short-wave value forward-filled.
     """
 
     country: CountrySettings
@@ -236,6 +251,8 @@ class GbSettings:
     n_resamples: int
     pv_live_share_date: date
     live_capture_window_utc: tuple[str, str]
+    era5_check_months: tuple[str, ...]
+    max_weather_fill_share: float
 
     @property
     def headline(self) -> GbOrigin:
@@ -462,6 +479,7 @@ GB_793: Final[GbSettings] = GbSettings(
             ens_run_days_before=2,
             row_set_id="gb_national_d1_08utc_hourly_2023_01_to_2026_05",
             gam_only=True,
+            months_of_year=(4, 5, 6, 7, 8, 9),
         ),
     ),
     sensitivity_minutes=30,
@@ -498,5 +516,7 @@ GB_793: Final[GbSettings] = GbSettings(
     n_resamples=20_000,
     pv_live_share_date=date(2020, 1, 1),
     live_capture_window_utc=("08:50", "09:05"),
+    era5_check_months=tuple(f"2025-{month:02d}" for month in range(1, 13)),
+    max_weather_fill_share=0.001,
 )
 """Great Britain's run settings for GB part 1."""

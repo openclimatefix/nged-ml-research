@@ -553,7 +553,7 @@ def gb_features(
         ssrd=pl.when(from_era5).then(pl.col("ssrd_w_m2")).otherwise(pl.col("ssrd_day_ahead")),
         weather_end=pl.when(from_era5).then(pl.col("time") + pl.duration(hours=1)),
     ).with_columns(
-        weather_missing=pl.col("temp").is_null(),
+        weather_missing=pl.col("temp").is_null() | pl.col("ssrd").is_null(),
         temp=pl.col("temp").forward_fill(),
         ssrd=pl.col("ssrd").forward_fill(),
     )
@@ -669,7 +669,8 @@ def forecast_rows(
         day_rows = np.flatnonzero(local_dates == np.datetime64(day))
         before = np.flatnonzero(local_dates == np.datetime64(day - timedelta(days=1)))
         if day_rows.size == 0 or before.size == 0:
-            continue
+            msg = f"{origin.name}: no measured rows for target day {day} or the day before"
+            raise RuntimeError(msg)
         start, end = int(before[0]), int(day_rows[-1]) + 1
         hours = times[start:end]
         future = hours >= np.datetime64(cutoff)
@@ -729,6 +730,35 @@ def forecast_rows(
     return pl.concat(pieces)
 
 
+def check_weather_fill(*, fold: GbFold, training: pl.DataFrame, updates: pl.DataFrame) -> int:
+    """Count a fold's measured rows whose temperature or short-wave radiation was forward-filled.
+
+    `gb_features` forward-fills a missing temperature or short-wave value from the hour before
+    and flags the row `weather_missing`. The test rows' forecast weather is never filled: a test
+    hour with no ENS value keeps a NaN feature, and `run_fold` refuses the fold.
+
+    Args:
+        fold: The fold.
+        training: The training rows.
+        updates: The filter's update rows.
+
+    Returns:
+        The number of forward-filled rows in the training and update rows.
+
+    Raises:
+        RuntimeError: If the filled share exceeds `max_weather_fill_share`.
+    """
+    filled = int(training["weather_missing"].sum()) + int(updates["weather_missing"].sum())
+    rows = training.height + updates.height
+    if rows and filled / rows > GB_793.max_weather_fill_share:
+        msg = (
+            f"{fold.name}: {filled} of {rows} training and update rows had their weather "
+            f"forward-filled, above the limit of {GB_793.max_weather_fill_share:.1%}"
+        )
+        raise RuntimeError(msg)
+    return filled
+
+
 @dataclass(frozen=True)
 class GbFold:
     """One fold: the origin, the month, and the weather the forecast reads."""
@@ -781,6 +811,7 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
     tests = forecast_rows(
         tables=tables, origin=fold.origin, measured=measured, days=days, weather=fold.weather
     ).filter(pl.col("target").is_not_null())
+    filled = check_weather_fill(fold=fold, training=training, updates=updates)
     bad = tests.filter(~usable)
     if bad.height:
         days = bad["local_date"].unique().sort().to_list()[:5]
@@ -826,7 +857,8 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
     print(
         f"Fold {fold.name}: {training.height} training rows, {updates.height} update rows, "
         f"{frame.height} test rows, {result.evaluations} likelihood evaluations, "
-        f"{clock.monotonic() - started:.0f} s; ENS fall-backs "
+        f"{clock.monotonic() - started:.0f} s; forward-filled weather {filled} rows; "
+        f"ENS fall-backs "
         f"{int(frame['ens_fallback'].sum())} test rows; day-lag fall-backs "
         f"{int(frame['load1d_fallback'].sum())}; week-lag fall-backs "
         f"{int(frame['load1w_fallback'].sum())}.",
@@ -861,6 +893,12 @@ def main() -> None:
     months = args.month or list(GB.dev_months)
     check_months(months=months, sealed=args.sealed)
     origin = GB_793.origin(name=args.origin)
+    months = origin.fold_months(months=months)
+    if args.weather == "era5":
+        months = [month for month in months if month in GB_793.era5_check_months]
+    if not months:
+        msg = f"no fold of origin {origin.name} with weather {args.weather} in the months given"
+        raise SystemExit(msg)
     out_dir = root / "fits"
     out_dir.mkdir(parents=True, exist_ok=True)
     tables = EXPERIMENT_DIR / "tables"
