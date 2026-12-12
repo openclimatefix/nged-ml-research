@@ -97,14 +97,14 @@ lessons: >-
   its placebo over all development months (+0.20, 0.09 to 0.30). The gain in autumn comes with
   the presence flag, which also removes much of the autumn under-forecast (mean error -8.56 for C0,
   -3.21 for C1, -2.81 for C1p), so the flag appears to act as a marker of recent runs. Humidity
-  (C2) changed nothing, and the wind, precipitation, and pressure columns (C3) and all 14 extras
+  (C2) had no detectable effect, and the wind, precipitation, and pressure columns (C3) and all 14 extras
   (C4) gained in autumn only.
 take_home_message: >-
   Adding more of the ensemble's weather columns, such as cloud cover or humidity, did not improve
   the solar forecast in a way that carries over: the autumn gain came with a flag that marks
   whether a run has cloud cover, and a placebo that scrambled the cloud values gained as much.
-  Cloud cover itself added nothing. The flag also cut the autumn under-forecast, which suggests it
-  stands in for how recent the run is.
+  Cloud cover itself showed no detectable gain. The flag also cut the autumn under-forecast, which
+  suggests it stands in for how recent the run is.
 production_status: not-for-production
 adopted_in: none
 advice:
@@ -127,12 +127,11 @@ carries over, because a placebo that scrambled the cloud values gained as much a
 asked whether the solar neural network, which forecasts the power of six metered solar farms,
 forecasts better when it reads more of the weather columns that production's ensemble forecast (ENS,
 from the European Centre for Medium-Range Weather Forecasts) already holds. We refitted the network
-with five input sets, from March to October 2026 (the development block), and scored one further
-month, November 2026, once (the confirmatory block). Adding cloud cover lowered the median's error
-in
-autumn by 1.2 points of capacity, but the placebo lowered it by 1.3, so the cloud values are not
-what
-helped.
+with six input sets (the 18 current inputs and five sets that add columns), using forecasts issued
+from March to October 2026 (the development block), and scored one further month, November 2026,
+once (the confirmatory block). In September and October 2026 (the autumn), adding cloud cover
+lowered the median forecast's error by 1.2 points of capacity, but the placebo lowered it by 1.3.
+The cloud values are therefore not what helped.
 
 ## Verdict: partly supported
 
@@ -169,51 +168,52 @@ does not come from cloud cover.
 
 ## Checks
 
-- **C1 and C1p raise the median all year, not only in autumn.** The autumn mean error of the median
-  is -8.56 for C0, -3.21 for C1, -2.81 for C1p, and -4.67 for C4. Over all development months,
-  C1 minus C0 is +2.64 (+2.02 to +3.15) and C1p minus C0 is +2.76 (+2.14 to +3.27), and in months 5
-  and 6 C1's mean error is +5.4 against -1.9 and -2.0 for C0. The share of rows above the q99
-  quantile is 1.9% for C0, 2.4% for C1, and 3.3% for C4. This is a level shift of the median, so
-  the autumn gain may come from the shift and not from a better forecast. A suggested reading is
-  that the presence flag, which is 1 only for runs from 2025-11-21 on, stands in for how recent the
-  run is, but no arm isolates the flag, and the constant fill of the cloud columns carries the same
-  pattern.
+- **C1 and C1p raise the median in every development month, not only in autumn.** The autumn mean
+  error of the median is -8.56 for C0, -3.21 for C1, -2.81 for C1p, and -4.67 for C4. Over all
+  development months, C1 minus C0 is +2.64 (+2.02 to +3.15) and C1p minus C0 is +2.76 (+2.14 to
+  +3.27), and in months 5 and 6 C1's mean error is +5.4 against -1.9 and -2.0 for C0. The share of
+  rows above the q99 quantile is 1.9% for C0, 2.4% for C1, and 3.3% for C4. This is a level shift of
+  the median, so the autumn gain may come from the shift and not from a better forecast. A suggested
+  reading is that the presence flag, which is 1 only for runs from 2025-11-21 on, stands in for how
+  recent the run is, but no arm isolates the flag, and the constant fill of the cloud columns
+  carries the same pattern.
 - **Median minus mean.** The seed-averaged median minus mean forecast ranges from -19.3 to +20.9
   points across arms in the development block and from -12.8 to +12.4 in the confirmatory block.
   Its sign and size per farm are not computed.
 - **Quantile-score contrasts.** The CRPS contrast agrees in sign with the mean absolute error
   contrast for C1 in the development autumn (-0.52) and in the confirmatory month (-0.11).
-- **Controls.** C0's inputs equal experiment 745's arm PM inputs (worst relative difference 0.0
-  over 335,361 rows), the look-ahead test passed for 32 columns, and the placebo changed 99.6% of the
+- **Controls.** C0's inputs equal experiment 745's arm PM inputs (worst relative difference 0.0 over
+  335,361 rows), the look-ahead test passed for 32 columns, and the placebo changed 99.6% of the
   permuted cloud values.
-- **Audit triggers.** Four of the seven triggers fire, so an audit is required before merge.
+- **Audit triggers.** Triggers 1, 2, 3, and 5 fire and trigger 4 is not computed, so an audit is
+  required before merge.
     - Trigger 1 and trigger 5: the placebo C1p, a control that should change nothing, moves the
       score as much as C1 does, which is more than the paired interval's half-width.
     - Trigger 2: predictions 1, 3, 4, 5, and 6 are contradicted. The recency explanation is a
       suggestion that no arm tested.
     - Trigger 3: for C4 in the confirmatory month, the mean absolute error (-0.10) and the CRPS
       (+0.01) point in different directions.
-    - Trigger 4: leave-one-farm-out is not computed.
-    An Opus audit passed (see the next bullet), and a post hoc check of the ENS inputs follows in the
-    next section.
+    - Trigger 4: leave-one-farm-out is not computed. An Opus audit passed (see the next bullet), and
+      a post hoc check of the ENS inputs follows in its own section after this list.
 - **Opus audit: pass.** An Opus agent re-derived every contrast from the stored predictions with its
-  own scorer and bootstrap (the intervals match to within 0.02 points), confirmed the verdict mapping,
-  confirmed that the confirmatory month was scored once, 29 seconds after the development report
-  was committed, and found both charts anonymised. It also found that prediction (6), no arm moving
-  the autumn mean error by more than 1.5 points toward zero, failed: C1 moved it by 5.3 points.
-- **How the flag works (audit finding).** The flag depends only on the run date (0 before 2025-11-21,
-  1 from then on), and every scored row has it at 1. C0 can learn autumn only from 2024 and 2025
-  runs (221,886 September and October rows, all with the flag at 0). The ratio of measured power to
-  the physics-lite power input rose each autumn: 1.08 and 1.23 (September and October of year 0),
-  1.25 and 1.27 (year 1), and 1.31 and 1.63 (year 2), and year 2 is the highest at all six farms.
-  C2, which has no flag, leaves the autumn error unchanged (-8.57), C3, with the precipitation-type
-  flag only, reaches -7.30, and C4, with both flags, reaches -4.67. Either the farms' output rose
-  relative to their stored capacity, or the ENS irradiance changed, and this audit cannot separate
-  the two.
+  own scorer and bootstrap (the intervals match to within 0.02 points), confirmed the verdict
+  mapping, confirmed that the confirmatory month was scored once, 29 seconds after the development
+  report was committed, and found both charts anonymised. It also found that prediction (6), no arm
+  moving the autumn mean error by more than 1.5 points toward zero, failed: C1 moved it by 5.3
+  points.
+- **How the flag works (audit finding).** The flag depends only on the run date (0 before
+  2025-11-21, 1 from then on), and every scored row has it at 1. C0 can learn autumn only from 2024
+  and 2025 runs (221,886 September and October rows, all with the flag at 0). The ratio of measured
+  power to the physics-lite power input rose each autumn: 1.08 and 1.23 (September and October of
+  year 0), 1.25 and 1.27 (year 1), and 1.31 and 1.63 (year 2), and year 2 is the highest at all six
+  farms. C2, which has no flag, leaves the autumn error unchanged (-8.57), C3, with the
+  precipitation-type flag only, reaches -7.30, and C4, with both flags, reaches -4.67. Either the
+  farms' output rose relative to their stored capacity, or the ENS irradiance changed, and this
+  audit cannot separate the two.
 - **The mean error contrast.** In the confirmatory month the mean error of C1 minus C0 is +1.10
   (+0.05 to +1.96), so C1 moves the median up by about 1 point there.
 
-## Post hoc: the ENS inputs show no step change when cloud cover begins
+## Post hoc: the ENS inputs show no step change on the day cloud cover begins
 
 **This section is post hoc; it was not registered.** A read-only check compared the ENS inputs of
 the six farms with CAMS and ERA5 at the same valid times, by month from April 2024 to October 2026,
@@ -227,15 +227,15 @@ pooled over the farms (daylight half-hours, 00 UTC runs, leads 12 to 347.5 hours
   ECMWF added total cloud cover to its open data on 20 November 2025, and the
   [Dynamical dataset page](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)
   says the variable is NaN for runs from 2024-04-01 to 2025-11-20.
-- **Two forecast-model cycles fall in the range.** The
-  [ECMWF list of changes](https://confluence.ecmwf.int/display/FCST/Changes+to+the+forecasting+system)
-  gives cycle 49r1 on 12 November 2024 and cycle 50r1 on 12 May 2026. The jumps at 50r1 are typical
-  (50th to 87th percentile). At 49r1 the ratio dropped at the 97th to 99th percentile, and it was
-  back at 1.09 to 1.29 from December 2024 to February 2025. We found no ECMWF statement that either
-  cycle changed surface solar radiation or 2 m temperature output.
-- **The change is gradual.** The ENS-to-CAMS irradiance ratio for April to October was 1.088 in 2024,
-  1.040 in 2025, and 1.009 in 2026, and for September and October it was 1.13, 1.06, and 1.01. In
-  autumn 2026 CAMS irradiance rose 8% over 2025 while ENS rose 4%. These shifts are one to two
+- **Two forecast-model cycles fall in the range.** The [ECMWF list of
+  changes](https://confluence.ecmwf.int/display/FCST/Changes+to+the+forecasting+system) gives cycle
+  49r1 on 12 November 2024 and cycle 50r1 on 12 May 2026. The jumps at 50r1 are typical (50th to
+  87th percentile). At 49r1 the ratio dropped at the 97th to 99th percentile, and it was back at
+  1.09 to 1.29 from December 2024 to February 2025. We found no ECMWF statement that either cycle
+  changed surface solar radiation or 2 m temperature output.
+- **The change is gradual.** The ENS-to-CAMS irradiance ratio for April to October was 1.088 in
+  2024, 1.040 in 2025, and 1.009 in 2026, and for September and October it was 1.13, 1.06, and 1.01.
+  In autumn 2026 CAMS irradiance rose 8% over 2025 while ENS rose 4%. These shifts are one to two
   month-to-month standard deviations, and swings that large occur in other months with no model
   change.
 - **Reading.** The data favours weather variation or a slow drift between ENS and CAMS over a model
@@ -244,14 +244,14 @@ pooled over the farms (daylight half-hours, 00 UTC runs, leads 12 to 347.5 hours
 
 ## Data problems and how each was handled
 
-- **Total cloud cover is absent from runs before 2025-11-21.** Found when the first refits had no
-  cloud cover rows. The development block starts at the 2026-03 refit, the fill uses the mean over
-  the rows that hold cloud cover, and a fit raises when fewer than 5,000 rows hold a column.
+- **Total cloud cover is absent from runs of 2024-04-01 to 2025-11-20.** Found when the first refits
+  had no cloud cover rows. The development block starts at the 2026-03 refit, the fill uses the mean
+  over the rows that hold cloud cover, and a fit raises when fewer than 5,000 rows hold a column.
 - **The precipitation type is absent before 2024-11-13.** Handled the same way, with a presence
   flag.
 - **`actual` differs between experiment 666's stored table and the current power table.** One farm's
-  28,741 half-hours and 143 to 297 newly observed half-hours per farm differ. Training reads 666's value
-  where it holds one, to match experiments 745 and 782, and scoring reads the current power.
+  28,741 half-hours and 143 to 297 newly observed half-hours per farm differ. Training reads 666's
+  value where it holds one, to match experiments 745 and 782, and scoring reads the current power.
 - **The cloud-cover share of fit rows is small at the first refits** (about 3% at 2026-03 and 6% at
   2026-04), so C1's early refits rest on few cloud rows.
 
@@ -266,17 +266,18 @@ surface pressure; the physics-lite power (`pl_mean`, `pl_sd`); the cell temperat
 `cell_sd`); the sun's elevation and the sine and cosine of its azimuth; and the lead in hours. The
 weather enters through production's half-hourly upsampler (experiment 745's arm PM).
 
-### Which brief variables the production ENS table holds
+### Which weather columns the production ENS table holds
 
 The production ENS table (`data/NWP`, 0.25 degrees, 51 members) holds 10 m and 100 m wind
-components, 2 m temperature and dew point, surface and mean sea-level pressure, 500 hPa
-geopotential height, shortwave and longwave radiation, precipitation, total cloud cover, and a
-categorical precipitation type. It holds **no low, medium, or high cloud cover and no snowfall**,
-so production cannot read them at forecast time and the experiment does not test them. Total cloud
-cover is absent from runs 2024-04-01 to 2025-11-20 and present before and after; the precipitation
-type is null for runs 2024-04-01 to 2024-11-12. The other candidate columns have no gaps.
+components, 2 m temperature and dew point, surface and mean sea-level pressure, 500 hPa geopotential
+height, shortwave and longwave radiation, precipitation, total cloud cover, and a categorical
+precipitation type. It holds **no low, medium, or high cloud cover and no snowfall**, so production
+cannot read them at forecast time and the experiment does not test them. Total cloud cover is absent
+from runs 2024-04-01 to 2025-11-20 (the multi-year history before 2024-04-01 holds it and is not
+used) and present from 2025-11-21; the precipitation type is null for runs 2024-04-01 to 2024-11-12.
+The other candidate columns have no gaps.
 
-### Arms (the same rows, refit cadence, and seeds)
+### The six arms
 
 - **C0.** The 18 current inputs.
 - **C1, cloud.** C0 plus total cloud cover, ensemble mean and spread (2 columns), and a flag that
