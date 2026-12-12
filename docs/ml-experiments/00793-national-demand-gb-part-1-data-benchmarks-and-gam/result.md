@@ -293,6 +293,18 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
   from 12 to 14 June 2026, then 23,301 MW in July. The second whole-folder code review found the
   step. The step falls in the sealed block only, so no development forecast reads it; the sealed
   block's convention check has to cover the capacity as well as the clock.
+- **The production ENS table has no total cloud cover for the 599 runs of 1 April 2024 to 20
+  November 2025.** In those init-time partitions the `total_cloud_cover_atmosphere` column is
+  absent; every other column is present in all 2,249 partitions. The boundary matches ECMWF's open
+  data: ECMWF added total cloud cover for the ENS members on Thursday 20 November 2025, from that
+  day's 12:00 UTC run, so the first 00:00 UTC run with it is 21 November 2025 ([ECMWF forum
+  announcement](https://forum.ecmwf.int/t/new-parameters-coming-to-ecmwf-open-data/14218)). The
+  full ENS reduction found the gap: it stopped on the run of 1 April 2024 when it selected the
+  column. The reduction now gives a run whose files lack the column NaN cloud-cover columns and a
+  per-run flag `missing_tcc`, refuses a run that lacks any other variable, and records the runs in
+  `tables/ens_hourly/lineage.json`. The GAM and the benchmarks read no cloud cover, so the gap
+  changes no result of this experiment; a later experiment that reads cloud cover has to mask or
+  drop it across those 599 runs.
 - **ITSDO has 28 null half-hours from 9 to 12 January 2019.** The experiment reads INDO only, so
   the nulls touch no table.
 - **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17
