@@ -28,6 +28,7 @@ from typing import Any, Final
 
 import e00789_common as common
 import numpy as np
+import pandas as pd  # noqa: TID251  # pvlib takes only a pandas DatetimeIndex
 import polars as pl
 import pvlib
 
@@ -203,7 +204,7 @@ def france_solar_position(*, stamps: pl.Series) -> pl.DataFrame:
     weights = common.load_cell_weights().filter(pl.col("series_id") == "FR")
     latitude = float((weights["latitude"] * weights["weight"]).sum())
     longitude = float((weights["longitude"] * weights["weight"]).sum())
-    index = stamps.to_pandas().tz_convert("UTC") if hasattr(stamps, "to_pandas") else None
+    index = pd.DatetimeIndex(stamps.dt.replace_time_zone(None).to_numpy()).tz_localize("UTC")
     position = pvlib.solarposition.get_solarposition(index, latitude, longitude)
     elevation = position["elevation"].to_numpy()
     extra = pvlib.irradiance.get_extra_radiation(index).to_numpy()
@@ -368,7 +369,7 @@ def check_cams(*, era5: pl.DataFrame) -> dict[str, Any]:
     # Hourly mean of the four 15-minute steps that end in the hour (t - 45 min ... t).
     hourly = (
         france.with_columns(
-            hour_end=pl.col("time").dt.offset_by("-1ns").dt.truncate("1h").dt.offset_by("1h")
+            hour_end=pl.col("time").dt.offset_by("-1us").dt.truncate("1h").dt.offset_by("1h")
         )
         .group_by("hour_end")
         .agg(pl.col("ghi_w_m2").mean().alias("cams_ghi_w_m2"), pl.len().alias("steps"))
@@ -458,6 +459,28 @@ def main() -> None:
     path = OUT_DIR / "validation.json"
     path.write_text(json.dumps(result, indent=2, default=str))
     _LOG.info("wrote %s", path)
+    era5_record = result["era5_table"]
+    failures = []
+    if era5_record["missing_series_hours"]:
+        failures.append("missing ERA5 series-hours")
+    if era5_record["duplicate_keys"]:
+        failures.append("duplicate ERA5 keys")
+    if era5_record["rows"] != era5_record["rows_expected"]:
+        failures.append("ERA5 row count")
+    if any(era5_record["out_of_range"].values()):
+        failures.append("ERA5 values out of range")
+    lags = result["stations_comparison"]["mad_by_alignment_lag_hours_FR"]
+    if min(lags, key=lambda k: lags[k]) not in {"0", "-1"}:
+        failures.append("station alignment minimum is not at lag 0 or -1")
+    if not args.era5_only:
+        cams_record = result["cams"]
+        if cams_record["duplicate_keys"] or any(cams_record["out_of_range"].values()):
+            failures.append("CAMS duplicates or out-of-range values")
+        shifts = cams_record["hourly_cams_minus_era5_by_shift_hours_FR"]
+        if min(shifts, key=lambda k: shifts[k]["mean_abs_w_m2"]) != "0":
+            failures.append("CAMS hour alignment minimum is not at shift 0")
+    if failures:
+        raise SystemExit(f"VALIDATION FAILED: {failures}")
 
 
 if __name__ == "__main__":

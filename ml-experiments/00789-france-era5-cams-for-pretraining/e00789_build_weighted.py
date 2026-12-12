@@ -17,7 +17,7 @@ step: `series_id`, `time` (UTC, the end of the step), the six irradiance fluxes 
 metre, `reliability` (weighted), and `weight_present` (the share of the series' weight that had a
 value; the flux columns divide by it, so a point missing at one step does not pull a flux to zero).
 
-    PYTHONPATH=ml-experiments/00789-france-era5-cams-for-pretraining \\
+    PYTHONPATH=studies/weather_downloads:ml-experiments/00789-france-era5-cams-for-pretraining \\
       uv run --no-sync python \\
       ml-experiments/00789-france-era5-cams-for-pretraining/e00789_build_weighted.py \\
       [--era5-only | --cams-only]

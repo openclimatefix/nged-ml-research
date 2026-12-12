@@ -137,8 +137,8 @@ class Chunk(NamedTuple):
 
     @property
     def label(self) -> str:
-        """A name unique to the request, such as `accumulation_2015-01`."""
-        return f"{self.group}_{self.first:%Y-%m}_to_{self.last:%Y-%m}"
+        """A name unique to the request, such as `accumulation_2015-01-01_to_2015-06-30`."""
+        return f"{self.group}_{self.first.isoformat()}_to_{self.last.isoformat()}"
 
     @property
     def dataset(self) -> str:
@@ -152,7 +152,7 @@ class Chunk(NamedTuple):
 
     def chunk_path(self, *, variable: str) -> Path:
         """Return where one variable's rows of the request are stored."""
-        return CHUNK_DIR / variable / f"{self.first:%Y-%m}_to_{self.last:%Y-%m}.parquet"
+        return CHUNK_DIR / variable / f"{self.first.isoformat()}_to_{self.last.isoformat()}.parquet"
 
 
 def _month_end(*, day: datetime.date) -> datetime.date:
@@ -240,12 +240,13 @@ def _raise_keyboard_interrupt(signum: int, frame: object) -> None:
 
 def _parse(*, archive: Path, chunk: Chunk) -> dict[str, pl.DataFrame]:
     """Unpack an archive and return one tidy frame per requested variable, in `short_name` keys."""
-    common.SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
+    scratch = common.SCRATCH_DIR / chunk.label
+    scratch.mkdir(parents=True, exist_ok=True)
     members: list[Path] = []
     if zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as opened:
             members = [
-                Path(opened.extract(name, common.SCRATCH_DIR))
+                Path(opened.extract(name, scratch))
                 for name in opened.namelist()
                 if name.endswith(".nc")
             ]
@@ -295,6 +296,12 @@ def check_frame(*, frame: pl.DataFrame, variable: Variable, chunk: Chunk) -> dic
     hours = frame["time"].n_unique()
     if hours != chunk.n_hours:
         problems.append(f"{hours} hours, expected {chunk.n_hours}")
+    start = datetime.datetime.combine(chunk.first, datetime.time(), tzinfo=datetime.UTC)
+    end = datetime.datetime.combine(chunk.last, datetime.time(23), tzinfo=datetime.UTC)
+    if (frame["time"].min(), frame["time"].max()) != (start, end):
+        problems.append(
+            f"time spans {frame['time'].min()} to {frame['time'].max()}, not {start} to {end}"
+        )
     duplicates = int(
         frame.select(pl.struct("time", "latitude", "longitude").is_duplicated().sum()).item()
     )
