@@ -225,7 +225,7 @@ def losses_chart(*, settings: RunSettings, root: Path) -> alt.VConcatChart | Non
             subtitle=[
                 (
                     f"Test month {month} (ablation arms without a {month} fit: {ablation_month}), "
-                    "seed 0. Training loss is weighted and includes"
+                    "seed 0. Training loss is weighted and includes "
                 ),
                 (
                     "the knot penalty; held-out loss is the unweighted negative log-likelihood of "
@@ -302,6 +302,18 @@ def forecast_week_chart(
     )
 
 
+def own_origin(*, frame: pl.DataFrame) -> pl.DataFrame:
+    """Keep each system at its own origin: the twin at 09:00 UTC, every other system at 08:00 UTC.
+
+    The scores hold each benchmark at both origins, so a chart that grouped by system alone would
+    average a benchmark's two origins into one line or draw two bars under one legend label.
+    """
+    origin = (
+        pl.when(pl.col("system") == "k1-09utc").then(pl.lit("09utc")).otherwise(pl.lit("08utc"))
+    )
+    return frame.filter(pl.col("origin") == origin)
+
+
 def error_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
     """Return each system's MAE by local hour and by month."""
     systems = [s for s in SYSTEM_COLOURS if s in rows["system"].unique().to_list()]
@@ -312,6 +324,7 @@ def error_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
         ),
         legend=top_legend(symbolType="stroke"),
     )
+    rows = own_origin(frame=rows)
     by_hour = (
         rows.filter(pl.col("system").is_in(systems))
         .group_by("system", "local_hour")
@@ -348,12 +361,14 @@ def error_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
 def cold_chart(*, slices: pl.DataFrame) -> alt.Chart:
     """Return each system's MAE on the all-hours slice and the cold-weather slices."""
     systems = [s for s in SYSTEM_COLOURS if s in slices["system"].unique().to_list()]
-    frame = slices.filter(
-        pl.col("slice").is_in(list(SLICE_NAMES)) & pl.col("system").is_in(systems)
-    ).with_columns(
-        slice_name=pl.col("slice").replace_strict(SLICE_NAMES),
-        name=pl.col("system").replace_strict(SYSTEM_NAMES),
-        mae_gw=pl.col("mae_mw") / 1000,
+    frame = (
+        own_origin(frame=slices)
+        .filter(pl.col("slice").is_in(list(SLICE_NAMES)) & pl.col("system").is_in(systems))
+        .with_columns(
+            slice_name=pl.col("slice").replace_strict(SLICE_NAMES),
+            name=pl.col("system").replace_strict(SYSTEM_NAMES),
+            mae_gw=pl.col("mae_mw") / 1000,
+        )
     )
     return (
         alt.Chart(frame, mark=alt.MarkDef(type="point", filled=True, size=70))
