@@ -224,11 +224,16 @@ ranked probability score, CRPS) is 479 MW, and its coverage at the 1%, 5%, 95%, 
 
 ### Note after the verdict
 
-**The 09:00 UTC twin's 836 MW is not a production result, so K1's 854 MW at 08:00 UTC stays the
-headline.** The twin assumes that the 00:00 UTC run of the European Centre for Medium-Range Weather
-Forecasts' ensemble (ENS) is available at 09:00 UTC. The production service's ENS ingest commits
-that run at about 10:32 UTC, according to its Delta log from 21 November to 12 December 2026, so
-production could not read that run by 09:00 UTC.
+**The 09:00 UTC twin's 836 MW is feasible in production on most days, provided production ingests
+the 00:00 UTC ENS run by about 09:00 UTC, with a fall-back to the previous run on a late day.** The
+twin assumes that the 00:00 UTC run of the European Centre for Medium-Range Weather Forecasts'
+ensemble (ENS) is available at 09:00 UTC. The commit history of Dynamical's ENS store, read for 23
+October to 12 December 2026, shows the day's run complete before 09:00 UTC on 33 of the 38 days with
+a run, usually between 08:25 and 08:30 UTC. The run was late on 5 days, and no run was written on 13
+days during an outage in November. The twin as scored reads the run of D-1 on every day, so it
+does not apply that fall-back, and K1's 854 MW at 08:00 UTC stays the pre-registered headline.
+Production's own ENS ingest commits each run at about 10:32 UTC, because production makes one
+forecast a day, at midday; that time reflects production's cadence, not when the data arrives.
 
 ### The three other planned contrasts
 
