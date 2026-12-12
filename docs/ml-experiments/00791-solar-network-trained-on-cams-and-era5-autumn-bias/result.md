@@ -27,49 +27,52 @@ size: >-
 hypothesis: >-
   The autumn under-forecast of the solar network's median is caused by the ENS weather inputs.
   A network trained on CAMS irradiance and ERA5 weather, and fed the same estimates of past
-  weather at forecast time, has a much smaller autumn error than the ENS-trained network at the six
-  metered solar farms, in both autumns. If the autumn error stays, the cause lies in the farms'
+  weather at forecast time, has a second-autumn error at least half the size of the error of the same
+  network trained and fed on ENS weather (arm E0), at the six metered solar farms. If the autumn error stays, the cause lies in the farms'
   observed power, the cleaning rule, the stored capacity, or the network, and not in the ENS
   inputs.
 prediction: >-
   Written before any fit of this experiment. The reference R is experiment 788's monthly-refit
-  forecast (family N0 of experiment 782, seeds 300 to 309, age 0), whose pooled mean error of the
-  median in points of capacity was -3.37 and -2.13 in September and October of the first autumn
-  and -7.02 and -9.96 in the second (mean -2.75 and -8.49). (1) Arm A1 (analysis-trained,
-  analysis-fed) has a mean error over September and October of the second autumn between -6 and
-  -2 points, so it removes between 30% and 75% of R's second-autumn error, and a first-autumn
-  mean error between -3 and +1 points. (2) Arm A2 (analysis-trained, ENS-fed) has a second-autumn
-  error between -12 and -6 points, close to R's, because the ENS irradiance bias returns once the
-  network is fed ENS. (3) Arm E0 (the reduced network trained on ENS) has a second-autumn error
-  within 1.5 points of R's, so the input reduction does not explain any difference between A1 and
-  R. (4) Predicted verdict: `partly supported` (the ENS inputs explain about half of the autumn
-  error, and the second-year step remains in part).
+  forecast (experiment 782's family N0, 20 seeds, age 0), whose pooled mean error of the median in
+  points of capacity was -3.37 and -2.13 in September and October of the first autumn and -7.02 and
+  -9.96 in the second (means -2.75 and -8.49). (1) Arm E0 (the 10-input network trained and fed on
+  ENS weather) has a second-autumn mean error within 1.5 points of R's. (2) Arm A1 (analysis-
+  trained, analysis-fed) has a second-autumn mean error between -6 and -2 points, so it removes
+  30% to 75% of E0's error, and a first-autumn mean error between -3 and +1. (3) Arm A2 (analysis-
+  trained, ENS-fed) is descriptive; it is predicted to lie between A1 and E0. (4) Predicted verdict:
+  `partly supported` (the ENS inputs explain about half of the autumn error).
 decision_rule: >-
   Written before any fit. Rows: the daylight half-hours (sun at least 5 degrees above the horizon
   at the half-hour's midpoint) of the six metered solar farms on the 00 UTC runs, at every lead
-  from 12 to 347.5 hours, origin months 2025-09 to 2026-10, exactly the rows of experiment 788
-  (the same keys of experiment 745's arm PM input files). Error: 100 times (q50 minus observed
-  power) over the farm's stored effective capacity, positive when the median is too high, pooled
-  by origin month, E(y, m); the seed-averaged q50 of seeds 300 to 309. Arms: A1 and A2 (one set of
-  fits), E0, and the reference R. The deciding quantity is M(arm, y), the mean of E(y, September)
-  and E(y, October) for year y in {2025, 2026}. Four deciding intervals, so each is two-sided at
-  98.75% (1 - 0.05/4): M(A1, 2026) minus M(R, 2026); M(A2, 2026) minus M(R, 2026); M(E0, 2026)
-  minus M(R, 2026); and the step D(arm) = M(arm, 2026) minus M(arm, 2025) for A1 minus the same
-  step for R. Intervals come from 20,000 resamples of 7-day blocks of origins within each origin
-  month, with the same draws for every arm. Verdict, first match: (a) a control fails (the
-  reproduction of R from experiment 788's stored cells within 0.05 points in every shared month; the
-  look-ahead assertion on every input of A2 and E0; the known-answer check of the weather join; or
-  fewer than 3 non-empty blocks in an origin month): `inconclusive`; (b) M(A1, 2026) is at least
-  4.2 points closer to zero than M(R, 2026) (half of R's 8.49) with the first interval above zero,
-  and M(A2, 2026) is not closer to zero than M(R, 2026) by more than 2 points: `supported` (the ENS
-  inputs are the cause, since the same network is fed analysis weather); (c) the first interval
-  excludes zero but the 4.2-point margin is not reached: `partly supported`; (d) the first
-  interval includes zero or is below zero: `refuted` (the cause is not the ENS inputs). Arm A1
-  uses weather valid after the forecast origin by construction (it is an analysis-fed hindcast),
-  so its scores answer the bias question only and are never reported as forecast skill; A2 and E0
-  read only inputs known at the origin. No threshold or month changes after the first score; a
-  change after it is post hoc and labelled so. The smallest gain worth porting is not applicable:
-  the experiment changes nothing in production.
+  from 12 to 347.5 hours, origin months 2025-09 to 2026-10, the rows of experiment 788 cut to valid
+  times up to 2026-10-31 23:00 (the end of the stored CAMS and ERA5 data; the cut applies to every
+  arm). Error: 100 times (q50 minus observed power) over the farm's stored effective capacity,
+  positive when the median is too high, pooled by origin month, E(y, m), from the seed-averaged q50
+  (arms A1, A2, and E0: seeds 300 to 309; R: its 20 stored seeds 300 to 319). The deciding
+  quantity is M(arm, y), the mean of E(y, September) and E(y, October) for autumn y in {2025,
+  2026}. Two deciding intervals, so each is two-sided at 97.5%: M(A1, 2026) minus M(E0, 2026), and
+  the step [M(A1, 2026) - M(A1, 2025)] minus [M(E0, 2026) - M(E0, 2025)]. Both arms share the
+  network and the 10 input columns and differ only in the weather source of training and scoring.
+  Intervals come from 20,000 resamples of 7-day blocks of origins within each origin month, with
+  the same draws for every arm. Verdict, first match: (a) a control fails (R recomputed from the
+  stored fits on the cut rows reproduces experiment 788's printed monthly errors within 0.05
+  points in every month except 2026-10, where the cut allows 0.3; the look-ahead assertions; the
+  known-answer check of the weather join; or fewer than 3 non-empty blocks in an origin month):
+  `inconclusive`; (b) M(A1, 2026) is closer to zero than M(E0, 2026) by at least half of
+  |M(E0, 2026)|, with the first interval excluding zero in that direction, and the step interval
+  excludes zero in the same direction: `supported` (the ENS weather is the cause, because the same
+  network is fed analysis weather); (c) the first interval excludes zero in that direction but the
+  half-size margin or the step condition fails: `partly supported`; (d) the first interval
+  includes zero or lies in the opposite direction: `refuted` (the cause is not the ENS weather).
+  Arm A1 uses weather valid after the forecast origin by construction (an analysis-fed hindcast),
+  so its scores answer the bias question only and are never forecast skill. Arm A2 is out of
+  distribution (a network trained on sharp hourly analysis weather, fed smooth ensemble means) and
+  decides nothing. R against E0 is a control that tells how much the dropped columns changed the
+  error. A no-GPU step before any fit prints the physics-lite power computed on CAMS and ERA5
+  weather against the observed power by month and autumn year, which shows whether observed output
+  fell relative to irradiance in the second autumn (a farm cause). No threshold or month changes
+  after the first score; a change after it is post hoc and labelled so. The smallest gain worth
+  porting is not applicable: the experiment changes nothing in production.
 benchmark: >-
   Experiment 788's stored errors of reference R (experiment 782's family N0 at refit age 0,
   seeds 300 to 309), and a month-by-half-hour climatology scored on the same rows.
@@ -82,81 +85,84 @@ metric: >-
 
 # Planned: a solar network trained on CAMS and ERA5 only
 
-Plan only; no fit has run. The page becomes the write-up after the reviews.
+Plan only; no fit has run. The first plan review (Opus) found four blockers, all fixed below.
 
 ## What stored inputs exist
 
-- **CAMS for the six farms is hourly, not 15-minute.** `data/studies/downloads/reanalysis/CAMS/site_points/beam_diffuse_cams.parquet`
-  holds `ghi_w_m2`, `bhi_w_m2`, `dhi_direct_w_m2`, `clear_sky_ghi_w_m2`, and `reliability` per farm per
-  hour from 2019-09-01 to 2026-09-11, and two extension files reach 2026-10-31. A 15-minute CAMS
-  download for the six farms does not exist yet, so this plan uses the hourly product; hourly Wh/m²
-  equals the mean W/m², so no factor of 4 applies.
-- **ERA5 at the farms** is the hourly Open-Meteo frame (`ghi_w_m2`, `bhi_w_m2`, `temp_c`), the ERA5 wind
-  site points, and the 20-cell `solar_variables` tables (2 m dew point, surface pressure, total
-  precipitation, downward longwave, cloud cover) to 2026-09-10, with two extension files to
-  2026-10-31. ERA5T (preliminary) hours are mixed with final hours from August 2026.
+- **CAMS for the six farms is hourly, not 15-minute.** `beam_diffuse_cams.parquet` (with two
+  extension files) holds `ghi_w_m2`, `clear_sky_ghi_w_m2`, and `reliability` per farm per hour to
+  2026-10-31. No 15-minute CAMS for the six farms is stored, so the plan uses the hourly product; an
+  hourly Wh/m² equals the mean W/m², so no factor of 4 applies. Where the main file and an
+  extension overlap, the extension is checked against the main file and the main file wins; the
+  differences are logged as data findings.
+- **ERA5 at the grid cells near the farms (Open-Meteo frame, 20 cells)** holds `temp_c`, `ghi_w_m2`,
+  and `bhi_w_m2` to 2026-10-31. The CDS `solar_variables` files (dew point, surface pressure,
+  precipitation, longwave, 10 m wind) end on 2026-07-31, and no extension exists. The plan fetches
+  2 m dew point, surface pressure, precipitation, and 10 m wind speed from Open-Meteo's ERA5
+  archive for the 20 grid-cell coordinates only (never a farm's coordinates) through 2026-11-15,
+  as a resumable, validated download, and drops longwave, which that archive does not serve.
 - **Experiments 149, 418, and 765 built no table for the solar farms.** Experiments 149 and 418 work
-  on the Primaries, and experiment 765 has ENS inputs only. This experiment builds its own
-  analysis-weather input tables.
+  on the Primaries, and experiment 765 has ENS inputs only.
+- **ERA5T.** ERA5 hours after 2026-07 can be preliminary (ERA5T); the build records `expver` where the
+  source gives it, and the write-up reports A1 with and without those hours.
 
 ## Arms
 
-- **R (reference).** Experiment 782's family N0 at refit age 0, seeds 300 to 309, 18 inputs, ENS-trained and
-  ENS-fed; stored, no refit.
-- **A1 (analysis-trained, analysis-fed).** A network trained on analysis weather at the training
-  half-hours and scored with analysis weather at the scored half-hours. The question is whether
-  the bias exists without any ENS input.
-- **A2 (analysis-trained, ENS-fed).** The same fitted networks as A1, scored with experiment 745's
-  arm PM ensemble-mean inputs in the same columns. If A1 is unbiased and A2 is not, the ENS inputs
-  carry the bias.
-- **E0 (reduced network, ENS-trained, ENS-fed).** The control for the input reduction: the
-  same reduced input columns as A1, filled from the ENS arm PM files and fitted the same way, so
-  that a difference between A1 and R is not an artefact of dropping the standard-deviation inputs.
+- **R (reference).** Experiment 782's family N0 at refit age 0, 18 inputs, ENS-trained and
+  ENS-fed; its 20 stored seeds, no refit.
+- **E0 (ENS-trained, 10 inputs).** The same 10 input columns as A1, taken from the ensemble means
+  of experiment 745's arm PM files, fitted like R. It isolates the weather source from the
+  dropped columns.
+- **A1 (analysis-trained, analysis-fed).** The 10 columns from CAMS and ERA5 at the training and the
+  scored half-hours. The question is whether the bias exists without any ENS input.
+- **A2 (analysis-trained, ENS-fed).** The same fitted networks as A1, scored with the ENS inputs of E0.
+  Descriptive only.
 
-## Inputs of the analysis-trained network
+## Inputs of the 10-column network
 
-- **Columns.** 11 inputs: ghi (CAMS, on the half-hour), temperature, 10 m wind speed, relative
-  humidity, longwave, precipitation, surface pressure, the physics-lite power and the cell
-  temperature (computed with experiment 666's `physics_lite` on the same columns), and the sun's
-  elevation and azimuth sine and cosine. The four ensemble-spread columns (`ghi_sd`, `temp_sd`,
-  `wind_sd`, `pl_sd`, `cell_sd`) and `lead_hours` are dropped because analysis weather has no
-  spread or lead. E0 is fitted on the same 11 columns taken from the ENS ensemble means.
-- **Half-hourly construction.** CAMS labels the hour ending at `time`. Each half-hour of the hour
-  gets the hour's mean irradiance scaled by the half-hour's mean cosine of the zenith over the
-  hour's mean cosine, which holds the clear-sky index (the held-index rule of experiment 666).
-  ERA5 temperature and wind are interpolated linearly to the half-hour's end label. Dew point,
-  longwave, precipitation, and surface pressure come from the nearest of the 20 cells.
-- **Rows.** The keys (farm, run, half-hour) are those of experiment 745's arm PM files, so that A1,
-  A2, E0, and R score the same rows. Each valid half-hour therefore appears in up to 14 runs, as
-  in R's training rows.
+- **Columns.** Irradiance (CAMS), 2 m temperature, 10 m wind speed, relative humidity (from the
+  dew point and temperature by the Magnus formula of arm PM), precipitation, surface pressure,
+  the physics-lite power and Faiman cell temperature (experiment 666's `physics_lite`), and the sun's
+  elevation and the sine and cosine of its azimuth. The five spread columns and `lead_hours` are
+  dropped because analysis weather has no spread or lead, and longwave is dropped because the
+  ERA5 archive that reaches 2026-10-31 does not serve it.
+- **Half-hourly construction.** CAMS labels the hour ending at `time`. Each half-hour gets the
+  hour's mean irradiance scaled by the half-hour's mean cosine of the zenith over the hour's mean
+  cosine, capped at the service's clear-sky irradiance of the hour and zero when the hour's mean
+  cosine is under 0.02. Other variables are interpolated linearly to the half-hour's end label.
+  Each farm reads its nearest ERA5 cell (nearest to the farm; the cell's centre, not the farm, goes
+  into any request).
+- **Rows and duplication.** The keys (farm, run, half-hour) are those of experiment 745's arm PM
+  files, so that every arm scores the same rows. Each valid half-hour appears in up to 14 runs
+  (13.8 on average). A1 therefore trains on identical copies, which keeps the weighting of valid
+  times and the number of optimiser steps the same as for E0 and R; this is deliberate.
 
 ## Training regime and compute
 
-- The fit loop, the 14 monthly refits (2025-09-01 to 2026-10-01), 20 epochs, the 61-day stopping
+- The fit loop, 14 monthly refits (2025-09-01 to 2026-10-01), 20 epochs, the 61-day stopping
   window, AdamW at 2e-3, batches of 2,048, and the capacity rule are experiment 782's, imported from
-  experiments 745 and 742 without editing them; seeds 300 to 309.
-- Two fit sets (analysis-trained, ENS-trained reduced) of 14 refits and 10 seeds are 280 fits.
-  Experiment 782 spent 4.76 GPU-process-hours on 630 fits, so the plan expects 2.2 GPU-process-hours
-  (stop line 3.5), on cores 16 to 23, 16 GB cap, one-thread BLAS, after the manager grants a GPU
-  slot.
-- Peak memory: the largest fit holds under 1 million rows of 11 inputs, so the plan expects a
-  host peak under 6 GB and caps the scope at 16 GB.
+  experiments 745 and 742 without editing them; seeds 300 to 309 for A1 and E0.
+- Two fit sets (A1 and E0) of 14 refits and 10 seeds are 280 fits at about 27 seconds each, 2.1
+  GPU-process-hours (stop line 3.5), cores 16 to 23, 16 GB cap, one-thread BLAS, after the manager
+  grants a GPU slot. The largest refit trains on about 1.75 million rows of 10 inputs, about 0.15 GB.
 
 ## Checks and data-bug log
 
-- **Look-ahead.** A2's and E0's inputs are asserted equal to the arm PM file at the same keys, and
-  A1's inputs are asserted to be a function of the valid time alone (identical across the runs that
-  contain the half-hour). A1 is labelled a hindcast.
-- **Known-answer.** The analysis-weather join is checked on a half-hour with a hand-computed
-  CAMS value; the reduced network is checked to reproduce experiment 782's R errors when fed R's own
-  inputs (a loader check).
-- **Data bugs.** Every bug found in the CAMS, ERA5, and power inputs, how it was detected, and how
-  it was corrected is listed in the write-up (the `data-validation` checklist runs on each new
-  table before the first fit).
+- **Look-ahead.** E0's and A2's inputs are asserted equal to arm PM's columns at the same keys; A1's
+  inputs are asserted to depend on the valid time alone (identical across the runs that contain the
+  half-hour) and to carry no valid time after 2026-10-31. A1 is labelled a hindcast.
+- **Loader check.** The scorer reloads experiment 782's stored N0 states and reproduces the stored
+  quantiles for one refit and seed.
+- **Known answer.** The weather join is checked on a half-hour with a hand-computed CAMS value.
+- **Data bugs.** Every bug in the CAMS, ERA5, and power inputs, how it was found, and how it was
+  corrected is listed in the write-up; the `data-validation` checklist runs on each new table
+  before the first fit.
 
-## Reviews and gates
+## Reviews, gates, and anonymisation
 
-A fresh Opus review of this plan; Opus code review before the first fit, a smoke test on the real
-device (one epoch of every arm, validation rows only), an Opus fixed-code review, and markers.
-Anonymisation: farms appear only as shuffled labels or as counts and ranges, with no calendar
-dates on any generator axis (month names, year 1 and year 2).
+A fresh Opus plan review (done), an Opus code review before the first fit, a smoke test on the real
+device (one epoch of every arm, validation rows only), an Opus fixed-code review, and the markers.
+Farms appear only as shuffled labels, counts, and ranges, with no calendar dates on any generator
+axis (month names, first and second autumn). Porting needs nothing in production, because the
+experiment changes no production recipe; if A1 is unbiased, the follow-up is a production request
+for the ENS variables whose forecasts track analysis weather better.
