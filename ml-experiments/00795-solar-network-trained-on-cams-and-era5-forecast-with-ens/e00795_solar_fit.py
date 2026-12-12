@@ -312,9 +312,11 @@ def make_jobs(*, args: argparse.Namespace) -> list[Job]:
     ]
 
 
-def log_process_at_exit(*, worker: int, start: float) -> None:
-    """Log this worker process's wall time when the process ends, whatever the exit path."""
+def log_process_at_exit(*, worker: int) -> float:
+    """Return the start time, and log this worker process's wall time when the process ends."""
+    start = time.time()
     atexit.register(lambda: log_time(job=f"process worker {worker}", start=start, end=time.time()))
+    return start
 
 
 def main() -> None:
@@ -337,8 +339,7 @@ def main() -> None:
         f"{network.DEVICE}; sites {len(names)}",
         flush=True,
     )
-    started = time.time()
-    log_process_at_exit(worker=args.worker, start=started)
+    started = log_process_at_exit(worker=args.worker)
     fit_seconds = 0.0
     frames: dict[Path, pl.DataFrame] = {}
     stamps: dict[tuple[str, Path], str] = {}
