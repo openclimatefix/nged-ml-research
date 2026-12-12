@@ -512,13 +512,16 @@ def test_stale_staging_folders_are_removed(tmp_path: Path) -> None:
     """Every staging folder an interrupted chain left is removed before the chain restarts."""
     from e00779_gate import chain_dir, remove_stale_staging
 
+    # PIDs above the kernel's maximum can never belong to a live process, unlike small PIDs, which
+    # a CI container's own processes may hold.
+    pid_max = int(Path("/proc/sys/kernel/pid_max").read_text())
     folder = chain_dir(root=tmp_path, arm="k1", month="2025-07", seed=0)
     folder.parent.mkdir(parents=True)
-    for pid in (11, 12):
+    for pid in (pid_max + 1, pid_max + 2):
         (folder.parent / f".s0.{pid}.tmp").mkdir()
-    (folder.parent / ".s1.13.tmp").mkdir()
+    (folder.parent / f".s1.{pid_max + 3}.tmp").mkdir()
     assert remove_stale_staging(root=tmp_path, arm="k1", month="2025-07", seed=0) == 2
-    assert [path.name for path in folder.parent.iterdir()] == [".s1.13.tmp"]
+    assert [path.name for path in folder.parent.iterdir()] == [f".s1.{pid_max + 3}.tmp"]
 
 
 def test_stopped_workers_are_terminated_logged_and_counted_as_failed(tmp_path: Path) -> None:
@@ -569,6 +572,8 @@ def test_a_worker_dies_when_its_launcher_is_killed(tmp_path: Path) -> None:
     import subprocess
     import time
 
+    from e00779_paths import pythonpath
+
     pid_file = tmp_path / "worker.pid"
     script = (
         "import subprocess, sys, time\n"
@@ -578,7 +583,8 @@ def test_a_worker_dies_when_its_launcher_is_killed(tmp_path: Path) -> None:
         "time.sleep(60)\n"
     )
     launcher = subprocess.Popen(
-        [sys.executable, "-c", script], env=os.environ | {"PYTHONPATH": ":".join(sys.path)}
+        [sys.executable, "-c", script],
+        env=os.environ | {"PYTHONPATH": pythonpath()},
     )
     deadline = time.monotonic() + 30
     while not pid_file.exists() or not pid_file.read_text():
