@@ -27,6 +27,7 @@ taskset -c 18-23 .venv/bin/python ml-experiments/00794-*/e00794_match.py`
 
 import json
 import multiprocessing
+import os
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -44,14 +45,18 @@ from studies.sources import (
 )
 
 SLUG: Final[str] = "00794-surface-irradiance-drift-of-ens-and-cams"
-DATA_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / SLUG
+SMOKE: Final[bool] = os.environ.get("E00794_SMOKE") == "1"
+"""A smoke run reads 1 to 14 July of 2024, 2025, and 2026 and writes to `.claude/scratch/`."""
+DATA_DIR: Final[Path] = (
+    Path(".claude/scratch/794_smoke") if SMOKE else ML_EXPERIMENTS_DATA_DIR / SLUG
+)
 CACHE_DIR: Final[Path] = DATA_DIR / "private" / "cache"
 CAMS_PATH: Final[Path] = (
     OBSERVATIONS_DOWNLOADS_DIR / "CAMS-at-MIDAS-stations" / "cams_at_midas_stations.parquet"
 )
 SARAH_DIR: Final[Path] = OBSERVATIONS_DOWNLOADS_DIR / "SARAH-3" / "SIS"
-FIRST_RUN: Final[date] = date(2024, 1, 1)
-LAST_RUN: Final[date] = date(2026, 11, 29)
+FIRST_RUN: Final[date] = date(2024, 7, 1) if SMOKE else date(2024, 1, 1)
+LAST_RUN: Final[date] = date(2026, 7, 14) if SMOKE else date(2026, 11, 29)
 SARAH_LAST_DAY: Final[date] = date(2026, 9, 21)
 WORKERS: Final[int] = 5
 GRID_STEP: Final[float] = 0.25
@@ -59,6 +64,13 @@ SARAH_FILL: Final[int] = -999
 ENS_COLUMN: Final[str] = "downward_short_wave_radiation_flux_surface"
 SECONDS_PER_HOUR: Final[float] = 3600.0
 MIN_ELEVATION: Final[float] = 5.0
+
+
+def in_scope(day: date) -> bool:
+    """Return whether `day` is read: all days in range, or 1 to 14 July in a smoke run."""
+    if not SMOKE:
+        return FIRST_RUN <= day <= LAST_RUN
+    return day.year in (2024, 2025, 2026) and day.month == 7 and day.day <= 14
 
 
 def stations() -> pl.DataFrame:
@@ -161,10 +173,14 @@ def ens_table(*, points: pl.DataFrame) -> pl.DataFrame:
         path = CACHE_DIR / f"ens_{month:%Y-%m}.parquet"
         if not path.exists():
             days = [month + timedelta(days=k) for k in range((nxt - month).days)]
-            days = [d for d in days if FIRST_RUN <= d <= LAST_RUN]
+            days = [d for d in days if in_scope(d)]
             with multiprocessing.Pool(WORKERS) as pool:
                 results = pool.map(_ens_day, [(d, wanted) for d in days])
-            table = pl.concat([r for r in results if r is not None])
+            parts_of_month = [r for r in results if r is not None]
+            if not parts_of_month:
+                month = nxt
+                continue
+            table = pl.concat(parts_of_month)
             table.write_parquet(path.with_suffix(".tmp"))
             path.with_suffix(".tmp").rename(path)
             print("ENS", month, table.height, flush=True)
@@ -178,12 +194,14 @@ def sarah_table(*, points: pl.DataFrame) -> pl.DataFrame:
     cache = CACHE_DIR / "sarah.parquet"
     if cache.exists():
         return pl.read_parquet(cache)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
     frames = []
     lat = lon = None
     day = FIRST_RUN
-    while day <= SARAH_LAST_DAY:
+    last_day = min(SARAH_LAST_DAY, LAST_RUN + timedelta(days=2))
+    while day <= last_day:
         path = SARAH_DIR / f"SISin{day:%Y%m%d}0000004UD10001I1UD.nc"
-        if path.exists():
+        if path.exists() and in_scope(day):
             with h5py.File(path, "r") as handle:
                 if lat is None:
                     lat, lon = handle["lat"][:], handle["lon"][:]
@@ -313,7 +331,10 @@ def main() -> None:
     report: dict[str, object] = {}
     midas = midas_table(report=report)
     station_w = to_windows(
-        frame=midas.select("site", "time", "station"), columns=["station"], count=3, step="1h"
+        frame=midas.select("site", "time", "station", flag6=(pl.col("flag") == 6).cast(pl.Float64)),
+        columns=["station", "flag6"],
+        count=3,
+        step="1h",
     )
     cams = pl.read_parquet(CAMS_PATH).select(
         site=pl.col("point_id").str.replace("midas_", ""),
@@ -337,15 +358,6 @@ def main() -> None:
         .join(era_w, on=["site", "window_end"], how="left")
         .join(sarah_w, on=["site", "window_end"], how="left")
         .join(geo, on=["site", "window_end"], how="left")
-        .join(
-            midas.select(
-                "site",
-                window_end=pl.col("time"),
-                flag_last_hour=pl.col("flag"),
-            ),
-            on=["site", "window_end"],
-            how="left",
-        )
     )
     report["matched_rows"] = matched.height
     DATA_DIR.mkdir(parents=True, exist_ok=True)
