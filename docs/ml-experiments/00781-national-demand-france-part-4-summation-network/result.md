@@ -146,6 +146,22 @@ was planned first.
 - **Each network chain also writes `attributions.json`, and the look-ahead test writes
   `lookahead/counts.json`.**
 
+## Known limits of the code
+
+The first code review left three findings that the code does not fix:
+
+- **The look-ahead test's check on the training end is weak.** The test compares each source
+  chain's newest held-out day with the target month, but held weeks are one in 12, so that day
+  falls weeks before the month (for the June 2026 chain, 19 April 2026). The check could miss a
+  chain that trained into its own month. Experiment 779's own look-ahead test makes the full check
+  on the stored forecasts this experiment reads.
+- **The look-ahead test uses experiment 778's fixed 9-hour ENS publication delay, not Dynamical's
+  commit times.** Every forecast reads the 00:00 UTC ENS run of two days before the target day and
+  is issued at 08:00 UTC on the day before, so the margin is about 23 hours and the result does not
+  change. The fall-back to an earlier run on a late day comes from experiment 778's weather table.
+- **The scaled sum `S` is exported with the quantile kind but holds only the 0.5 quantile.** `S`
+  is a median forecast, so it has no CRPS, coverage, or pinball loss.
+
 ## Method (planned)
 
 ### Architecture
