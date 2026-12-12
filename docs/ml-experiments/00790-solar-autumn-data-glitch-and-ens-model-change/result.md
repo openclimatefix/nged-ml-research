@@ -93,9 +93,9 @@ lessons: >-
 take_home_message: >-
   The solar forecast's larger autumn under-forecast in the second year is not caused by one bad
   farm, and it does not line up with ECMWF's May 2026 model upgrade. The six farms moved together,
-  and the ensemble's sunshine forecast did not detectably drop at the upgrade. One remaining candidate is a sunnier second
-  October than the weather forecasts expected, which two years of data cannot
-  confirm.
+  and the ensemble's sunshine forecast did not detectably drop at the upgrade. One remaining
+  candidate is a sunnier second October than the weather forecasts expected, which two years of
+  data cannot confirm.
 advice:
   - >-
     Do not look for a single-farm or cleaning-rule cause of the solar autumn under-forecast: the
