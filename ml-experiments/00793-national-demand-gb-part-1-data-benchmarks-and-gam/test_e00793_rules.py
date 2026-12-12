@@ -207,6 +207,58 @@ def test_run_older_than_the_history_uses_init_plus_delay():
     assert old["source"].item() == "init_plus_delay"
 
 
+def test_every_run_expanded_before_one_completion_gets_that_completion():
+    base = [datetime(2026, 10, day) for day in range(1, 31)]
+    events = [
+        ("Expand dataset", datetime(2026, 11, 1, 8, 5), [*base, datetime(2026, 11, 1)]),
+        ("Update worker 3", datetime(2026, 11, 1, 8, 15), None),
+        ("Update at 2026-11-01", datetime(2026, 11, 1, 8, 25), None),
+        ("Expand dataset", datetime(2026, 11, 2, 8, 5), [*base, datetime(2026, 11, 1)]),
+        ("Update at 2026-11-02", datetime(2026, 11, 2, 8, 25), None),
+    ]
+    inits = [*base, datetime(2026, 11, 1)]
+    for day in range(3, 17):
+        inits = [*inits, datetime(2026, 11, day)]
+        events.append(("Expand dataset", datetime(2026, 11, day, 8, 5), list(inits)))
+        events.append(("Update worker 1", datetime(2026, 11, day, 8, 10), None))
+    events.append(("Update at 2026-11-17", datetime(2026, 11, 17, 8, 30), None))
+    backfill = [datetime(2026, 9, day) for day in range(1, 11)]
+    events.append(("Expand dataset", datetime(2026, 11, 18, 8, 5), [*backfill, *inits]))
+    events.append(("Update at 2026-11-18", datetime(2026, 11, 18, 8, 30), None))
+    commits = dynamical.commit_times_from_history(events=events)
+    by_run = dict(commits.iter_rows())
+    assert by_run[datetime(2026, 11, 1)] == datetime(2026, 11, 1, 8, 25)
+    for day in range(3, 17):
+        assert by_run[datetime(2026, 11, day)] == datetime(2026, 11, 17, 8, 30)
+    # The runs in the store before the walk, and a backfill, get no commit time.
+    assert datetime(2026, 10, 15) not in by_run
+    assert datetime(2026, 9, 5) not in by_run
+    assert commits.height == 15
+
+
+def test_the_transfer_counts_the_inner_chunks_the_box_touches():
+    touched = dynamical.touched_chunks(
+        init_index=2249,
+        lat=slice(114, 163),
+        lon=slice(685, 730),
+        chunks=(1, 85, 51, 32, 32),
+        shards=(1, 85, 51, 320, 320),
+    )
+    # Latitude rows 3 to 5 and longitude columns 21 to 22 of 32-cell chunks: one shard holds
+    # rows 0 to 9, and columns 20 to 29 lie in the third shard.
+    assert touched == {(2249, 0, 0, 0, 2): [31, 32, 41, 42, 51, 52]}
+
+
+def test_the_transfer_ledger_survives_a_resume(tmp_path, monkeypatch):
+    monkeypatch.setattr(dynamical, "TRANSFER_LEDGER", tmp_path / "transfer.json")
+    assert dynamical.read_ledger() == 0
+    dynamical.write_ledger(transferred=28_000_000, runs=1)
+    assert dynamical.read_ledger() == 28_000_000
+    dynamical.write_ledger(transferred=56_000_000, runs=2)
+    assert dynamical.read_ledger() == 56_000_000
+    assert not (tmp_path / "transfer.json.partial").exists()
+
+
 # ---------------------------------------------------------------------------------------------
 # NESO issues and capacity
 # ---------------------------------------------------------------------------------------------

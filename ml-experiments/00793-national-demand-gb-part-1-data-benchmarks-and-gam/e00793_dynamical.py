@@ -2,11 +2,18 @@
 
 The production ENS table is filled from Dynamical's Icechunk copy of the ECMWF ENS, so a run could
 be read at an origin only once Dynamical had committed it. `commit-times` walks the store's
-history: a run's `committed_at` is the time of the "Update at" commit that completed the daily
-update which first added the run (`run_commit_times`). The history holds only the store's recent
-daily updates, so a run with no commit time, or first seen more than `BACKFILL_LAG` after its
-initialisation, is given `available_at` = its initialisation plus `ens_publication_delay_hours`,
-and its `source` says so.
+history: a run's `committed_at` is the time of the first "Update at" commit after the "Expand
+dataset" commit that added the run (`commit_times_from_history`). Several expansions can come
+before one completion: on a run of days whose updates failed, every run those expansions added is
+given the completion that finally followed.
+
+The history covers only the store's recent daily updates. Of the 2,249 runs in the production
+table, only 74 have a commit time; every older run is given `available_at` = its initialisation
+plus `ens_publication_delay_hours` (9 hours), and its `source` says so. That assumption may favour
+the forecasts on development days: in the 38 days the history covers, a run was committed later
+than 9 hours after its initialisation on 5 days, and 13 days had no run at all, whereas every
+older run is assumed on time.
+
 `available_run` then picks, for an origin, the newest run at or before the permitted run that had
 been committed by the origin; on a day whose run was committed late, or a day with no run, the
 previous run is read. Availability is Dynamical's commit time, not production's own ingest time,
@@ -17,7 +24,11 @@ production ingests each run by about 09:00 UTC, with the same fall-back to the p
 folder and prints the transfer and the stored size, for the download plan. `fetch` downloads every
 run of the production table, one Zarr store per run under `T925_DIR`, stops at the plan's caps
 (100 GB transferred, 10 GB stored), and refuses to start until the download review's verdict file
-exists. Each store holds leads 0 to 72 hours, rounded to 13 significand bits.
+exists. The transfer counted against the cap is this process's own: the compressed bytes of every
+inner chunk a run's subset reads, plus the shard indexes, from the sharding codec's index
+(`requested_bytes`). The running total is saved to `transfer.json` beside the stores after every
+run, so a resumed fetch starts from the total so far. Each store holds leads 0 to 72 hours, rounded
+to 13 significand bits.
 
 ```bash
 .venv/bin/python ml-experiments/<this folder>/e00793_dynamical.py commit-times
@@ -29,6 +40,7 @@ import argparse
 import json
 import shutil
 import time as clock
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
@@ -49,15 +61,18 @@ from e00793_settings import (
     T925_VARIABLE,
     GbOrigin,
 )
+from zarr.abc.store import SuffixByteRequest
+from zarr.core.buffer import default_buffer_prototype
+from zarr.core.sync import sync
 
 BUCKET: Final[str] = "dynamical-ecmwf-ifs-ens"
 PREFIX: Final[str] = "ecmwf-ifs-ens-forecast-15-day-0-25-degree/v0.1.0.icechunk"
 REGION: Final[str] = "us-west-2"
 EXPAND_PREFIX: Final[str] = "Expand dataset"
 COMPLETE_PREFIX: Final[str] = "Update at"
-BACKFILL_LAG: Final[timedelta] = timedelta(days=7)
-"""A run whose first "Update" snapshot is later than this after its init was already in the store
-when the history began (or was backfilled), so its commit time says nothing about publication."""
+BACKFILL_RUNS: Final[int] = 3
+"""An expansion adding more than this many runs at once is a backfill, not a live daily update, so
+its runs' commit times say nothing about when the runs were published."""
 GB_BOX: Final[dict[str, tuple[float, float]]] = {
     "latitude": (49.5, 61.5),
     "longitude": (-8.75, 2.25),
@@ -66,6 +81,10 @@ GB_BOX: Final[dict[str, tuple[float, float]]] = {
 MAX_LEAD: Final[timedelta] = timedelta(hours=GB_793.ens_max_lead_hours)
 TRANSFER_CAP_BYTES: Final[float] = 100e9
 STORED_CAP_BYTES: Final[float] = 10e9
+TRANSFER_LEDGER: Final[Path] = T925_DIR / "transfer.json"
+INDEX_ENTRY_BYTES: Final[int] = 16
+"""Each inner chunk's entry in a shard index: a little-endian uint64 offset and a uint64 length."""
+INDEX_CHECKSUM_BYTES: Final[int] = 4
 COMMIT_TIMES: Final[Path] = EXPERIMENT_DIR / "tables" / "ens_commit_times.parquet"
 DOWNLOAD_VERDICT: Final[Path] = EXPERIMENT_DIR / "review" / "t925_download_review.md"
 MEASUREMENT: Final[Path] = EXPERIMENT_DIR / "review" / "t925_measurement.json"
@@ -78,47 +97,87 @@ def open_repository() -> icechunk.Repository:
     return icechunk.Repository.open(storage)
 
 
-def run_commit_times(*, repository: icechunk.Repository) -> pl.DataFrame:
-    """Return when each run was completed in Dynamical's store.
+HistoryEvent = tuple[str, datetime, list[datetime] | None]
+"""One snapshot: its message, its write time (naive UTC), and, for an expansion, every init."""
 
-    Each daily update appends a run with an "Expand dataset" commit, writes it in many "Update
-    worker" commits, and completes it with one "Update at" commit. A run's `committed_at` is the
-    time of the first "Update at" commit after the expansion that added it.
+
+def commit_times_from_history(*, events: Iterable[HistoryEvent]) -> pl.DataFrame:
+    """Return each run's completion time from the store's snapshots, oldest first.
+
+    Each daily update appends a run with an "Expand dataset" commit, writes it in "Update worker"
+    commits, and completes it with an "Update at" commit. Every run added by an expansion waits
+    for the next completion; several expansions can come before one completion, and every run
+    they added gets that completion's time. The runs already in the store at the first expansion
+    are the store's history before the walk and get no commit time. A run added by an expansion
+    that adds more than `BACKFILL_RUNS` runs is a backfill and gets no commit time either.
 
     Args:
-        repository: The open store.
+        events: The snapshots in write order.
 
     Returns:
-        Columns `init_time` and `committed_at` (naive UTC), one row per run the history covers.
+        Columns `init_time` and `committed_at` (naive UTC), one row per run that has one.
     """
-    snapshots = sorted(repository.ancestry(branch="main"), key=lambda snapshot: snapshot.written_at)
+    known: set[datetime] | None = None
+    pending: list[datetime] = []
     seen: dict[datetime, datetime] = {}
-    pending: datetime | None = None
-    for snapshot in snapshots:
-        if snapshot.message.startswith(EXPAND_PREFIX):
-            inits = zarr.open_array(
-                repository.readonly_session(snapshot_id=snapshot.id).store,
-                path="init_time",
-                mode="r",
-            )
-            seconds = int(np.asarray(inits[-1]))
-            pending = datetime.fromtimestamp(seconds, tz=UTC).replace(tzinfo=None)
-        elif snapshot.message.startswith(COMPLETE_PREFIX) and pending is not None:
-            seen.setdefault(pending, snapshot.written_at.astimezone(UTC).replace(tzinfo=None))
-            pending = None
+    for message, written_at, inits in events:
+        if message.startswith(EXPAND_PREFIX) and inits is not None:
+            if known is None:
+                known = set(inits[:-1])
+            added = [init for init in inits if init not in known]
+            known.update(added)
+            if len(added) <= BACKFILL_RUNS:
+                pending.extend(added)
+        elif message.startswith(COMPLETE_PREFIX):
+            for init in pending:
+                seen.setdefault(init, written_at)
+            pending = []
     return pl.DataFrame(
         {"init_time": list(seen), "committed_at": list(seen.values())},
         schema={"init_time": pl.Datetime("us"), "committed_at": pl.Datetime("us")},
     ).sort("init_time")
 
 
+def run_commit_times(*, repository: icechunk.Repository) -> pl.DataFrame:
+    """Return when each run was completed in Dynamical's store (`commit_times_from_history`).
+
+    Args:
+        repository: The open store.
+
+    Returns:
+        Columns `init_time` and `committed_at` (naive UTC).
+    """
+
+    def events() -> Iterable[HistoryEvent]:
+        snapshots = sorted(repository.ancestry(branch="main"), key=lambda item: item.written_at)
+        for snapshot in snapshots:
+            written_at = snapshot.written_at.astimezone(UTC).replace(tzinfo=None)
+            inits = None
+            if snapshot.message.startswith(EXPAND_PREFIX):
+                array = zarr.open_array(
+                    repository.readonly_session(snapshot_id=snapshot.id).store,
+                    path="init_time",
+                    mode="r",
+                )
+                inits = [
+                    datetime.fromtimestamp(int(seconds), tz=UTC).replace(tzinfo=None)
+                    for seconds in np.asarray(array[:])
+                ]
+            yield snapshot.message, written_at, inits
+
+    return commit_times_from_history(events=events())
+
+
 def availability(*, runs: list[datetime], commits: pl.DataFrame, delay_hours: int) -> pl.DataFrame:
     """Return when each run became readable: its commit time, else its init plus the delay.
+
+    The delay is an assumption for the runs older than the store's history, and it may favour the
+    forecasts: the runs the history covers were sometimes later than the delay, or missing.
 
     Args:
         runs: The production table's runs.
         commits: The output of `run_commit_times`.
-        delay_hours: The delay given to a run older than the store's history.
+        delay_hours: The delay given to a run with no commit time.
 
     Returns:
         Columns `init_time`, `available_at`, and `source` (`dynamical_history` or
@@ -126,10 +185,7 @@ def availability(*, runs: list[datetime], commits: pl.DataFrame, delay_hours: in
     """
     frame = pl.DataFrame({"init_time": runs}, schema={"init_time": pl.Datetime("us")})
     joined = frame.join(commits, on="init_time", how="left")
-    # A run first seen more than `BACKFILL_LAG` after its init was backfilled, not published live.
-    tracked = pl.col("committed_at").is_not_null() & (
-        pl.col("committed_at") - pl.col("init_time") <= BACKFILL_LAG
-    )
+    tracked = pl.col("committed_at").is_not_null()
     return joined.select(
         "init_time",
         available_at=pl.when(tracked)
@@ -200,13 +256,126 @@ def production_runs(*, table: Path = PRODUCTION_ENS_TABLE) -> list[datetime]:
 
 
 def _received_bytes() -> int:
-    """Return the bytes received on every network interface of the machine since boot."""
+    """Return the bytes received on every network interface of the machine since boot.
+
+    Only `measure` reads this, as a cross-check of `requested_bytes`; the fetch's cap does not.
+    """
     total = 0
     for line in Path("/proc/net/dev").read_text().splitlines()[2:]:
         name, counters = line.split(":", 1)
         if name.strip() != "lo":
             total += int(counters.split()[0])
     return total
+
+
+def _box_slices(*, dataset: xr.Dataset) -> tuple[slice, slice]:
+    """Return the integer latitude and longitude index ranges of the Great Britain box."""
+    latitude = dataset["latitude"].to_numpy()
+    longitude = dataset["longitude"].to_numpy()
+    low, high = GB_BOX["latitude"]
+    lon_low, lon_high = GB_BOX["longitude"]
+    lat_index = np.flatnonzero((latitude >= low) & (latitude <= high))
+    lon_index = np.flatnonzero((longitude >= lon_low) & (longitude <= lon_high))
+    return (
+        slice(int(lat_index.min()), int(lat_index.max()) + 1),
+        slice(int(lon_index.min()), int(lon_index.max()) + 1),
+    )
+
+
+def touched_chunks(
+    *, init_index: int, lat: slice, lon: slice, chunks: tuple[int, ...], shards: tuple[int, ...]
+) -> dict[tuple[int, ...], list[int]]:
+    """Return, per shard, the positions in its index of the inner chunks a run's box reads.
+
+    The array's dimensions are (init time, lead time, member, latitude, longitude). Every lead
+    and member of the run is read, because the leads kept (0 to 72 hours) lie in the first lead
+    chunk and every member lies in one chunk.
+
+    Args:
+        init_index: The run's position on the init-time axis.
+        lat: The latitude index range.
+        lon: The longitude index range.
+        chunks: The inner chunk shape.
+        shards: The shard shape.
+
+    Returns:
+        The shard's grid position mapped to the C-order positions of the inner chunks read.
+    """
+    per_shard = [shard // chunk for shard, chunk in zip(shards, chunks, strict=True)]
+    rows = range(lat.start // chunks[3], (lat.stop - 1) // chunks[3] + 1)
+    columns = range(lon.start // chunks[4], (lon.stop - 1) // chunks[4] + 1)
+    out: dict[tuple[int, ...], list[int]] = {}
+    for row in rows:
+        for column in columns:
+            shard = (init_index // per_shard[0], 0, 0, row // per_shard[3], column // per_shard[4])
+            position = (row % per_shard[3]) * per_shard[4] + column % per_shard[4]
+            out.setdefault(shard, []).append(position)
+    return out
+
+
+def requested_bytes(*, session: icechunk.Session, dataset: xr.Dataset, run: datetime) -> int:
+    """Return the bytes a run's subset reads from the store: its inner chunks and shard indexes.
+
+    Each shard's index sits at the shard's end, one `INDEX_ENTRY_BYTES` entry per inner chunk
+    plus a checksum; the index is read with a suffix request and the lengths of the inner chunks
+    the box touches are summed. HTTP and TLS framing is not counted, and adds a few percent.
+
+    Args:
+        session: A read-only session on the store.
+        dataset: The store's dataset, opened from the session.
+        run: The run.
+
+    Returns:
+        The bytes.
+    """
+    array = zarr.open_array(session.store, path=T925_VARIABLE, mode="r")
+    inits = dataset["init_time"].to_numpy().astype("datetime64[us]").tolist()
+    lat, lon = _box_slices(dataset=dataset)
+    chunks, shards = tuple(array.chunks), tuple(array.shards or array.chunks)
+    inner = int(np.prod([shard // chunk for shard, chunk in zip(shards, chunks, strict=True)]))
+    index_bytes = inner * INDEX_ENTRY_BYTES + INDEX_CHECKSUM_BYTES
+    total = 0
+    touched = touched_chunks(
+        init_index=inits.index(run), lat=lat, lon=lon, chunks=chunks, shards=shards
+    )
+    for shard, positions in touched.items():
+        key = f"{T925_VARIABLE}/c/" + "/".join(str(part) for part in shard)
+        index = sync(
+            session.store.get(
+                key, prototype=default_buffer_prototype(), byte_range=SuffixByteRequest(index_bytes)
+            )
+        )
+        if index is None:
+            continue
+        entries = np.frombuffer(index.to_bytes()[: inner * INDEX_ENTRY_BYTES], dtype="<u8")
+        lengths = entries.reshape(inner, 2)[:, 1]
+        missing = np.iinfo(np.uint64).max
+        total += index_bytes + int(sum(int(lengths[p]) for p in positions if lengths[p] != missing))
+    return total
+
+
+def read_ledger() -> int:
+    """Return the bytes transferred by every earlier fetch, from `TRANSFER_LEDGER`."""
+    if not TRANSFER_LEDGER.exists():
+        return 0
+    return int(json.loads(TRANSFER_LEDGER.read_text())["transferred_bytes"])
+
+
+def write_ledger(*, transferred: int, runs: int) -> None:
+    """Save the running transfer total atomically."""
+    partial = TRANSFER_LEDGER.with_suffix(".json.partial")
+    partial.write_text(
+        json.dumps(
+            {
+                "transferred_bytes": transferred,
+                "runs_downloaded": runs,
+                "updated_at": datetime.now(tz=UTC).isoformat(),
+                "counted_as": "inner-chunk and shard-index bytes requested (requested_bytes)",
+            },
+            indent=2,
+        )
+    )
+    partial.rename(TRANSFER_LEDGER)
 
 
 def run_subset(*, dataset: xr.Dataset, run: datetime) -> xr.DataArray:
@@ -272,6 +441,7 @@ def measure(*, run: datetime) -> dict[str, Any]:
     repository = open_repository()
     session = repository.readonly_session(branch="main")
     dataset = xr.open_zarr(session.store, consolidated=False)
+    requested = requested_bytes(session=session, dataset=dataset, run=run)
     received, started = _received_bytes(), clock.monotonic()
     subset = run_subset(dataset=dataset, run=run).load()
     transferred = _received_bytes() - received
@@ -285,12 +455,13 @@ def measure(*, run: datetime) -> dict[str, Any]:
         "encoding_chunks": dataset[T925_VARIABLE].encoding.get("chunks"),
         "seconds": clock.monotonic() - started,
         "machine_received_bytes": transferred,
+        "requested_bytes": requested,
         "stored_bytes": stored,
         "min_c": float(subset.min()),
         "max_c": float(subset.max()),
         "nan_count": int(subset.isnull().sum()),
         "production_runs": len(runs),
-        "projected_transfer_gb": transferred * len(runs) / 1e9,
+        "projected_transfer_gb": requested * len(runs) / 1e9,
         "projected_stored_gb": stored * len(runs) / 1e9,
     }
     MEASUREMENT.parent.mkdir(parents=True, exist_ok=True)
@@ -314,18 +485,24 @@ def fetch(*, runs: list[datetime]) -> None:
         raise RuntimeError(msg)
     T925_DIR.mkdir(parents=True, exist_ok=True)
     repository = open_repository()
-    dataset = xr.open_zarr(repository.readonly_session(branch="main").store, consolidated=False)
+    session = repository.readonly_session(branch="main")
+    dataset = xr.open_zarr(session.store, consolidated=False)
     available = set(dataset["init_time"].to_numpy().astype("datetime64[us]").tolist())
     stored = sum(item.stat().st_size for item in T925_DIR.rglob("*") if item.is_file())
-    transferred = 0
+    transferred = read_ledger()
+    downloaded = len(list(T925_DIR.glob("*.zarr")))
     for run in runs:
         path = T925_DIR / f"{run:%Y%m%dT%H}.zarr"
         if path.exists() or run not in available:
             continue
-        before = _received_bytes()
+        if transferred > TRANSFER_CAP_BYTES or stored > STORED_CAP_BYTES:
+            msg = f"a cap is reached: {transferred / 1e9:.1f} GB in, {stored / 1e9:.1f} GB stored"
+            raise RuntimeError(msg)
+        transferred += requested_bytes(session=session, dataset=dataset, run=run)
         subset = run_subset(dataset=dataset, run=run).load()
-        transferred += _received_bytes() - before
         stored += write_run(subset=subset, path=path)
+        downloaded += 1
+        write_ledger(transferred=transferred, runs=downloaded)
         print(
             f"{run:%Y-%m-%d}: {transferred / 1e9:.2f} GB in, {stored / 1e9:.2f} GB stored",
             flush=True,
