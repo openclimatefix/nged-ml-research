@@ -143,7 +143,7 @@ attention applies the attention within each day and then across the days. The lo
 follows the design of [experiment 713 (an axial-attention demand
 network)](../00713-msa-axial-attention-demand-network-part-1/result.md), which forecast six NGED
 (National Grid Electricity Distribution) substations slightly better than NGED's production
-forecasting network, and is rebuilt here for the whole of France. The simpler network is "K1" of
+forecast, and is rebuilt here for the whole of France. The simpler network is "K1" of
 [experiment 779 (national demand France part 2: the K1 neural network on France and its
 regions)](../00779-national-demand-france-part-2-k1-network/result.md).
 
