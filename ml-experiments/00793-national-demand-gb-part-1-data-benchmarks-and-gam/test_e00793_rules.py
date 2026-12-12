@@ -611,3 +611,180 @@ def test_the_correction_window_ends_8_days_before_local_midnight():
     by_hour = dict(correction.select("utc_hour", "correction_values").iter_rows())
     assert by_hour[22] == 28
     assert by_hour[23] == 27
+
+
+# ---------------------------------------------------------------------------------------------
+# Folds and the CPU line
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_eight_o_clock_origin_runs_april_to_september_only():
+    eight = GB_793.origin(name="08utc")
+    months = eight.fold_months(months=settings.GB.dev_months)
+    assert {int(month[5:7]) for month in months} == {4, 5, 6, 7, 8, 9}
+    assert GB_793.origin(name="09utc").fold_months(months=settings.GB.dev_months) == list(
+        settings.GB.dev_months
+    )
+    assert len(settings.GB.dev_months) == 41
+
+
+def test_the_era5_check_runs_on_twelve_consecutive_development_months():
+    check = GB_793.era5_check_months
+    assert len(check) == 12
+    assert set(check) <= set(settings.GB.dev_months)
+    index = [settings.GB.dev_months.index(month) for month in check]
+    assert index == list(range(index[0], index[0] + 12))
+
+
+def _fill_frame(*, rows: int, filled: int) -> pl.DataFrame:
+    return pl.DataFrame({"weather_missing": [True] * filled + [False] * (rows - filled)})
+
+
+def test_a_fold_refuses_more_forward_filled_weather_than_the_limit():
+    fold = gam.GbFold(origin=GB_793.headline, month="2025-01", weather="ens")
+    assert (
+        gam.check_weather_fill(
+            fold=fold,
+            training=_fill_frame(rows=10_000, filled=5),
+            updates=_fill_frame(rows=500, filled=0),
+        )
+        == 5
+    )
+    with pytest.raises(RuntimeError, match="forward-filled"):
+        gam.check_weather_fill(
+            fold=fold,
+            training=_fill_frame(rows=10_000, filled=50),
+            updates=_fill_frame(rows=500, filled=0),
+        )
+
+
+# ---------------------------------------------------------------------------------------------
+# Scoring
+# ---------------------------------------------------------------------------------------------
+
+
+def _score_root(tmp_path: Path, *, drop_gam_hour: bool = False) -> Path:
+    """Write a two-month synthetic data folder: January (winter) and July (summer) 2025."""
+    for folder in ("fits", "benchmarks", "tables"):
+        (tmp_path / folder).mkdir()
+    times = pl.concat(
+        [
+            pl.datetime_range(datetime(2025, 1, 1), datetime(2025, 1, 31, 23), "1h", eager=True),
+            pl.datetime_range(datetime(2025, 7, 1), datetime(2025, 7, 31, 22), "1h", eager=True),
+        ]
+    ).alias("time")
+    london = pl.col("time").dt.replace_time_zone("UTC").dt.convert_time_zone("Europe/London")
+    base = pl.DataFrame({"time": times}).with_columns(
+        local_date=london.dt.date(),
+        local_hour=london.dt.hour(),
+        summer_time=pl.col("time").dt.month() == 7,
+        target=pl.lit(30_000.0),
+    )
+    base = base.with_columns(fold_month=pl.col("local_date").dt.strftime("%Y-%m")).filter(
+        pl.col("fold_month").is_in(["2025-01", "2025-07"])
+    )
+    arms = {"last_week": 30_500.0, "climatology": 31_000.0, "neso_debiased": 30_200.0}
+    headline = base.with_columns(
+        neso=pl.lit(30_300.0), scored=pl.lit(value=True), **{k: pl.lit(v) for k, v in arms.items()}
+    )
+    headline.write_parquet(tmp_path / "benchmarks" / "national_09utc.parquet")
+    # At 08:00 UTC NESO's day-ahead issue covers the whole day only in summer time.
+    eight = base.with_columns(
+        neso=pl.when(pl.col("summer_time")).then(pl.lit(30_400.0)),
+        neso_debiased=pl.lit(None, dtype=pl.Float64),
+        last_week=pl.lit(30_500.0),
+        climatology=pl.lit(31_000.0),
+        scored=pl.col("summer_time"),
+    )
+    eight.write_parquet(tmp_path / "benchmarks" / "national_08utc.parquet")
+    fits = eight.filter(pl.col("fold_month") == "2025-07").select(
+        "time", g=pl.lit(30_250.0), gk=pl.lit(30_100.0), temp=pl.lit(15.0)
+    )
+    if drop_gam_hour:
+        fits = fits.slice(1)
+    fits.write_parquet(tmp_path / "fits" / "gam_08utc.parquet")
+    base.select("time", "local_date", "local_hour").write_parquet(
+        tmp_path / "tables" / "national_hourly.parquet"
+    )
+    base.select(
+        "time",
+        t2m_c=pl.when(pl.col("time").dt.month() == 1).then(pl.lit(-1.0)).otherwise(pl.lit(18.0)),
+        ssrd_w_m2=pl.lit(500.0) + pl.col("time").dt.day().cast(pl.Float64),
+    ).write_parquet(tmp_path / "tables" / "era5_national.parquet")
+    days = base["local_date"].unique().sort()
+    pl.DataFrame(
+        {"local_date": days, "public_holiday": days == date(2025, 1, 1), "bridge_day": False}
+    ).write_parquet(tmp_path / "tables" / "calendar_daily.parquet")
+    return tmp_path
+
+
+def test_the_eight_o_clock_origin_scores_without_neso_and_keeps_a_summer_side_table(tmp_path):
+    score = pytest.importorskip("e00793_score")
+    root = _score_root(tmp_path)
+    eight = GB_793.origin(name="08utc")
+    rows = score.scored_rows(root=root, origin=eight)
+    assert set(rows["fold_month"].unique()) == {"2025-07"}
+    overall = score.metrics(rows=rows, arms=score.arms_of(origin=eight))
+    assert "neso" not in overall["arm"].to_list()
+    assert overall.filter(pl.col("arm") == "gk")["mae_mw"].item() == pytest.approx(100.0)
+    side = score.neso_side_table(rows=rows)
+    assert side["arm"].to_list() == ["gk", "g", "neso"]
+    assert side["summer_time_share"].unique().to_list() == [1.0]
+    assert side.filter(pl.col("arm") == "neso")["mae_mw"].item() == pytest.approx(400.0)
+
+
+def test_a_missing_gam_forecast_on_a_scored_row_stops_the_scorer(tmp_path):
+    score = pytest.importorskip("e00793_score")
+    root = _score_root(tmp_path, drop_gam_hour=True)
+    with pytest.raises(ValueError, match="lack a forecast"):
+        score.scored_rows(root=root, origin=GB_793.origin(name="08utc"))
+
+
+def test_the_slices_cover_the_plan(tmp_path):
+    score = pytest.importorskip("e00793_score")
+    root = _score_root(tmp_path)
+    rows = score.scored_rows(root=root, origin=GB_793.origin(name="08utc"))
+    winter = pl.read_parquet(root / "benchmarks" / "national_09utc.parquet").join(
+        score.slice_columns(tables=root / "tables"), on="local_date", how="left"
+    )
+    masks = score.gb_slice_masks(rows=winter.with_columns(month=pl.col("fold_month")))
+    assert {
+        "all",
+        "winter",
+        "summer",
+        "cold_below_0c",
+        "coldest_tenth_of_days",
+        "winter_weekdays",
+        "bank_holidays",
+        "christmas",
+        "evening_peak",
+        "sunniest_tenth_of_summer_middays",
+    } <= set(masks)
+    christmas = winter.filter(masks["christmas"])["local_date"].unique().to_list()
+    assert christmas == [date(2025, 1, 1)]
+    sunny = rows.filter(score.gb_slice_masks(rows=rows)["sunniest_tenth_of_summer_middays"])
+    assert set(sunny["local_hour"].unique()) == {11, 12, 13}
+    assert sunny["local_date"].n_unique() == 4
+    sliced = score.slice_metrics(rows=rows, arms=score.arms_of(origin=GB_793.origin(name="08utc")))
+    assert "cold_below_0c" not in sliced["slice"].to_list()
+
+
+def test_the_moving_block_bootstrap_resamples_consecutive_months():
+    score = pytest.importorskip("e00793_score")
+    totals = np.array([10.0, 20.0, 30.0])
+    hours = np.array([1.0, 1.0, 1.0])
+    # With 3 months and blocks of 3, the only resample is the data itself.
+    lower, upper = score.moving_block_bootstrap(
+        totals=totals, hours=hours, block_months=3, level=95.0, n_resamples=200
+    )
+    assert lower == pytest.approx(20.0)
+    assert upper == pytest.approx(20.0)
+    totals = np.arange(41, dtype=float)
+    lower, upper = score.moving_block_bootstrap(
+        totals=totals, hours=np.ones(41), block_months=3, level=95.0, n_resamples=2000
+    )
+    assert lower < 20.0 < upper
+    with pytest.raises(ValueError, match="fewer than one block"):
+        score.moving_block_bootstrap(
+            totals=totals[:2], hours=np.ones(2), block_months=3, level=95.0, n_resamples=10
+        )
