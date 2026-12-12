@@ -220,28 +220,34 @@ origin is a time at which every forecast in a row is issued:
 The ENS table on disk holds the 00:00 UTC runs only, so the 12:00 UTC origin reads the same run as
 the 09:00 UTC origin and gains only 3 hours of measured demand.
 
-**The French series treats a 00:00 UTC run as usable 9 hours after it starts, but production's own
-ingest writes each run at about 10:32 UTC.** Production's publication delay for a weather run (the
-constant `NWP_PUBLICATION_DELAY_HOURS`) is 9 hours, which makes the run of D-1 usable at 09:00 UTC
-and not at 08:00 UTC. The commit log (the Delta log) of the production ENS table shows each 00:00
-UTC run from 21 November to 12 December 2026 committed between 10:31 and 10:33 UTC. Production as it
-runs today could therefore not issue a 09:00 UTC forecast from the ENS run of D-1, although ECMWF's
-data may reach Dynamical's store earlier. GB part 1 reads the commit time of each ENS run in
-Dynamical's store over the development window. Any day whose ENS run of D-1 reached the store after
-09:00 UTC reads the ENS run of D-2 at the 09:00 UTC origin, and GB part 1 reports how many days that
-rule moves.
+**A 09:00 UTC forecast can read the 00:00 UTC ENS run of D-1 on most days, provided production
+ingests that run by about 09:00 UTC.** The arrival time that matters is when the run is complete in
+Dynamical's store, and GB part 1 takes it from the store's own commit times. The commit history of
+Dynamical's ENS store (`dynamical-ecmwf-ifs-ens`, Icechunk branch `main`), read on 12 December 2026
+for every commit from 23 October to 12 December 2026, shows a daily "Expand dataset" commit at 08:05
+UTC, the first moment any of the day's run is visible, and a final "Update at" commit. Of those 51
+days, 38 had a final commit, and 33 of the 38 finished before 09:00 UTC, usually between 08:25 and
+08:30 UTC. The store at the final commit of 21 November, 1 December, and 12 December holds that
+day's 00:00 UTC run as its newest init time. On 5 days the final commit came after 09:00 UTC (23
+October at 11:15, 4 November at 13:39, 17 November at 15:08, 22 November at 09:01, and 24 November
+at 11:06). On 13 days (3 November and 5 to 16 November) no final commit was written, and the store
+caught up on 17 November.
 
-**Dynamical usually completes each 00:00 UTC run by about 08:30 UTC, so the rule of init time plus
-9 hours holds for Dynamical on most days and never holds for production's ingest.** The commit
-history of Dynamical's ENS store (`dynamical-ecmwf-ifs-ens`, Icechunk branch `main`), read on 12
-December 2026 for every commit from 23 October to 12 December 2026, shows a daily "Expand dataset"
-commit at 08:05 UTC, the first moment any of the day's run is visible, and a final "Update at"
-commit between 08:24 and 08:57 UTC on 33 of those 51 days. The store at the final commit of 21
-November, 1 December, and 12 December holds that day's 00:00 UTC run as its newest init time. On
-5 days the final commit came after 09:00 UTC (23 October at 11:15, 4 November at 13:39, 17
-November at 15:08, 22 November at 09:01, and 24 November at 11:06). On 13 days (3 November and 5
-to 16 November) no final commit was written, and the store caught up on 17 November. Production's
-ingest commits each run at about 10:32 UTC, 2 hours after Dynamical's usual completion.
+**On a day whose ENS run of D-1 is late or missing, the 09:00 UTC origin falls back to the newest
+run committed before 09:00 UTC.** GB part 1 applies that fall-back run by run from Dynamical's
+commit times, and reports how many days it moves. Production's publication delay for a weather run
+(the constant `NWP_PUBLICATION_DELAY_HOURS`) is 9 hours, which matches the rule. Dynamical's
+[dataset page](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/) states no
+target publication time, and its [pipeline status page](https://dynamical.org/status/pipeline/)
+showed no data when read on 12 December 2026. ECMWF's
+[dissemination schedule](https://confluence.ecmwf.int/display/DAC/Dissemination+schedule) starts
+pushing the 00:00 UTC ENS steps to its own dissemination users between 06:40 and 07:40 UTC, which is
+consistent with Dynamical finishing at about 08:30 UTC. That schedule covers ECMWF's push service,
+not the ECMWF Open Data feed Dynamical copies.
+
+**Production's ENS ingest commits each run at about 10:32 UTC, but only because production makes one
+forecast a day, at midday.** The ingest time is a fact about production's cadence, not about when
+the data arrives. A 09:00 UTC GB forecast would need the ingest moved to about 09:00 UTC.
 
 **The 09:00 UTC origin makes the GB headline comparable with France's 09:00 UTC twin, not with
 France's 08:00 UTC headline.** In France the 09:00 UTC twin was the like-for-like comparison with
@@ -595,7 +601,7 @@ in the table.
 | AGV, every run | [Elexon open settlement data](https://www.elexon.co.uk/data/open-settlement-data/); no licence named on the page | Zips by publication year from 2020, holding settlement days from 5 May 2018 (DF run) |
 | Per-GSP flows with estimate flags (CDCA-I030) | Elexon open settlement data; no licence named on the page | All 371 ids, December 2021 to December 2026, in the folder of experiment 773 (a survey of Elexon's estimated GSP values) |
 | PV_Live solar by GSP group, with capacity | [Sheffield Solar PV_Live](https://www.solar.sheffield.ac.uk/pvlive/); [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | GSP-group series on disk September 2025 to September 2026; the API serves the history |
-| ECMWF ENS, 51 members, 00:00 UTC runs | Production table (from [Dynamical](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)); CC BY 4.0 and [ECMWF's terms of use](https://apps.ecmwf.int/datasets/licences/general/) | 2,249 runs, 15 October 2020 to 12 December 2026, 1,671 cells, 85 leads, no 925 hPa temperature; each run committed at about 10:32 UTC |
+| ECMWF ENS, 51 members, 00:00 UTC runs | Production table (from [Dynamical](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)); CC BY 4.0 and [ECMWF's terms of use](https://apps.ecmwf.int/datasets/licences/general/) | 2,249 runs, 15 October 2020 to 12 December 2026, 1,671 cells, 85 leads, no 925 hPa temperature; each run complete in Dynamical's store by 09:00 UTC on 33 of 38 days checked |
 | ENS 925 hPa temperature | [Dynamical](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/); CC BY 4.0 and ECMWF's terms | To download: 34 to 76 GB of transfer, about 6 to 8 GB stored |
 | ERA5, hourly, 2001 onwards | Copernicus Climate Data Store, [single levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels) and [pressure levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels); CC BY | To download, by the session of experiment 789 (France ERA5 and CAMS download), from 2001: about 30 GB |
 | CAMS irradiance, 15-minute | [CAMS solar radiation time-series](https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries); CC BY | To download, by the session of experiment 789 (France ERA5 and CAMS download), from February 2004: about 100 points, about 10 GB of transfer |
