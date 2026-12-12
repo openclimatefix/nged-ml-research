@@ -14,7 +14,6 @@
 | [604](../../00604-bsp-gsp-pilot-design-for-the-bake-off/result.md) | What would a pilot that backtests the best demand forecast at the 2 bulk supply points and 2 grid supply points need, and what would it cost? | Done | Nothing | Finished (inconclusive): The pilot is affordable and the data are clean, but the 4 series differ from the Primaries in two ways (see the result page). |
 | [771](../../00771-gsp-network-pooled-across-many-gsps/result.md) | Does one neural network trained on many grid supply points forecast Walpole and Bicker Fen better than a network trained on those two alone? | High (NESO may want every GB GSP) | Nothing | Finished (inconclusive): pooling over 10 or 50 public GSPs left the CRPS at Walpole and Bicker Fen within about 0.5 points of the two-GSP control, and the public GSPs themselves forecast at 1.2 to 7.2 points of scoring capacity |
 | 780 | Does the axial-attention demand neural network, reading the last 14 days as a grid, beat K1 on French national demand? | High (NESO pitch preparation) | Experiment 779 | Planned |
-| 781 | Does a small neural network that reads the 12 regional forecasts beat K1's own forecast of French national demand? | High (NESO pitch preparation) | Experiment 779 | Planned |
 
 ## Planned experiments
 

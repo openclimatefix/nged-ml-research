@@ -1,13 +1,17 @@
 # Experiment 781 handover
 
-**The code is written and its CPU tests pass; nothing has run on the real files.** No fit, score,
-or smoke run on real data has happened, and no review marker or verdict file exists. The plan, with
-its amendments and a draft Method section, is
+**Every phase has run, and the write-up is finished with the verdict "inconclusive"; an audit is
+pending.** Two Opus code reviews and a smoke review wrote their markers, then the look-ahead test,
+the measure, screen, and main phases (216 chains, none failed, 0.70 CPU-process-hours), the scoring,
+the report, and the export ran on 12 December 2026. The write-up is
 `docs/ml-experiments/00781-national-demand-france-part-4-summation-network/result.md`, status
-`planned`.
+`finished`, with the six figures beside it.
 
-**The first Opus code review (at `09c15a6f8`) failed on one should-fix, the verdict mapping, now
-fixed with its nits; the fixed code waits for the second review.**
+**What remains:** the audit (triggers 2 and 5 fired: every point estimate goes against the
+prediction, and the nested arm `F` beats `N`), a review of the write-up against
+`logs/run.log`, the prose review, and the draft PR. The audit's findings replace the placeholder in
+the write-up's Checks list. No script may be edited or rerun, because the review markers hash
+every script.
 
 ## Order of work after the code review
 
