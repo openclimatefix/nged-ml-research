@@ -194,7 +194,22 @@ does not come from cloud cover.
     - Trigger 3: for C4 in the confirmatory month, the mean absolute error (-0.10) and the CRPS
       (+0.01) point in different directions.
     - Trigger 4: leave-one-farm-out is not computed.
-    An Opus audit and a post hoc check of the ENS inputs follow in the next two sections.
+    An Opus audit passed (see the next bullet), and a post hoc check of the ENS inputs follows in the
+    next section.
+- **Opus audit: pass.** An Opus agent re-derived every contrast from the stored predictions with its
+  own scorer and bootstrap (the intervals match to within 0.02 points), confirmed the verdict mapping,
+  confirmed that the confirmatory month was scored once, 29 seconds after the development report
+  was committed, and found both charts anonymised. It also found that prediction (6), no arm moving
+  the autumn mean error by more than 1.5 points toward zero, failed: C1 moved it by 5.3 points.
+- **How the flag works (audit finding).** The flag depends only on the run date (0 before 2025-11-21,
+  1 from then on), and every scored row has it at 1. C0 can learn autumn only from 2024 and 2025
+  runs (221,886 September and October rows, all with the flag at 0). The ratio of measured power to
+  the physics-lite power input rose each autumn: 1.08 and 1.23 (September and October of year 0),
+  1.25 and 1.27 (year 1), and 1.31 and 1.63 (year 2), and year 2 is the highest at all six farms.
+  C2, which has no flag, leaves the autumn error unchanged (-8.57), C3, with the precipitation-type
+  flag only, reaches -7.30, and C4, with both flags, reaches -4.67. Either the farms' output rose
+  relative to their stored capacity, or the ENS irradiance changed, and this audit cannot separate
+  the two.
 - **The mean error contrast.** In the confirmatory month the mean error of C1 minus C0 is +1.10
   (+0.05 to +1.96), so C1 moves the median up by about 1 point there.
 
@@ -273,7 +288,9 @@ type is null for runs 2024-04-01 to 2024-11-12. The other candidate columns have
 - **C4, all.** C0 plus every column of C1, C2, and C3 (14, with both flags).
 - **C1p, placebo.** C1 with its cloud cover columns permuted within each farm, day band, and
   half-hour of the day among the rows that hold cloud cover, so it keeps each farm's seasonal and
-  daily cloud pattern while breaking the link to the weather of the run. It controls for the
+  daily cloud pattern while breaking the link to the weather of the run (the real and shuffled cloud
+  cover correlate at 0.09). Half the shuffled values come from later runs; they are forecasts with
+  no power attached, so they leak no outcome. It controls for the
   extra columns.
 
 ### How the gap is handled
