@@ -53,19 +53,27 @@ decision_rule: >-
   20,000 times at 95%, jointly across stations (stations are spatially correlated), separately for
   each year. GATE: the ratio of mean ENS to mean CAMS on the matched windows must fall 2025 against
   2024 with an interval that excludes zero; otherwise the verdict is `stations do not show the
-  effect; cannot attribute`. Floor: a change counts only if its point estimate is at least 1% of
-  mean daytime irradiance in the direction the ratio fall needs (D_ENS negative, D_CAMS positive).
-  Verdicts, mutually exclusive and checked in this order after the gate: (a) `ENS changed`: the
-  interval of D_ENS lies below zero and beyond the floor, and D_CAMS is within the floor or its
-  interval includes zero. (b) `CAMS changed`: the interval of D_CAMS lies above zero and beyond the
-  floor, and D_ENS is within the floor or its interval includes zero. (c) `both changed`: both
-  intervals exclude zero on the needed side and both beyond the floor. (d) `inconsistent with the
-  ratio fall`: any interval excludes zero in the direction that would raise the ratio, or the
-  product moves do not account for the gate's fall; cannot attribute. (e) `cannot say`: everything
-  else. A verdict is also `cannot say` when removing any one station gives a different verdict
-  (leave-one-station-out), or when ERA5, SARAH-3, CAMS, and ENS all shift the same way at one
-  station by more than 2%, which flags that station as drifting and which is then dropped and the
-  rule rerun (both results are reported). D_p minus D_ERA5 is reported as a sensitivity. The 2026
+  effect; cannot attribute`. Floor: F is 1% of the pooled 2024 and 2025 matched station mean of daytime irradiance (about 3
+  W/m2), the same denominator as D_p. "Beyond the floor" means the point estimate of D_p has the
+  needed sign (D_ENS negative, D_CAMS positive) and magnitude at least F. "Within the floor" means
+  the point estimate has magnitude below F, in either direction. The gate uses the regime-adjusted
+  ratio, and every bootstrap resample repeats the regime reweighting. The 5 clear-sky-index bins
+  have fixed edges 0 to 0.2, 0.2 to 0.4, 0.4 to 0.6, 0.6 to 0.8, and 0.8 and above. First match
+  wins, in this order, after the gate. (d) `inconsistent with the ratio fall`: the interval of
+  D_ENS lies above zero, or the interval of D_CAMS lies below zero, or the point estimate of the
+  ratio fall (gate) is not within the interval of (D_CAMS minus D_ENS) as a percentage. (a) `ENS
+  changed`: the interval of D_ENS lies below zero, D_ENS is beyond the floor, and D_CAMS is within
+  the floor or its interval includes zero. (b) `CAMS changed`: the interval of D_CAMS lies above
+  zero, D_CAMS is beyond the floor, and D_ENS is within the floor or its interval includes zero.
+  (c) `both changed`: both intervals exclude zero on the needed side and both are beyond the
+  floor. (e) `cannot say`: everything else. SARAH-3 and ERA5 enter only the controls below, not
+  the verdicts. The verdict is also `cannot say` when removing any one station gives a different
+  verdict (leave-one-station-out), or when the raw and regime-adjusted verdicts differ. Station
+  drift check: a station is flagged when ERA5, SARAH-3, CAMS, and ENS all have D_p of the same
+  sign and magnitude above F at that station. The verdict is then the one from the rule rerun
+  with the flagged stations dropped, including a fresh leave-one-station-out on the remaining
+  stations, and the verdict with all stations is reported beside it. D_p minus D_ERA5 is reported
+  as a sensitivity. The 2026
   part runs the same rule for 2026 against 2025 if a free ground truth is found. If none is, ERA5
   and SARAH-3 are the 2026 references. SARAH-3 and CAMS share the Meteosat SEVIRI sensor, so a
   move of ENS against SARAH-3 is either an ENS change or a shared-sensor drift, and the verdict
