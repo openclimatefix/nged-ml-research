@@ -2,8 +2,9 @@
 
 National benchmarks, each hourly against INDO:
 
-- `neso`: NESO's newest NDF issue published by the origin (`ndf_<origin>.parquet`); at 09:00 UTC
-  also `neso_0930`, the newest issue by 09:30 UTC (the sensitivity row).
+- `neso`: NESO's NDF as the origin could read it (`ndf_<origin>.parquet`: each half-hour from the
+  newest issue published by the origin that covers it); at 09:00 UTC also `neso_0930`, the same
+  rule at 09:30 UTC (the sensitivity row).
 - `neso_debiased`: `neso` minus its mean error (forecast minus INDO) at the same local hour over
   the 28 local days ending 2 days before the target day, where at least 14 such errors exist.
 - `last_week`: INDO at the same local hour 7 local days before, else 14.

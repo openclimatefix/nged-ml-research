@@ -7,7 +7,8 @@ counts as a failure. The limits are computed per row from `local_date` (the targ
 - `origin_time`: `hour_utc` on the UTC day before the target day;
 - `measured_cutoff`: the origin minus `measured_lag_hours`;
 - `permitted_run`: 00:00 UTC `ens_run_days_before` days before the target day;
-- `target_day_start`: 00:00 UTC on the target day.
+- `target_day_start`: 00:00 UTC on the target day;
+- `target_day_local_start`: the target day's local midnight in `Europe/London`, as naive UTC.
 
 The GAM rules (`gam_rules`) cover INDO (each lag ends by the cutoff and was published by the
 origin), ENS (the run read is at or before the permitted run and was committed to Dynamical's
@@ -25,6 +26,7 @@ from typing import Final
 
 import polars as pl
 from e00793_settings import GB_793
+from e00793_sources import local_midnight_utc
 
 
 class LookaheadError(AssertionError):
@@ -47,13 +49,13 @@ def _per_origin(attribute: str) -> pl.Expr:
 
 
 def with_limits(frame: pl.DataFrame) -> pl.DataFrame:
-    """Add `origin_time`, `measured_cutoff`, `permitted_run`, and `target_day_start` per row.
+    """Add `origin_time`, `measured_cutoff`, `permitted_run`, and the target day's two starts.
 
     Args:
         frame: Rows with `local_date` and `origin`.
 
     Returns:
-        The rows with the four limits.
+        The rows with the five limits.
     """
     day_start = pl.col("local_date").cast(pl.Datetime("us"))
     origin_time = day_start - pl.duration(days=1) + pl.duration(hours=_per_origin("hour_utc"))
@@ -62,15 +64,16 @@ def with_limits(frame: pl.DataFrame) -> pl.DataFrame:
         measured_cutoff=origin_time - pl.duration(hours=GB_793.measured_lag_hours),
         permitted_run=day_start - pl.duration(days=_per_origin("ens_run_days_before")),
         target_day_start=day_start,
+        target_day_local_start=local_midnight_utc(local_date=pl.col("local_date")),
     )
 
 
-def _not_after(column: str, limit: pl.Expr) -> pl.Expr:
+def _not_after(*, column: str, limit: pl.Expr) -> pl.Expr:
     """Return whether a column is present and at or before a limit."""
     return pl.col(column).is_not_null() & (pl.col(column) <= limit)
 
 
-def _null_or_not_after(column: str, limit: pl.Expr) -> pl.Expr:
+def _null_or_not_after(*, column: str, limit: pl.Expr) -> pl.Expr:
     """Return whether a column is null or at or before a limit."""
     return pl.col(column).is_null() | (pl.col(column) <= limit)
 
@@ -80,76 +83,95 @@ def gam_rules() -> list[Rule]:
     first = pl.col("fold_first_day").cast(pl.Datetime("us"))
     cutoff = pl.col("measured_cutoff")
     return [
-        Rule("load1d ends by the cutoff", _not_after("load1d_end", cutoff), ("load1d_end",)),
         Rule(
-            "load1d was published by the origin",
-            _not_after("load1d_publish_time", pl.col("origin_time")),
-            ("load1d_publish_time",),
-        ),
-        Rule("load1w ends by the cutoff", _not_after("load1w_end", cutoff), ("load1w_end",)),
-        Rule(
-            "the ENS run is at or before the permitted run",
-            _not_after("ens_init_time", pl.col("permitted_run")),
-            ("ens_init_time",),
+            name="load1d ends by the cutoff",
+            holds=_not_after(column="load1d_end", limit=cutoff),
+            columns=("load1d_end",),
         ),
         Rule(
-            "the ENS run was committed by the origin",
-            _not_after("ens_available_at", pl.col("origin_time")),
-            ("ens_available_at",),
+            name="load1d was published by the origin",
+            holds=_not_after(column="load1d_publish_time", limit=pl.col("origin_time")),
+            columns=("load1d_publish_time",),
         ),
         Rule(
-            "the ENS correction reads ERA5 at least 8 days before the target day",
-            _not_after(
-                "correction_window_end",
-                pl.col("target_day_start") - pl.duration(days=GB_793.era5_correction_gap_days),
+            name="load1w ends by the cutoff",
+            holds=_not_after(column="load1w_end", limit=cutoff),
+            columns=("load1w_end",),
+        ),
+        Rule(
+            name="the ENS run is at or before the permitted run",
+            holds=_not_after(column="ens_init_time", limit=pl.col("permitted_run")),
+            columns=("ens_init_time",),
+        ),
+        Rule(
+            name="the ENS run was committed by the origin",
+            holds=_not_after(column="ens_available_at", limit=pl.col("origin_time")),
+            columns=("ens_available_at",),
+        ),
+        Rule(
+            name="the ENS correction reads ERA5 at least 8 days before the target day",
+            holds=_not_after(
+                column="correction_window_end",
+                limit=pl.col("target_day_local_start")
+                - pl.duration(days=GB_793.era5_correction_gap_days),
             ),
-            ("correction_window_end",),
+            columns=("correction_window_end",),
         ),
         Rule(
-            "the forecast path reads ERA5 at least 7 days before the fold",
-            _null_or_not_after(
-                "path_era5_end", first - pl.duration(days=GB_793.era5_training_gap_days)
+            name="the forecast path reads ERA5 at least 7 days before the fold",
+            holds=_null_or_not_after(
+                column="path_era5_end",
+                limit=first - pl.duration(days=GB_793.era5_training_gap_days),
             ),
-            ("path_era5_end",),
+            columns=("path_era5_end",),
         ),
         Rule(
-            "training rows read ERA5 at least 7 days before the fold",
-            _null_or_not_after(
-                "train_era5_end", first - pl.duration(days=GB_793.era5_training_gap_days)
+            name="training rows read ERA5 at least 7 days before the fold",
+            holds=_null_or_not_after(
+                column="train_era5_end",
+                limit=first - pl.duration(days=GB_793.era5_training_gap_days),
             ),
-            ("train_era5_end",),
+            columns=("train_era5_end",),
         ),
         Rule(
-            "training targets end by the fold's target cutoff",
-            _not_after("train_target_end", first - pl.duration(days=GB_793.target_cutoff_days)),
-            ("train_target_end",),
+            name="training targets end by the fold's target cutoff",
+            holds=_not_after(
+                column="train_target_end", limit=first - pl.duration(days=GB_793.target_cutoff_days)
+            ),
+            columns=("train_target_end",),
         ),
         Rule(
-            "training features were known by the fold's target cutoff",
-            _not_after("train_features_end", first - pl.duration(days=GB_793.target_cutoff_days)),
-            ("train_features_end",),
+            name="training features were known by the fold's target cutoff",
+            holds=_not_after(
+                column="train_features_end",
+                limit=first - pl.duration(days=GB_793.target_cutoff_days),
+            ),
+            columns=("train_features_end",),
         ),
         Rule(
-            "the filter state holds only rows known by the cutoff",
-            (pl.col("states_used") == 0)
-            | (_not_after("filter_features_end", cutoff) & _not_after("filter_row_end", cutoff)),
-            ("states_used", "filter_features_end", "filter_row_end"),
+            name="the filter state holds only rows known by the cutoff",
+            holds=(pl.col("states_used") == 0)
+            | (
+                _not_after(column="filter_features_end", limit=cutoff)
+                & _not_after(column="filter_row_end", limit=cutoff)
+            ),
+            columns=("states_used", "filter_features_end", "filter_row_end"),
         ),
         Rule(
-            "the smoothers start from a row known by the cutoff",
-            _not_after("smoother_start_end", cutoff),
-            ("smoother_start_end",),
+            name="the smoothers start from a row known by the cutoff",
+            holds=_not_after(column="smoother_start_end", limit=cutoff),
+            columns=("smoother_start_end",),
         ),
         Rule(
-            "the embedded capacity was issued by the origin",
-            ~pl.col("capacity_from_archive")
-            | _not_after("capacity_issue_time", pl.col("origin_time")),
-            ("capacity_from_archive", "capacity_issue_time"),
+            name="the embedded capacity was issued by the origin",
+            holds=~pl.col("capacity_from_archive")
+            | _not_after(column="capacity_issue_time", limit=pl.col("origin_time")),
+            columns=("capacity_from_archive", "capacity_issue_time"),
         ),
         Rule(
-            "every forecast hour has ENS weather",
-            pl.col("forecast_weather_missing") == 0,
-            ("forecast_weather_missing",),
+            name="every forecast hour has ENS weather",
+            holds=pl.col("forecast_weather_missing") == 0,
+            columns=("forecast_weather_missing",),
         ),
     ]
 
@@ -158,31 +180,31 @@ def benchmark_rules() -> list[Rule]:
     """Return the rules every scored national benchmark row must satisfy."""
     return [
         Rule(
-            "NESO's issue was published by the decision time",
-            _not_after("ndf_publish_time", pl.col("decision_time")),
-            ("ndf_publish_time", "decision_time"),
+            name="NESO's issue was published by the decision time",
+            holds=_not_after(column="ndf_publish_time", limit=pl.col("decision_time")),
+            columns=("ndf_publish_time", "decision_time"),
         ),
         Rule(
-            "the debiasing window ends 2 days before the target day",
-            _null_or_not_after(
-                "debias_window_end",
-                pl.col("target_day_start") - pl.duration(days=GB_793.debias_gap_days - 1),
+            name="the debiasing window ends 2 days before the target day",
+            holds=_null_or_not_after(
+                column="debias_window_end",
+                limit=pl.col("target_day_start") - pl.duration(days=GB_793.debias_gap_days - 1),
             ),
-            ("debias_window_end",),
+            columns=("debias_window_end",),
         ),
         Rule(
-            "the last-week value was published by the origin",
-            _null_or_not_after("last_week_publish_time", pl.col("origin_time")),
-            ("last_week_publish_time",),
+            name="the last-week value was published by the origin",
+            holds=_null_or_not_after(column="last_week_publish_time", limit=pl.col("origin_time")),
+            columns=("last_week_publish_time",),
         ),
         Rule(
-            "the climatology's training rows end by the fold's target cutoff",
-            _null_or_not_after(
-                "climatology_train_end",
-                pl.col("fold_first_day").cast(pl.Datetime("us"))
+            name="the climatology's training rows end by the fold's target cutoff",
+            holds=_null_or_not_after(
+                column="climatology_train_end",
+                limit=pl.col("fold_first_day").cast(pl.Datetime("us"))
                 - pl.duration(days=GB_793.target_cutoff_days),
             ),
-            ("climatology_train_end",),
+            columns=("climatology_train_end",),
         ),
     ]
 
@@ -191,18 +213,18 @@ def regional_rules() -> list[Rule]:
     """Return the rules every regional benchmark row must satisfy."""
     return [
         Rule(
-            "the settlement run read was published by the origin",
-            _null_or_not_after("lag_published_at", pl.col("origin_time")),
-            ("lag_published_at",),
+            name="the settlement run read was published by the origin",
+            holds=_null_or_not_after(column="lag_published_at", limit=pl.col("origin_time")),
+            columns=("lag_published_at",),
         ),
         Rule(
-            "the climatology read runs published by the fold's target cutoff",
-            _null_or_not_after(
-                "climatology_vintage",
-                pl.col("fold_first_day").cast(pl.Datetime("us"))
+            name="the climatology read runs published by the fold's target cutoff",
+            holds=_null_or_not_after(
+                column="climatology_vintage",
+                limit=pl.col("fold_first_day").cast(pl.Datetime("us"))
                 - pl.duration(days=GB_793.target_cutoff_days),
             ),
-            ("climatology_vintage",),
+            columns=("climatology_vintage",),
         ),
     ]
 

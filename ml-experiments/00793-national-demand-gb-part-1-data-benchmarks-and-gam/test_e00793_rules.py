@@ -395,7 +395,8 @@ def _gam_row() -> dict:
         "load1w_end": datetime(2025, 4, 8, 13),
         "ens_init_time": datetime(2025, 4, 14),
         "ens_available_at": datetime(2025, 4, 14, 8, 40),
-        "correction_window_end": datetime(2025, 4, 7),
+        # Local midnight of 7 April 2025 (British Summer Time) is 23:00 UTC on 6 April.
+        "correction_window_end": datetime(2025, 4, 6, 23),
         "path_era5_end": None,
         "train_era5_end": datetime(2025, 3, 25),
         "train_target_end": datetime(2025, 3, 28, 23),
@@ -416,7 +417,7 @@ GAM_BREAKS = {
     "the ENS run is at or before the permitted run": {"ens_init_time": datetime(2025, 4, 15)},
     "the ENS run was committed by the origin": {"ens_available_at": datetime(2025, 4, 14, 9, 1)},
     "the ENS correction reads ERA5 at least 8 days before the target day": {
-        "correction_window_end": datetime(2025, 4, 7, 1)
+        "correction_window_end": datetime(2025, 4, 7)
     },
     "the forecast path reads ERA5 at least 7 days before the fold": {
         "path_era5_end": datetime(2025, 3, 26)
@@ -591,3 +592,22 @@ def test_licence_area_lookup_rejects_a_mismatched_name(tmp_path):
 
 def test_licence_area_letters_cover_the_fourteen_groups():
     assert sorted(population.LICENCE_AREA_LETTERS.values()) == sorted(settings.GB_REGIONS)
+
+
+def test_the_correction_window_ends_8_days_before_local_midnight():
+    tables = pytest.importorskip("e00793_tables")
+    target = date(2025, 7, 20)
+    times = pl.datetime_range(
+        datetime(2025, 6, 10), datetime(2025, 7, 12, 23), interval="1h", eager=True
+    )
+    differences = pl.DataFrame({"time": times}).with_columns(
+        utc_day=pl.col("time").dt.date(),
+        utc_hour=pl.col("time").dt.hour().cast(pl.Int8),
+        **{f"difference_{name}": pl.lit(1.0) for name in tables.CORRECTED},
+    )
+    correction = tables.build_correction(differences=differences, days=[target])
+    # Local midnight of 20 July is 23:00 UTC on 19 July, so ERA5 must end by 23:00 UTC on 11 July.
+    assert correction["correction_window_end"].max() == datetime(2025, 7, 11, 23)
+    by_hour = dict(correction.select("utc_hour", "correction_values").iter_rows())
+    assert by_hour[22] == 28
+    assert by_hour[23] == 27

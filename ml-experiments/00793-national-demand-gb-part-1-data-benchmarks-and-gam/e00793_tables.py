@@ -16,14 +16,15 @@ Tables, and the look-ahead decision each one records:
   its `ens_available_at`, `ens_fallback`, and the embedded solar capacity the origin could read
   (`solar_capacity_mw`, `capacity_issue_time`, `capacity_from_archive`).
 - `ndf_<origin>.parquet` (and `ndf_09utc_sensitivity.parquet`, decided 30 minutes after the
-  origin): NESO's newest NDF issue published by the decision time, hourly, with `ndf_publish_time`.
+  origin): NESO's NDF, each half-hour from the newest issue published by the decision time that
+  covers it, hourly, with `ndf_publish_time`.
 - `era5_national.parquet`: Great Britain's population-weighted ERA5 temperature (`t2m_c`, the mean
   of the stamps that start and end the hour) and short-wave radiation (`ssrd_w_m2`, the hour's
   accumulation, ERA5's stamp at the hour's end).
 - `ens_correction.parquet`: per target local date and UTC hour, the mean of corrected-ENS-minus-
-  ERA5 differences over the 28 UTC days ending 8 days before the target day, the ENS of each day X
-  read from run X-1 (leads 24 to 47 hours), with `correction_window_end` (the end of the newest
-  ERA5 hour read) and `correction_values`.
+  ERA5 differences over the 28 UTC days ending 8 days before the target day's local midnight, the
+  ENS of each day X read from run X-1 (leads 24 to 47 hours), with `correction_window_end` (the
+  end of the newest ERA5 hour read) and `correction_values`.
 - `ens_day_ahead.parquet`: for every hour, the corrected national ENS mean of the run 1 UTC day
   before (the GAM's temperature and short-wave radiation once ERA5 stops), with its run and
   correction window.
@@ -66,6 +67,7 @@ from e00793_sources import (
     capacity_as_of,
     hourly_mean,
     local_date_of,
+    local_midnight_utc,
     ndf_as_of,
     read_agv,
     read_embedded_capacity,
@@ -314,8 +316,10 @@ def build_correction(*, differences: pl.DataFrame, days: list[date]) -> pl.DataF
     """Return each target day's correction per UTC hour: the mean difference over its window.
 
     The window holds the UTC days from `gap + lookback - 1` to `gap` days before the target day,
-    where `gap` is `era5_correction_gap_days + 1`, so every ERA5 hour read ends at least
-    `era5_correction_gap_days` days before the target day's local midnight.
+    where `gap` is `era5_correction_gap_days + 1`, less any hour that ends later than
+    `era5_correction_gap_days` days before the target day's local midnight in `Europe/London`
+    (in summer time, the last UTC day's 23:00 hour). Every ERA5 hour read therefore ends at least
+    `era5_correction_gap_days` days before the target day starts.
 
     Args:
         differences: The output of `day_ahead_differences`.
@@ -334,6 +338,10 @@ def build_correction(*, differences: pl.DataFrame, days: list[date]) -> pl.DataF
         differences,
         pl.col("utc_day") >= pl.col("first"),
         pl.col("utc_day") <= pl.col("last"),
+    ).filter(
+        pl.col("time") + pl.duration(hours=1)
+        <= local_midnight_utc(local_date=pl.col("local_date"))
+        - pl.duration(days=GB_793.era5_correction_gap_days)
     )
     enough = pl.len() >= GB_793.min_lookback_values
     return (
@@ -506,7 +514,7 @@ def build_regional_last_week(
 # ---------------------------------------------------------------------------------------------
 
 
-def write(frame: pl.DataFrame, name: str, out: Path) -> None:
+def write(*, frame: pl.DataFrame, name: str, out: Path) -> None:
     """Write one table atomically and print its size."""
     path = out / f"{name}.parquet"
     partial = path.with_suffix(".parquet.partial")
@@ -529,7 +537,7 @@ def main() -> None:
     days = target_days(first=FIRST_DAY, last=args.last_day)
     if "national" in wanted:
         national = build_national()
-        write(national, "national_hourly", out)
+        write(frame=national, name="national_hourly", out=out)
         survey = national.filter(pl.col("nd_settlement_mw").is_not_null()).group_by(
             pl.col("local_date").dt.truncate("1mo").alias("month")
         )
@@ -540,26 +548,30 @@ def main() -> None:
             ).sort("month")
         )
     if "calendar" in wanted:
-        write(build_calendar(first=FIRST_DAY, last=args.last_day), "calendar_daily", out)
+        write(
+            frame=build_calendar(first=FIRST_DAY, last=args.last_day),
+            name="calendar_daily",
+            out=out,
+        )
     if "ndf" in wanted:
         ndf_days = [day for day in days if day >= date(2022, 12, 3)]
         for origin in GB_793.origins:
             write(
-                build_ndf(days=ndf_days, hour_utc=origin.hour_utc, minutes_after=0),
-                f"ndf_{origin.name}",
-                out,
+                frame=build_ndf(days=ndf_days, hour_utc=origin.hour_utc, minutes_after=0),
+                name=f"ndf_{origin.name}",
+                out=out,
             )
         write(
-            build_ndf(
+            frame=build_ndf(
                 days=ndf_days,
                 hour_utc=GB_793.headline.hour_utc,
                 minutes_after=GB_793.sensitivity_minutes,
             ),
-            f"ndf_{GB_793.headline.name}_sensitivity",
-            out,
+            name=f"ndf_{GB_793.headline.name}_sensitivity",
+            out=out,
         )
     if "era5" in wanted:
-        write(build_era5(), "era5_national", out)
+        write(frame=build_era5(), name="era5_national", out=out)
     if "origins" in wanted:
         runs = {
             datetime.fromisoformat(path.stem.replace("T", " ") + ":00")
@@ -567,7 +579,7 @@ def main() -> None:
         }
         for origin in GB_793.origins:
             frame = build_origins(origin=origin, days=days, ens_runs=runs)
-            write(frame, f"origins_{origin.name}", out)
+            write(frame=frame, name=f"origins_{origin.name}", out=out)
             print(
                 f"{origin.name}: {int(frame['ens_fallback'].sum())} days read an earlier run; "
                 f"{frame['ens_init_time'].null_count()} days have no run."
@@ -577,15 +589,19 @@ def main() -> None:
             ens=national_ens(), era5=pl.read_parquet(out / "era5_national.parquet")
         )
         correction = build_correction(differences=differences, days=days)
-        write(correction, "ens_correction", out)
-        write(build_day_ahead(differences=differences, correction=correction), "ens_day_ahead", out)
+        write(frame=correction, name="ens_correction", out=out)
+        write(
+            frame=build_day_ahead(differences=differences, correction=correction),
+            name="ens_day_ahead",
+            out=out,
+        )
     if "regional" in wanted:
         agv = read_agv(path=GB_PATHS.agv, publication_delay_days=GB_793.agv_publication_delay_days)
-        write(build_regional(agv=agv), "regional_hourly", out)
+        write(frame=build_regional(agv=agv), name="regional_hourly", out=out)
         regional_days = [day for day in days if day >= date(2022, 12, 1)]
         for origin in GB_793.origins:
             frame = build_regional_last_week(agv=agv, origin=origin, days=regional_days)
-            write(frame, f"regional_last_week_{origin.name}", out)
+            write(frame=frame, name=f"regional_last_week_{origin.name}", out=out)
             print(
                 f"{origin.name}: {int(frame['week_lag_fallback'].sum())} of {frame.height} "
                 f"regional rows fell back to 14 days; runs read "

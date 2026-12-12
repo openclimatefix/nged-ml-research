@@ -568,3 +568,13 @@ def read_output_areas(*, england_wales: Path, scotland: Path) -> pl.DataFrame:
 def local_date_of(*, time: pl.Expr) -> pl.Expr:
     """Return the local date in Great Britain of a naive UTC time."""
     return time.dt.replace_time_zone("UTC").dt.convert_time_zone(LONDON).dt.date()
+
+
+def local_midnight_utc(*, local_date: pl.Expr) -> pl.Expr:
+    """Return the naive UTC time of a British local date's midnight."""
+    return (
+        local_date.cast(pl.Datetime("us"))
+        .dt.replace_time_zone(LONDON)
+        .dt.convert_time_zone("UTC")
+        .dt.replace_time_zone(None)
+    )
