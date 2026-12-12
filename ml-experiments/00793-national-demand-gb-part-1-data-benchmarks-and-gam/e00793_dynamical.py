@@ -29,7 +29,9 @@ run of the production table, one Zarr store per run under `T925_DIR`, stops at t
 exists. Each run is validated before it is written (`validate_run`: the box's shape, leads 0 to 72
 hours every 3 hours, no NaN, every value between -60 and 45 °C), and a run that fails stops the
 fetch with the run named. A production run absent from Dynamical's store is skipped, counted, and
-listed in the lineage note.
+listed in the lineage note. `--workers` (1 to 3, default 1) downloads that many runs at once; the
+caps and the transfer ledger are updated under one lock, and a run whose store is already on disk
+is skipped, so a resumed fetch starts where the last one stopped.
 
 The transfer counted against the cap is this process's own: the compressed bytes of every inner
 chunk a run's subset reads, plus the shard indexes, from the sharding codec's index
@@ -46,8 +48,10 @@ to 13 significand bits.
 import argparse
 import json
 import shutil
+import threading
 import time as clock
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
@@ -86,6 +90,8 @@ GB_BOX: Final[dict[str, tuple[float, float]]] = {
 MAX_LEAD: Final[timedelta] = timedelta(hours=GB_793.ens_max_lead_hours)
 TRANSFER_CAP_BYTES: Final[float] = 100e9
 STORED_CAP_BYTES: Final[float] = 10e9
+MAX_WORKERS: Final[int] = 3
+"""The most runs `fetch` downloads at once."""
 TRANSFER_LEDGER: Final[Path] = T925_DIR / "transfer.json"
 INDEX_ENTRY_BYTES: Final[int] = 16
 """Each inner chunk's entry in a shard index: a little-endian uint64 offset and a uint64 length."""
@@ -596,19 +602,70 @@ def write_product_notes(*, missing: list[datetime], transferred: int) -> None:
     )
 
 
-def fetch(*, runs: list[datetime]) -> None:
+class TransferTally:
+    """The fetch's running transfer, stored size, and run count, shared by its workers.
+
+    Every change happens under one lock and is saved to `TRANSFER_LEDGER` before the lock is
+    released, so concurrent workers never lose an update or write the ledger at once.
+    """
+
+    def __init__(self, *, transferred: int, stored: int, downloaded: int) -> None:
+        """Start from the totals on disk."""
+        self.transferred = transferred
+        self.stored = stored
+        self.downloaded = downloaded
+        self._lock = threading.Lock()
+
+    def reserve(self, *, requested: int) -> None:
+        """Check the caps and count a run's transfer before it is downloaded.
+
+        Raises:
+            RuntimeError: If a cap is reached.
+        """
+        with self._lock:
+            if self.transferred > TRANSFER_CAP_BYTES or self.stored > STORED_CAP_BYTES:
+                msg = (
+                    f"a cap is reached: {self.transferred / 1e9:.1f} GB in, "
+                    f"{self.stored / 1e9:.1f} GB stored"
+                )
+                raise RuntimeError(msg)
+            self.transferred += requested
+            write_ledger(transferred=self.transferred, runs=self.downloaded)
+
+    def add_run(self, *, run: datetime, stored: int) -> None:
+        """Count a run written to disk."""
+        with self._lock:
+            self.stored += stored
+            self.downloaded += 1
+            write_ledger(transferred=self.transferred, runs=self.downloaded)
+            print(
+                f"{run:%Y-%m-%d}: {self.transferred / 1e9:.2f} GB in, "
+                f"{self.stored / 1e9:.2f} GB stored",
+                flush=True,
+            )
+
+
+def fetch(*, runs: list[datetime], workers: int = 1) -> None:
     """Download every run not yet on disk, validating each, and stopping at the plan's caps.
+
+    Up to `workers` runs download at once. Each run is still validated and written atomically,
+    and a run whose store appears on disk before its download starts is skipped.
 
     Args:
         runs: The runs.
+        workers: Runs downloaded at once, 1 to `MAX_WORKERS`.
 
     Raises:
         RuntimeError: If the download review's verdict is missing or does not pass, or a cap is
             reached.
+        ValueError: If `workers` is out of range, or a run fails `validate_run`.
     """
     if not DOWNLOAD_VERDICT.exists() or not DOWNLOAD_VERDICT.read_text().rstrip().endswith("PASS"):
         msg = f"the download review's verdict {DOWNLOAD_VERDICT} is missing or does not pass"
         raise RuntimeError(msg)
+    if not 1 <= workers <= MAX_WORKERS:
+        msg = f"--workers must be 1 to {MAX_WORKERS}, not {workers}"
+        raise ValueError(msg)
     T925_DIR.mkdir(parents=True, exist_ok=True)
     repository = open_repository()
     session = repository.readonly_session(branch="main")
@@ -616,32 +673,34 @@ def fetch(*, runs: list[datetime]) -> None:
     available = set(dataset["init_time"].to_numpy().astype("datetime64[us]").tolist())
     missing = [run for run in runs if run not in available]
     print(f"{len(missing)} of {len(runs)} production runs are absent from the store: skipped.")
-    stored = sum(item.stat().st_size for item in T925_DIR.rglob("*") if item.is_file())
-    transferred = read_ledger()
-    downloaded = len(list(T925_DIR.glob("*.zarr")))
+    tally = TransferTally(
+        transferred=read_ledger(),
+        stored=sum(item.stat().st_size for item in T925_DIR.rglob("*") if item.is_file()),
+        downloaded=len(list(T925_DIR.glob("*.zarr"))),
+    )
+
+    def store_of(run: datetime) -> Path:
+        return T925_DIR / f"{run:%Y%m%dT%H}.zarr"
+
+    def one(run: datetime) -> None:
+        path = store_of(run)
+        if path.exists():  # written by another fetch since the plan was made
+            return
+        tally.reserve(requested=requested_bytes(session=session, dataset=dataset, run=run))
+        subset = run_subset(dataset=dataset, run=run).load()
+        validate_run(subset=subset, run=run)
+        tally.add_run(run=run, stored=write_run(subset=subset, path=path))
+
+    todo = [run for run in runs if run in available and not store_of(run).exists()]
+    print(f"{len(todo)} runs to download, {workers} at a time.", flush=True)
+    pool = ThreadPoolExecutor(max_workers=workers)
     try:
-        for run in runs:
-            path = T925_DIR / f"{run:%Y%m%dT%H}.zarr"
-            if path.exists() or run not in available:
-                continue
-            if transferred > TRANSFER_CAP_BYTES or stored > STORED_CAP_BYTES:
-                msg = (
-                    f"a cap is reached: {transferred / 1e9:.1f} GB in, {stored / 1e9:.1f} GB stored"
-                )
-                raise RuntimeError(msg)
-            transferred += requested_bytes(session=session, dataset=dataset, run=run)
-            write_ledger(transferred=transferred, runs=downloaded)
-            subset = run_subset(dataset=dataset, run=run).load()
-            validate_run(subset=subset, run=run)
-            stored += write_run(subset=subset, path=path)
-            downloaded += 1
-            write_ledger(transferred=transferred, runs=downloaded)
-            print(
-                f"{run:%Y-%m-%d}: {transferred / 1e9:.2f} GB in, {stored / 1e9:.2f} GB stored",
-                flush=True,
-            )
+        futures = [pool.submit(one, run) for run in todo]
+        for future in as_completed(futures):
+            future.result()
     finally:
-        write_product_notes(missing=missing, transferred=transferred)
+        pool.shutdown(wait=True, cancel_futures=True)
+        write_product_notes(missing=missing, transferred=tally.transferred)
 
 
 def main() -> None:
@@ -649,6 +708,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["commit-times", "measure", "fetch"])
     parser.add_argument("--run", type=datetime.fromisoformat, default="2026-01-15")
+    parser.add_argument(
+        "--workers", type=int, default=1, help=f"fetch: runs downloaded at once, 1 to {MAX_WORKERS}"
+    )
     args = parser.parse_args()
     if args.command == "commit-times":
         commits = run_commit_times(repository=open_repository())
@@ -670,7 +732,7 @@ def main() -> None:
     elif args.command == "measure":
         measure(run=args.run)
     else:
-        fetch(runs=production_runs())
+        fetch(runs=production_runs(), workers=args.workers)
 
 
 if __name__ == "__main__":

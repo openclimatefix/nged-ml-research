@@ -1230,3 +1230,72 @@ def test_the_paged_fetch_requests_each_page_once(tmp_path):
     )
     assert sorted(requested, key=int) == ["0", "1000", "2000"]
     assert rows["offset"].to_list() == [0, 1000, 2000]
+
+
+class _FakeSubset:
+    def __init__(self, box: xr.DataArray) -> None:
+        self._box = box
+
+    def load(self) -> xr.DataArray:
+        return self._box
+
+
+def _fake_925_store(*, monkeypatch, tmp_path, runs, bad=()) -> Path:
+    verdict = tmp_path / "t925_download_review.md"
+    verdict.write_text("Verdict\n\nPASS\n")
+    store_dir = tmp_path / "t925"
+    monkeypatch.setattr(dynamical, "DOWNLOAD_VERDICT", verdict)
+    monkeypatch.setattr(dynamical, "T925_DIR", store_dir)
+    monkeypatch.setattr(dynamical, "TRANSFER_LEDGER", store_dir / "transfer.json")
+
+    class Repository:
+        def readonly_session(self, branch) -> object:
+            return type("Session", (), {"store": None})()
+
+    dataset = {"init_time": xr.DataArray(np.array(runs, dtype="datetime64[us]"))}
+    monkeypatch.setattr(dynamical, "open_repository", Repository)
+    monkeypatch.setattr(dynamical.xr, "open_zarr", lambda store, consolidated: dataset)
+    monkeypatch.setattr(dynamical, "requested_bytes", lambda session, dataset, run: 10)
+    monkeypatch.setattr(
+        dynamical,
+        "run_subset",
+        lambda dataset, run: _FakeSubset(_t925_box(value=99.0 if run in bad else 5.0)),
+    )
+    return store_dir
+
+
+@pytest.mark.filterwarnings("ignore:Consolidated metadata")
+def test_the_925_hpa_fetch_runs_workers_in_parallel_and_skips_stores_on_disk(tmp_path, monkeypatch):
+    runs = [datetime(2025, 1, day) for day in range(1, 7)]
+    store_dir = _fake_925_store(monkeypatch=monkeypatch, tmp_path=tmp_path, runs=runs)
+    (store_dir / "20250101T00.zarr").mkdir(parents=True)  # written by the running fetch
+    dynamical.fetch(runs=runs, workers=3)
+    assert len(list(store_dir.glob("*.zarr"))) == 6
+    ledger = json.loads((store_dir / "transfer.json").read_text())
+    assert ledger["transferred_bytes"] == 50
+    assert ledger["runs_downloaded"] == 6
+    assert not list(store_dir.glob("*.partial"))
+
+
+@pytest.mark.filterwarnings("ignore:Consolidated metadata")
+def test_the_925_hpa_fetch_stops_at_the_transfer_cap_with_several_workers(tmp_path, monkeypatch):
+    runs = [datetime(2025, 1, day) for day in range(1, 7)]
+    store_dir = _fake_925_store(monkeypatch=monkeypatch, tmp_path=tmp_path, runs=runs)
+    monkeypatch.setattr(dynamical, "TRANSFER_CAP_BYTES", 25)
+    with pytest.raises(RuntimeError, match="a cap is reached"):
+        dynamical.fetch(runs=runs, workers=3)
+    # Runs start only while the running total is at or below the cap: 0, 10, and 20 bytes.
+    assert len(list(store_dir.glob("*.zarr"))) == 3
+
+
+@pytest.mark.filterwarnings("ignore:Consolidated metadata")
+def test_the_925_hpa_fetch_refuses_a_bad_run_and_too_many_workers(tmp_path, monkeypatch):
+    runs = [datetime(2025, 1, day) for day in range(1, 4)]
+    store_dir = _fake_925_store(
+        monkeypatch=monkeypatch, tmp_path=tmp_path, runs=runs, bad=(datetime(2025, 1, 2),)
+    )
+    with pytest.raises(ValueError, match="values span"):
+        dynamical.fetch(runs=runs, workers=2)
+    assert not (store_dir / "20250102T00.zarr").exists()
+    with pytest.raises(ValueError, match="--workers must be 1 to 3"):
+        dynamical.fetch(runs=runs, workers=4)
