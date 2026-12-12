@@ -28,6 +28,7 @@ import e00666_network as network
 import e00666_solar_fit as old
 import e00745_common as p745
 import e00782_common as paths782
+import e00788_decompose as e788
 import e00791_common as paths
 import e00791_solar_fit as fit
 import numpy as np
@@ -161,6 +162,50 @@ def check_loader() -> dict[str, float]:
     return {"rows": joined.height, "max_difference_points_of_capacity": points}
 
 
+def check_physics() -> dict[str, dict[str, float]]:
+    """Return the physics-lite power's mean error on analysis weather, by month (no fit needed).
+
+    The error is `100 * (pl_mean * ratio - observed)` in points of capacity over daylight rows with
+    the sun at least 5 degrees up, pooled over the farms, with the capacity ratio of the
+    2025-09-01 refit. A bias that is already present on analysis weather does not come from the
+    ENS forecast. Keys are `YYYY-MM`.
+    """
+    sites = pv_sites()
+    ratio = {
+        row["time_series_id"]: common.capacity_before(
+            time_series_id=row["time_series_id"],
+            refit=datetime(2025, 9, 1, tzinfo=UTC),
+            old_mw=row["effective_capacity_mw"],
+        )["ratio"]
+        for row in sites.iter_rows(named=True)
+    }
+    observed = e788.observed_power().rename({"valid_time": "time"})
+    pieces = []
+    for row in sites.iter_rows(named=True):
+        table = pl.read_parquet(
+            paths.ANALYSIS_DIR / f"{row['site']}.parquet",
+            columns=["time", "pl_mean", "elevation_deg"],
+        ).with_columns(time_series_id=pl.lit(row["time_series_id"]).cast(pl.Int8))
+        pieces.append(table)
+    frame = (
+        pl.concat(pieces)
+        .filter(pl.col("elevation_deg") >= paths.MIN_ELEVATION_DEG)
+        .join(observed, on=["time_series_id", "time"], how="inner")
+        .with_columns(
+            ratio=pl.col("time_series_id").replace_strict(
+                {int(k): v for k, v in ratio.items()}, return_dtype=pl.Float64
+            )
+        )
+        .with_columns(err=100.0 * (pl.col("pl_mean") * pl.col("ratio") - pl.col("actual")))
+        .group_by(month=pl.col("time").dt.strftime("%Y-%m"))
+        .agg(err=pl.col("err").mean(), rows=pl.len())
+        .sort("month")
+    )
+    return {
+        r["month"]: {"mean_error": r["err"], "rows": r["rows"]} for r in frame.iter_rows(named=True)
+    }
+
+
 def main() -> None:
     """Run every check and write `checks.json`."""
     sites = pv_sites()["site"].to_list()
@@ -170,9 +215,12 @@ def main() -> None:
         "energy": check_energy(site=sites[0]),
         "units": check_units(frame=frame),
         "loader": check_loader(),
+        "physics_lite_error_by_month": check_physics(),
     }
     paths.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    (paths.DATA_DIR / "checks.json").write_text(json.dumps(results, indent=2))
+    tmp = paths.DATA_DIR / "checks.json.tmp"
+    tmp.write_text(json.dumps(results, indent=2))
+    tmp.rename(paths.DATA_DIR / "checks.json")
     print(json.dumps(results, indent=2), flush=True)
 
 

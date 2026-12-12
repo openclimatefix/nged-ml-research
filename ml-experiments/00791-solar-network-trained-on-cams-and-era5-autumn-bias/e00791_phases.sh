@@ -5,7 +5,7 @@
 #   ml-experiments/00791-*/e00791_phases.sh [--smoke] [phase ...]
 #
 # The phases, in order: inputs, checks, smoke, fits, score. Marker files live in
-# <data folder>/review/<name>.ok:
+# <data folder>/review/<name>.json:
 #
 #   inputs, checks   no marker (CPU only; the inputs script writes only to this experiment's folder)
 #   smoke            code_review     (an Opus review of the new code, before any fit)
@@ -123,7 +123,7 @@ run_phase() {  # run_phase <phase> <device> <command...>
     if [[ $rc -ne 0 ]]; then
         log_phase "$PHASE" "$device" "$start" "failed($rc)"
         echo "e00791_phases.sh: phase $PHASE failed with code $rc" | tee -a "$DATA_DIR/run_log.txt" >&2
-        if [[ $rc -eq 8 || $rc -eq 5 ]]; then exit "$rc"; fi
+        if [[ $rc -eq 8 || $rc -eq 5 || $rc -eq 75 || $rc -eq 76 ]]; then exit "$rc"; fi
         exit 3
     fi
     log_phase "$PHASE" "$device" "$start" ok

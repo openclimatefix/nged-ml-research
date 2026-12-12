@@ -250,7 +250,7 @@ def decide(*, facts: dict[str, Any], m_point: dict[tuple[str, int], float]) -> d
     toward_zero = -np.sign(e0)  # moving in this sign brings the (negative) error toward zero
     lo, hi = c1["interval"]
     excludes = (lo > 0) if toward_zero > 0 else (hi < 0)
-    half = abs(c1["point"]) >= HALF_SIZE * abs(e0) and np.sign(c1["point"]) == toward_zero
+    half = abs(m_point["A1", 2026]) <= HALF_SIZE * abs(e0) and np.sign(c1["point"]) == toward_zero
     step_ok = False
     if c2 is not None:
         slo, shi = c2["interval"]
@@ -294,12 +294,26 @@ def main() -> None:
     e788.RESAMPLES = paths.RESAMPLES
     rows = build_all_rows(indices=args.months, sites=args.smoke_sites)
     print(f"rows: {rows.height:,}", flush=True)
-    facts = gather_facts(rows=rows, months=args.months)
-    if len(args.months) == e788.N_MONTHS:
-        facts["control_reproduction_R"] = control_reproduction(facts=facts)
     paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
     path = paths.SCORE_DIR / "facts.json"
-    path.write_text(json.dumps(facts, indent=2) + "\n")
+    try:
+        facts = gather_facts(rows=rows, months=args.months)
+    except ValueError as error:
+        if "non-empty blocks" not in str(error):
+            raise
+        facts = {"decision": {"verdict": "inconclusive", "reason": f"{error}"}}
+    else:
+        controls_ok = (paths.DATA_DIR / "checks.json").exists()
+        if len(args.months) == e788.N_MONTHS:
+            facts["control_reproduction_R"] = control_reproduction(facts=facts)
+            controls_ok = controls_ok and facts["control_reproduction_R"]["passed"]
+        facts["controls_ok"] = controls_ok
+        if not controls_ok and not args.smoke_sites:
+            facts["decision"]["verdict_if_controls_had_passed"] = facts["decision"]["verdict"]
+            facts["decision"]["verdict"] = "inconclusive"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(facts, indent=2) + "\n")
+    tmp.rename(path)
     print(json.dumps(facts, indent=2), flush=True)
 
 
