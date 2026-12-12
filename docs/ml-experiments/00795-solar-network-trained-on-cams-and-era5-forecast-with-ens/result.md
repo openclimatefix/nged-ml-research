@@ -32,7 +32,9 @@ hypothesis: >-
   the ENS forecast at forecast time (arm A2) has a smaller bias and a smaller mean absolute error of
   its median than the same network trained and fed on ENS (arm E0), pooled over the first and second
   autumns and on a fresh confirmatory month, by more than a trailing 28-day bias correction of E0
-  (arm E0B) achieves. The mechanism is that the network learns the map from irradiance to power
+  (arm E0B) achieves, meaning that A2 also has a smaller mean absolute error of its median than E0B
+  and a bias no larger than E0B's. The mechanism is that the network learns the map from irradiance
+  to power
   without learning the bias of the ENS irradiance in its training years.
 prediction: >-
   Written before any fit. M(arm, y) is the mean error of the median over September and October of
@@ -52,8 +54,11 @@ prediction: >-
   most likely because the harm guard fails or E0B matches A2; a near-zero contrast in year 1 (A2's
   +2.0 against E0's -2.4) is a further risk. (8) A2 trains on weather without forecast error, and
   the 11 inputs hold no lead time or ensemble spread, so A2's bands are likely too narrow at long
-  leads: the harm guard on the CRPS is likely to fail (A2 minus E0 +0.3 points, -0.2 to +1.0), and
-  the share of observations above q99 is about 2% for A2 against about 1% for E0. The per-autumn
+  leads: the harm guard on the continuous ranked probability score (CRPS) may fail (A2 minus E0 +0.3
+  points, -0.2 to +1.0, over the 14 months of Y; the mean absolute error guard +0.2, -0.2 to +0.8),
+  and
+  the share of observations above the 99th percentile forecast is about 2% for A2 against about 1%
+  for E0. The per-autumn
   bias contrast is +0.4 in year 1 (-1.5 to +2) and +6.5 in year 2 (+4 to +8). The condition of (d)
   most likely to fail is the harm guard, then the control. The ENS-to-CAMS ratio fell from 1.088
   (2024) to 1.040 (2025) to 1.009 (2026) in experiment 794, which would give A2 a positive
@@ -162,7 +167,9 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
   run before the refit; E0B's window uses only valid times at least one day before the origin and
   runs before the origin. A check script asserts each, row by row, and prints one example per block.
 - **Known-answer controls.** A2 refitted at 2025-09-01 with seed 300 on experiment 791's hourly
-  analysis tables must reproduce experiment 791's stored A2 table within the same tolerance, because
+  analysis tables must reproduce experiment 791's stored table
+  `fits/A2/refit=2025-09-01_seed=300.parquet`, with the month's mean error within 0.10 points and
+  the same row keys, because
   A2's loader and training function are new code. E0 refitted at 2025-09-01 with seed 300 on
   experiment 792's tables must
   match experiment 791's stored table: the month's mean error within 0.10 points and the same keys.
@@ -171,7 +178,7 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
 
 - **K shares weather with D.** The October 2026 origins in D already score both arms on valid times
   into mid-November, so K is fresh in its origins but not in its weather. K is also printed
-  restricted to valid times after 2026-11-14 as a descriptive row.
+  restricted to valid times from 2026-11-15 00:00 as a descriptive row.
 - **One bootstrap object.** One resampling object spans all 15 origin months (2025-09 to 2026-11)
   with D, K, and Y as column subsets, which gives each subset valid marginal draws. August 2025 is
   not scored. June 2026 keeps about 2.3 usable blocks after the data gap, so the inflation
@@ -185,8 +192,9 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
 - **A2's stopping window.** A2 stops early on analysis-fed validation rows, so the epoch is chosen
   for analysis inputs. A2's per-epoch loss on ENS-fed rows of the same window is logged as a
   descriptive check. No early-stopping variant arm is run.
-- **Production caveat.** The 1-day refit gap suits CAMS (1 to 2 days late), but preliminary ERA5
-  arrives about 5 days late, so a production version would use a longer gap or preliminary ERA5.
+- **Production caveat.** The 1-day refit gap suits CAMS (1 to 2 days late), but the final ERA5
+  reanalysis arrives about 5 days late, so a production version would either use a longer gap or
+  train on the preliminary release (ERA5T).
 - **Printed diagnostics.**
     - The ENS-to-CAMS irradiance ratio by month (2024-04 to 2026-11) beside S_y.
     - The bias of the median by day band of lead per arm.
@@ -199,7 +207,7 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
     - The per-seed rule uses only seeds finished for both families at every refit and needs 80% of
       them (8 of 10 when all finish).
 - **CAMS extension.** The 15-minute CAMS extension passed its validation: no gap, and hourly means
-  of four rows within 0.015 W/m² of the hourly CAMS on daylight hours, against a limit of 1.
+  of four rows within 0.015 W/m² of the hourly CAMS on daylight hours, against a limit of 1 W/m².
 - **Holdout rule.** The ml-experiment skill's rule that no experiment scores a valid time on or
   after 2026-07-01 does not apply to the solar farms, because the maintainer decided on 2026-12-05
   to use data to November 2026.
@@ -207,16 +215,18 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
 ## Verdict mapping (first match)
 
 - **(a) `invalid`:** any leakage found.
-- **(b) `inconclusive`:** a control fails (a look-ahead assertion, the E0 known-answer refit, the
-  15-minute CAMS validation), fewer than 3 non-empty blocks in a scored origin month, fewer than 3
+- **(b) `inconclusive`:** a control fails (a look-ahead assertion, a known-answer refit of E0 or of
+  A2, the 15-minute CAMS validation), fewer than 3 non-empty blocks in a scored origin month, fewer
+  than 3
   finished seeds of either family at a refit, or the stop line is reached before every deciding fit
   exists.
 - **(c) `refuted`:** a loss on the bias contrast or the contrast on the mean absolute error in D.
 - **(d) `supported`:** all of: gains on both D contrasts, each at least its bar; the per-autumn bias
   contrast positive in both autumns (point estimates); both K contrasts at least zero in point
   estimate and neither a loss; the control shows a gain of A2 over E0B on the contrast on the mean
-  absolute error in D and no loss on the bias contrast; the harm guard passes (neither Y interval
-  lies wholly above zero); and both D contrasts favour A2 in at least 8 of the 10 per-seed readings.
+  absolute error in D and no loss on the bias contrast; the harm guard passes (none of its four
+  intervals lies wholly above zero); and both D contrasts favour A2 in at least 8 of the 10 per-seed
+  readings.
 - **(e) `small gain`:** every condition of (d) holds except that a bar is missed.
 - **(f) `partly supported`:** a gain on a D contrast, but (d) and (e) fail for any reason except a
   confirmatory loss. The verdict sentence names every failed condition.
@@ -226,7 +236,8 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
 
 "A gain" means the inflated interval excludes zero in A2's favour, and "a loss" means it excludes
 zero against A2. The second control E0S and the descriptive rows decide nothing. A tie or a loss
-against E0B on a D contrast gives at most (f), with the reading "a trailing bias correction gets as
+against E0B on the contrast on the mean absolute error, or a loss against E0B on the bias contrast,
+gives at most (f), with the reading "a trailing bias correction gets as
 much" and `production_status: not-for-production`. Where the case table below and this list
 disagree, this list governs.
 
@@ -240,7 +251,7 @@ September and October of year y, and S_y = M(A2, y) - M(E0, y).
 | A2 closer to zero in one autumn, further in the other | bias contrast negative in year 1, positive in year 2 | Blocks (d) and (e); at best (f) "gain in one autumn only". |
 | The shift S_y has opposite signs in the two autumns | S_year 1 < 0, S_year 2 > 0 | A2 is not a consistent upward correction of E0; report it; the verdict follows the other rows. |
 | A2 further from zero in both autumns | bias contrast negative in both | (c) if a D contrast is a loss; (g) if neither D contrast is a gain; (f) if the contrast on the mean absolute error is a gain. |
-| D gain, but K contradicts it | D bias gain, K bias loss | (g). |
+| D gain, but K contradicts it | D bias gain, K bias loss | (g), also when every other condition of (d) holds. |
 | D gain, K points the same way without a gain | K bias contrast positive, interval includes zero | Allows (d); K is a one-month check. |
 
 No arm, threshold, month, or row filter changes after the first score of a block; a later reading is
@@ -278,7 +289,8 @@ labelled post hoc and reported after the registered one.
 
 ## GPU and CPU estimate, memory, and stop lines
 
-- **GPU.** 320 fits at 23 s each, plus the known-answer fit, is about 2.1 GPU-process-hours; plan on
+- **GPU.** 320 fits at 23 s each, plus the two known-answer fits, is about 2.1 GPU-process-hours;
+  plan on
   2.5. The second control E0S adds about 160 fits and 1 GPU-process-hour. Warn the manager at 4
   GPU-process-hours and stop at 6. At most three GPU processes, each in its own `systemd-run` scope
   with `MemoryMax=12G` on cores 14 to 19.

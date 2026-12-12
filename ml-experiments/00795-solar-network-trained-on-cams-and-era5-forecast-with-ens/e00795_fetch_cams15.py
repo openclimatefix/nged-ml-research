@@ -26,9 +26,9 @@ import time
 from pathlib import Path
 from typing import Final
 
-import e00744_fetch_cams15 as base  # ty: ignore[unresolved-import]
+import e00744_fetch_cams15 as base
 import polars as pl
-from lineage import write_lineage_note, write_readme  # ty: ignore[unresolved-import]
+from lineage import write_lineage_note, write_readme
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 logger: Final[logging.Logger] = logging.getLogger("e00795_fetch_cams15")
