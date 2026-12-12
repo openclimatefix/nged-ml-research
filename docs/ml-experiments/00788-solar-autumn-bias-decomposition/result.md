@@ -2,9 +2,8 @@
 id: "00788"
 slug: solar-autumn-bias-decomposition
 title: >-
-  Is the solar neural network's autumn under-forecast a season that recurs every year, a trend over
-  time such as panel degradation, or a stale capacity scale, a weather-model cloud bias, or low-sun
-  shading?
+  Is the solar neural network's autumn under-forecast a season that recurs every year, or a trend
+  over time such as panel degradation, a stale capacity scale, a cloud bias, or low-sun shading?
 theme: generator-forecasting
 also_relevant_to:
   - metered-solar-farms
@@ -85,176 +84,203 @@ metric: >-
 verdict: partly supported
 best_arm: >-
   None. The experiment fits no arm. The autumn error has the same sign in both years, but its size
-  grew from -3.4 and -2.1 points (September and October of the first year) to -7.0 and -10.0
-  points (second year).
+  grew from -3.37 and -2.13 points of capacity (September and October of the first year) to -7.02
+  and -9.96 points (second year).
 headline: >-
-  The solar median's autumn under-forecast recurs in sign but not in size. Mean error of the
-  median was -3.37 (95% interval -5.39 to -2.05) points of capacity in September and -2.13
-  (-3.50 to -1.07) in October of the first year, and -7.02 (-10.55 to -2.81) and -9.96 (-11.74 to
-  -7.00) a year later. The mean of the two differences, D, is -5.74 points (-8.11 to -3.02). Panel
-  degradation can explain at most 0.17 points (0.5% of the mean daylight output of 34.9 points),
-  or 0.5 points at full output.
+  The solar neural network's autumn under-forecast recurs in sign but not in size. The mean error
+  of its median forecast was -3.37 (95% interval -5.39 to -2.05) points of capacity in September
+  and -2.13 (-3.50 to -1.07) in October of the first year, and -7.02 (-10.55 to -2.81) and -9.96
+  (-11.74 to -7.00) a year later. The mean of the two differences, second year minus first year, is
+  -5.74 points (-8.11 to -3.02). Panel degradation of 0.5% of output a year can explain at most
+  0.17 points (at the second-year autumn's mean observed daylight output of 34.9 points of
+  capacity), or 0.5 points at full output.
 lessons: >-
   Degradation explains at most 0.5 of the 5.7 points by which the autumn error grew, so the change
-  between the two autumns has another cause. The capacity scale (the ratio of the refit's capacity
-  scale to the stored capacity is 1.06 at every refit) and low sun (the autumn error is largest
-  at 20 to 30 degrees of elevation, and smallest below 10 degrees) do not explain it. The weather
-  side explains it better: the physics-based power estimate under-forecasts the autumn by more than
-  the network does in every autumn month (-5.3, -3.7, -7.0, and -11.8 points), and the forecast
-  clear-sky index minus the observed index fell by 0.03 in September and 0.14 in October between
-  the two years, so the weather-model forecast became relatively more cloudy than the observed
-  skies. Only two autumns exist, so a weather-year difference and a trend cannot be separated.
+  between the two autumns has another cause. Two candidates do not explain it: the fit's capacity
+  scale is 1.06 to 1.07 times the stored capacity at every refit, and the autumn error is largest
+  at 20 to 30 degrees of sun elevation, not at low sun. A third candidate is suggestive and not
+  established. The physics-based power estimate under-forecast more in the second autumn, mostly in
+  October (-3.7 to -11.8 points), and the forecast cloudiness moved the same way against an observed
+  proxy, but the estimate is below the network's median in 13 of the 14 months, and the same
+  cloudiness gap appears in months with small errors. Only two autumns exist, so a weather-year
+  difference and a trend cannot be separated.
 take_home_message: >-
-  The solar forecast's median is too low in autumn in both years we can test, but the error grew
-  from about 3 points of capacity to about 8.5 points. Panel degradation is far too small to
-  explain a change of that size. The autumn error follows the weather-model forecast, which
-  became more cloudy than the observed skies, so the next experiment should test the weather
-  inputs and the physics-based estimate rather than the capacity scale, the refit schedule, or
-  the low sun.
+  The solar forecast's median is too low in autumn in both years we can test, but the average
+  error of September and October grew from about 3 points of capacity to about 8.5 points.
+  Panel degradation is far too small to explain a change of that size, and neither the capacity
+  scale nor low sun explains it. The physics-based power estimate under-forecast more in the
+  second autumn, but it is also low in most other months, so the cause is still open.
 advice:
   - >-
-    Do not blame panel degradation or the capacity scale for the solar autumn error: degradation
-    is at most 0.5 points of capacity and the capacity scale is the same at every refit
-    (candidate tests (a), section Candidates).
+    Do not blame panel degradation or the capacity scale for the solar autumn under-forecast:
+    degradation is at most 0.5 points of capacity and the capacity scale is 1.06 to 1.07 times the
+    stored capacity at every refit (the capacity-scale candidate).
   - >-
-    Test the weather inputs and the physics-based power estimate as the cause of the autumn
-    under-forecast, because the physics estimate is more negative than the network in every
-    autumn month (Candidates, physics estimate).
+    Test the weather inputs and the physics-based power estimate against the autumn
+    under-forecast, and compare them with the other months, because the physics estimate is below
+    the network's median in 13 of 14 months (the physics-estimate candidate).
   - >-
-    Treat one autumn as one weather year: score solar changes over at least two autumns before
-    calling a seasonal bias fixed or unfixed (contrast D).
+    Score solar changes over at least two autumns before calling a seasonal bias fixed or unfixed,
+    because the autumn error changed by -5.74 points between two consecutive autumns (second year
+    minus first year).
 production_status: not-for-production
 adopted_in: none
 ---
 
-We asked whether the solar network's autumn under-forecast is a season that recurs each year or a
-slow trend, such as panel degradation. The network forecasts the output of six metered solar farms.
-We re-scored its stored forecasts for every month from September of the first year to October of
-the second year, which gives two autumns to compare, and tested four other candidate causes on the
-same half-hours. The error is negative in both autumns, but its size grew from about 3 points of
-capacity to about 8.5. Degradation cannot be that large.
+We asked whether the autumn under-forecast of the solar neural network's median forecast is a
+season that recurs every year or a trend over time. The neural network forecasts the output of six
+metered solar farms. We re-scored its stored forecasts for the 14 months from September of the
+first year to October of the second year, so that September and October appear twice. We also tested
+three other candidate causes on the same half-hours: the capacity scale, the weather-driven physics
+estimate, and low sun. The error of the median is negative (too low) in both autumns, but the
+average of the September and October errors grew from about 3 points of capacity to about 8.5.
+Panel degradation is far too small to be the reason.
 
 **The verdict is `partly supported`: autumn is negative in both years, but the first-year error
 is under half the size of the second-year error.** On this page, "points of capacity" are
-percentage points of each farm's stored effective capacity, an error is positive when the median
-forecast is too high, and "Y1" and "Y2" are the first and second year of origin months. Arithmetic
-first: panel degradation of 0.5% of output a year explains at most 0.17 points of capacity at the
-mean daylight output of 34.9 points, and 0.5 points at full output. The observed change between the
-two autumns, D, is -5.74 points (95% interval -8.11 to -3.02), so degradation is ruled out as the
-main cause. The seasonal reading failed its half-size condition in both months (September Y1 -3.37
-against a limit of -3.51, October Y1 -2.13 against -4.98), and the trend reading failed because the
-first-year autumn error is itself negative with an interval below zero. The experiment has two
-autumns, so a trend and a weather-year difference cannot be separated.
+percentage points of each farm's stored effective capacity, and an error is positive when the median
+forecast is too high. The error is pooled over the six farms and all lead times from 0 to 14 days.
+"First year" and "second year" (Y1 and Y2 in the figures) are the first and second year of origin
+months, and an origin month is the month in which a forecast was issued. The page calls the seasonal
+reading "supported" when both first-year autumn errors are negative, with intervals below zero, and at
+least half the size of the second-year errors. It calls the trend reading "supported" when the change
+between the years, D (the second-year error minus the first-year error, averaged over September and
+October), is negative with an interval below zero, and at least half the size of the second-year
+autumn error.
+
+**Degradation is ruled out as the main cause by arithmetic.** Degradation of 0.5% of output a year
+explains at most 0.17 points of capacity at the second-year autumn's mean observed daylight output
+of 34.9 points, and at most 0.5 points at full output. D is -5.74 points (95% interval -8.11 to
+-3.02). The seasonal reading fails its half-size condition in both months (September first year
+-3.37 against a limit of -3.51, October first year -2.13 against -4.98), and the trend reading fails
+because the first-year autumn error is negative with an interval below zero. Two autumns cannot
+separate a trend from a difference in weather between two years.
 
 ![Error of the solar median by origin month, 14 months](fig1_error_by_month.svg)
 
-| Origin month | Year 1: error (95% interval) | Year 2: error (95% interval) | Second minus first |
+| Origin month | First year: error (95% interval) | Second year: error (95% interval) | Second minus first |
 |---|---|---|---:|
 | September | -3.37 (-5.39 to -2.05) | -7.02 (-10.55 to -2.81) | -3.65 |
 | October | -2.13 (-3.50 to -1.07) | -9.96 (-11.74 to -7.00) | -7.83 |
 
-Intervals resample the 7-day blocks of origins within each month, 20,000 times. The regression of
-the 14 monthly errors on month-of-year effects plus a linear trend gives a trend of -5.74 points a
-year (-8.11 to -3.02), the same number as D: only the two repeated months identify the trend.
+Intervals resample the 7-day blocks of origins within each month, 20,000 times. Each month holds at
+most 4 blocks, so the intervals are coarse and should be read as rough. A regression of the 14
+monthly errors on month-of-year effects plus a linear trend gives a trend of -5.74 points a year
+(-8.11 to -3.02), the same number as D, because only the two repeated months identify the trend.
 Five of the six farms have a negative error in each first-year autumn month and all six in each
-second-year autumn month; in September Y1 the six farms' errors range from -6.4 to +13.8 points.
+second-year autumn month; in September of the first year the six farms' errors range from -6.4 to
++13.8 points.
 
-## Candidates
+## What else could explain the change between the autumns
 
-**The capacity scale (a) does not change between the autumns.** The fit's capacity scale (the 99.9th
-percentile of cleaned power over 730 days) is 1.06 times the stored capacity at every refit (median
-over farms; per farm 1.02 to 1.12). The ratio of that scale to each farm's 99.9th percentile of
-power over the 60 days before the refit is 1.01 to 1.04 in the four autumn refits, so the scale is
-not stale in autumn. The ratio runs up to 1.7 in winter only because the recent peak is low then.
-A scale error would need to be 10% to 51% to explain the autumn errors at the mean forecast output.
+**The capacity scale is the same at every refit.** The fit's capacity scale (the 99.9th percentile
+of cleaned power over 730 days) is 1.06 to 1.07 times the stored capacity at every refit (median
+over farms; per farm 1.02 to 1.12). The ratio of the scale to each farm's 99.9th percentile of
+power in the 60 days before the refit has a median over farms of 1.01 to 1.04 in the four autumn
+refits (per farm 0.99 to 1.33). It reaches a median of 1.7 in winter (per farm up to 2.2) only
+because the recent peak is low then. A scale error would have to be 10% to 51% to explain the
+autumn errors, which is each month's error over its mean forecast output (11.1%, 10.2%, 21.0%, and
+51.3% for September and October of the first and second years). Across the 14 months, the error
+correlates with the ratio of scale to stored capacity at 0.47 and with the ratio of scale to recent
+peak at 0.57, but both ratios follow the season (the recent peak is low in winter), so the
+correlations do not separate the capacity scale from the season.
 
-**The weather side (b) changed between the autumns.** The physics-based power estimate, before
-the network corrects it, has a day-ahead error of -5.3 and -3.7 points in September and October of Y1,
-and -7.0 and -11.8 in Y2. The network's own day-ahead error is -0.8, -1.2, -3.3, and -8.4, so the
-network corrects part of the physics error, and the physics error is larger than the network's
-in all four months. The forecast clear-sky index minus the observed index (a proxy: the two indices
-have different scales, so only the change is read) fell from +0.006 to -0.021 in September and from
-+0.111 to -0.025 in October. Across the 14 months its correlation with the day-ahead error is only
-0.26, so this is suggestive and not established.
+**The physics-based power estimate under-forecast more in the second autumn, and the evidence that
+it is the cause is weak.** The physics-based power estimate is the weather-driven power the network
+corrects. Its day-ahead error (12 to 36 hours after the origin) is -5.3 and -3.7 points in
+September and October of the first year and -7.0 and -11.8 in the second year. The network's own
+day-ahead error is -0.8, -1.2, -3.3, and -8.4, so the network corrects part of the physics error.
+However, the physics estimate is below the network's median in 13 of the 14 months, for example in
+March (-4.5 against +2.9) and April (-7.3 against +0.8), when the network's error is small.
+The forecast clear-sky index minus an observed clear-sky index (a proxy whose two indices have
+different scales, so only changes are read) fell from +0.006 to -0.021 in September and from +0.111
+to -0.025 in October, but the second-year values match May to August of the first year (-0.025 to
+-0.045), when the network's errors were only -1.1 to -1.9 points. The correlation of this index gap
+with the day-ahead error across the 14 months is 0.25. The weather side moved in the same
+direction as the error, and none of these numbers establishes it as the cause.
 
 ![Day-ahead error of the median and of the physics-based estimate, autumn](fig2_network_and_physics.svg)
 
-**Low sun (c) does not explain the autumn error.** The autumn error is -1.8 points at 5 to 10
-degrees of sun elevation, -4.0 at 10 to 20, -7.8 at 20 to 30, -6.4 at 30 to 40, and -1.5 above
-40, so the largest errors sit at mid elevations.
+**Low sun does not explain the autumn error.** In September and October of both years, the error is
+-1.8 points at 5 to 10 degrees of sun elevation, -4.0 at 10 to 20, -7.8 at 20 to 30, -6.4 at 30 to
+40, and -1.5 above 40, so the largest errors sit at mid elevations.
 
 ![Error of the median by sun elevation, autumn against other months](fig3_error_by_elevation.svg)
 
 ## Checks
 
 - **Triggers.** One trigger of the experiment skill fired: the result contradicts predictions 2, 3,
-  and 5. The candidates above are the tested explanations. An Opus agent re-derived the headline
-  numbers from the stored forecasts as part of the write-up review (see Method). The median and the
-  mean forecast, and the quantile scores, are not scored here, because the experiment scores only the
-  median.
+  4, 5, and 7. The sections above test explanations, and none is established. The Opus review of
+  this page re-derived the four autumn errors and D from the stored forecasts with its own code and
+  matched them to 0.01 points. The experiment scores only the median, so there is no mean-forecast
+  or quantile-score comparison.
 - **The control passed.** The error of the median reproduces experiment 782's stored refit-age-0
-  cells to 1.8e-15 points in all 12 shared months. The plan's wording of rule (a) says the control
-  fails when the error reproduces; the intended meaning, which the code uses, is that it fails when
-  it does not.
-- **Predictions.** Predictions 1 (degradation at most 0.2 and 0.5 points), 6 (error does not
-  concentrate below 10 degrees), and part of 4 (the median farm's scale ratio stays between
-  1.058 and 1.065 at every autumn refit) held. Prediction 2 failed: -3.37 and -2.13
-  against a limit of -3.8 and -5.2 (half of
-  experiment 782's -7.5 and -10.3, which come from its quarterly control; this experiment's own
-  monthly second-year values are -7.02 and -9.96, giving limits of -3.51 and -4.98, and the verdict
-  uses those). Prediction 3 failed (D excludes zero). Prediction 4 failed on its first clause: the
-  scale is within 5% of the stored capacity for the median farm and not for all (1.02 to 1.12).
-  Prediction 5 failed: the physics-based estimate is biased by more than the network. Prediction 7
-  predicted `supported`.
-- **Months with too few blocks.** None; every month has at least 3 non-empty blocks.
-- **Code review.** The first Opus review of the script failed with two blockers, in the verdict
-  function's trend condition and in the null filter of the observed clear-sky index; both were
-  fixed and a second Opus review passed. The module docstring still says each resample draws 4
-  blocks; the code draws as many as the month has non-empty blocks.
+  cells (experiment 782: monthly refits and a calendar input for the solar network) to 9e-16 points
+  in all 12 shared months.
+- **Predictions held:** 1 (degradation at most 0.2 and 0.5 points), 6 (the error does not
+  concentrate below 10 degrees), and the second half of 4 (the scale varies little across refits).
+- **Predictions failed:** 2 (first-year errors of -3.37 and -2.13 against limits of -3.51 and -4.98;
+  the plan's -3.8 and -5.2 came from experiment 782's quarterly control, and this experiment's
+  monthly second-year values give the first pair, which the verdict uses), 3 (D excludes zero), 4
+  (the scale is 1.06 to 1.07 times the stored capacity at the median farm, above the 5% predicted),
+  5 (the physics-based estimate is biased by more than the network), and 7 (`supported` was
+  predicted).
+- **The farm mix differs between the autumns.** Between 4% and 17.5% of autumn daylight half-hours
+  have no observation, unevenly by farm, so one farm holds about 7% of the rows in September of
+  the first year and October of the second year against about 18% in other months. Weighting the six
+  farms equally gives -1.56, -1.89, -6.94, and -9.69 points and D = -6.59, so the verdict does not
+  change, and about half of September's first-year error comes from the farm mix.
 
 ## Method
 
 **Architecture.** The experiment fits no model.
 
 - The forecasts are the stored 20-seed forecasts of experiment 782's family N0 (production's solar
-  network PLP on half-hourly interpolated ensemble weather, 18 inputs), served at refit age 0,
-  which is the production cadence of one refit per month.
-- Each served quantile is the mean over the 20 seeds, sorted within the row; the median is the 6th
-  of the 11 quantiles.
-- Every input is known at the forecast origin, because experiment 745's inputs use the 00 UTC
-  weather run 12 hours before the origin.
+  neural network, with two hidden layers of 64 units, a Gaussian mixture around a physics-based
+  power estimate, and 18 inputs from half-hourly interpolated ensemble weather), served at refit
+  age 0, which is the production cadence of one refit per month.
+- Each served quantile is the mean over the 20 seeds, sorted within the row, and the median is the
+  6th of the 11 quantiles.
+- Every input is known at the forecast origin, because experiment 745's inputs (experiment 745:
+  fast-path ensemble interpolation for shipping models) use the 00:00 UTC weather run 12 hours
+  before the 12:00 UTC origin.
 
 **Training regime.**
 
 - Nothing is trained. The fits are experiment 782's, each trained on the half-hours before its
   refit date with the capacity scale of the 730 days before the refit; the 14 refits run from the
-  first day of September of Y1 to the first day of October of Y2.
-- The compute is CPU only, on cores 16 to 23 under a 16 GB memory cap, with 1-thread BLAS.
+  first day of September of the first year to the first day of October of the second year.
+- The work is CPU only, with single-thread linear algebra, and uses no GPU.
 
 **Measurement.**
 
 - Rows are the daylight half-hours (sun elevation of 5 degrees or more) at the six metered solar
-  farms with an observation, at every lead to 14 days; origins from 2026-06-17 to 2026-06-30 and
-  origins whose 348 hours are not all observed are dropped, as in experiment 782 (680,326 rows).
+  farms that have an observation, at every lead to 14 days. Origins in the last two weeks of June
+  of the first year are dropped, as in experiment 782, and so are origins whose 348-hour horizon
+  runs past the last observation (680,326 rows).
 - The error is 100 times (median minus observed power) over the stored effective capacity.
-- Intervals resample 7-day blocks of origins within each origin month, 20,000 times, at 95%.
-- The development block is the months experiment 782 scored (origins from November of Y1 to
-  October of Y2, with July to October a post hoc look in experiment 782, so exploratory here). The
-  confirmatory block is September and October of Y1, never scored before and opened after the code
-  review passed.
-- Candidate (a) compares the fit's capacity scale with the stored capacity and with the 99.9th
-  percentile of observed power in the 60 days before the refit. Candidate (b) compares the physics
-  estimate `pl_mean * scale` with observed power on day-ahead rows (12 to 36 hours after the
-  origin), and compares experiment 775's forecast clear-sky index with an observed index (daily
-  observed energy over the 0.9 quantile of the daily energy of days within 15 days of the same day
-  of the year, over the inputs' three years). Candidate (c) bins the error by sun elevation.
-- Reviews: two Opus reviews of the script (a FAIL, then a PASS) and an Opus review of this page
-  against the printed facts.
+- Intervals resample 7-day blocks of origins within each origin month, 20,000 times, at 95%, and
+  draw as many blocks as the month has non-empty blocks.
+- The development block is the months experiment 782 scored (origins from the third month of the
+  first year to the last month of the second year, with the last four of those a post hoc look in
+  experiment 782, so exploratory here). The confirmatory block is September and October of the
+  first year, which no earlier experiment scored, opened after the code review passed.
+- The capacity-scale candidate compares the fit's capacity scale with the stored capacity and with
+  the 99.9th percentile of observed power in the 60 days before the refit. The physics candidate
+  compares the physics estimate times the capacity scale with observed power on day-ahead rows, and
+  compares the forecast clear-sky index of experiment 775 (experiment 775: effective capacity of
+  solar farms) with an observed index, the daily observed energy over the 0.9 quantile of the daily
+  energy of days within 15 days of the same day of the year, across the three years of inputs. The
+  sun-elevation candidate bins the error by elevation.
+- Reviews: two Opus reviews of the script (the first a FAIL, with two blockers in the verdict
+  function and in the null filter of the observed index, both fixed; the second a PASS), an Opus
+  review of this page against the printed facts, and a Sonnet prose review. The script's module
+  docstring still says each resample draws 4 blocks, where the code draws as many as the month has.
 
 ## Files
 
 - `ml-experiments/00788-solar-autumn-bias-decomposition/e00788_decompose.py`: builds the scored
-  rows, runs the control, the error table, the contrasts D and R, the candidates, and the decision;
+  rows, runs the control, the error table, the contrasts, the three candidates, and the decision;
   writes `facts_dev.json` and `facts_all.json` in the data folder.
 - `.../e00788_charts.py`: draws the three figures from `printed_facts.json`.
 - `.../printed_facts.json`: the printed facts of the full run; farms appear only as ranges.
