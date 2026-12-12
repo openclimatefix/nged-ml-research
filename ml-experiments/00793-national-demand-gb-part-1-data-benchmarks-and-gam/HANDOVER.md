@@ -19,6 +19,14 @@ plan is `docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and
   indexes counted 28.1 MB, and 3.4 MB was stored, so about 63 GB and 7.7 GB for all 2,249 runs
   (caps 100 GB and 10 GB). The result is `review/t925_measurement.json`.
 - An ENS reduction smoke on one real run with uniform weights (0.7 s per run, nothing written).
+- Fetches and checks run on 12 December 2026 at head 2b7471751: `e00793_fetch.py elexon`, `agv`,
+  `neso`, `geography`, and `calendar`; `e00793_population.py` (real run); the sequential 925 hPa fetch
+  was stopped after 37 runs and restarted as `e00793_dynamical.py fetch --workers 3`; the ERA5
+  first-chunks fetch was started; the data-validation pass on every fetched source; and the smoke
+  runs of `ens`, `tables` (without `national`, `era5`, `origins`), and `gam --p0`. The smoke run of
+  `tables` found that `parse_dates` reads NESO's 2023 dates (`29-Oct-23`) as the year 23, so
+  `national` and everything after it waits for a fix. The detail is in
+  `.claude/scratch/e00793_smoke/smoke_summary.md`.
 - Probes of a few rows: NRS's Scottish output-area CSV and centroid shapefile, and NESO's embedded
   archive (which showed that `Forecast_Datetime` is London local time).
 
@@ -111,8 +119,9 @@ ask at 11 CPU-hours.
     5. `e00793_era5.py build`, which writes `inputs/era5/era5_population_weighted.parquet`. Then run
        the `data-validation` skill on that table and write its results to `validation.json` beside
        it.
-5. The 925 hPa fetch, once `review/t925_download_review.md` ends in `PASS`: run
-   `e00793_dynamical.py fetch --workers 3` (1 to 3 runs at once). Each run is validated before it
+5. The 925 hPa fetch, once `review/t925_download_review.md` ends in `PASS`: stop the running
+   sequential fetch first (two processes would overwrite `transfer.json` and clash on the shared
+   `.partial` name), then run `e00793_dynamical.py fetch --workers 3` (1 to 3 runs at once). Each run is validated before it
    is written, a run missing from Dynamical's store is skipped and counted, and the fetch writes
    `lineage.json` and a README beside the stores. A fetch that is running keeps going until the
    new head has its review markers; the restarted fetch skips every run already on disk.
