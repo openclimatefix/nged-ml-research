@@ -124,8 +124,9 @@ if `T-mm` ranked best" picks `T-mean`. The launcher refuses any other ablation a
 **This experiment has no 09:00 UTC twin.** Every arm is issued at 08:00 UTC. If `M` becomes the
 finalist, the sealed refit needs a 09:00 UTC arm, and the look-ahead test has to pass at 09:00 UTC
 first. A 09:00 UTC arm can read the 00:00 UTC ENS run of the day before on most days, provided
-production ingests that run by about 09:00 UTC: Dynamical's ENS store had the run complete before
-09:00 UTC on 33 of the 38 days with a run from 23 October to 12 December 2026. On a late day the arm
+production ingests that run by about 09:00 UTC: Dynamical's ENS store had the day's run complete
+between 08:15 and 08:40 UTC on 36 of the 51 days from 23 October to 12 December 2026, and the runs
+of 3 to 17 November arrived together at 15:08 UTC on 17 November. On a late day the arm
 falls back to the previous run. Production's ENS ingest at about 10:32 UTC reflects its one forecast
 a day at midday, not when the data arrives. The 08:00 UTC origin reads the run of two days before
 the target day, so this experiment's arms need no fall-back.
