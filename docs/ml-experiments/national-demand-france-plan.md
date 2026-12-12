@@ -61,9 +61,15 @@ variances. [de Vilmarest, Browell, Fasiolo, Goude, and Wintenberger
 (2024)](https://arxiv.org/abs/2301.10090) extend the adaptive GAM to probabilistic forecasts of
 net load in the 14 regions of Great Britain's electricity network from 2014 to 2021.
 
-**RTE's error on our rows is measured in part 1, not quoted.** The France study measured RTE's mean
-absolute error at 1.39 GW over the midday hours of 144 normal winter weekdays. No figure on all
-hours of all days exists yet.
+**Part 1 found that the GAM with a Kalman filter ties RTE, so the debiased RTE forecast is the
+stricter bar for parts 2 to 4.** Over all 17,514 hours of the 24 development months, RTE's
+day-ahead forecast scored an MAE of 884 MW, the GAM with a Kalman filter 885 MW, and RTE's forecast
+with its 28-day error at each hour removed 817 MW ([experiment 778 (national demand France part 1:
+data, benchmarks, and a GAM with a Kalman filter)](00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md)).
+A network that beats the GAM therefore also beats RTE about equally, and only the contrast against
+the debiased RTE forecast tests a gain beyond a correction for each hour. The GAM is clearly worse
+than RTE on cold days and public holidays, so each part reports those slices. Paired intervals
+between unlike forecasts on these rows have half-widths of about 55 to 64 MW.
 
 ## What changes from the Primary, BSP, and GSP demand forecasts
 

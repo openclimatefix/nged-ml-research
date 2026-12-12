@@ -592,6 +592,17 @@ so changing the constant changes the training features. A replay of a past `init
 the delay, because joining a run that landed afterwards is lookahead bias. Applies to experiments
 and production. Source: the constant's docstring in that file.
 
+**Move ENTSO-E's actual load for France one hour earlier from 21 July to 31 October 2023, and set
+20 July and 31 October 2023 to null (provisional; high confidence).** *Applies to: experiments.*
+ENTSO-E's actual total load for France is stamped one hour late in that window: the hourly changes
+of the load match éCO2mix's consolidated consumption 4 to 5 times better one hour later (a mean
+absolute difference of about 250 MW, against 1,000 to 1,500 MW unshifted). A month-by-month lag
+survey against éCO2mix found the window, and after the shift the survey flags none of 140 months
+([experiment 778](00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md),
+`ENTSOE_LOAD_ONE_HOUR_LATE` in its settings). The same correction applies to February and March
+2024, as the France December 2026 study found. Run the survey on any new year of ENTSO-E load
+before training on it. The entry is provisional until the experiment has had its reviews.
+
 **Join power and CAMS timestamps on `(time - 1 µs).truncate("1h") + 1h` (medium to high
 confidence).** A power timestamp marks the end of its half-hour, and a CAMS timestamp marks the end
 of its hour. A naive join on equal timestamps drops or misassigns half the rows, and shifting the
@@ -744,6 +755,19 @@ may exaggerate the gain of a longer history: on experiment 751's 8 months the ga
 of CRPS instead of 0.342 when the control read the full 730 days. Evidence: [experiment
 760](00760-gsp-extended-folds-arm-r-family/result.md). Confidence: medium; the explanation was not
 tested by refitting experiment 751's control.
+
+**Weight an ECMWF ENS dew-point field by population or a land mask before averaging, and expect
+missing values after lead 0 in a few runs (provisional; high confidence).** *Applies to:
+experiments.* In the 2,249 runs at 00:00 UTC that [experiment
+778](00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md) downloaded for France
+from dynamical.org (15 October 2020 to 11 December 2026), the dew point at lead 0 reaches
+impossible values, down to -144 °C, in 62 runs, over the Alps around 46.5°N 8°E in some members.
+Those cells carry zero population weight, so the population-weighted regional dew point never goes
+below -19.5 °C; a plain box mean would carry the bad values. Two runs hold NaN after lead 0, where
+the averaged variables should have values: 2024-09-05 (94 precipitation values) and 2026-07-13 (39
+short-wave radiation and 221 precipitation values). Count the NaN values of every run after the
+download, and drop or fill those values in any feature that reads them. The entry is provisional
+until the experiment has had its reviews.
 
 **Train each model on the history of the weather product that will serve it, and do not train on the
 Centre for Environmental Data Analysis (CEDA) archive of the Met Office's UKV forecast and then
