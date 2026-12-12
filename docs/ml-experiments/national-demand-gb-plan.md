@@ -226,14 +226,14 @@ Dynamical's store, and GB part 1 takes it from the store's own commit times. The
 Dynamical's ENS store (`dynamical-ecmwf-ifs-ens`, Icechunk branch `main`), read on 12 December 2026
 for every commit from 23 October to 12 December 2026, shows a daily "Expand dataset" commit at 08:05
 UTC, which adds the day's 00:00 UTC run, followed by an "Update at" commit that completes it. On 36
-of those 51 days the first "Update at" commit came between 08:15 and 08:40 UTC. On the three days checked (23 October, 24 November,
-and 8 December), the store at that commit holds the day's run with 2 m temperature, 925 hPa temperature, and short-wave radiation
-over Great Britain complete for ensemble member 0. Some days carry a second expansion and completion later the same day
-(at 11:15 UTC on 23 October, 09:01 UTC on 22 November, and 11:06 UTC on 24 November, for example),
-which rewrites the same run without changing those three variables over Great Britain. The other 15
-runs, those of 3 to 17 November, were added together by one expansion on 17 November and completed
-at 15:08 UTC that day, after an outage that began with a rebuild of the store's archive on 2
-November.
+of those 51 days the first "Update at" commit came between 08:15 and 08:40 UTC. On the three days
+checked (23 October, 24 November, and 8 December), the store at that commit holds the day's run with
+2 m temperature, 925 hPa temperature, and short-wave radiation over Great Britain complete for
+ensemble member 0. Some days carry a second expansion and completion later the same day (at 11:15
+UTC on 23 October, 09:01 UTC on 22 November, and 11:06 UTC on 24 November, for example), which
+rewrites the same run without changing those three variables over Great Britain. The other 15 runs,
+those of 3 to 17 November, were added together by one expansion on 17 November and completed at
+15:08 UTC that day, after an outage that began with a rebuild of the store's archive on 2 November.
 
 **On a day whose ENS run of D-1 is late or missing, the 09:00 UTC origin falls back to the newest
 run committed before 09:00 UTC.** GB part 1 applies that fall-back run by run from Dynamical's
