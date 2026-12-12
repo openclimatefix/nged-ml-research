@@ -71,18 +71,21 @@ headline: >-
   published additive model with a Kalman filter (MAE 854 MW against 885 MW, 3.5% lower) and than
   RTE's day-ahead forecast (884 MW), but the intervals include zero and the 2% threshold, so the
   experiment cannot say that K1 is better. RTE's forecast corrected for its recent error scores 817
-  MW, below K1. K1's error varies by month more than `GK`'s, which may come from K1's level for a
-  month being fixed when training ends, and K1 is behind RTE on the coldest tenth of days.
+  MW, below K1. K1's error varies by month more than `GK`'s, which the audit traced to K1's monthly
+  offset knots holding the previous month's level, and K1 is behind RTE on the coldest tenth of days.
 lessons: >-
   The paired 98.75% intervals of the four planned contrasts are about 165 MW wide (about 9.6% of
   K1's MAE on each side), so a gain of 2% (about 17 MW) cannot be resolved on 24 months of one
   country's demand, and the observed gain of 3.5% over `GK` is within the noise. K1's monthly mean
-  error ranges from -719 MW to +901 MW, against -237 MW to +228 MW for `GK`: the Kalman filter's
-  daily level correction is worth more than the neural network's richer inputs, which is a post hoc
-  reading. In the first training step, 210 of the 214 chains ran all 60 epochs and 91 kept the last
+  error ranges from -719 MW to +901 MW, against -237 MW to +228 MW for `GK`. The audit traced the
+  swing to K1's monthly offset knots, which absorb each month's seasonal level, so the test month
+  holds the knot fitted on the previous month (r = 0.89 across 23 months), and the sign repeats in
+  both years. In the first training step, 210 of the 214 chains ran all 60 epochs and 91 kept the last
   epoch, so the cap on epochs may have limited every arm. The interim station-weather
-  pre-training control had an MAE 107 MW (11.9%) below K1's on four months, with a bootstrap
-  interval that excludes zero and a t interval that includes zero.
+  pre-training control had an MAE 107 MW (11.9%) below K1's seed 0 on four months, but its
+  bootstrap interval resamples weeks within four months whose error is a constant level, and the
+  t interval over the 4 months is -367 to +154 MW. The seed-averaged median scores 840 MW for K1
+  and 822 MW for the twin, and later experiments must say which K1 forecast they compare with.
 take_home_message: >-
   A neural network trained on France and its 12 regions forecasts the next day's French national
   demand with an average error of 854 MW, about 3.5% lower than a published statistical model
@@ -100,9 +103,11 @@ advice:
     forecasts of French national demand over 24 monthly folds (contrasts C1 and plain K1 against
     `GK`).
   - >-
-    Give K1 a way to follow the level of demand within a month, such as a Kalman filter on its
-    output or a recent-error input; K1's monthly mean error ranges from -719 MW to +901 MW,
-    against -237 MW to +228 MW for `GK` (error by month, post hoc reading).
+    Replace K1's flat extrapolation of its monthly offset knots with a daily level correction,
+    such as a Kalman filter on its output or a recent-error input, or a seasonally aware knot
+    extrapolation: K1's monthly mean error ranges from -719 MW to +901 MW against -237 MW to +228
+    MW for `GK`, and the held knot's gap to the level the month needed correlates with that error
+    at r = 0.89 (audit, section 3).
   - >-
     Raise the cap on epochs of K1's first training step above 60, or show that the cap does not
     bind: 210 of 214 first-step chains ran all 60 epochs and 91 kept the last epoch (training
@@ -110,8 +115,8 @@ advice:
   - >-
     Repeat the station-weather pre-training control with three seeds and on more months before
     adopting or dropping it: it scored 107 MW below K1 on four months, bootstrap interval -213
-    to -15 MW, t interval -261 to +14 MW, and K1's own seeds differ by up to 46 MW on those months
-    (controls).
+    to -15 MW over weeks, t interval over the 4 months -367 to +154 MW, and K1's own seeds differ
+    by up to 46 MW on those months (controls). Judge any control on the month as the unit.
   - >-
     Score cold, dull winter days and the coldest tenth of days beside the all-hours MAE for any
     neural network forecast of French demand: K1 scores 1,448 MW against 1,182 MW for RTE on the
@@ -188,7 +193,7 @@ range.** The three control rows are interim figures from four months.
 | C3 over C2 | 0% to 15% of the debiased MAE | 8.2% | Yes |
 | C4 below C2 | 2 to 6 percentage points | 2.0 | Yes, at the lower edge |
 | Calendar control within 2% of K1 | ±2% | +0.7% | Yes |
-| Control without 925 hPa columns within 1% | ±1% | +3.0% | No |
+| Control without 925 hPa columns within 1% | ±1% | +3.0% | No (band too tight) |
 | Control without temperature history 0% to 3% above K1 | 0% to 3% | +2.8% | Yes |
 
 **K1 beats `GK` in winter, on holidays, and in the evening, and loses to `GK` in summer and at
@@ -218,16 +223,30 @@ lower quantile covers 7.0% of public-holiday hours.
 
 **K1's mean error changes sign from month to month by far more than `GK`'s.** K1's monthly mean
 error runs from -719 MW (August 2024) to +901 MW (January 2026), against -237 MW to +228 MW for
-`GK`. K1 holds a level for each month that is fixed when training ends, as K1 does for NGED's
-substations, while the Kalman filter of `GK` adjusts the level every day. This explanation is a
-post hoc reading that no arm tested. K1's worst month against `GK` is August 2024, with an MAE of
-1,086 MW against 698 MW, and all three seeds agree (1,078, 1,085, and 1,096 MW).
+`GK`. **The audit traced the swing to K1's monthly offset knots.** The knots absorb the seasonal
+level of each month, such as the August shutdown and the Christmas trough, and the test month holds
+the knot at its own first day, which only the previous month's rows fit. In the fold of July 2026
+the knots dip each August by 475 to 982 MW, 250 to 600 MW below the knots either side. For each
+month, the gap between the held knot and the offset that the next fold fitted for that month
+correlates with K1's monthly mean error at r = 0.89 across 23 months; in August 2024 the gap is -267
+MW and the error -719 MW. The sign repeats in both years (August -719 and -401 MW, January +719 and
++901 MW, May -479 and -653 MW, June +484 and +586 MW). The audit ruled out five other causes: the
+target standardisation (the standard deviation moves by under 1%), the regional rescaling (France's
+factor is 1), the fold windows, the filled inputs (September 2024's error is only -33 MW), and the
+lockdown dropping. The Kalman filter of `GK` adjusts the level every day, so the knot hold is the
+lead to test. Within a month K1's quantiles are miscalibrated: 27.1% of the hours of August 2024
+fall below K1's 5% quantile, and 85.5% of the hours of June 2026 fall below its 95% quantile, and
+the overall coverage is right only because months with opposite errors cancel. K1's worst month
+against `GK` is August 2024, with an MAE of 1,086 MW against 698 MW, and all three seeds agree
+(1,078, 1,085, and 1,096 MW).
 
 **The controls are interim, from four months and one seed, and each seed of K1 on those months
-differs by up to 46 MW.** K1's three seeds score 899, 853, and 887 MW on the four screen months, so
-a control that moves the MAE by about 30 MW is within the seed-to-seed spread. Each control is read
-through a 95% interval from resampling whole ISO weeks (20 weeks), with seed 0 of the control
-against seed 0 of K1 (reference MAE 899 MW).
+differs by up to 46 MW.** The audit adds that the week resampling overstates the certainty of every
+control and of the ablation, because K1's error on a test month is mostly a level held constant for
+the whole month, so the month is the unit of independence. K1's three seeds score 899, 853, and 887
+MW on the four screen months, so a control that moves the MAE by about 30 MW is within the
+seed-to-seed spread. Each control is read through a 95% interval from resampling whole ISO weeks (20
+weeks), with seed 0 of the control against seed 0 of K1 (reference MAE 899 MW).
 
 | Control | MAE (MW) | Difference from K1 (MW) | 95% interval (MW) | t interval (MW) |
 |---|---|---|---|---|
@@ -238,8 +257,14 @@ against seed 0 of K1 (reference MAE 899 MW).
 
 On the coldest tenth of days (4 ISO weeks), the control without temperature history is +287.7 MW
 worse than K1, 95% interval -39.7 to +651.6 MW. **The pre-trained control's bootstrap interval
-excludes zero and its t interval does not, so we report it as a lead and not a finding.** Reading it
-as a gain would be a post hoc choice, and it does not change the verdict.
+excludes zero because it resamples 20 weeks within four months, and the t interval over the 4
+monthly differences is -367 to +154 MW, so we report it as a lead and not a finding.** The four
+monthly differences from K1's seed 0 are -164, +95, -293, and -65 MW, and each follows a change in
+the newest knot that the chain holds (-757 MW in January 2026 against +63 MW for K1). Against the
+mean of K1's three seeds the gain is -87 MW. The audit found no artefact in the control: it and K1
+forecast the same hours with the same target scale and row counts, and measured station weather
+enters only the pre-training rows. Reading the control as a gain would be a post hoc choice, and it
+does not change the verdict.
 
 **The daily temperature summary ablation could not choose between the forecast minimum and maximum,
 the maximum alone, the minimum alone, and the mean.** The arms differ only in the target day's
@@ -300,7 +325,25 @@ falling at the cap of 60 epochs for most chains, and Checks gives the count.
   triggers did not fire: no positive control exists in this experiment (1), the calendar control
   moved the MAE by 6.2 MW against a half-width of 37 MW (5), no contrast has a sister experiment's
   interval to compare with at the same level (6), and no leave-one-out applies to one series (4).
-  No audit has run yet, so the audit and its triage are still to do before merge.
+  The audit ran (a fresh agent, which re-derived every contrast from the raw chain predictions) and
+  reported "FINDINGS (verdict unchanged)"; the report is the private file
+  `data/ml-experiments/briefs/e00779_audit.md`. Triage: every headline contrast reproduces (the
+  audit's bootstrap bounds differ in the first decimal place only); no look-ahead leak was found;
+  the mechanism of K1's monthly level error (accepted, written above); the week resampling of the
+  controls (accepted, reported with the t interval over months); the 925 hPa miss (accepted, below);
+  the September 2024 data bug (corrected below); the fine-tune keeping one epoch (accepted, below).
+- **Which K1 forecast later experiments compare with:** the MAE of the median averaged over the
+  three seeds is 840 MW for K1 and 822 MW for the twin, against 854 MW and 836 MW for the means of
+  the per-seed MAEs reported above. Experiments 780 and 781 must say which of the two they use.
+- **Fine-tune keeps at least one epoch:** the early stopping starts its best loss at infinity, so
+  the fine-tuning step always keeps one epoch, even when the epoch makes the held-out loss worse.
+  In 34 of the 144 K1 and twin fine-tunes, the kept state's held-out loss is higher than before
+  fine-tuning, including all three seeds of August 2024. The behaviour is inherited from the recipe
+  of experiments 510 and 710.
+- **925 hPa prediction band:** the audit found the 925 hPa control's +26.7 MW inside the noise of
+  comparing two single-seed runs, whose standard deviation is about 34 MW (3.8%), so the
+  pre-registered band of ±1% was too tight. Most of the change comes from January 2026 (+93 MW) and
+  is the knot mechanism again.
 - **Look-ahead test:** every ENS row at both origins (649,896 at 08:00 UTC and 650,208 at 09:00 UTC)
   and every station row (1,307,891) passed every rule, as in the smoke test, before any real chain
   started.
@@ -318,13 +361,14 @@ falling at the cap of 60 epochs for most chains, and Checks gives the count.
 
 ### Data bugs found and corrected
 
-- **In the 08:00 UTC fold of September 2024, 39 target hours of K1 had a missing input, which the
-  code sets to the training mean.** Each chain counts its rows with a null feature, and the count
-  found them in all 3 seeds and at no other test month. The 117 rows (39 hours in each of 3 seeds)
-  are 0.2% of K1's 52,542 scored rows. The probable cause is experiment 778's ensemble run of
-  2024-09-05, which has 94 missing precipitation values after lead 0; we did not check. The held
-  weeks of 133 of the 214 chains held 5,187 filled rows in all. The run of 2026-07-13, which also has
-  missing values, lies in the sealed block and is never read.
+- **In the 08:00 UTC fold of September 2024, 3 French hours had a missing input, which the code
+  sets to the training mean.** Experiment 778's ensemble run of 2024-09-05 has missing precipitation
+  values at leads 57 to 59, which cover 09:00 to 11:00 UTC on 2024-09-07. The 9 scored rows of K1
+  (3 hours in each of 3 seeds) are affected, and September 2024's mean error is only -33 MW. Each
+  chain counts its rows with a null feature, and the audit confirmed the cause. A NaN passes the
+  null filter into training, and the code sets it to the training mean, which is harmless at this
+  scale. The held weeks of 133 of the 214 chains held 5,187 filled rows in all. The run of
+  2026-07-13, which also has missing values, lies in the sealed block and is never read.
 - **No other input bug showed up in this experiment's real run.** The inputs, the tables, and the
   corrections of experiment 778's data bugs (the one-hour-late ENTSO-E load in 2023, the station
   coverage floor, and the gaps in éCO2mix) come from [experiment
@@ -335,16 +379,19 @@ falling at the cap of 60 epochs for most chains, and Checks gives the count.
 
 ## What the next experiment should answer
 
-**The next experiment should test whether a daily level correction closes K1's gap to the debiased
-RTE forecast, and should first test whether more epochs help.** K1's monthly mean error swings by
--719 to +901 MW while `GK`'s stays within about ±240 MW, and the debiased RTE forecast, which only
-corrects its level, scores 817 MW against K1's 854 MW. A Kalman filter on K1's output, or K1's
-recent errors as an input, answers that question. The cap of 60 epochs bound for 210 of 214 chains,
-so one arm with a larger cap should run beside it. The station pre-training control needs its own
-repeat with three seeds on more months before anyone acts on it. Experiments 780 (an axial-attention
-network that reads the last 14 days as a grid) and 781 (a small network that reads the 12 regional
-forecasts) can use K1's stored forecasts as their reference and must carry its interval of about ±82
-MW, because K1's 3.5% lead over `GK` is not resolved.
+**The next experiment should test whether fixing the knot hold closes K1's gap to the debiased RTE
+forecast, and should first test whether more epochs help.** K1's monthly mean error swings by -719
+to +901 MW while `GK`'s stays within about ±240 MW, and the audit traced the swing to the monthly
+offset knots, which hold the previous month's level. The debiased RTE forecast, which only corrects
+its level, scores 817 MW against K1's 854 MW. A Kalman filter on K1's output, K1's recent errors as
+an input, or a seasonally aware extrapolation of the knots answers that question; the knot hold is
+the lead to test. The cap of 60 epochs bound for 210 of 214 chains, so one arm with a larger cap
+should run beside it. The station pre-training control needs its own repeat with three seeds on more
+months before anyone acts on it. Experiments 780 (an axial-attention network that reads the last 14
+days as a grid) and 781 (a small network that reads the 12 regional forecasts) can use K1's stored
+forecasts as their reference, must say whether they compare with the mean of the per-seed MAEs or
+with the seed-averaged median, and must carry its interval of about ±82 MW, because K1's 3.5% lead
+over `GK` is not resolved.
 
 ## Method
 
@@ -404,7 +451,9 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the c
   level and the other two carry physics and holidays.
 - **Temperature-history control:** K1 without the temperature-history columns, scored on all rows
   and on the coldest tenth of days.
-- **925 hPa control:** K1 without the 925 hPa temperature and the inversion column.
+- **925 hPa control:** K1 without three columns, the 925 hPa temperature, the inversion column,
+  and the 925 hPa temperature's spread across the members (`temperature_925hpa_spread`, in the
+  mixer).
 - **Ablation of the daily temperature summary:** four arms vary only the target day's summary
   columns, all from the ENS run that the origin reads. `T-mm` is K1 itself, with the forecast minimum
   and maximum; `T-max` keeps the maximum only; `T-min` keeps the minimum only; `T-mean` replaces both
