@@ -603,7 +603,10 @@ def power_check(*, sites: list[str]) -> None:
         for name in ("bias", "mae")
     }
     result["half_widths_inflated"] = half
-    result["bars"] = {"bias": paths.BIAS_BAR_POINTS, "mae": paths.MAE_NO_HARM_POINTS}
+    result["limits"] = {
+        "bias_bar": paths.BIAS_BAR_POINTS,
+        "mae_no_harm_limit": paths.MAE_NO_HARM_POINTS,
+    }
     write_facts(part="power_check_791", facts=result)
     print(json.dumps(result["half_widths_inflated"]), flush=True)
 

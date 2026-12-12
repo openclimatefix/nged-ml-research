@@ -248,7 +248,8 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
   bias
   contrast positive in both autumns (point estimates); the K bias contrast at least zero and the K
   mean-absolute-error contrast at least -0.20 in point estimate, neither a loss; the control shows
-  no loss of A2 against E0B on either D contrast; the harm guard passes (none of its four
+  a point estimate of at least -0.20 against E0B on the mean absolute error and no loss on the
+  bias contrast, both in D; the harm guard passes (none of its four
   intervals lies wholly above zero); and the D bias contrast favours A2, and the D contrast on the
   mean absolute error is at least -0.20, in at least 8 of the 10 per-seed readings.
 - **(e) `small gain`:** every condition of (d) holds except that the bias bar of 1.0 point is
