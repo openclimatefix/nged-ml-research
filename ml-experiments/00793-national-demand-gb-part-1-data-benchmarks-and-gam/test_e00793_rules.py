@@ -1597,6 +1597,75 @@ def test_a_run_missing_a_required_variable_is_refused(tmp_path):
         ens.regional_stamps(files=files, init=datetime(2024, 6, 1), weights=weights)
 
 
+def _reduce(*, ens, files: list[str], weights: pl.DataFrame, init: datetime) -> pl.DataFrame:
+    """Reduce a fake run with no 925 hPa store."""
+    return ens.reduce_run(
+        init=init,
+        files=files,
+        weights=weights,
+        era5_weights=pl.DataFrame(),
+        centres=ens.series_centres(weights=weights),
+    )
+
+
+def test_a_run_with_and_without_cloud_cover_gives_the_same_rows_and_temperatures(
+    tmp_path, monkeypatch
+):
+    ens = pytest.importorskip("e00793_ens")
+    monkeypatch.setattr(ens, "T925_DIR", tmp_path / "no_925")
+    init = datetime(2024, 6, 1)
+    with_files, weights = _fake_ens_run(tmp_path=tmp_path, init=init, with_tcc=True)
+    without_files, _ = _fake_ens_run(tmp_path=tmp_path, init=init, with_tcc=False)
+    with_tcc = _reduce(ens=ens, files=with_files, weights=weights, init=init)
+    without_tcc = _reduce(ens=ens, files=without_files, weights=weights, init=init)
+    assert with_tcc.height == without_tcc.height
+    for column in ("temperature_2m_mean", "temperature_2m_spread"):
+        np.testing.assert_array_equal(with_tcc[column].to_numpy(), without_tcc[column].to_numpy())
+
+
+def test_a_member_with_a_missing_value_is_dropped_from_every_variable(tmp_path, monkeypatch):
+    ens = pytest.importorskip("e00793_ens")
+    init = datetime(2024, 9, 5)
+    files, weights = _fake_ens_run(tmp_path=tmp_path, init=init, with_tcc=True)
+    raw = pl.read_parquet(files[0])
+    gap = (pl.col("ensemble_member") == 35) & (
+        pl.col("valid_time") == datetime(2024, 9, 7, 12, tzinfo=UTC)
+    )
+    outlier = pl.col("ensemble_member") == 35
+    raw.with_columns(
+        pl.when(gap)
+        .then(None)
+        .otherwise(pl.col("precipitation_surface"))
+        .alias("precipitation_surface"),
+        pl.when(outlier).then(1000.0).otherwise(pl.col("temperature_2m")).alias("temperature_2m"),
+    ).write_parquet(files[0])
+    leads = np.arange(0, settings.GB.ens_max_lead_hours + 1, settings.GB.ens_step_hours)
+    t925 = np.full((leads.size, ens.MEMBERS, len(ens.SERIES_IDS)), 1000.0)
+    kept = [member for member in range(ens.MEMBERS) if member != 35]
+    for rank, member in enumerate(kept):
+        t925[:, member, :] = 270.0 + 2.0 * (rank % 2)
+    monkeypatch.setattr(ens, "t925_stamps", lambda **_: t925)
+    frame = _reduce(ens=ens, files=files, weights=weights, init=init)
+    assert frame[ens.DROPPED_MEMBERS].to_list() == [1] * frame.height
+    # 25 kept members at 270 K and 25 at 272 K: mean 271 K, spread exactly 1 K over 50 members.
+    np.testing.assert_allclose(frame[f"{ens.T925_VARIABLE}_mean"].to_numpy(), 271.0, rtol=1e-6)
+    np.testing.assert_allclose(frame[f"{ens.T925_VARIABLE}_spread"].to_numpy(), 1.0, rtol=1e-5)
+    assert not frame["precipitation_surface_mean"].is_nan().any()
+    assert (frame["temperature_2m_mean"].to_numpy() < 290.0).all()
+
+
+def test_a_run_with_too_many_members_missing_is_refused(tmp_path):
+    ens = pytest.importorskip("e00793_ens")
+    init = datetime(2024, 9, 5)
+    files, weights = _fake_ens_run(tmp_path=tmp_path, init=init, with_tcc=True)
+    gap = pl.col("ensemble_member") <= ens.MAX_DROPPED_MEMBERS
+    pl.read_parquet(files[0]).with_columns(
+        pl.when(gap).then(None).otherwise(pl.col("wind_u_10m")).alias("wind_u_10m")
+    ).write_parquet(files[0])
+    with pytest.raises(RuntimeError, match="more than"):
+        ens.regional_stamps(files=files, init=init, weights=weights)
+
+
 def test_old_hourly_files_without_the_flag_read_as_not_missing(tmp_path):
     ens = pytest.importorskip("e00793_ens")
     base = {"init_time": [datetime(2024, 3, 1)], "temperature_2m_mean": [280.0]}
@@ -1604,9 +1673,19 @@ def test_old_hourly_files_without_the_flag_read_as_not_missing(tmp_path):
     pl.DataFrame(
         {"init_time": [datetime(2024, 4, 1)], "temperature_2m_mean": [281.0], "missing_tcc": [True]}
     ).write_parquet(tmp_path / "20240401T00.parquet")
+    pl.DataFrame(
+        {
+            "init_time": [datetime(2024, 9, 5)],
+            "temperature_2m_mean": [282.0],
+            "missing_tcc": [True],
+            "dropped_members": pl.Series([1], dtype=pl.Int16),
+        }
+    ).write_parquet(tmp_path / "20240905T00.parquet")
     frame = ens.read_ens_hourly(folder=tmp_path).sort("init_time").collect()
-    assert frame["missing_tcc"].to_list() == [False, True]
+    assert frame["missing_tcc"].to_list() == [False, True, True]
+    assert frame["dropped_members"].to_list() == [0, 0, 1]
     ens.write_lineage(folder=tmp_path)
     lineage = json.loads((tmp_path / ens.LINEAGE_NAME).read_text())
-    assert lineage["runs_missing_tcc"] == 1
+    assert lineage["runs_missing_tcc"] == 2
     assert lineage["first_run_missing_tcc"] == "2024-04-01"
+    assert lineage["runs_with_dropped_members"] == {"2024-09-05": 1}

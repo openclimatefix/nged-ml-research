@@ -15,13 +15,18 @@ member from the 10 m components.
 
 Each run is written to `tables/ens_hourly/<init>.parquet` as soon as it is reduced, so a re-run
 resumes. Columns: `init_time`, `valid_time` (the hour's start), `lead_hours`, `series_id`,
-`<variable>_mean` and `<variable>_spread` (standard deviation across members, `ddof=0`) as
-Float32, and `missing_tcc` (bool, one value per run). The production table has no
-`total_cloud_cover_atmosphere` column for the runs of 1 April 2024 to 20 November 2025; for a run
-whose files lack the column, the cloud-cover columns are NaN and `missing_tcc` is true. Files
-written before the flag existed lack the column, and `read_ens_hourly` reads it as false for them,
-because every such run has the cloud cover. `lineage.json` in the folder records the columns and
-the runs that lack cloud cover.
+`<variable>_mean` and `<variable>_spread` (standard deviation across members, `ddof=0`) as Float32,
+`missing_tcc` (bool, one value per run), and `dropped_members` (Int16, one value per run). The
+production table has no `total_cloud_cover_atmosphere` column for the runs of 1 April 2024 to 20
+November 2025; for a run whose files lack the column, the cloud-cover columns are NaN and
+`missing_tcc` is true. Files written before the flag existed lack the column, and `read_ens_hourly`
+reads it as false for them, because every such run has the cloud cover. `lineage.json` in the folder
+records the columns and the runs that lack cloud cover.
+
+A member with a missing value in any variable of a run is dropped from every variable of that run,
+the 925 hPa temperature included, before the ensemble mean and spread; `dropped_members` counts
+the members dropped, and a run that would lose more than `MAX_DROPPED_MEMBERS` raises. Files
+written before the column existed read it as 0, because every such run kept all 51 members.
 
 ```bash
 .venv/bin/python ml-experiments/<this folder>/e00793_ens.py --workers 6
@@ -66,6 +71,9 @@ MEMBERS: Final[int] = 51
 OPTIONAL_ENS_VARIABLES: Final[frozenset[str]] = frozenset({"total_cloud_cover_atmosphere"})
 """The variables a run's files may lack; the run then gets NaN for them and `missing_tcc`."""
 MISSING_TCC: Final[str] = "missing_tcc"
+DROPPED_MEMBERS: Final[str] = "dropped_members"
+MAX_DROPPED_MEMBERS: Final[int] = 5
+"""A run with more members holding a missing value than this raises rather than dropping them."""
 LINEAGE_NAME: Final[str] = "lineage.json"
 SERIES_IDS: Final[tuple[str, ...]] = GB.series_ids
 """The national series first, then the 14 groups."""
@@ -128,7 +136,7 @@ def weight_matrix(*, weights: pl.DataFrame, cells: np.ndarray) -> np.ndarray:
 
 def regional_stamps(
     *, files: list[str], init: datetime, weights: pl.DataFrame
-) -> tuple[np.ndarray, dict[str, np.ndarray], frozenset[str]]:
+) -> tuple[np.ndarray, dict[str, np.ndarray], frozenset[str], np.ndarray]:
     """Return the leads and each variable's population-weighted value per stamp, member, series.
 
     Args:
@@ -138,12 +146,14 @@ def regional_stamps(
 
     Returns:
         The leads in hours; per variable, an array (leads, members, series); and the variables
-        of `OPTIONAL_ENS_VARIABLES` that the run's files lack, whose arrays are all NaN. The
+        of `OPTIONAL_ENS_VARIABLES` that the run's files lack, whose arrays are all NaN; and the
+        indices of the members with a missing value in any variable, which the caller drops. The
         window variables' lead-0 value is NaN. Precipitation is in mm/h.
 
     Raises:
-        RuntimeError: If the run's leads, members, or values are not as expected, or its files
-            lack a variable outside `OPTIONAL_ENS_VARIABLES`.
+        RuntimeError: If the run's leads or members are not as expected, its files lack a
+            variable outside `OPTIONAL_ENS_VARIABLES`, or more than `MAX_DROPPED_MEMBERS` members
+            hold a missing value.
     """
     last = init + timedelta(hours=GB.ens_max_lead_hours)
     scan = pl.scan_parquet(files)
@@ -176,19 +186,25 @@ def regional_stamps(
     regional: dict[str, np.ndarray] = {}
     for variable in absent:
         regional[variable] = np.full((leads.size, MEMBERS, matrix.shape[1]), np.nan)
+    bad = np.zeros(MEMBERS, dtype=bool)
     for variable in present:
         values = frame[variable].cast(pl.Float64).fill_null(np.nan).to_numpy()
         values = values.reshape(leads.size, MEMBERS, cells.size)
         window = GB.ens_interpolation[variable] != "pchip_at_stamp"
         checked = values[1:] if window else values
-        if np.isnan(checked).any():
-            msg = f"{init}: {variable} has {int(np.isnan(checked).sum())} missing values"
-            raise RuntimeError(msg)
+        missing = np.isnan(checked).any(axis=(0, 2))
+        if missing.any():
+            print(f"{init}: {variable} has missing values in members {np.flatnonzero(missing)}")
+        bad |= missing
         reduced = values @ matrix
         if variable == GB.precipitation_variable:
             reduced *= SECONDS_PER_HOUR
         regional[variable] = reduced
-    return leads, regional, absent
+    dropped = np.flatnonzero(bad)
+    if dropped.size > MAX_DROPPED_MEMBERS:
+        msg = f"{init}: {dropped.size} members hold missing values, more than {MAX_DROPPED_MEMBERS}"
+        raise RuntimeError(msg)
+    return leads, regional, absent, dropped
 
 
 def t925_stamps(*, init: datetime, era5_weights: pl.DataFrame) -> np.ndarray | None:
@@ -325,12 +341,16 @@ def reduce_run(
         centres: The output of `series_centres`.
 
     Returns:
-        One row per series and hour, leads 0 to `ens_max_lead_hours - 1`, with `missing_tcc`.
+        One row per series and hour, leads 0 to `ens_max_lead_hours - 1`, with `missing_tcc`
+        and `dropped_members`.
     """
-    leads, regional, absent = regional_stamps(files=files, init=init, weights=weights)
+    leads, regional, absent, dropped = regional_stamps(files=files, init=init, weights=weights)
     t925 = t925_stamps(init=init, era5_weights=era5_weights)
     if t925 is not None:
         regional[T925_VARIABLE] = t925
+    regional = {
+        variable: np.delete(values, dropped, axis=1) for variable, values in regional.items()
+    }
     hourly = hourly_members(
         half=interpolate_half_hours(leads=leads, regional=regional, init=init, centres=centres)
     )
@@ -350,6 +370,7 @@ def reduce_run(
             "series_id": np.tile(np.array(SERIES_IDS), hours.size),
             **columns,
             MISSING_TCC: np.full(hours.size * n_series, bool(absent)),
+            DROPPED_MEMBERS: np.full(hours.size * n_series, dropped.size, dtype=np.int16),
         }
     )
 
@@ -404,7 +425,8 @@ def read_ens_hourly(*, folder: Path = ENS_HOURLY_DIR) -> pl.LazyFrame:
     """Scan every reduced run lazily, with the union of the runs' columns.
 
     A column missing from a run (the 925 hPa) reads as null, except `missing_tcc`, which reads as
-    false for the files written before the flag existed.
+    false, and `dropped_members`, which reads as 0, for the files written before those columns
+    existed.
 
     Args:
         folder: The `ens_hourly` folder.
@@ -418,13 +440,16 @@ def read_ens_hourly(*, folder: Path = ENS_HOURLY_DIR) -> pl.LazyFrame:
         for name, dtype in pl.read_parquet_schema(path).items():
             schema.setdefault(name, dtype)
     schema.setdefault(MISSING_TCC, pl.Boolean())
+    schema.setdefault(DROPPED_MEMBERS, pl.Int16())
     return pl.scan_parquet(paths, schema=schema, missing_columns="insert").with_columns(
-        pl.col(MISSING_TCC).fill_null(value=False)
+        pl.col(MISSING_TCC).fill_null(value=False), pl.col(DROPPED_MEMBERS).fill_null(value=0)
     )
 
 
 def write_lineage(*, folder: Path) -> None:
-    """Write `lineage.json`: the columns and the runs whose files lack cloud cover; print the count.
+    """Write `lineage.json`: the columns, the runs lacking cloud cover, and the runs with drops.
+
+    Print both counts.
 
     Args:
         folder: The `ens_hourly` folder.
@@ -432,7 +457,7 @@ def write_lineage(*, folder: Path) -> None:
     runs = (
         read_ens_hourly(folder=folder)
         .group_by("init_time")
-        .agg(pl.col(MISSING_TCC).any())
+        .agg(pl.col(MISSING_TCC).any(), pl.col(DROPPED_MEMBERS).max())
         .sort("init_time")
         .collect()
     )
@@ -440,6 +465,12 @@ def write_lineage(*, folder: Path) -> None:
     first = None if missing.is_empty() else f"{missing.min():%Y-%m-%d}"
     last = None if missing.is_empty() else f"{missing.max():%Y-%m-%d}"
     print(f"{missing.len()} of {runs.height} runs lack total cloud cover ({first} to {last})")
+    drops = runs.filter(pl.col(DROPPED_MEMBERS) > 0)
+    dropped_runs = {
+        f"{init:%Y-%m-%d}": int(count)
+        for init, count in zip(drops["init_time"], drops[DROPPED_MEMBERS], strict=True)
+    }
+    print(f"{drops.height} runs dropped members with a missing value: {dropped_runs}")
     payload = {
         "source": f"production table {PRODUCTION_ENS_TABLE}, model {PRODUCTION_ENS_MODEL_ID}",
         "script": "e00793_ens.py",
@@ -449,17 +480,25 @@ def write_lineage(*, folder: Path) -> None:
             "lead_hours": "hours from init_time to valid_time",
             "series_id": "GSP group or Great Britain",
             "<variable>_mean": "ensemble mean of the population-weighted hourly value, Float32",
-            "<variable>_spread": "standard deviation across the 51 members (ddof=0), Float32",
+            "<variable>_spread": (
+                "standard deviation across the members the run kept (ddof=0), Float32"
+            ),
             MISSING_TCC: (
                 "true where the production run has no total_cloud_cover_atmosphere column; the "
                 "cloud-cover columns are then NaN. Files written before this column existed lack "
                 "it and read as false through read_ens_hourly."
+            ),
+            DROPPED_MEMBERS: (
+                "members dropped from every variable of the run because they held a missing "
+                "value; files written before this column existed read as 0 through "
+                "read_ens_hourly"
             ),
         },
         "runs": runs.height,
         "runs_missing_tcc": missing.len(),
         "first_run_missing_tcc": first,
         "last_run_missing_tcc": last,
+        "runs_with_dropped_members": dropped_runs,
     }
     path = folder / LINEAGE_NAME
     partial = path.with_suffix(".json.partial")

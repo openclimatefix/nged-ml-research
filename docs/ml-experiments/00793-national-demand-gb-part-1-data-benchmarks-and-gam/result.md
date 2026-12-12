@@ -305,6 +305,14 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
   `tables/ens_hourly/lineage.json`. The GAM and the benchmarks read no cloud cover, so the gap
   changes no result of this experiment; a later experiment that reads cloud cover has to mask or
   drop it across those 599 runs.
+- **One ENS member has one missing precipitation value.** In the production ENS table, member 35
+  of the run of 5 September 2024 (00:00 UTC) has no `precipitation_surface` value for 12:00 UTC on
+  7 September 2024. A survey of all 2,249 runs found no other missing value in any variable. The
+  full ENS reduction found the gap: it stopped on that run. The reduction now drops a member that
+  holds a missing value from every variable of that run, the 925 hPa temperature included, before
+  it takes the ensemble mean and spread, so that run's mean and spread use 50 members. The per-run
+  column `dropped_members` and `tables/ens_hourly/lineage.json` record the drop, and a run with
+  more than 5 such members stops the reduction. Working decision, maintainer review Monday.
 - **ITSDO has 28 null half-hours from 9 to 12 January 2019.** The experiment reads INDO only, so
   the nulls touch no table.
 - **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17

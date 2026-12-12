@@ -60,6 +60,8 @@ plan is `docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and
   data, before the embedded forecast archive starts.
 - The regional estimated share comes from experiment 773's per-GSP flags and is missing before
   December 2021.
+- The ENS reduction drops a member with a missing value from every variable of its run (one
+  member of one run, 5 September 2024), recorded in `dropped_members`; approved by the manager.
 - Deferred: school holidays, MIDAS stations, the DFS utilisation report, the regional day-lag
   ratio, the NDF live capture, figures, and the GSP-location cross-check.
 
