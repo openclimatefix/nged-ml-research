@@ -113,14 +113,14 @@ def prediction_frame(*, rows: pl.DataFrame, kind: str, quantiles: np.ndarray) ->
     )
     if quantiles.ndim == 1:
         values = {
-            column: pl.Series(column, quantiles, dtype=pl.Float32)
+            column: pl.Series(name=column, values=quantiles, dtype=pl.Float32)
             if column == MEDIAN_COLUMN
-            else pl.Series(column, [None] * len(quantiles), dtype=pl.Float32)
+            else pl.Series(name=column, values=[None] * len(quantiles), dtype=pl.Float32)
             for column in QUANTILE_COLUMNS
         }
     else:
         values = {
-            column: pl.Series(column, quantiles[:, index], dtype=pl.Float32)
+            column: pl.Series(name=column, values=quantiles[:, index], dtype=pl.Float32)
             for index, column in enumerate(QUANTILE_COLUMNS)
         }
     return base.with_columns(**values)

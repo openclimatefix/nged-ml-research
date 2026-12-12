@@ -31,10 +31,14 @@ Modes (`--mode`):
 
   A bound is "below zero" only when the bootstrap bound and the t bound are both below zero, and
   "above zero" likewise; an interval "contains zero" otherwise. The verdict (`verdict`):
-  `supported` if C1 and C2 are below zero; `small gain` if C1 contains zero, the plain contrast is
-  below zero, and C2 is below zero; `partly supported` if C1 or the plain contrast is below zero
-  and C2 contains zero; `refuted` if the plain contrast is above zero; `inconclusive` otherwise
-  (including a C2 above zero beside a gain over K1, which the plan's mapping does not name).
+  `supported` if C1 and C2 are below zero; `small gain` if C1 is not below zero (it contains zero
+  or lies above it), the plain contrast is below zero, and C2 is below zero; `partly supported` if
+  C1 or the plain contrast is below zero and C2 contains zero; `refuted` if the plain contrast is
+  above zero; `inconclusive` otherwise (including a C2 above zero beside a gain over K1, which the
+  plan's mapping does not name). The plan's `small gain` names only a C1 containing zero; a C1
+  above zero beside the same plain and C2 intervals would otherwise fall to `inconclusive`, below
+  the `partly supported` that a weaker C2 gets, so `small gain` takes it too. No better interval
+  ever gives a worse verdict (`test_the_verdict_never_rewards_a_worse_result`).
   Writes `scores/final.json`, `scores/verdict.json`, the slice and decile tables, and
   `scores/rows.parquet`.
 - `export`: write `n`'s and `f`'s quantiles and `s`'s medians as prediction sets of this
@@ -233,7 +237,7 @@ def verdict(*, c1: dict, c2: dict, plain: dict) -> str:
     first, second, gain = bound(result=c1), bound(result=c2), bound(result=plain)
     if first == "below" and second == "below":
         return "supported"
-    if first == "contains" and gain == "below" and second == "below":
+    if first != "below" and gain == "below" and second == "below":
         return "small gain"
     if "below" in (first, gain) and second == "contains":
         return "partly supported"

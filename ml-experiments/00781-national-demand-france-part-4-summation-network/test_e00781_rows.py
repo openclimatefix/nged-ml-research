@@ -1,5 +1,5 @@
 # ruff: noqa: E402 - sys.path is set before the experiment imports
-"""Tests of experiment 781's rows, look-ahead test, gate, launcher, and verdict.
+"""Tests of experiment 781's imports, settings, rows, and look-ahead test.
 
 None of these tests needs torch or the real data: they build a small synthetic world of stored
 forecasts and national hours (`tiny_world`), which `test_e00781_network` reuses.
@@ -11,7 +11,7 @@ import importlib
 import importlib.util
 import json
 import sys
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +23,6 @@ from e00781_paths import add_to_sys_path
 
 add_to_sys_path()
 
-import e00781_gate
 from e00779_score import QUANTILE_COLUMNS
 from e00779_world import month_start
 from e00781_gate import (
@@ -32,17 +31,6 @@ from e00781_gate import (
     EXIT_GPU_BUSY,
     EXIT_PHASE_REFUSED,
     EXIT_STOP_LINE,
-    MARKERS,
-    fingerprint,
-    gate_or_smoke,
-    output_root,
-    script_hashes,
-)
-from e00781_launch import (
-    logged_process_hours,
-    projection,
-    refuse_phase,
-    unexpected_gpu_processes,
 )
 from e00781_lookahead import LookAheadError, assert_fold_rows
 from e00781_rows import (
@@ -53,11 +41,11 @@ from e00781_rows import (
     fold_rows,
     forecast_column,
     input_matrix,
+    join_context,
     layout_for,
     stored_month,
     with_calendar_features,
 )
-from e00781_score import verdict
 from e00781_settings import FRANCE_781, SumSettings, plan_jobs
 
 CODE_DIR = Path(__file__).resolve().parent
@@ -117,14 +105,14 @@ def tiny_world(
     ens_init = (hours["local_date"] - timedelta(days=2)).cast(pl.Datetime("us"))
     origin = (hours["local_date"] - timedelta(days=1)).cast(pl.Datetime("us")) + timedelta(hours=8)
     context = hours.with_columns(
-        actual_mw=pl.Series(actual),
+        actual_mw=pl.Series(values=actual),
         actual_filled=pl.lit(value=False),
         lockdown=pl.lit(value=False),
         public_holiday=pl.col("local_date") == date(2024, 4, 1),
         bridge_day=pl.lit(value=False),
         ens_init_time=ens_init,
         origin_time=origin,
-        **{TEMPERATURE: pl.Series(10 + 5 * np.cos(2 * np.pi * hour / 24))},
+        **{TEMPERATURE: pl.Series(values=10 + 5 * np.cos(2 * np.pi * hour / 24))},
     )
     regions = list(COUNTRY.regional_series)
     shares = rng.dirichlet(np.ones(len(regions)))
@@ -144,7 +132,7 @@ def tiny_world(
             source_month=month,
             source_seed=pl.lit(seed),
             source_train_last_day=(month.str.to_date("%Y-%m") - pl.duration(days=10)),
-            **{name: pl.Series(values) for name, values in columns.items()},
+            **{name: pl.Series(values=values) for name, values in columns.items()},
         )
         .filter(pl.col("source_month").is_in(list(months)))
     )
@@ -265,6 +253,19 @@ def test_a_fold_refuses_too_few_stored_months() -> None:
     settings = dataclasses.replace(tiny_settings(), min_training_months=4)
     with pytest.raises(ValueError, match="fewer than 4"):
         fold_rows(settings=settings, forecasts=forecasts, context=context, month=TEST_MONTH)
+
+
+def test_the_context_join_refuses_a_repeated_hour() -> None:
+    """A repeated national hour, or a weather table repeating an hour, stops the join."""
+    times = [datetime(2024, 1, 1, hour, tzinfo=UTC).replace(tzinfo=None) for hour in range(3)]
+    national = pl.DataFrame({"time": times, "local_date": [date(2024, 1, 1)] * 3})
+    calendar = pl.DataFrame({"local_date": [date(2024, 1, 1)], "public_holiday": [False]})
+    weather = pl.DataFrame({"time": times, TEMPERATURE: [1.0, 2.0, 3.0]})
+    assert join_context(national=national, calendar=calendar, weather=weather).height == 3
+    with pytest.raises(ValueError, match="repeat a time"):
+        join_context(national=pl.concat([national, national]), calendar=calendar, weather=weather)
+    with pytest.raises(pl.exceptions.ComputeError):
+        join_context(national=national, calendar=calendar, weather=pl.concat([weather, weather]))
 
 
 def test_the_day_types_are_one_hot_and_a_holiday_overrides_the_weekday() -> None:
@@ -404,145 +405,3 @@ def test_a_test_row_carrying_the_actual_load_is_refused() -> None:
     leaky = rows.test.with_columns(actual_mw=pl.lit(1.0))
     with pytest.raises(LookAheadError, match="actual load"):
         assert_fold_rows(settings=tiny_settings(), rows=dataclasses.replace(rows, test=leaky))
-
-
-# ---------------------------------------------------------------------------------------------
-# The gate
-# ---------------------------------------------------------------------------------------------
-
-
-def test_the_gate_hashes_match_gate_record() -> None:
-    """The gate's hashes and fingerprint are the ones `ml-experiments/gate_record.py` writes."""
-    sys.path.insert(0, str(REPO_ROOT / "ml-experiments"))
-    gate_record = importlib.import_module("gate_record")
-    ours = script_hashes()
-    assert ours == gate_record.script_hashes(code_dir=CODE_DIR)
-    assert fingerprint(hashes=ours) == gate_record.fingerprint(hashes=ours)
-    assert "e00781_fit.py" in ours
-    assert "test_e00781_rows.py" in ours
-
-
-def _markers(*, folder: Path, hashes: dict[str, str]) -> None:
-    """Write every review marker with the given hashes."""
-    review = folder / "review"
-    review.mkdir(parents=True, exist_ok=True)
-    for marker in MARKERS:
-        (review / f"{marker}.json").write_text(json.dumps({"scripts": hashes}))
-
-
-def test_a_real_run_without_markers_exits_with_the_gate_code(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """No marker: `gate_or_smoke` exits 5."""
-    monkeypatch.setattr(e00781_gate, "ML_EXPERIMENTS_DATA_DIR", tmp_path)
-    with pytest.raises(SystemExit) as raised:
-        gate_or_smoke(settings=FRANCE_781, smoke=False)
-    assert raised.value.code == EXIT_GATE
-
-
-def test_a_real_run_after_a_script_changed_exits_with_the_gate_code(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Markers recording one changed hash: `gate_or_smoke` exits 5."""
-    monkeypatch.setattr(e00781_gate, "ML_EXPERIMENTS_DATA_DIR", tmp_path)
-    hashes = script_hashes() | {"e00781_fit.py": "0" * 64}
-    _markers(folder=tmp_path / FRANCE_781.experiment_slug, hashes=hashes)
-    with pytest.raises(SystemExit) as raised:
-        gate_or_smoke(settings=FRANCE_781, smoke=False)
-    assert raised.value.code == EXIT_GATE
-
-
-def test_a_real_run_with_every_marker_passes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Markers recording every script as it is: the gate returns the data folder."""
-    monkeypatch.setattr(e00781_gate, "ML_EXPERIMENTS_DATA_DIR", tmp_path)
-    folder = tmp_path / FRANCE_781.experiment_slug
-    _markers(folder=folder, hashes=script_hashes())
-    assert gate_or_smoke(settings=FRANCE_781, smoke=False) == folder
-
-
-def test_a_smoke_folder_outside_the_scratch_folder_is_refused(tmp_path: Path) -> None:
-    """A smoke run may write only under `.claude/scratch/`."""
-    with pytest.raises(ValueError, match="not under"):
-        output_root(settings=FRANCE_781, smoke=True, smoke_dir=tmp_path)
-
-
-# ---------------------------------------------------------------------------------------------
-# The launcher and the verdict
-# ---------------------------------------------------------------------------------------------
-
-
-def test_only_allowed_gpu_processes_may_share() -> None:
-    """A process not named with `--allow-gpu-pid`, or an unreadable line, blocks the launcher."""
-    busy = ["123, python, 500 MiB", "456, python, 300 MiB", "bad line"]
-    assert unexpected_gpu_processes(busy=busy, allowed=frozenset({123})) == busy[1:]
-    assert unexpected_gpu_processes(busy=busy[:2], allowed=frozenset({123, 456})) == []
-
-
-def test_the_main_phase_waits_for_an_advancing_screen(tmp_path: Path) -> None:
-    """`main` is refused without `scores/screen.json`, or when it says N does not advance."""
-    assert refuse_phase(root=tmp_path, phase="screen") is None
-    assert "missing" in str(refuse_phase(root=tmp_path, phase="main"))
-    (tmp_path / "scores").mkdir()
-    (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": False}))
-    assert "does not advance" in str(refuse_phase(root=tmp_path, phase="main"))
-    (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": True}))
-    assert refuse_phase(root=tmp_path, phase="main") is None
-
-
-def test_the_process_hours_count_every_device(tmp_path: Path) -> None:
-    """The stop line counts CPU and CUDA chains alike."""
-    log = tmp_path / "time_log.jsonl"
-    log.write_text(
-        json.dumps({"device": "cpu", "seconds": 1800})
-        + "\n"
-        + json.dumps({"device": "cuda", "seconds": 1800})
-        + "\n"
-    )
-    assert logged_process_hours(log_path=log) == pytest.approx(1.0)
-    assert logged_process_hours(log_path=tmp_path / "missing.jsonl") == 0.0
-
-
-def test_the_projection_counts_144_network_chains_and_72_closed_forms() -> None:
-    """A 36-second chain with 30 seconds of fit over 60 epochs projects as the arithmetic says."""
-    summary = {"device": "cpu", "seconds": 36.0, "fit": {"seconds": 30.0, "epochs": 60}}
-    result = projection(settings=FRANCE_781, summary=summary)
-    assert result["chains"] == 216
-    assert result["network_chains"] == 144
-    assert result["projected_process_hours"] == pytest.approx((144 * 36 + 72 * 6) / 3600)
-    assert result["projected_process_hours_at_epoch_cap"] == pytest.approx(
-        (144 * (6 + 0.5 * 200) + 72 * 6) / 3600
-    )
-
-
-def _contrast(lower: float, upper: float) -> dict[str, float]:
-    """Return a contrast whose bootstrap and t intervals are both `lower` to `upper`."""
-    return {"bootstrap_lower": lower, "bootstrap_upper": upper, "t_lower": lower, "t_upper": upper}
-
-
-@pytest.mark.parametrize(
-    ("c1", "c2", "plain", "expected"),
-    [
-        ((-30, -5), (-20, -1), (-40, -15), "supported"),
-        ((-30, 5), (-20, -1), (-40, -15), "small gain"),
-        ((-30, -5), (-20, 10), (-40, -15), "partly supported"),
-        ((-30, 5), (-20, 10), (-40, -15), "partly supported"),
-        ((10, 40), (-20, 10), (5, 30), "refuted"),
-        ((-30, 5), (-20, 10), (-40, 10), "inconclusive"),
-        ((-30, -5), (5, 20), (-40, -15), "inconclusive"),
-    ],
-)
-def test_the_verdict_mapping(
-    c1: tuple[float, float], c2: tuple[float, float], plain: tuple[float, float], expected: str
-) -> None:
-    """The verdict follows the plan's mapping, with C2 above zero falling to inconclusive."""
-    result = verdict(c1=_contrast(*c1), c2=_contrast(*c2), plain=_contrast(*plain))
-    assert result == expected
-
-
-def test_a_t_interval_that_disagrees_keeps_a_contrast_containing_zero() -> None:
-    """A bootstrap bound below zero with a t bound above it does not count as below zero."""
-    c1 = {"bootstrap_lower": -30, "bootstrap_upper": -5, "t_lower": -35, "t_upper": 2}
-    plain = _contrast(-40, -15)
-    assert verdict(c1=c1, c2=_contrast(-20, -1), plain=plain) == "small gain"

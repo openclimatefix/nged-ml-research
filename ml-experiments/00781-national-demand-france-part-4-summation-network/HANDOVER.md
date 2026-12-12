@@ -6,6 +6,9 @@ its amendments and a draft Method section, is
 `docs/ml-experiments/00781-national-demand-france-part-4-summation-network/result.md`, status
 `planned`.
 
+**The first Opus code review (at `09c15a6f8`) failed on one should-fix, the verdict mapping, now
+fixed with its nits; the fixed code waits for the second review.**
+
 ## Order of work after the code review
 
 1. An Opus reviewer reviews the code. Fix the findings, triage the rejected ones in the PR body,

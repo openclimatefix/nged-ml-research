@@ -264,11 +264,37 @@ def context_rows(*, settings: SumSettings, sealed: bool = False) -> pl.DataFrame
         )
         .collect()
     )
-    return (
-        national.join(calendar, on="local_date", how="left")
-        .join(weather, on="time", how="left")
+    return join_context(national=national, calendar=calendar, weather=weather)
+
+
+def join_context(
+    *, national: pl.DataFrame, calendar: pl.DataFrame, weather: pl.DataFrame
+) -> pl.DataFrame:
+    """Join the calendar by day and the weather by hour onto the national hours.
+
+    Args:
+        national: One row per hour, with `time` and `local_date`.
+        calendar: One row per `local_date`.
+        weather: One row per `time`.
+
+    Returns:
+        The national hours with the calendar and weather columns, sorted by `time`.
+
+    Raises:
+        ValueError: If `time` repeats in the national hours or after the joins.
+    """
+    if national.get_column("time").is_duplicated().any():
+        msg = "the national hours repeat a time"
+        raise ValueError(msg)
+    joined = (
+        national.join(calendar, on="local_date", how="left", validate="m:1")
+        .join(weather, on="time", how="left", validate="1:1")
         .sort("time")
     )
+    if joined.get_column("time").is_duplicated().any() or joined.height != national.height:
+        msg = "the context join repeated an hour"
+        raise ValueError(msg)
+    return joined
 
 
 def with_calendar_features(*, frame: pl.DataFrame) -> pl.DataFrame:

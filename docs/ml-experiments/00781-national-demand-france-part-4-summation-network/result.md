@@ -117,6 +117,13 @@ was planned first.
   test row.
 - **The verdict mapping treats a C2 interval above zero beside a gain over K1 as inconclusive.**
   The plan's mapping does not name that case.
+- **`small gain` also covers a C1 interval above zero, not only one containing zero, when the
+  plain contrast and C2 are both below zero.** C1 above zero with the plain contrast below zero
+  means `N` beats K1 by a margin decisively under 1%. Under the plan's wording that case, with the
+  regions shown to carry the gain (C2 below zero), fell to `inconclusive`, while the same intervals
+  with C2 merely containing zero gave `partly supported`: a stronger result received a weaker
+  verdict. A test checks every pair of interval positions that C1 and the plain contrast can take
+  together, and finds no other case where moving an interval in `N`'s favour weakens the verdict.
 - **A bound counts as below or above zero only when the bootstrap bound and the t bound agree.**
   The plan requires the two to agree in sign; an interval where they disagree counts as
   containing zero.
@@ -124,9 +131,13 @@ was planned first.
   planned contrasts keep the per-seed pairing, as experiment 779 asks later experiments to state.
 - **The reference rows add experiment 778's additive model without a Kalman filter (`G`) and the
   same-hour-last-week forecast** to the benchmarks the plan names.
-- **No 09:00 UTC twin of `N` is fitted.** This experiment's plan names none, although the series
-  plan asks every part to score a twin; a twin of `N` would read experiment 779's stored twin
-  forecasts and can follow if `N` wins.
+- **No 09:00 UTC twin of `N` is fitted, because experiment 779's stored 09:00 UTC twin forecasts
+  start in July 2024.** A twin of `N` trained on twin forecasts would have none for July 2023 to
+  June 2024, so its first folds could not meet the 12-month minimum. The series plan asks every
+  part to score a twin. A possible exploratory follow-up, outside the planned contrasts, applies
+  each fold's 08:00 UTC-trained `N` to the twin's test forecasts and the temperature of the run of
+  the day before, with no new fit. That follow-up needs a second set of test rows, a look-ahead
+  rule for the later ENS run, and twin benchmarks in the scorer, so this experiment leaves it out.
 - **The figures add a single day-ahead forecast with its 1% to 99% and 10% to 90% bands, the error
   by hour of the French day and by month, and `N`'s attributions by input group.** An attribution
   is the absolute gradient of the mixture mean times each standardised input, summed over a group

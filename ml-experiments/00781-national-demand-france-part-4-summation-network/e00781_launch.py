@@ -56,7 +56,7 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Literal, NoReturn
+from typing import Final, Literal, NoReturn, TypedDict
 
 from e00779_gate import chain_dir, remove_stale_staging, write_atomic
 from e00779_launch import (
@@ -358,7 +358,7 @@ def _loop(
     Returns:
         Whether the stop line was reached.
     """
-    env = os.environ | {"PYTHONPATH": pythonpath()}
+    env = worker_environment()
     memory_gb = (
         chain_memory_gb(gpu_share_gb=args.gpu_share_gb, workers=args.workers)
         if args.device.startswith("cuda")
@@ -391,7 +391,7 @@ def _loop(
             # A stop signal waits until the worker is started and tracked, then is delivered.
             signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
             try:
-                with chain_log.open("a") as handle:
+                with chain_log.open(mode="a") as handle:
                     process = subprocess.Popen(
                         command,
                         stdout=handle,
@@ -410,7 +410,40 @@ def _loop(
     return stopped
 
 
-def projection(*, settings: SumSettings, summary: dict) -> dict[str, float]:
+WORKER_THREAD_VARIABLES: Final[tuple[str, ...]] = (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "POLARS_MAX_THREADS",
+)
+"""The thread-count variables set to 1 in every chain worker, so a worker uses one core."""
+
+
+def worker_environment() -> dict[str, str]:
+    """Return a chain worker's environment: this process's, one thread each, and `PYTHONPATH`.
+
+    Returns:
+        The environment variables.
+    """
+    return os.environ | dict.fromkeys(WORKER_THREAD_VARIABLES, "1") | {"PYTHONPATH": pythonpath()}
+
+
+class Projection(TypedDict):
+    """A measured chain's timings and the projected process-hours of the whole run."""
+
+    device: str
+    chain_seconds: float
+    fit_seconds: float
+    epochs: int
+    seconds_per_epoch: float
+    chains: int
+    network_chains: int
+    projected_process_hours: float
+    projected_process_hours_at_epoch_cap: float
+    stop_line_process_hours: float
+
+
+def projection(*, settings: SumSettings, summary: dict) -> Projection:
     """Return a measured `n` chain's seconds and the projected process-hours of every chain.
 
     A network chain's time outside its fit (reading the stored forecasts, building the rows, the
@@ -440,7 +473,7 @@ def projection(*, settings: SumSettings, summary: dict) -> dict[str, float]:
         SECONDS_PER_HOUR
     )
     return {
-        "device": summary["device"],
+        "device": str(summary["device"]),
         "chain_seconds": seconds,
         "fit_seconds": fit_seconds,
         "epochs": epochs,

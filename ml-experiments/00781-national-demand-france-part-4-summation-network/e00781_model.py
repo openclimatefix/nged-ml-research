@@ -163,7 +163,7 @@ def train_network(
             loss = mixture_nll(out=model(x[b]), z=z[b]).mean()
             optimiser.zero_grad()
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), settings.grad_clip)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=settings.grad_clip)
             optimiser.step()
             total += loss.detach().double() * len(b)
         val_loss = held_out_loss(model=model, x=held_x, z=held_z)
