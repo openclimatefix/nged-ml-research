@@ -651,7 +651,7 @@ def forecast_rows(
     origins = pl.read_parquet(tables / f"origins_{origin.name}.parquet")
     decisions = {row["local_date"]: row for row in origins.iter_rows(named=True)}
     correction = pl.read_parquet(tables / "ens_correction.parquet")
-    ens = national_ens() if weather == "ens" else pl.DataFrame()
+    ens = national_ens(folder=tables / "ens_hourly") if weather == "ens" else pl.DataFrame()
     times = measured["time"].to_numpy()
     local_dates = measured["local_date"].to_numpy()
     columns = {

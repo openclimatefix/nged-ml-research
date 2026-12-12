@@ -591,7 +591,7 @@ def main() -> None:
     if "origins" in wanted:
         runs = {
             datetime.fromisoformat(path.stem.replace("T", " ") + ":00")
-            for path in ENS_HOURLY_DIR.glob("*.parquet")
+            for path in (out / "ens_hourly").glob("*.parquet")
         }
         for origin in GB_793.origins:
             frame = build_origins(origin=origin, days=days, ens_runs=runs)
@@ -601,7 +601,7 @@ def main() -> None:
                 f"{frame['ens_init_time'].null_count()} days have no run."
             )
     if "correction" in wanted or "day_ahead" in wanted:
-        ens = national_ens()
+        ens = national_ens(folder=out / "ens_hourly")
         differences = day_ahead_differences(
             ens=ens, era5=pl.read_parquet(out / "era5_national.parquet")
         )

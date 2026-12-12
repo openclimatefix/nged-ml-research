@@ -388,7 +388,7 @@ def main() -> None:
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     root = gate_or_smoke(smoke=args.smoke, marker="code_review")
-    out = root / "ens_hourly" if args.smoke else ENS_HOURLY_DIR
+    out = root / "tables" / "ens_hourly" if args.smoke else ENS_HOURLY_DIR
     build_ens_hourly(out_dir=out, workers=args.workers, limit=args.limit)
 
 
