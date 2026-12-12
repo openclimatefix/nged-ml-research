@@ -261,6 +261,15 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
     - A training row whose lag is still missing is dropped. A test hour whose lag is still missing
       stops its fold with "test hours lack a feature". No fold in the development window meets
       that case.
+- **NESO's historic demand file for 2023 writes its dates with a two-digit year**, as `29-Oct-23`,
+  while the 2016 to 2022 files write `01-JAN-2016` and the files from 2024 on write `2025-01-01`.
+  The first reader tried the four-digit-year format first, without strict matching, and read
+  `29-Oct-23` as the year 23, so all 17,520 half-hours of 2023 got dates 2,000 years early. The
+  smoke run found the bug: the national table stopped with "4 repeated half-hours in historic
+  demand", because the misdated 29 and 30 October share a clock time at the autumn clock change.
+  Without that coincidence, 2023 would have dropped out of the table silently. The reader now
+  tries each two-digit-year format before its four-digit form, and both NESO readers refuse any
+  date before 2001.
 - **ITSDO has 28 null half-hours from 9 to 12 January 2019.** The experiment reads INDO only, so
   the nulls touch no table.
 - **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17
