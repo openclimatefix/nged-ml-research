@@ -32,6 +32,7 @@ import e00788_decompose as e788
 import e00791_common as paths
 import numpy as np
 import polars as pl
+from studies.pv_dataset import pv_sites
 
 p745.require_attributes(
     required={
@@ -99,9 +100,12 @@ def served_arm(*, arm: str, index: int) -> pl.DataFrame:
     )
 
 
-def build_all_rows(*, indices: list[int]) -> pl.DataFrame:
+def build_all_rows(*, indices: list[int], sites: list[str] | None = None) -> pl.DataFrame:
     """Return arm R's rows (experiment 788's) with the three new arms' errors joined on."""
     rows = e788.build_rows(indices=indices).filter(pl.col("time") <= paths.LAST_VALID)
+    if sites is not None:
+        keep = pv_sites().filter(pl.col("site").is_in(sites))["time_series_id"].cast(pl.Int8)
+        rows = rows.filter(pl.col("time_series_id").is_in(keep.to_list()))
     rows = rows.rename({"err": "err_R"}).with_columns(
         cap_pts=pl.col("cap_mw") / 100.0, act_pts=pl.col("obs_pts")
     )
@@ -158,6 +162,8 @@ def gather_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, Any]:  #
     m_point = {(a, y): float(autumn_mean(point, a, y)) for a in ARMS_SCORED for y in AUTUMN if AUTUMN[y][1] in where}
     m_draws = {(a, y): autumn_mean(draws, a, y) for a in ARMS_SCORED for y in AUTUMN if AUTUMN[y][1] in where}
     facts["M"] = {f"{a}_{y}": {"point": m_point[a, y], "interval": percentile_interval(draws=m_draws[a, y], level=95.0)} for a, y in m_point}
+    if ("A1", 2026) not in m_point:
+        return facts  # a smoke test scores the first autumn only; the contrasts need both
     level = paths.DECIDING_LEVEL
     c1_draws = m_draws["A1", 2026] - m_draws["E0", 2026]
     c1 = {"point": m_point["A1", 2026] - m_point["E0", 2026], "interval": percentile_interval(draws=c1_draws, level=level)}
@@ -246,9 +252,10 @@ def main() -> None:
     """Score all 14 origin months and write the facts."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--months", type=int, nargs="+", default=list(range(e788.N_MONTHS)))
+    parser.add_argument("--smoke-sites", nargs="+", default=None, help="Keep only these farms.")
     args = parser.parse_args()
     e788.RESAMPLES = paths.RESAMPLES
-    rows = build_all_rows(indices=args.months)
+    rows = build_all_rows(indices=args.months, sites=args.smoke_sites)
     print(f"rows: {rows.height:,}", flush=True)
     facts = gather_facts(rows=rows, months=args.months)
     if len(args.months) == e788.N_MONTHS:
