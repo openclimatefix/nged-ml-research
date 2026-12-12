@@ -48,9 +48,9 @@ decision_rule: >-
   2024 and 2025 matched station mean, the same denominator for every product. The primary D_p is
   regime-adjusted: windows are binned into 5 bins of the station clear-sky index (Haurwitz clear
   sky from experiment 744), each product's bias change is taken in each bin, and the bins are
-  reweighted to the pooled 2024 and 2025 distribution. The raw D_p is reported beside it. If the raw
-  and adjusted verdicts differ for (a), (b), or (c), the verdict is `cannot say`; a gate that
-  fails in only one of the two is reported as it stands and decides nothing. Intervals resample 7-day blocks of days
+  reweighted to the pooled 2024 and 2025 distribution. The raw D_p is reported beside it. The raw
+  verdict is the verdict that the same rule gives with the raw estimator and the raw gate.
+  Intervals resample 7-day blocks of days
   20,000 times at 95%, jointly across stations (stations are spatially correlated), separately for
   each year. GATE: the ratio of mean ENS to mean CAMS on the matched windows must fall 2025 against
   2024 with an interval that excludes zero; otherwise the verdict is `stations do not show the
@@ -68,22 +68,23 @@ decision_rule: >-
   D_p and the raw gate use the same estimator with one bin. (d1) `a product moved against the
   hypothesised direction; cannot attribute (possible station drift)`: the interval of D_ENS lies
   above zero with a point estimate of at least F, or the interval of D_CAMS lies below zero with a
-  point estimate of at most minus F. (d2) `inconsistent with the ratio fall`:
-  the gate's fall (percent) lies outside the interval of (D_CAMS minus D_ENS) expressed as a percentage of the pooled matched station mean.
-  Clause (d2) is an arithmetic check, and if it fires the code is debugged before any verdict is
-  reported. (a) `ENS changed`: the interval of D_ENS lies below zero, D_ENS is beyond the floor,
+  point estimate of at most minus F. (d2) `arithmetic check failed`: D_ENS minus D_CAMS differs by more than 0.01 W/m2 from the change
+  in the bin-reweighted mean of (ENS minus CAMS) on the same rows. (d2) is tested first, every
+  time, and if it fires the code is debugged before any verdict is reported. The gate's fall in
+  percent is printed beside (D_CAMS minus D_ENS) as a percentage of the pooled matched station
+  mean, and decides nothing. F is printed to 0.1 W/m2. (a) `ENS changed`: the interval of D_ENS lies below zero, D_ENS is beyond the floor,
   and the signed point estimate of D_CAMS is below F. (b) `CAMS changed`: the interval of D_CAMS
   lies above zero, D_CAMS is beyond the floor, and the signed point estimate of D_ENS is above
   minus F. (c) `both changed`: both intervals exclude zero on the needed side and both are beyond
   the floor. (e) `cannot say`: everything else. SARAH-3 and ERA5 enter only the controls below,
-  not the verdicts. The two overrides apply to (a), (b), and (c) only, and a gate failure, (d1),
-  and (d2) are always reported as they stand: the verdict becomes `cannot say` when removing any
-  one station gives a different verdict (leave-one-station-out), or when the raw and
-  regime-adjusted verdicts differ. Station drift check: a station is flagged when ERA5, SARAH-3,
+  not the verdicts. Two overrides apply to a regime-adjusted verdict of (a), (b), or (c) only: the verdict
+  becomes `cannot say` when removing any one station gives a different verdict
+  (leave-one-station-out), or when the raw verdict is anything else, a raw gate failure
+  included. A gate failure and (d1) are otherwise reported as they stand. Station drift check: a station is flagged when ERA5, SARAH-3,
   CAMS, and ENS all have a station-level regime-adjusted D_p of the same sign and magnitude above
   the network-wide F. When 1 or 2 stations are flagged, the verdict is the one from the rule rerun
-  with those stations dropped, including a fresh leave-one-station-out, and the verdict with all
-  stations is reported beside it. When 3 or more are flagged, the verdict is `cannot say: possible
+  with those stations dropped, including a fresh leave-one-station-out and a fresh raw-versus-adjusted comparison, and the verdict with all
+  stations is reported beside it. When 3 or more are flagged, which takes precedence over every verdict except (d2), the verdict is `cannot say: possible
   network-wide station drift`. D_p minus D_ERA5 is reported
   as a sensitivity. The 2026
   part runs the same rule for 2026 against 2025 if a free ground truth is found. If none is, the 2026 part reports the changes of ENS and CAMS against SARAH-3 and ERA5 only, with verdicts limited to `consistent with an ENS change` or `consistent with a CAMS change or shared-sensor drift`, never `ENS changed`. ERA5
