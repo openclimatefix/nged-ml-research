@@ -222,6 +222,22 @@ K1's three seeds score 856, 853, and 853 MW. K1's quantile score over 11 quantil
 ranked probability score, CRPS) is 479 MW, and its coverage at the 1%, 5%, 95%, and 99% quantiles is
 1.5%, 5.8%, 95.9%, and 99.3%. No other forecast in the table gives quantiles.
 
+### Note after the verdict
+
+**The 09:00 UTC twin's 836 MW is feasible in production on most days, provided production ingests
+the 00:00 UTC ENS run by about 09:00 UTC, with a fall-back to the previous run on a late day.** The
+twin assumes that the 00:00 UTC run of the European Centre for Medium-Range Weather Forecasts'
+ensemble (ENS) is available at 09:00 UTC. The commit history of Dynamical's ENS store, read for 23
+October to 12 December 2026, shows the day's 00:00 UTC run complete at the day's first "Update at"
+commit, between 08:15 and 08:40 UTC, on 36 of those 51 days. The other 15 runs, those of 3 to 17
+November, became available together at 15:08 UTC on 17 November, after an outage. On the days
+checked, later commits on the same day rewrite the run without changing its 2 m temperature, 925 hPa
+temperature, or short-wave radiation over Great Britain. The twin as scored reads the run of D-1 on
+every day, so it does not apply that fall-back, and K1's 854 MW at 08:00 UTC stays the
+pre-registered headline. Production's own ENS ingest commits each run at about 10:32 UTC, because
+production makes one forecast a day, at midday; that time reflects production's cadence, not when
+the data arrives.
+
 ### The three other planned contrasts
 
 **The three other planned contrasts do not separate K1 from RTE either.** Each is read through a
