@@ -273,6 +273,28 @@ candidate needs a training table of CAMS and ERA5 weather at the production sola
 777's. A possible next experiment is to fit "train on analysis weather, forecast with ENS" with 15-minute
 CAMS and score it as skill on the origin-time weather.
 
+## Previous experiments that trained on estimates of past weather
+
+**Earlier experiments trained on estimates of past weather and fed ENS, with a different recipe and
+different rows.** They used the staged recipe (an XGBoost model per series, called stage 1a) and
+scored 53 Tuesday runs with valid times from July 2025 to June 2026, so their rows cover the first
+autumn but not the second. This experiment uses the mixture-density neural network of experiment
+745 (the production solar recipe) and scores September and October of both autumns.
+
+- [Experiment 1 (ERA5-trained stage 1a against ENS-trained, solar and wind)](../00001-era5-trained-stage1a-vs-ens-trained/result.md):
+  trained on ERA5 and CAMS, fed ENS members, mean absolute error of the member average fell by
+  0.57 points for solar (-0.83 to -0.32), supported up to day 6.
+- [Experiment 12 (stage 1a inputs, CAMS and training start)](../00012-solar-wind-stage1a-inputs-cams-and-training-start/result.md):
+  CAMS-trained against ERA5-trained, solar -0.140 (99.5% interval -0.277 to -0.044), just short of
+  the planned -0.15, verdict inconclusive.
+- [Experiment 20 (solar and wind stack with CAMS, stage 0, spread, margin)](../00020-solar-wind-stack-cams-stage0-spread-margin/result.md):
+  the full stack for solar was +0.035 (-0.075 to +0.116), no detectable change.
+- Experiments 3 (ERA5-trained against ENS-trained, demand), 9 (CAMS-trained, demand), 14 (stage 0
+  correction, demand), and 22 (ERA5 weather at serving time, demand) cover demand, not solar farms.
+
+None of them scored the autumn bias, so A2 here adds a neural-network test that covers the second
+autumn.
+
 ## Method
 
 - **Architecture.** The network is experiment 745's mixture-density network: two hidden layers of 64
