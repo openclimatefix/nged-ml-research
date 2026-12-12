@@ -8,11 +8,13 @@ before one completion: on a run of days whose updates failed, every run those ex
 given the completion that finally followed.
 
 The history covers only the store's recent daily updates. Of the 2,249 runs in the production
-table, only 74 have a commit time; every older run is given `available_at` = its initialisation
-plus `ens_publication_delay_hours` (9 hours), and its `source` says so. That assumption may favour
-the forecasts on development days: in the 38 days the history covers, a run was committed later
-than 9 hours after its initialisation on 5 days, and 13 days had no run at all, whereas every
-older run is assumed on time.
+table, only 88 have a commit time (the runs of 16 September to 12 December 2026); every older run,
+including every run of the development window, is given `available_at` = its initialisation plus
+`ens_publication_delay_hours` (9 hours), and its `source` says so. That assumption may favour the
+forecasts on development days. In the 88 days the history covers, 73 runs were committed between
+8.2 and 8.7 hours after initialisation, but the store stopped updating from 3 to 16 November
+2026: the 15 runs of 3 to 17 November were committed together at 15:08 UTC on 17 November, so on
+those days no run of the day was readable at any origin. Every older run is assumed on time.
 
 `available_run` then picks, for an origin, the newest run at or before the permitted run that had
 been committed by the origin; on a day whose run was committed late, or a day with no run, the
