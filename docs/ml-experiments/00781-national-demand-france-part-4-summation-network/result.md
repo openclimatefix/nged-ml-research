@@ -148,7 +148,7 @@ was planned first.
 
 ## Known limits of the code
 
-The first code review left three findings that the code does not fix:
+The two code reviews left these findings, which the code does not fix:
 
 - **The look-ahead test's check on the training end is weak.** The test compares each source
   chain's newest held-out day with the target month, but held weeks are one in 12, so that day
@@ -161,6 +161,15 @@ The first code review left three findings that the code does not fix:
   change. The fall-back to an earlier run on a late day comes from experiment 778's weather table.
 - **The scaled sum `S` is exported with the quantile kind but holds only the 0.5 quantile.** `S`
   is a median forecast, so it has no CRPS, coverage, or pinball loss.
+- **No code checks that experiment 779 has a verdict before this experiment runs.** The manager's
+  gate makes that check.
+- **The launcher does not check its own CPU affinity.** Only the `systemd-run` command in
+  `HANDOVER.md` holds the run to cores 24 to 29 and a 16 GB memory cap.
+- **`--max-epochs` on a real run is refused with exit code 6 (a failed chain) rather than 9 (refused
+  arguments).** The run is still refused.
+- **`verdict.json` holds C1 and C2 but not the plain contrast of `N` against K1**, which decides the
+  "small gain" and "refuted" verdicts. `final.json` holds the plain contrast.
+- **Some functions return or take a bare `dict` rather than a typed dictionary.**
 
 ## Method (planned)
 
