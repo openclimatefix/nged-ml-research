@@ -88,7 +88,7 @@ def fetch_year(*, year: int) -> pl.DataFrame:
                 "longitude": round(block["longitude"], 2),
                 **{column: block["hourly"][name] for name, column in VARIABLES.items()},
             },
-            schema_overrides={column: pl.Float64 for column in VARIABLES.values()},
+            schema_overrides=dict.fromkeys(VARIABLES.values(), pl.Float64),
         )
         for block in blocks
     ]

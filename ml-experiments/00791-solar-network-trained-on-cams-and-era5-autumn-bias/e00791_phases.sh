@@ -5,7 +5,7 @@
 #   ml-experiments/00791-*/e00791_phases.sh [--smoke] [phase ...]
 #
 # The phases, in order: inputs, checks, smoke, fits, score. Marker files live in
-# <data folder>/review_markers/<name>.ok:
+# <data folder>/review/<name>.ok:
 #
 #   inputs, checks   no marker (CPU only; the inputs script writes only to this experiment's folder)
 #   smoke            code_review     (an Opus review of the new code, before any fit)
@@ -54,7 +54,7 @@ else
     unset E00791_SMOKE E00791_DATA_DIR
     DATA_DIR="$REAL_DIR"
 fi
-MARKER_DIR="$REAL_DIR/review_markers"
+MARKER_DIR="$REAL_DIR/review"
 mkdir -p "$DATA_DIR/logs" "$MARKER_DIR"
 CORES="${CORES:-16-23}"
 FIT_CAP="${FIT_CAP:-16G}"
@@ -62,10 +62,19 @@ SCORE_CAP="${SCORE_CAP:-16G}"
 FIT_STOP_SECONDS="${FIT_STOP_SECONDS:-12600}"
 PY="$ROOT/.venv/bin/python"
 
-need() {  # need <marker>...: exit 5 unless every marker exists
+need() {  # need <marker>...: exit 5 unless every marker exists and matches the folder's files
     for m in "$@"; do
-        if [[ ! -f "$MARKER_DIR/$m.ok" ]]; then
-            echo "e00791_phases.sh: review marker $m.ok is missing; refusing to start $PHASE" >&2
+        if ! "$PY" - "$MARKER_DIR/$m.json" "$HERE" <<'PYEOF'
+import hashlib, json, sys
+from pathlib import Path
+marker, code = Path(sys.argv[1]), Path(sys.argv[2])
+if not marker.exists():
+    sys.exit(1)
+now = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(code.glob("*.py"))}
+sys.exit(0 if json.loads(marker.read_text()).get("scripts") == now else 1)
+PYEOF
+        then
+            echo "e00791_phases.sh: review marker $m is missing or stale; refusing to start $PHASE" >&2
             exit 5
         fi
     done
@@ -160,7 +169,7 @@ if want checks; then
 fi
 if want fits; then
     PHASE=fits
-    need smoke_review fixed_code_review
+    need fixed_code_review smoke_review
     run_phase fits GPU fit_all
 fi
 if want score; then

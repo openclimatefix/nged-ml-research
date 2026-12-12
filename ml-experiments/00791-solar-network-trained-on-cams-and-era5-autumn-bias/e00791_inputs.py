@@ -1,9 +1,8 @@
-# ruff: noqa: E402
 """Build experiment 791's analysis-weather inputs: one row per farm and half-hour.
 
 Each farm's table holds the 11 inputs of `e00791_common.COLUMNS` for every half-hour from
-2024-03-31 to 2026-10-31 23:00 (the end stamp of the half-hour), built from estimates of past weather
-alone:
+2024-03-31 to 2026-10-31 23:00 (the end stamp of the half-hour), built from estimates of past
+weather alone:
 
 - **Irradiance** is the farm's CAMS hourly mean (the hour ending at its stamp), spread over the two
   half-hours of the hour by the half-hour's cosine of the zenith over the hour's mean cosine, and
@@ -23,10 +22,9 @@ alone:
 Where the main CAMS or ERA5 file and an extension file overlap, the main file wins and the largest
 difference is printed. Every hour of the span must be present, or the script raises.
 
-    PYTHONPATH=ml-experiments/00666-<slug> .venv/bin/python ml-experiments/00791-*/e00791_inputs.py
+    PYTHONPATH=<folder of experiment 666> .venv/bin/python ml-experiments/00791-*/e00791_inputs.py
 """
 
-import glob
 import os
 import sys
 from datetime import UTC, datetime, timedelta
@@ -34,14 +32,14 @@ from typing import Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
-import e00666_common as common
 import e00666_solar_inputs as old
 import e00791_common as paths
 import numpy as np
 import polars as pl
-from studies import pv_dataset
 from studies.pv_dataset import pv_sites
 from studies.sources import CAMS_SITE_POINTS_DIR, ERA5_SITE_POINTS_DIR
+
+from studies import pv_dataset
 
 FIRST_STAMP: Final[datetime] = datetime(2024, 3, 31, 0, 30, tzinfo=UTC)
 MIN_MEAN_COSINE: Final[float] = 0.02
@@ -56,22 +54,24 @@ def _union(*, files: list[str], keys: list[str]) -> tuple[pl.DataFrame, float]:
     """Return the files' rows with the first file winning an overlap, and the largest difference."""
     frames = [pl.read_parquet(f).with_columns(_rank=pl.lit(i)) for i, f in enumerate(files)]
     both = pl.concat(frames, how="diagonal_relaxed")
-    value_columns = [c for c in both.columns if c not in {*keys, "_rank"} and both[c].dtype.is_float()]
+    value_columns = [
+        c for c in both.columns if c not in {*keys, "_rank"} and both[c].dtype.is_float()
+    ]
     first = both.filter(pl.col("_rank") == 0)
     worst = 0.0
     for later in frames[1:]:
         joined = first.join(later, on=keys, suffix="_late")
         for c in value_columns:
             if f"{c}_late" in joined.columns and joined.height:
-                diff = (joined[c] - joined[f"{c}_late"]).abs().max()
-                worst = max(worst, float(diff or 0.0))
+                diff = (joined[c] - joined[f"{c}_late"]).abs().to_numpy()
+                worst = max(worst, float(np.nanmax(diff)) if diff.size else 0.0)
     merged = both.sort("_rank").unique(subset=keys, keep="first", maintain_order=True)
     return merged.drop("_rank").sort(keys), worst
 
 
 def hourly_table(*, site: str, latitude: float, longitude: float) -> pl.DataFrame:
     """Return the farm's hourly analysis weather, one row per hour-ending stamp."""
-    cams_files = sorted(glob.glob(str(CAMS_SITE_POINTS_DIR / "beam_diffuse_cams*.parquet")))
+    cams_files = [str(f) for f in sorted(CAMS_SITE_POINTS_DIR.glob("beam_diffuse_cams*.parquet"))]
     main_cams = str(CAMS_SITE_POINTS_DIR / "beam_diffuse_cams.parquet")
     cams_files = [main_cams, *[f for f in cams_files if f != main_cams]]
     cams, cams_worst = _union(files=cams_files, keys=["site", "time"])
@@ -83,14 +83,14 @@ def hourly_table(*, site: str, latitude: float, longitude: float) -> pl.DataFram
         om_main,
         *[
             f
-            for f in sorted(glob.glob(str(ERA5_SITE_POINTS_DIR / "beam_diffuse_open_meteo*.parquet")))
+            for f in sorted(
+                [str(f) for f in ERA5_SITE_POINTS_DIR.glob("beam_diffuse_open_meteo*.parquet")]
+            )
             if f != om_main
         ],
     ]
     om, om_worst = _union(files=om_files, keys=["time", *CELL_KEYS])
-    extra = pl.concat(
-        [pl.read_parquet(f) for f in sorted(glob.glob(str(paths.ERA5_EXTRA_DIR / "*.parquet")))]
-    )
+    extra = pl.concat([pl.read_parquet(f) for f in sorted(paths.ERA5_EXTRA_DIR.glob("*.parquet"))])
     sites = pl.DataFrame({"latitude": [latitude], "longitude": [longitude]})
     cell = pv_dataset.nearest_era5_cell(sites=sites, era5=om).row(0, named=True)
     at_cell = (pl.col("latitude") == cell["cell_latitude"]) & (
@@ -118,7 +118,10 @@ def half_hours(*, hourly: pl.DataFrame, latitude: float, longitude: float) -> pl
         hour_end=(pl.col("time") - timedelta(microseconds=1)).dt.truncate("1h") + HOUR
     ).with_columns(mean_cos=pl.col("cosine").mean().over("hour_end"))
     on_hour = pl.col("time") == pl.col("hour_end")
-    previous = hourly.select(pl.col("time").alias("prev_end"), *[pl.col(c).alias(f"{c}_prev") for c in hourly.columns if c != "time"])
+    previous = hourly.select(
+        pl.col("time").alias("prev_end"),
+        *[pl.col(c).alias(f"{c}_prev") for c in hourly.columns if c != "time"],
+    )
     frame = (
         grid.join(hourly.rename({"time": "hour_end"}), on="hour_end", how="left")
         .with_columns(prev_end=pl.col("hour_end") - HOUR)
@@ -127,7 +130,9 @@ def half_hours(*, hourly: pl.DataFrame, latitude: float, longitude: float) -> pl
     if frame.select(pl.col("ghi_w_m2").is_null().any()).item():
         msg = "an hour of the span has no analysis weather"
         raise ValueError(msg)
-    share = pl.when(pl.col("mean_cos") >= MIN_MEAN_COSINE).then(pl.col("cosine") / pl.col("mean_cos"))
+    share = pl.when(pl.col("mean_cos") >= MIN_MEAN_COSINE).then(
+        pl.col("cosine") / pl.col("mean_cos")
+    )
     ghi_hour = pl.col("ghi_w_m2")
     cap = pl.col("clear_sky_ghi_w_m2") * share
     frame = frame.with_columns(
@@ -138,7 +143,11 @@ def half_hours(*, hourly: pl.DataFrame, latitude: float, longitude: float) -> pl
     )
 
     def mix(name: str) -> pl.Expr:
-        return pl.when(on_hour).then(pl.col(name)).otherwise((pl.col(name) + pl.col(f"{name}_prev")) / 2.0)
+        return (
+            pl.when(on_hour)
+            .then(pl.col(name))
+            .otherwise((pl.col(name) + pl.col(f"{name}_prev")) / 2.0)
+        )
 
     frame = frame.with_columns(
         temp=mix("temp_c"),
@@ -147,7 +156,9 @@ def half_hours(*, hourly: pl.DataFrame, latitude: float, longitude: float) -> pl
         pressure=mix("pressure_hpa"),
         precipitation_out=mix("precipitation_mm"),
     )
-    if frame.select(pl.any_horizontal(pl.col("temp", "dew", "wind", "pressure").is_null()).any()).item():
+    if frame.select(
+        pl.any_horizontal(pl.col("temp", "dew", "wind", "pressure").is_null()).any()
+    ).item():
         msg = "a half-hour of the span has an interpolated weather value missing"
         raise ValueError(msg)
     ghi = frame["ghi"].to_numpy()
@@ -185,7 +196,9 @@ def main() -> None:
         if out.exists():
             print(f"farm {row['site']}: exists", flush=True)
             continue
-        hourly = hourly_table(site=row["site"], latitude=row["latitude"], longitude=row["longitude"])
+        hourly = hourly_table(
+            site=row["site"], latitude=row["latitude"], longitude=row["longitude"]
+        )
         table = half_hours(hourly=hourly, latitude=row["latitude"], longitude=row["longitude"])
         table.write_parquet(out.with_suffix(".tmp"))
         out.with_suffix(".tmp").rename(out)

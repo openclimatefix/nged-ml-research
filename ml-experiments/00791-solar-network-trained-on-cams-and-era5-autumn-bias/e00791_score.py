@@ -1,5 +1,4 @@
-# ruff: noqa: E402
-"""Score experiment 791: the autumn error of the median for arms R, E0, A1, and A2, and the verdict.
+r"""Score experiment 791: the autumn error of the median for arms R, E0, A1, and A2.
 
 Rows are experiment 788's scored rows (daylight half-hours with the sun at least 5 degrees up, at
 the six farms, origin months 2025-09 to 2026-10, refit age 0), cut to valid times up to
@@ -14,7 +13,7 @@ contrasts, M(A1, 2026) - M(E0, 2026) and the step contrast, use a 97.5% interval
 interval is descriptive at 95%. The printed facts go to `scores/facts_<part>.json`, with farms
 shown only as counts and ranges.
 
-    PYTHONPATH=<folders of experiments 666, 745, 782, 788, and 791> \\
+    PYTHONPATH=<folders of experiments 666, 745, 782, 788, and 791> \
         .venv/bin/python ml-experiments/00791-*/e00791_score.py
 """
 
@@ -111,12 +110,18 @@ def build_all_rows(*, indices: list[int], sites: list[str] | None = None) -> pl.
     )
     for arm in ("E0", "A1", "A2"):
         arm_rows = pl.concat([served_arm(arm=arm, index=i) for i in indices])
-        rows = rows.join(arm_rows, on=KEYS, how="left", validate="1:1").with_columns(
-            (100.0 * pl.col("q50_arm") / pl.col("cap_mw") - pl.col("obs_pts")).alias(f"err_{arm}"),
-            (100.0 * (pl.col("q50_arm") - pl.col("mean_arm")) / pl.col("cap_mw")).alias(
-                f"gap_{arm}"
-            ),
-        ).drop("q50_arm", "mean_arm")
+        rows = (
+            rows.join(arm_rows, on=KEYS, how="left", validate="1:1")
+            .with_columns(
+                (100.0 * pl.col("q50_arm") / pl.col("cap_mw") - pl.col("obs_pts")).alias(
+                    f"err_{arm}"
+                ),
+                (100.0 * (pl.col("q50_arm") - pl.col("mean_arm")) / pl.col("cap_mw")).alias(
+                    f"gap_{arm}"
+                ),
+            )
+            .drop("q50_arm", "mean_arm")
+        )
         if rows[f"err_{arm}"].null_count():
             msg = f"arm {arm} lacks {rows[f'err_{arm}'].null_count()} of the scored rows"
             raise ValueError(msg)
@@ -129,7 +134,7 @@ def percentile_interval(*, draws: np.ndarray, level: float) -> list[float]:
     return [float(x) for x in np.percentile(draws, [tail, 100.0 - tail], axis=0)]
 
 
-def gather_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, Any]:  # noqa: PLR0915
+def gather_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, Any]:
     """Return the error table, M(arm, y), the two deciding contrasts, and the verdict."""
     columns = [f"err_{a}" for a in ARMS_SCORED] + [f"abs_{a}" for a in ARMS_SCORED]
     columns += [f"gap_{a}" for a in ("E0", "A1", "A2")]
@@ -144,7 +149,9 @@ def gather_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, Any]:  #
         table[arm] = {
             e788.month_label(index=m): {
                 "E": float(point[where[m], col[f"err_{arm}"]]),
-                "interval": percentile_interval(draws=draws[:, where[m], col[f"err_{arm}"]], level=95.0),
+                "interval": percentile_interval(
+                    draws=draws[:, where[m], col[f"err_{arm}"]], level=95.0
+                ),
                 "MAE": float(point[where[m], col[f"abs_{arm}"]]),
             }
             for m in stats.months
@@ -159,23 +166,49 @@ def gather_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, Any]:  #
         j = col[f"err_{arm}"]
         return (arr[..., where[a], j] + arr[..., where[b], j]) / 2.0
 
-    m_point = {(a, y): float(autumn_mean(point, a, y)) for a in ARMS_SCORED for y in AUTUMN if AUTUMN[y][1] in where}
-    m_draws = {(a, y): autumn_mean(draws, a, y) for a in ARMS_SCORED for y in AUTUMN if AUTUMN[y][1] in where}
-    facts["M"] = {f"{a}_{y}": {"point": m_point[a, y], "interval": percentile_interval(draws=m_draws[a, y], level=95.0)} for a, y in m_point}
+    m_point = {
+        (a, y): float(autumn_mean(point, a, y))
+        for a in ARMS_SCORED
+        for y in AUTUMN
+        if AUTUMN[y][1] in where
+    }
+    m_draws = {
+        (a, y): autumn_mean(draws, a, y)
+        for a in ARMS_SCORED
+        for y in AUTUMN
+        if AUTUMN[y][1] in where
+    }
+    facts["M"] = {
+        f"{a}_{y}": {
+            "point": m_point[a, y],
+            "interval": percentile_interval(draws=m_draws[a, y], level=95.0),
+        }
+        for a, y in m_point
+    }
     if ("A1", 2026) not in m_point:
         return facts  # a smoke test scores the first autumn only; the contrasts need both
     level = paths.DECIDING_LEVEL
     c1_draws = m_draws["A1", 2026] - m_draws["E0", 2026]
-    c1 = {"point": m_point["A1", 2026] - m_point["E0", 2026], "interval": percentile_interval(draws=c1_draws, level=level)}
+    c1 = {
+        "point": m_point["A1", 2026] - m_point["E0", 2026],
+        "interval": percentile_interval(draws=c1_draws, level=level),
+    }
     step = {a: m_draws[a, 2026] - m_draws[a, 2025] for a in ARMS_SCORED if (a, 2025) in m_draws}
     c2 = None
     if step:
         c2_draws = step["A1"] - step["E0"]
         c2 = {
-            "point": (m_point["A1", 2026] - m_point["A1", 2025]) - (m_point["E0", 2026] - m_point["E0", 2025]),
+            "point": (m_point["A1", 2026] - m_point["A1", 2025])
+            - (m_point["E0", 2026] - m_point["E0", 2025]),
             "interval": percentile_interval(draws=c2_draws, level=level),
         }
-        facts["step"] = {a: {"point": float(m_point[a, 2026] - m_point[a, 2025]), "interval": percentile_interval(draws=step[a], level=95.0)} for a in step}
+        facts["step"] = {
+            a: {
+                "point": float(m_point[a, 2026] - m_point[a, 2025]),
+                "interval": percentile_interval(draws=step[a], level=95.0),
+            }
+            for a in step
+        }
     facts["C1_A1_minus_E0_second_autumn"] = c1
     facts["C2_step_A1_minus_step_E0"] = c2
     facts["control_R_vs_E0_second_autumn"] = {
@@ -184,10 +217,12 @@ def gather_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, Any]:  #
     }
     facts["A2_minus_E0_second_autumn_descriptive"] = {
         "point": m_point["A2", 2026] - m_point["E0", 2026],
-        "interval": percentile_interval(draws=m_draws["A2", 2026] - m_draws["E0", 2026], level=95.0),
+        "interval": percentile_interval(
+            draws=m_draws["A2", 2026] - m_draws["E0", 2026], level=95.0
+        ),
     }
     facts["median_minus_mean_pooled_points"] = {
-        a: float(rows[f"gap_{a}"].mean()) for a in ("E0", "A1", "A2")
+        a: float(rows[f"gap_{a}"].to_numpy().mean()) for a in ("E0", "A1", "A2")
     }
     facts["farm_count"] = rows["time_series_id"].n_unique()
     facts["leave_one_farm_out_C1_point"] = leave_one_farm_out(rows=rows)
@@ -203,7 +238,7 @@ def leave_one_farm_out(*, rows: pl.DataFrame) -> dict[str, float]:
             pl.col("month_index").is_in([12, 13])
         )
         means = sub.group_by("month_index").agg(pl.col("err_A1").mean(), pl.col("err_E0").mean())
-        values.append(float((means["err_A1"] - means["err_E0"]).mean()))
+        values.append(float((means["err_A1"] - means["err_E0"]).to_numpy().mean()))
     return {"min": min(values), "max": max(values)}
 
 
@@ -219,7 +254,9 @@ def decide(*, facts: dict[str, Any], m_point: dict[tuple[str, int], float]) -> d
     step_ok = False
     if c2 is not None:
         slo, shi = c2["interval"]
-        step_ok = ((slo > 0) if toward_zero > 0 else (shi < 0)) and np.sign(c2["point"]) == toward_zero
+        step_ok = ((slo > 0) if toward_zero > 0 else (shi < 0)) and np.sign(
+            c2["point"]
+        ) == toward_zero
     if excludes and half and step_ok:
         verdict = "supported"
     elif excludes and np.sign(c1["point"]) == toward_zero:

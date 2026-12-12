@@ -52,7 +52,7 @@ decision_rule: >-
   quantity is M(arm, y), the mean of E(y, September) and E(y, October) for autumn y in {2025,
   2026}. Two deciding intervals, so each is two-sided at 97.5%: M(A1, 2026) minus M(E0, 2026), and
   the step [M(A1, 2026) - M(A1, 2025)] minus [M(E0, 2026) - M(E0, 2025)]. Both arms share the
-  network and the 10 input columns and differ only in the weather source of training and scoring.
+  network and the 11 input columns and differ only in the weather source of training and scoring.
   Intervals come from 20,000 resamples of 7-day blocks of origins within each origin month, with
   the same draws for every arm. Verdict, first match: (a) a control fails (R recomputed from the
   stored fits on the cut rows reproduces experiment 788's printed monthly errors within 0.05
@@ -110,7 +110,7 @@ Plan only; no fit has run. The first plan review (Opus) found four blockers, all
 
 - **R (reference).** Experiment 782's family N0 at refit age 0, 18 inputs, ENS-trained and
   ENS-fed; its 20 stored seeds, no refit.
-- **E0 (ENS-trained, 10 inputs).** The same 10 input columns as A1, taken from the ensemble means
+- **E0 (ENS-trained, 11 inputs).** The same 11 input columns as A1, taken from the ensemble means
   of experiment 745's arm PM files, fitted like R. It isolates the weather source from the
   dropped columns.
 - **A1 (analysis-trained, analysis-fed).** The 10 columns from CAMS and ERA5 at the training and the
@@ -144,7 +144,7 @@ Plan only; no fit has run. The first plan review (Opus) found four blockers, all
   experiments 745 and 742 without editing them; seeds 300 to 309 for A1 and E0.
 - Two fit sets (A1 and E0) of 14 refits and 10 seeds are 280 fits at about 27 seconds each, 2.1
   GPU-process-hours (stop line 3.5), cores 16 to 23, 16 GB cap, one-thread BLAS, after the manager
-  grants a GPU slot. The largest refit trains on about 1.75 million rows of 10 inputs, about 0.15 GB.
+  grants a GPU slot. The largest refit trains on about 1.75 million rows of 11 inputs, about 0.15 GB.
 
 ## Checks and data-bug log
 

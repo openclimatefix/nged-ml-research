@@ -1,5 +1,5 @@
 # ruff: noqa: E402
-"""Fit experiment 791's solar networks monthly and forecast each refit's own month.
+r"""Fit experiment 791's solar networks monthly and forecast each refit's own month.
 
 The recipe is experiment 782's (itself experiment 745's arm PM and experiment 666's): the network
 and the training loop of experiments 666 and 742, 20 epochs, a 61-day stopping window, a one-day
@@ -27,10 +27,10 @@ stops before its next fit once its fits have taken `--budget-seconds`, with exit
 failure writes a record to `failures/` and exits with code 3.
 
     export DATA_PATH_INTERNAL=<path to the internal data folder>
-    PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00745-<slug> \\
-        OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 \\
-        taskset -c 16-23 .venv/bin/python ml-experiments/00791-*/e00791_solar_fit.py \\
-        --worker 0 --workers 1 [--families A1 E0] [--refits 2025-09-01] [--epochs 1] \\
+    PYTHONPATH=<the folders of experiments 666, 742, and 745> \
+        OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 \
+        taskset -c 16-23 .venv/bin/python ml-experiments/00791-*/e00791_solar_fit.py \
+        --worker 0 --workers 1 [--families A1 E0] [--refits 2025-09-01] [--epochs 1] \
         [--sites A] [--init-to 2025-10-31] [--budget-seconds 9000]
 """
 
@@ -148,7 +148,13 @@ def mixture_mean(
 
 
 def train_and_forecast(
-    *, family: str, train: pl.DataFrame, target: pl.DataFrame, refit: datetime, seed: int, epochs: int
+    *,
+    family: str,
+    train: pl.DataFrame,
+    target: pl.DataFrame,
+    refit: datetime,
+    seed: int,
+    epochs: int,
 ) -> tuple[dict[str, tuple[np.ndarray, np.ndarray]], dict[str, object], dict[str, object]]:
     """Train one network; return each arm's quantiles and mixture mean, the history, and the state.
 
@@ -272,7 +278,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:  # noqa: PLR0915 - one linear driver
+def main() -> None:
     """Fit every assigned job of the families, skipping fits whose stamp matches."""
     args = parse_args()
 
@@ -318,7 +324,8 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
             continue
         if fit_seconds >= args.budget_seconds:
             print(
-                f"budget: the fits took {fit_seconds:.0f} s, at or over {args.budget_seconds:.0f} s; "
+                f"budget: the fits took {fit_seconds:.0f} s, at or over "
+                f"{args.budget_seconds:.0f} s; "
                 f"stopping before {family} refit {refit:%Y-%m-%d} seed {seed}",
                 flush=True,
             )

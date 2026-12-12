@@ -42,7 +42,7 @@ MODEL_DIR: Final[Path] = DATA_DIR / "models"
 CELL_DIR: Final[Path] = DATA_DIR / "cells"
 SCORE_DIR: Final[Path] = DATA_DIR / "scores"
 CHART_DIR: Final[Path] = DATA_DIR / "charts"
-MARKER_DIR: Final[Path] = REAL_DIR / "review_markers"
+MARKER_DIR: Final[Path] = REAL_DIR / "review"
 """Review markers always live in the real folder, also in a smoke test."""
 TIME_LOG_PATH: Final[Path] = DATA_DIR / "time_log.csv"
 SLUG_782: Final[str] = "00782-solar-seasonal-bias-calendar-input-and-monthly-refits"
@@ -52,6 +52,7 @@ E782_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / SLUG_782
 FAILURE_EXIT_CODE: Final[int] = 3
 GPU_BUSY_EXIT_CODE: Final[int] = 4
 MARKER_EXIT_CODE: Final[int] = 5
+"""Exit code of a phase refused for a missing or stale review marker (`e00791_phases.sh`)."""
 BUDGET_EXIT_CODE: Final[int] = 8
 GPU_MEMORY_CAP_GB: Final[float] = 12.0
 GPU_HOURS_STOP: Final[float] = 3.5
@@ -82,7 +83,8 @@ LAST_VALID: Final[datetime] = datetime(2026, 10, 31, 23, 0, tzinfo=UTC)
 """The last valid-time stamp with analysis weather (the last CAMS hour label; after sunset)."""
 
 REFITS: Final[tuple[datetime, ...]] = tuple(
-    datetime(2025 + (8 + k) // 12, (8 + k) % 12 + 1, 1, tzinfo=UTC) for k in range(2 if SMOKE else 14)
+    datetime(2025 + (8 + k) // 12, (8 + k) % 12 + 1, 1, tzinfo=UTC)
+    for k in range(2 if SMOKE else 14)
 )
 """The 14 first-of-month refits, 2025-09-01 to 2026-10-01."""
 REFIT_GAP_DAYS: Final[int] = 1
@@ -116,13 +118,6 @@ def month_add(*, start: date, months: int) -> date:
     """Return the first day of the month `months` after `start`'s month."""
     index = start.year * 12 + start.month - 1 + months
     return date(index // 12, index % 12 + 1, 1)
-
-
-def require_marker(*, name: str) -> None:
-    """Exit with `MARKER_EXIT_CODE` unless `<data>/review_markers/<name>.ok` exists."""
-    if not (MARKER_DIR / f"{name}.ok").exists():
-        print(f"review marker {name}.ok is missing in {MARKER_DIR}; refusing to start", flush=True)
-        sys.exit(MARKER_EXIT_CODE)
 
 
 def guarded_main(main: Callable[[], None]) -> None:
