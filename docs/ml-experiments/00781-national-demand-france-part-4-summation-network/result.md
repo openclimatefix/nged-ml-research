@@ -66,38 +66,43 @@ headline: >-
   only the France forecast, and 887 MW for a rescaled sum of the regional medians. Every planned
   interval contains zero, so the verdict is inconclusive, but every point estimate goes against
   the prediction that the regions would lower the error by 1% to 4%. The summation network's
-  quantile bands are too narrow: its 1% and 99% quantiles cover 3.6% and 95.6% of the hours.
+  quantile bands are too narrow: its 1% and 99% quantiles cover 3.6% and 95.6% of the hours. A
+  post hoc audit found that the regional quantiles other than the medians drive the loss.
 lessons: >-
   The interim screen on 4 months put `N`'s MAE 5.0% below K1's (ratio 0.950), and the 24 months
   put it 4.9% above, so 4 months of one country's demand did not predict the sign of the full
   result. The three planned contrasts have 98.33% intervals 112 to 152 MW wide, so an effect of
-  1% of K1's MAE (about 9 MW) cannot be resolved on 24 months. In the chain drawn in the loss
-  figure, `N` reached a lower held-out loss than `F` and still forecasts the test months worse,
-  which suggests that held-out weeks taken from inside the training months do not measure how a
-  recalibration network carries over to a new month; the suggestion is untested. `N` leans on the
-  regional forecasts for about 70% of its attributions, so it does use the regions, but the
-  regions' errors are correlated (0.13 to 0.60 between pairs of regions) and carry K1's monthly
-  level error, which a network trained on earlier months probably cannot learn to remove (an
-  untested explanation). An audit is pending (triggers 2 and 5).
+  1% of K1's MAE (about 9 MW) cannot be resolved on 24 months. In a post hoc audit, the held-out
+  weeks used for early stopping ranked the forecasts in the opposite order to the test months
+  (held-out MAE `N` 692, `F` 717, K1 754 MW; test MAE 896, 860, and 854 MW), so held-out weeks
+  inside the training months did not show how the networks carry over to a new month. A post hoc
+  variant given the regional medians only, not every regional quantile, scored 859 MW, level with
+  `F`, so the 132 other regional quantile columns drive `N`'s loss and the regional medians add
+  nothing measurable over the France forecast. `N`'s quantile bands are too narrow at both ends.
 take_home_message: >-
   Combining the 12 French regional forecasts with a small neural network did not make the
   forecast of French national demand more accurate: its average error was 896 MW against 854 MW
   for the existing national forecast, and the difference is within the noise of 24 months. The
   same network given only the national forecast did no worse, so the regions added nothing
-  measurable. The national forecast's level error is the larger problem, and fixing it comes
-  before another attempt to combine the regions.
+  measurable. A post hoc audit found that the network fitted its training months too closely,
+  which the weeks held out inside those months could not reveal.
 production_status: not-for-production
 adopted_in: none
 advice:
   - >-
-    Fix the level error of the regional and national forecasts before training a network that
-    combines them: `N` minus K1 is +41.8 MW (98.33% interval -24.4 to +109.5 MW) and `N` minus
-    `F` is +36.1 MW (-35.6 to +116.4 MW) on French national demand (C1 and C2).
+    Test whether the regions help French national demand only once the national forecast's level
+    error is corrected, because K1's level error is the likely common cause and that explanation
+    is untested here: `N` minus K1 is +41.8 MW (98.33% interval -24.4 to +109.5 MW) and `N`
+    minus `F` is +36.1 MW (-35.6 to +116.4 MW) (plain contrast and C2).
   - >-
-    Early-stop a network that recalibrates stored forecasts on a whole held-out month after its
-    training months, not on held weeks inside them, or test both: in the chain drawn in the loss
-    figure, `N`'s held-out loss beat `F`'s while `N` scored worse on the test months (losses
-    figure, Checks).
+    Early-stop and calibrate a network that recalibrates stored forecasts on held-out months that
+    follow its training months, not on weeks interleaved inside them: interleaved weeks ranked
+    `N` 692, `F` 717, and K1 754 MW against test MAEs of 896, 860, and 854 MW, and two held-out
+    final months ranked `N` (818 MW) behind `F` (800 MW) as the test did (post hoc audit, Checks).
+  - >-
+    Feed a learned combiner the regional medians, not every regional quantile: a post hoc variant
+    on France's 11 quantiles and the 12 regional medians scored 859 MW, level with `F` (-0.6 MW,
+    95% interval -33 to +31 MW) and 37 MW below `N` (post hoc audit, Checks).
   - >-
     Report the tail coverage of any network trained on another network's quantiles: `N`'s 1%
     and 99% quantiles cover 3.6% and 95.6% of the hours against 1.5% and 99.3% for K1 (absolute
@@ -106,9 +111,9 @@ advice:
     Do not advance a French national demand arm on a 4-month screen alone: `N`'s interim MAE was
     5.0% below K1's on 4 months and 4.9% above on 24 months (screen and C1).
   - >-
-    In the Great Britain series, test a summation network over GSP-group forecasts only beside
-    the national series' own forecast, a scaled sum, and a national-only twin, read on months:
-    the French twin `F` matched or beat `N` (C2, carrying the finding to Great Britain).
+    Expect GB part 4 (the GSP-group summation network) not to run under the draft GB plan's gate,
+    which needs C2's upper bound below zero; C2's is +116.4 MW (C2, carrying the finding to Great
+    Britain).
 ---
 
 **We asked whether a forecast of France's electricity demand for the next day becomes more accurate
@@ -129,13 +134,13 @@ hours, of the absolute difference in megawatts (MW) between the forecast and Fra
 demand.
 
 **The combined forecast's average error was 896 MW, against 854 MW for the earlier network's own
-forecast for France, so combining the regions did not help.** French demand averaged about 49,500
-MW over those hours, so both errors are under 2% of demand. The difference of 42 MW is small enough
-to be chance, but it points the wrong way. The same combining network given only the forecast for
-France, without the 12 regions, scored 860 MW, and a plain sum of the 12 regional forecasts,
-rescaled to the national total, scored 887 MW. The day-ahead forecast published by RTE (Réseau de
-Transport d'Électricité, which runs France's high-voltage electricity network) scored 884 MW on the
-same hours.
+forecast for France, so combining the regions did not help.** French demand averaged about 49,500 MW
+over those hours (restated by hand from the printed MAE and normalised MAE), so both errors are
+under 2% of demand. The difference of 42 MW is small enough to be chance, but it points the wrong
+way. The same combining network given only the forecast for France, without the 12 regions, scored
+860 MW, and a plain sum of the 12 regional forecasts, rescaled to the national total, scored 887 MW.
+The day-ahead forecast published by RTE (Réseau de Transport d'Électricité, which runs France's
+high-voltage electricity network) scored 884 MW on the same hours.
 
 ## Arms and terms
 
@@ -180,7 +185,7 @@ same hours.
 **Inconclusive: every planned interval contains zero, and every point estimate goes against the
 prediction.** The pre-registered mapping reads C1, C2, and the plain difference of `N` and K1. C1's
 interval contains zero, the plain difference's interval contains zero, and C2's interval contains
-zero, so the mapping gives neither "supported", "small gain", "partly supported", nor "refuted".
+zero, so the mapping gives none of "supported", "small gain", "partly supported", or "refuted".
 A positive contrast means `N` has the larger error. Each interval is at 98.33% (Bonferroni across
 three contrasts), from 20,000 resamples of whole calendar months of target days and the three seeds,
 with each seed of an arm paired with the same seed of K1; a t interval over the 24 monthly
@@ -194,9 +199,9 @@ differences must agree in sign.
 | C3: `N` minus `S` (sets no verdict) | +9.0 | +1.0% of `S`'s | -47.2 to +64.6 | -44.0 to +62.9 |
 
 The shares are restatements by hand of the printed differences and MAEs. **None of the three
-pre-registered predictions held:** C1 predicted `N`'s MAE 1% to 4% below K1's and found it 4.9%
-above; C2 predicted -0.5% to -3% of `F`'s MAE and found +4.2%; C3 predicted -2% to -6% of `S`'s MAE
-and found +1.0%.
+pre-registered predictions held** (shares restated by hand): C1 predicted `N`'s MAE 1% to 4% below
+K1's and found it 4.9% above; C2 predicted -0.5% to -3% of `F`'s MAE and found +4.2%; C3 predicted
+-2% to -6% of `S`'s MAE and found +1.0%.
 
 **The interim screen pointed the other way.** On the 4 screen months, `N`'s MAE was 836 MW against
 K1's 880 MW, a ratio of 0.950, so the screen advanced under its rule (advance unless the ratio
@@ -268,17 +273,20 @@ forecast sunshine lies in the lowest third of winter days. The table gives the M
 **The learned correction helps at the evening peak, and the regions do not add to it.** At the
 evening peak K1 forecasts 523 MW too low on average, `F` 107 MW too high, and `N` 33 MW too high,
 and both networks lower K1's MAE there. On the coldest tenth of days and on days below 3 °C, every
-K1-based forecast is 266 to 488 MW behind RTE, as in experiment 779. The cold, dull slice is 3
+K1-based forecast is 266 to 487 MW behind RTE (restated by hand from the table), as in experiment
+779. The cold, dull slice is 3
 days, so its numbers carry little weight.
 
 ## Figures
 
-**Three faults of the figures are stated here rather than fixed, because fixing them needs an edit
+**Four faults of the figures are stated here rather than fixed, because fixing them needs an edit
 to the reviewed report script.** The time axes of the week and day figures use 12-hour labels ("12
 PM", "03 AM") instead of the 24-hour labels 0, 6, 12, and 18 that this repository's charting rules
 ask for, and both say "UTC" although each French day starts at 23:00 UTC in winter. The week figure
 labels the last day of each week by month ("Jan 18", "Jul 13") and the other days by weekday. The
-correlation figure's subtitle does not name its months, which are July 2024 to June 2026.
+correlation figure's subtitle does not name its months, which are July 2024 to June 2026. The day
+figure and the error figure draw a point marker on each value, but their legends show a plain
+line.
 
 ![French national demand and its day-ahead forecasts in a winter week and a summer week](forecast_weeks.svg)
 
@@ -293,8 +301,8 @@ regions keeps K1's level error rather than removing it.
 **The figure draws the full horizon of one forecast, the 24 hours of Monday 12 January 2026, with
 `N`'s median and its 1% to 99% and 10% to 90% bands against measured demand.** Every forecast in
 this experiment covers one French day, so one day is the whole horizon. `N`'s median runs above
-measured demand for most of that day, most of all from 07:00 to 13:00 UTC, and measured demand
-stays inside the 1% to 99% band.
+measured demand at every hour of that day, most of all from 08:00 to 12:00 UTC, and measured
+demand stays inside the 1% to 99% band.
 
 ![Mean absolute error of each forecast by local hour and by month](error_by_hour_and_month.svg)
 
@@ -302,26 +310,30 @@ stays inside the 1% to 99% band.
 target month (bottom), with the three seeds pooled.** The networks and `S` are close to one another
 at night and in the evening. `N` and `S` are above K1 and `F` from late morning to mid-afternoon,
 which the midday slice in the table above also shows. The month-to-month swings of `N`, `F`, and
-`S` follow K1's, which is the knot-hold level error that experiment 779 (national demand France
-part 2) traced.
+`S` follow K1's, which experiment 779 (national demand France part 2) traced to its monthly
+offset knots holding the previous month's level (a post hoc explanation in experiment 779).
 
 ![Training and held-out loss of N and F against the epoch](losses.svg)
 
 **The figure draws the training and held-out loss of `N` and `F` for the test month July 2025 and
 seed 0, with the kept epoch marked by a dot.** `S` is a closed-form line and has no loss curve. In
-this chain `N` kept epoch 48 with a held-out loss of -1.147, and `F` kept epoch 80 with -1.099, so
-`N` fits the held-out weeks better than `F` and still forecasts the test months worse (C2). The
-held-out weeks lie inside the training months and share their level errors, so the held-out loss
-does not measure the move to a new month; that explanation is untested.
+this chain `N` kept epoch 48 with a held-out loss of -1.147, and `F` kept epoch 80 with -1.099.
+**Post hoc, from the audit: the held-out weeks ranked the forecasts in the opposite order to the
+test months.** On the held-out weeks the MAE is 692 MW for `N`, 717 MW for `F`, and 754 MW for K1,
+against test MAEs of 896, 860, and 854 MW. Across folds, the held-out `N` minus `F` does not
+predict the test `N` minus `F` (r = -0.14). On seed 0, `N`'s MAE grows by 137 MW from the training
+rows to the test months, against 66 MW for `F`. When the last two stored months are held out
+instead of interleaved weeks, the held-out set ranks `N` (818 MW) behind `F` (800 MW), as the test
+months do.
 
 ![Share of N's attributions by input group](attributions.svg)
 
 **The figure draws each input group's share of `N`'s attribution: the absolute gradient of the
 mixture mean times each standardised input, summed over the group and averaged over all 72 `N`
 chains.** France's forecast takes the largest share, 21.6%, and the 12 regions together take about
-70% (a sum by hand of the printed shares), led by Île-de-France at 9.9%. The hour, temperature, and
-day type take 3.0%, 2.8%, and 2.6%. `N` therefore uses the regional forecasts, and the C2 contrast
-says that using them did not lower the error.
+70% (restated by hand as the sum of the printed shares), led by Île-de-France at 9.9%. The hour,
+temperature, and day type take 3.0%, 2.8%, and 2.6%. `N` therefore uses the regional forecasts, and
+the C2 contrast says that using them did not lower the error.
 
 ![Correlation of K1's hourly regional errors between pairs of regions](regional_error_correlation.svg)
 
@@ -334,7 +346,7 @@ within 9.0 MW of `N` (C3).
 
 ## Checks
 
-- **Median forecast minus mean forecast:** not stored. `N` and `F` output a mixture of three
+- **Median forecast minus mean forecast:** not computed. `N` and `F` output a mixture of three
   Gaussian components read as 11 quantiles, and the chains kept the quantiles and not the
   mixture's mean. The mean error of the median (actual minus median) over all hours is +13 MW for
   `N`, -16 MW for `F`, +18 MW for `S`, and +7 MW for K1. France is the only series scored, so there
@@ -368,8 +380,8 @@ within 9.0 MW of `N` (C3).
   arm containing it (`F`, which is `N` without the regions, scores 36.1 MW below `N`). The other
   triggers did not fire: no positive control exists (1); the CRPS and the MAE agree in direction
   (3); France is one series, so no leave-one-out applies (4); no sister experiment has the same
-  contrast on the same rows to compare interval widths with (6); and no later experiment's design
-  depends on this result yet (7). **Audit pending.**
+  contrast on the same rows to compare interval widths with (6). Trigger 7 also fired: the draft
+  Great Britain plan gates its part 4 on this experiment's C2. **Audit pending.**
 
 **Audit findings:** placeholder; the audit has not run. Its report will go in the private
 `data/ml-experiments/briefs/` folder, and each finding will be triaged here.
@@ -404,24 +416,25 @@ within 9.0 MW of `N` (C3).
 **The next experiment should fix the level error of K1's forecasts first, and only then ask again
 whether the regions help.** `N`, `F`, and `S` all read K1's forecasts, whose monthly level error
 experiment 779 (national demand France part 2) traced to the monthly offset knots that hold the
-previous month's level. A network trained on earlier months sees level errors of a different sign
-each month, so it probably cannot learn to remove the level error of a new month, and the regional
-forecasts carry the same error; this explanation is untested. The debiased RTE forecast, which
-corrects only its level, scores 817 MW. A summation network trained on forecasts with a daily level
-correction, early-stopped on a whole held-out month rather than on weeks inside the training months,
-would test whether the regions add anything once the level is right. The axial-attention network of
-[experiment 780 (national demand France part 3: the axial-attention neural network on France and its
+previous month's level (a post hoc explanation in experiment 779). A network trained on earlier
+months sees level errors of a different sign each month, so it probably cannot learn to remove the
+level error of a new month, and the regional forecasts carry the same error; this explanation is
+untested. The debiased RTE forecast, which corrects only its level, scores 817 MW. A summation
+network trained on forecasts with a daily level correction, early-stopped on a whole held-out month
+rather than on weeks inside the training months, would test whether the regions add anything once
+the level is right. The axial-attention network of [experiment 780 (national demand France part 3:
+the axial-attention neural network on France and its
 regions)](../00780-national-demand-france-part-3-msa-network/result.md) trains on the same 13
 series, so if its chains store the regional forecasts, a summation network over them is a second
 test that needs no new data.
 
-**Carrying the finding to Great Britain:** the proposed Great Britain series reads about 14
-regional series, each the sum of the grid supply points (GSPs) in one GSP group. The French result
-becomes a design choice there: a summation network over the GSP-group forecasts runs only as an arm
-beside the national series' own forecast, a rescaled sum of the GSP groups, and a national-only
-twin, with intervals over whole months, and it runs after the level correction rather than before
-it. The [national demand plan page](../national-demand-france-plan.md) holds the Great Britain
-proposal.
+**Carrying the finding to Great Britain: under the draft Great Britain plan's own gate, its part 4
+(the GSP-group summation network) does not run as planned.** The draft plan,
+`docs/ml-experiments/national-demand-gb-plan.md` on the branch `gb-national-demand-plan` (PR #526,
+"Plan: national demand GB series (follow-on to the France series)", not yet merged), runs Great
+Britain part 4 if and only if this experiment's C2 (`N` minus `F`) has an upper bound below zero.
+C2's upper bound is +116.4 MW. Great Britain part 4 would combine the forecasts of about 14 GSP
+groups, each the sum of the grid supply points (GSPs) in one group.
 
 ## Method
 
@@ -443,11 +456,11 @@ series, is on the [national demand plan page](../national-demand-france-plan.md)
 - **Input scaling:** each quantile column and the temperature are standardised by their own mean
   and standard deviation over the fold's training rows, and the target by the training mean and
   standard deviation of France's actual load.
-- **Network:** the multi-layer perceptron of experiment 397 as K1 uses it, with two hidden layers
-  of width 64 and GELU activations, about 15,000 weights, and a head giving a mixture of three
-  Gaussian components, with the log standard deviation clamped to between -3 and 3. The 11
-  quantiles are read from the mixture by bisection and sorted. Nothing is frozen or reused from K1
-  apart from its stored forecasts.
+- **Network:** the multi-layer perceptron of experiment 397 as K1 uses it, with two hidden layers of
+  width 64 and GELU activations (`N` about 15,900 and `F` about 7,400 weights), and a head giving a
+  mixture of three Gaussian components, with the log standard deviation clamped to between -3 and 3.
+  The 11 quantiles are read from the mixture by bisection and sorted. Nothing is frozen or reused
+  from K1 apart from its stored forecasts.
 - **Origin time:** every stored forecast was issued at 08:00 UTC on the day before its target day by
   the K1 fold whose test month is the forecast's own month, so no training forecast saw its own
   month. The ENS run is issued at 00:00 UTC two days before the target day. The look-ahead test
