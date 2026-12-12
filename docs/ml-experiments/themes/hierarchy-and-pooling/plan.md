@@ -16,6 +16,7 @@
 | 779 | Does the K1 demand neural network, trained on France and its 12 regions, beat experiment 778's additive model with a Kalman filter on French national demand? | High (NESO pitch preparation) | Nothing; experiment 778 has finished | Planned |
 | 780 | Does the axial-attention demand neural network, reading the last 14 days as a grid, beat K1 on French national demand? | High (NESO pitch preparation) | Experiment 779 | Planned |
 | 781 | Does a small neural network that reads the 12 regional forecasts beat K1's own forecast of French national demand? | High (NESO pitch preparation) | Experiment 779 | Planned |
+| 789 | Can ERA5 and 15-minute CAMS irradiance, downloaded for France from 2015, supply the 8 weather variables that the K1 demand network reads, on experiment 778's population-weighted areas? | High (pre-training for experiments 779 to 781) | Nothing | Planned |
 
 ## Planned experiments
 
