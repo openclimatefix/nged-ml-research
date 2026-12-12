@@ -209,7 +209,10 @@ def build_origins(*, origin: GbOrigin, days: list[date], ens_runs: set[datetime]
 
 
 def build_ndf(*, days: list[date], hour_utc: int, minutes_after: int) -> pl.DataFrame:
-    """Return NESO's newest NDF issue at a decision time, hourly, for each target day.
+    """Return NESO's NDF at a decision time, hourly, for each target day.
+
+    Each half-hour takes the newest issue that covers it among those published by the decision
+    time (`ndf_as_of`), so one target day usually combines two or more issues.
 
     Args:
         days: The target local dates.
@@ -217,8 +220,8 @@ def build_ndf(*, days: list[date], hour_utc: int, minutes_after: int) -> pl.Data
         minutes_after: Minutes after the origin at which the decision is made.
 
     Returns:
-        Columns `local_date`, `time`, `neso_mw`, and `ndf_publish_time`, only the hours of each
-        target day whose two half-hours the chosen issue covers.
+        Columns `local_date`, `time`, `neso_mw`, and `ndf_publish_time` (the newer of the two
+        half-hours' issues), only the hours of each target day whose two half-hours are covered.
     """
     decisions = pl.DataFrame(
         {
@@ -232,11 +235,17 @@ def build_ndf(*, days: list[date], hour_utc: int, minutes_after: int) -> pl.Data
         schema={"local_date": pl.Date, "decision_time": pl.Datetime("us")},
     )
     chosen = ndf_as_of(ndf=read_ndf(path=GB_PATHS.ndf), decision_times=decisions)
-    chosen = chosen.filter(local_date_of(time=pl.col("time")) == pl.col("local_date"))
-    hourly = hourly_mean(frame=chosen, value="demand_mw", by=("local_date", "publish_time"))
-    return hourly.select(
-        "local_date", "time", neso_mw="demand_mw", ndf_publish_time="publish_time"
-    ).sort("time")
+    hourly = hourly_mean(frame=chosen, value="demand_mw", by=("local_date",))
+    newest = chosen.group_by("local_date", hour=pl.col("time").dt.truncate("1h")).agg(
+        ndf_publish_time=pl.col("publish_time").max()
+    )
+    return (
+        hourly.join(
+            newest, left_on=["local_date", "time"], right_on=["local_date", "hour"], how="left"
+        )
+        .select("local_date", "time", neso_mw="demand_mw", ndf_publish_time="ndf_publish_time")
+        .sort("time")
+    )
 
 
 # ---------------------------------------------------------------------------------------------

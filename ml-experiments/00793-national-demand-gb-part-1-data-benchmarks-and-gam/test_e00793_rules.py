@@ -212,20 +212,84 @@ def test_run_older_than_the_history_uses_init_plus_delay():
 # ---------------------------------------------------------------------------------------------
 
 
-def test_ndf_as_of_reads_the_newest_issue_by_the_decision():
-    ndf = pl.DataFrame(
-        {
-            "publish_time": [datetime(2026, 1, 10, 8, 45)] * 2 + [datetime(2026, 1, 10, 9, 15)] * 2,
-            "time": [datetime(2026, 1, 11, 0), datetime(2026, 1, 11, 0, 30)] * 2,
-            "demand_mw": [1.0, 2.0, 3.0, 4.0],
-        }
+def _ndf_issue(*, publish: datetime, first: datetime, last: datetime, mw: float) -> pl.DataFrame:
+    times = pl.datetime_range(first, last, interval="30m", eager=True).alias("time")
+    return pl.DataFrame({"time": times}).with_columns(
+        publish_time=pl.lit(publish), demand_mw=pl.lit(mw)
     )
+
+
+@pytest.mark.parametrize(
+    ("target", "offset_hours"), [(date(2026, 1, 11), 0), (date(2026, 7, 11), 1)]
+)
+def test_ndf_as_of_combines_issues_to_cover_the_whole_local_day(target, offset_hours):
+    """The 08:45 local issue covers 05:00 D to 05:00 D+1; a rolling issue covers 00:00 to 05:00."""
+    day_before = datetime.combine(target - timedelta(days=1), datetime.min.time())
+    local_midnight = datetime.combine(target, datetime.min.time()) - timedelta(hours=offset_hours)
+    main = _ndf_issue(
+        publish=day_before + timedelta(hours=8.75 - offset_hours),
+        first=local_midnight + timedelta(hours=5),
+        last=local_midnight + timedelta(hours=28, minutes=30),
+        mw=1.0,
+    )
+    rolling = _ndf_issue(
+        publish=day_before + timedelta(hours=8, minutes=15 - 60 * offset_hours),
+        first=day_before + timedelta(hours=9),
+        last=local_midnight + timedelta(hours=4, minutes=30),
+        mw=2.0,
+    )
+    late = _ndf_issue(
+        publish=day_before + timedelta(hours=9, minutes=30),
+        first=day_before + timedelta(hours=10),
+        last=local_midnight + timedelta(hours=28, minutes=30),
+        mw=9.0,
+    )
+    ndf = pl.concat([main, rolling, late]).select("publish_time", "time", "demand_mw")
     decisions = pl.DataFrame(
-        {"local_date": [date(2026, 1, 11)], "decision_time": [datetime(2026, 1, 10, 9)]}
+        {"local_date": [target], "decision_time": [day_before + timedelta(hours=9)]}
     )
     chosen = sources.ndf_as_of(ndf=ndf, decision_times=decisions)
-    assert chosen["demand_mw"].to_list() == [1.0, 2.0]
-    assert (chosen["publish_time"] <= datetime(2026, 1, 10, 9)).all()
+    assert chosen.height == 48
+    assert (chosen["local_date"] == target).all()
+    assert chosen["time"].min() == local_midnight
+    assert (
+        chosen.filter(pl.col("time") < local_midnight + timedelta(hours=5))["demand_mw"].to_list()
+        == [2.0] * 10
+    )
+    assert (
+        chosen.filter(pl.col("time") >= local_midnight + timedelta(hours=5))["demand_mw"] == 1.0
+    ).all()
+    assert (chosen["publish_time"] <= day_before + timedelta(hours=9)).all()
+
+
+def test_ndf_as_of_takes_a_rolling_issue_published_between_08_45_and_09_00_utc():
+    target = date(2026, 1, 11)
+    day_before = datetime(2026, 1, 10)
+    main = _ndf_issue(
+        publish=day_before + timedelta(hours=8, minutes=45),
+        first=datetime(2026, 1, 11, 5),
+        last=datetime(2026, 1, 12, 4, 30),
+        mw=1.0,
+    )
+    rolling = _ndf_issue(
+        publish=day_before + timedelta(hours=8, minutes=55),
+        first=day_before + timedelta(hours=9),
+        last=datetime(2026, 1, 11, 6, 30),
+        mw=2.0,
+    )
+    ndf = pl.concat([main, rolling]).select("publish_time", "time", "demand_mw")
+    decisions = pl.DataFrame(
+        {"local_date": [target], "decision_time": [day_before + timedelta(hours=9)]}
+    )
+    chosen = sources.ndf_as_of(ndf=ndf, decision_times=decisions)
+    assert chosen.height == 48
+    # The newer rolling issue wins every half-hour it covers, including 05:00 to 06:30.
+    assert chosen.filter(pl.col("time") <= datetime(2026, 1, 11, 6, 30))[
+        "demand_mw"
+    ].unique().to_list() == [2.0]
+    assert chosen.filter(pl.col("time") > datetime(2026, 1, 11, 6, 30))[
+        "demand_mw"
+    ].unique().to_list() == [1.0]
 
 
 def test_capacity_reads_the_newest_issue_and_the_declared_exception_before_the_archive():

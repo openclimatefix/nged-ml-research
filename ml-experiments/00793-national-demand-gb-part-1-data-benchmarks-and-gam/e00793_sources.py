@@ -264,24 +264,31 @@ def read_ndf(*, path: Path) -> pl.DataFrame:
 
 
 def ndf_as_of(*, ndf: pl.DataFrame, decision_times: pl.DataFrame) -> pl.DataFrame:
-    """Return, for each decision and target half-hour, the newest NDF issue published by then.
+    """Return, for each target half-hour, the newest NDF issue published by the decision time.
+
+    NESO issues the National Demand Forecast many times a day, and each issue covers a
+    different stretch of half-hours: the 08:45 local issue covers 05:00 on day D to 05:00 on day
+    D+1, while a rolling issue published later covers only the next few hours. The newest issue
+    alone therefore never covers a whole target day. The rule here is per half-hour: among the
+    issues published at or before the decision time that contain the half-hour, keep the newest.
 
     Args:
         ndf: The output of `read_ndf`.
         decision_times: Columns `local_date` and `decision_time`, one row per target day.
 
     Returns:
-        Columns `local_date`, `time`, `demand_mw`, and `publish_time`: the newest issue whose
-        `publish_time` is at or before the decision time, per target half-hour.
+        Columns `local_date`, `time`, `demand_mw`, and `publish_time`, one row per half-hour of
+        each target local date that some issue published by the decision time covers.
     """
-    issues = ndf.select("publish_time").unique().sort("publish_time")
-    chosen = (
-        decision_times.sort("decision_time")
-        .join_asof(issues, left_on="decision_time", right_on="publish_time", strategy="backward")
-        .drop_nulls("publish_time")
-    )
-    return chosen.join(ndf, on="publish_time", how="inner").select(
-        "local_date", "time", "demand_mw", "publish_time"
+    return (
+        ndf.with_columns(local_date=local_date_of(time=pl.col("time")))
+        .join(decision_times, on="local_date", how="inner")
+        .filter(pl.col("publish_time") <= pl.col("decision_time"))
+        .sort("publish_time")
+        .group_by("local_date", "time")
+        .agg(pl.col("demand_mw").last(), pl.col("publish_time").last())
+        .select("local_date", "time", "demand_mw", "publish_time")
+        .sort("local_date", "time")
     )
 
 
