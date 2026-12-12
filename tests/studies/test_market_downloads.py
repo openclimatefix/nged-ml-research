@@ -4,6 +4,7 @@ No test touches the network. The HTTP-facing functions are exercised through `fe
 with fake fetchers.
 """
 
+import threading
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -45,6 +46,7 @@ from market_common import (
     read_chunks,
     require_complete,
     summarise_gaps,
+    write_parquet_atomic,
     write_readme,
 )
 
@@ -537,3 +539,31 @@ def test_write_readme_names_the_study_it_was_given(tmp_path: Path) -> None:
 
 def test_write_readme_defaults_to_the_battery_study(tmp_path: Path) -> None:
     assert "battery-versus-solar-PV" in _write_example_readme(product_dir=tmp_path)
+
+
+def test_two_writers_of_the_same_chunk_never_rename_each_others_partial_file(
+    tmp_path: Path,
+) -> None:
+    """Four threads write one chunk at once; a shared partial name raised FileNotFoundError."""
+    path = tmp_path / "19000.parquet"
+    frame = pl.DataFrame({"code": ["E00000001"], "easting": [1.0], "northing": [2.0]})
+    barrier = threading.Barrier(4)
+    errors: list[BaseException] = []
+
+    def write() -> None:
+        try:
+            for _ in range(20):
+                barrier.wait()
+                write_parquet_atomic(frame=frame, path=path)
+        except BaseException as error:  # noqa: BLE001  # the test reports any writer's failure
+            errors.append(error)
+            barrier.abort()
+
+    writers = [threading.Thread(target=write) for _ in range(4)]
+    for writer in writers:
+        writer.start()
+    for writer in writers:
+        writer.join()
+    assert errors == []
+    assert pl.read_parquet(path).equals(frame)
+    assert not list(tmp_path.glob("*.partial"))
