@@ -249,6 +249,7 @@ def build_rows(*, indices: list[int]) -> pl.DataFrame:
         err=100.0 * (pl.col("q50") / pl.col("cap_mw") - pl.col("actual")),
         pl_err=100.0 * (pl.col("pl_mean") * pl.col("new_mw") / pl.col("cap_mw") - pl.col("actual")),
         q50_pts=100.0 * pl.col("q50") / pl.col("cap_mw"),
+        obs_pts=100.0 * pl.col("actual"),
         day_ahead=(lead_hours >= DAY_AHEAD_HOURS[0]) & (lead_hours < DAY_AHEAD_HOURS[1]),
         block=((pl.col("init_time").dt.day() - 1) // 7).clip(upper_bound=N_BLOCKS - 1),
         valid_date=(pl.col("time") - pl.duration(minutes=15)).dt.date(),
@@ -296,7 +297,7 @@ class Blocks:
         rng = np.random.default_rng(RNG_SEED)
         out = np.zeros((RESAMPLES, len(self.months), len(self.columns)))
         for i, ids in enumerate(self.ids):
-            picks = ids[rng.integers(0, len(ids), size=(RESAMPLES, N_BLOCKS))]
+            picks = ids[rng.integers(0, len(ids), size=(RESAMPLES, len(ids)))]
             out[:, i, :] = (
                 self.sums[i][picks].sum(axis=1) / self.count[i][picks].sum(axis=1)[:, None]
             )
@@ -332,7 +333,7 @@ def gather_error_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, An
     Returns:
         The printed facts of the error decomposition.
     """
-    stats = Blocks(rows=rows, columns=["err", "q50_pts"])
+    stats = Blocks(rows=rows, columns=["err", "q50_pts", "obs_pts"])
     point = stats.point()
     draws = stats.resample()
     where = {m: i for i, m in enumerate(stats.months)}
@@ -367,7 +368,7 @@ def gather_error_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, An
         autumn_second = float(np.mean([point[where[b], 0] for _, b in pairs]))
         facts["autumn_second_year_mean_error"] = autumn_second
         facts["arithmetic_degradation_points"] = degradation_arithmetic(
-            mean_output=float(np.mean([point[where[b], 1] for _, b in pairs]))
+            mean_output=float(np.mean([point[where[b], 2] for _, b in pairs]))
         )
     farms = farm_ranges(rows=rows, months=months)
     facts["across_farms"] = farms
@@ -377,7 +378,7 @@ def gather_error_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, An
 def degradation_arithmetic(*, mean_output: float) -> dict[str, float]:
     """Return the most that 0.5% of output per year can explain, in points of capacity."""
     return {
-        "mean_daylight_forecast_output_points": mean_output,
+        "mean_daylight_observed_output_points": mean_output,
         "half_percent_of_mean_output_points": 0.005 * mean_output,
         "half_percent_of_full_output_points": 0.5,
     }
@@ -441,7 +442,7 @@ def scale_facts(*, rows: pl.DataFrame, months: list[int], point_error: dict[int,
                 & (pl.col("valid_time") < refit)
             )
             .group_by("time_series_id")
-            .agg(recent_peak_mw=pl.col("power_mw").quantile(0.999))
+            .agg(recent_peak_mw=pl.col("power_mw").quantile(0.999, interpolation="linear"))
         )
         joined = scales.filter(pl.col("month_index") == month).join(recent, on="time_series_id")
         vs_stored = (joined["new_mw"] / joined["cap_mw"]).to_numpy()
@@ -519,7 +520,7 @@ def clear_sky_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, Any]:
             .group_by("time_series_id", "valid_date")
             .agg(
                 energy=pl.col("actual").sum(),
-                present=pl.col("actual").is_finite().mean(),
+                present=(pl.col("actual").is_not_null() & pl.col("actual").is_finite()).mean(),
                 n=pl.len(),
             )
             .filter(pl.col("present") >= MIN_PRESENT_SHARE)
@@ -577,7 +578,13 @@ def clear_sky_facts(*, rows: pl.DataFrame, months: list[int]) -> dict[str, Any]:
             "forecast_index": float(point[i, 1]),
             "observed_index": float(point[i, 2]),
         }
-    errors = np.array([rows.filter(pl.col("month_index") == m)["err"].mean() for m in stats.months])
+    day = rows.filter(pl.col("day_ahead"))
+    errors = np.array(
+        [
+            float(day.filter(pl.col("month_index") == m)["err"].to_numpy().mean())
+            for m in stats.months
+        ]
+    )
     out["correlation_error_with_difference"] = float(np.corrcoef(errors, point[:, 0])[0, 1])
     return out
 
@@ -635,12 +642,10 @@ def decide(*, facts: dict[str, Any]) -> dict[str, Any]:
     d_low, d_high = facts["D"]["interval"]
     autumn_second = facts["autumn_second_year_mean_error"]
     s_negative = all(first[m]["interval"][1] < 0 for m in first)
-    s_half = all(first[m]["E"] <= 0.5 * second[m]["E"] for m in first)
+    s_half = all(second[m]["E"] < 0 and first[m]["E"] <= 0.5 * second[m]["E"] for m in first)
     d_small = (d_low <= 0 <= d_high) or abs(d_point) < 0.5 * abs(autumn_second)
     seasonal = bool(s_negative and s_half and d_small)
-    trend = bool(
-        d_high < 0 and abs(d_point) >= 0.5 * abs(autumn_second) and not (s_negative and s_half)
-    )
+    trend = bool(d_high < 0 and abs(d_point) >= 0.5 * abs(autumn_second) and not s_negative)
     if not facts["control"]["passes"]:
         verdict = "inconclusive"
     elif seasonal:
@@ -670,15 +675,20 @@ def main() -> None:
     rows = build_rows(indices=months)
     print(f"rows: {rows.height:,} daylight half-hours with an observation", flush=True)
     facts: dict[str, Any] = {"block": args.block, "rows": rows.height}
-    facts["control"] = control_facts(rows=rows)
-    facts.update(gather_error_facts(rows=rows, months=months))
-    point_error = {m: facts["error_by_month"][month_label(index=m)]["E"] for m in months}
-    facts["capacity_scale"] = scale_facts(rows=rows, months=months, point_error=point_error)
-    facts["physics_estimate"] = physics_facts(rows=rows, months=months)
-    facts["clear_sky_index"] = clear_sky_facts(rows=rows, months=months)
-    facts["elevation_bins"] = elevation_facts(rows=rows)
-    if args.block == "all":
-        facts["decision"] = decide(facts=facts)
+    try:
+        facts["control"] = control_facts(rows=rows)
+        facts.update(gather_error_facts(rows=rows, months=months))
+        point_error = {m: facts["error_by_month"][month_label(index=m)]["E"] for m in months}
+        facts["capacity_scale"] = scale_facts(rows=rows, months=months, point_error=point_error)
+        facts["physics_estimate"] = physics_facts(rows=rows, months=months)
+        facts["clear_sky_index"] = clear_sky_facts(rows=rows, months=months)
+        facts["elevation_bins"] = elevation_facts(rows=rows)
+        if args.block == "all":
+            facts["decision"] = decide(facts=facts)
+    except ValueError as error:
+        if "non-empty blocks" not in str(error):
+            raise
+        facts["decision"] = {"verdict": "inconclusive", "reason": str(error)}
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     path = FACTS_PATH_DEV if args.block == "dev" else FACTS_PATH_ALL
     path.write_text(json.dumps(facts, indent=2))
