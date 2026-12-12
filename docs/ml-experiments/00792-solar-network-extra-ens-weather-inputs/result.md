@@ -166,3 +166,29 @@ The look-ahead test and C0's identity check against experiment 745's PM files ar
 write-up lists every input bug found (the cloud cover and precipitation-type gaps already), how it
 was found, and how it was handled, and shows the farms only as shuffled labels, counts, and
 ranges, with no calendar dates on a generator axis.
+
+## Interim development report (before the confirmatory block)
+
+**Interim, scored on the development block only.** The development block is origin months March to
+October 2026, 445,167 scored rows at six farms. Intervals are at 99.375% (eight deciding contrasts).
+Mean absolute error of the median, in points of capacity, is the deciding metric. Negative
+differences favour the arm with the extra inputs.
+
+| Contrast (arm minus C0) | Autumn (September and October) | All eight months |
+|---|---|---|
+| C1, cloud cover | -1.22 (-2.14 to -0.20) | -0.15 (-0.54 to 0.26) |
+| C2, humidity | +0.01 (-0.17 to 0.18) | -0.02 (-0.11 to 0.07) |
+| C3, wind, precipitation, pressure | -0.42 (-0.75 to -0.10) | +0.08 (-0.19 to 0.33) |
+| C4, all 14 extras | -0.87 (-1.67 to -0.09) | +0.30 (-0.16 to 0.78) |
+| C1p, cloud cover permuted (placebo) | -1.31 (-2.29 to -0.28) | -0.34 (-0.73 to 0.07) |
+| C1 minus C1p | +0.09 (-0.07 to 0.36) | +0.20 (0.09 to 0.30) |
+
+- **The best arm is C1, but the permuted-cloud placebo gains as much.** C1p keeps the presence flag
+  and permutes the cloud values, so the gain does not come from the cloud values. C1 is worse than
+  its placebo over all months (+0.20, interval 0.09 to 0.30).
+- **The presence flag appears to act as a recency marker.** The mean error of the median in
+  autumn is -8.56 for C0, -3.21 for C1, and -2.81 for C1p, so the flag moves the bias.
+- **The seed spread of C0 (six seeds) is 14.15 to 14.53 over all months**, so differences under
+  about 0.4 are within a refit-to-refit range.
+- **Verdict if the confirmatory block shows no gain: `partly supported`** (the registered mapping),
+  which the placebo makes a weak reading.
