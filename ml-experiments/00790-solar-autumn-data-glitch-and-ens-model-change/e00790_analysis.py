@@ -56,13 +56,13 @@ RNG_SEED: Final[int] = 790
 LEVEL: Final[float] = 95.0
 CLEAR_DAY_K: Final[float] = 0.8
 MIN_CLEAR_DAYS: Final[int] = 3
-MIN_PRESENT_SHARE: Final[float] = 0.9
-ERA5_LAST_DAY: Final[date] = date(2026, 9, 10)
+ERA5_LAST_DAY: Final[date] = date(2026, 9, 9)
+"""The last day with all 24 hours in the ERA5 download, which is trimmed at 23:00 on 2026-09-10."""
 DROP_SHARE_CHANGE_FLAG: Final[float] = 0.10
 YIELD_DROP_FLAG: Final[float] = 0.10
 MIN_SPLIT_MONTHS: Final[int] = 3
 
-p745.require_attributes(required={e788: ("build_rows", "month_label", "month_of")})
+p745.require_attributes(required={e788: ("build_rows", "observed_power", "N_MONTHS")})
 
 
 def interval(*, draws: np.ndarray) -> list[float]:
@@ -112,7 +112,7 @@ def part1_errors(*, rows: pl.DataFrame) -> dict[str, Any]:
     return {
         "D_pooled": pooled,
         "D_equal_weight_over_farms": float(values.mean()),
-        "farms_with_negative_change": int((values < 0).sum()),
+        "farms_with_same_sign_as_D": int((np.sign(values) == np.sign(pooled)).sum()),
         "farms": len(ids),
         "farm_change_min_max": [float(values.min()), float(values.max())],
         "leave_one_farm_out_D_min_max": [float(min(leave_out)), float(max(leave_out))],
@@ -154,7 +154,10 @@ def part1_cleaning() -> dict[str, Any]:
     change = np.array([s[YEAR_SECOND] - s[YEAR_FIRST] for s in shares.values()])
     first = np.array([s[YEAR_FIRST] for s in shares.values()])
     second = np.array([s[YEAR_SECOND] for s in shares.values()])
-    flags = np.array([sum(f.values()) for f in flagged.values()])
+    flags = np.array([max(f.values()) for f in flagged.values()])
+    if len(shares) != len(ids) or any(len(v) != 2 for v in shares.values()):
+        msg = "the cleaned table lacks a farm or an autumn"
+        raise ValueError(msg)
     return {
         "share_without_cleaned_reading_first_autumn_min_max": [
             float(first.min()),
@@ -168,7 +171,7 @@ def part1_cleaning() -> dict[str, Any]:
         "farms_with_change_of_10_points_or_more": int(
             (np.abs(change) >= DROP_SHARE_CHANGE_FLAG).sum()
         ),
-        "share_flagged_by_a_cleaning_rule_max_over_farms": float(flags.max()),
+        "largest_share_flagged_by_a_cleaning_rule_in_one_autumn": float(flags.max()),
     }
 
 
@@ -202,16 +205,26 @@ def ensemble_daily(*, sites: pl.DataFrame) -> pl.DataFrame:
     """Return the ensemble's day-ahead daily mean irradiance per farm and valid date."""
     pieces = []
     for site in sites["site"].to_list():
+        raw = pl.read_parquet(
+            p745.solar_inputs_dir(inputs="C") / f"{site}.parquet",
+            columns=["init_time", "time", "ghi_mean", "elevation_deg"],
+        )
+        if not ((raw["init_time"].dt.hour() == 0) & (raw["init_time"].dt.minute() == 0)).all():
+            msg = "a weather run is not at 00 UTC, so it may look ahead of the 12:00 UTC origin"
+            raise AssertionError(msg)
+        if (raw.filter(pl.col("ghi_mean").is_null())["elevation_deg"] >= 0.0).any():
+            msg = "a null ensemble irradiance with the sun above the horizon: nulls are not night"
+            raise AssertionError(msg)
         frame = (
-            pl.read_parquet(
-                p745.solar_inputs_dir(inputs="C") / f"{site}.parquet",
-                columns=["init_time", "time", "ghi_mean"],
-            )
-            .with_columns(lead=(pl.col("time") - pl.col("init_time")).dt.total_minutes() / 60.0)
-            .filter((pl.col("lead") >= DAY_AHEAD_HOURS[0]) & (pl.col("lead") < DAY_AHEAD_HOURS[1]))
+            raw.with_columns(lead=(pl.col("time") - pl.col("init_time")).dt.total_minutes() / 60.0)
+            .filter((pl.col("lead") > DAY_AHEAD_HOURS[0]) & (pl.col("lead") <= DAY_AHEAD_HOURS[1]))
             .with_columns(date=(pl.col("time") - pl.duration(minutes=15)).dt.date())
             .group_by("date")
-            .agg(ens=pl.col("ghi_mean").mean(), n=pl.len(), runs=pl.col("init_time").n_unique())
+            .agg(
+                ens=pl.col("ghi_mean").fill_null(0.0).mean(),
+                n=pl.len(),
+                runs=pl.col("init_time").n_unique(),
+            )
             .filter((pl.col("n") == 48) & (pl.col("runs") == 1))
             .with_columns(site=pl.lit(site))
             .select("site", "date", "ens")
@@ -324,7 +337,12 @@ def monthly_series(*, daily: pl.DataFrame, column: str) -> pl.DataFrame:
 def change_point(*, series: pl.DataFrame) -> dict[str, Any]:
     """Scan the seasonally differenced monthly series for its best single split."""
     table = {(r["year"], r["month"]): r["value"] for r in series.iter_rows(named=True)}
-    keys = sorted(k for k in table if (k[0] - 1, k[1]) in table and k[0] >= YEAR_FIRST)
+    keys = sorted(
+        k for k in table if (k[0] - 1, k[1]) in table and (YEAR_FIRST, 5) <= k <= (YEAR_SECOND, 10)
+    )
+    if len(keys) != 18:
+        msg = f"the seasonally differenced series has {len(keys)} months, not 18"
+        raise ValueError(msg)
     diffs = np.array([table[k] - table[(k[0] - 1, k[1])] for k in keys])
     best = None
     for i in range(MIN_SPLIT_MONTHS, len(diffs) - MIN_SPLIT_MONTHS + 1):
@@ -353,7 +371,7 @@ def yield_index(*, sites: pl.DataFrame) -> dict[str, Any]:
 
     The index is the daily mean observed power over the stored capacity, per unit of CAMS's daily
     mean clear-sky irradiance in kW per square metre, medianed over days that CAMS calls near clear
-    (K_CAMS of 0.8 or more) and whose half-hours are at least 90% observed.
+    (K_CAMS of 0.8 or more) and whose 48 half-hours are all observed.
     """
     observed = e788.observed_power().rename({"valid_time": "time"})
     ids = {r["time_series_id"]: r["site"] for r in sites.iter_rows(named=True)}
@@ -369,7 +387,7 @@ def yield_index(*, sites: pl.DataFrame) -> dict[str, Any]:
         )
         .group_by("site", "date")
         .agg(power=pl.col("actual").sum() / 48.0, n=pl.len())
-        .filter(pl.col("n") >= MIN_PRESENT_SHARE * 48)
+        .filter(pl.col("n") == 48)
         .join(cams, on=["site", "date"])
         .filter(pl.col("k") >= CLEAR_DAY_K)
         .with_columns(
@@ -448,7 +466,7 @@ def decide(*, part2_facts: dict[str, Any], part1_facts: dict[str, Any]) -> dict[
     split_ok = split in {"month 5 of year 2", "month 6 of year 2"}
     fault = bool(
         part1_facts["errors"]["largest_relative_move_when_dropping_one_farm"] > 0.5
-        or part1_facts["errors"]["farms_with_negative_change"] < 4
+        or part1_facts["errors"]["farms_with_same_sign_as_D"] < 4
         or part1_facts["cleaning"]["farms_with_change_of_10_points_or_more"] > 0
         or part1_facts["yield_index"]["farms_with_a_fall_of_10_percent_or_more"] > 0
     )
