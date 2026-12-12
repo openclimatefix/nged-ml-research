@@ -272,8 +272,8 @@ type is null for runs 2024-04-01 to 2024-11-12. The other candidate columns have
   with a precipitation-type presence flag, 8).
 - **C4, all.** C0 plus every column of C1, C2, and C3 (14, with both flags).
 - **C1p, placebo.** C1 with its cloud cover columns permuted within each farm, day band, and
-  half-hour of the day among the rows that hold cloud cover, so it keeps each farm's seasonal and daily cloud pattern while breaking the link to the weather of
-  the run. It controls for the
+  half-hour of the day among the rows that hold cloud cover, so it keeps each farm's seasonal and
+  daily cloud pattern while breaking the link to the weather of the run. It controls for the
   extra columns.
 
 ### How the gap is handled
