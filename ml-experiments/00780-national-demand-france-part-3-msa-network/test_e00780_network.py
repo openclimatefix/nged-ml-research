@@ -476,11 +476,12 @@ def test_the_forecast_does_not_read_demand_it_must_not_see(switches: str) -> Non
         source.demand_mw[tensors.series[k], d[hidden], c[hidden]] = 1e9
         source.demand_mw[:, int(tensors.day[k]) :] = 1e9
         after = model(assemble(source=source, samples=tensors, idx=idx)[0]).out
-        assert torch.equal(before, after)
+        # A tolerance, not bit equality: a thread pool under load may reorder a sum's terms.
+        assert torch.allclose(before, after, rtol=0, atol=1e-5)
         visible = tensors.visible[k].nonzero()[0]
         source.demand_mw[tensors.series[k], tensors.hist_day[k][visible[0]], visible[1]] += 1000.0
         changed = model(assemble(source=source, samples=tensors, idx=idx)[0]).out
-        assert not torch.equal(after, changed)
+        assert (after - changed).abs().max() > 1e-3
 
 
 def test_one_training_step_runs_on_cpu() -> None:
