@@ -244,7 +244,7 @@ def forecast_day_chart(*, settings: SumSettings, rows: pl.DataFrame) -> LayeredT
     wanted = [day for _, day in settings.base.country.figure_weeks if day in days]
     day = wanted[0] if wanted else min(days)
     one = rows.filter(pl.col("local_date") == day).with_columns(
-        (pl.col(column) / MW_PER_GW).alias(f"{column}_gw")
+        (pl.col(column).cast(pl.Float64) / MW_PER_GW).alias(f"{column}_gw")
         for column in ("q01", "q10", "q50", "q90", "q99", "actual_mw")
     )
     bands = pl.concat(
