@@ -66,9 +66,10 @@ decision_rule: >-
   first match: (a) a control fails (C0's inputs reproduce experiment 745's arm PM inputs and the
   stored `actual` of experiment 666 on the overlap; the look-ahead assertion per added column; or
   fewer than 3 non-empty blocks in a month): `inconclusive`; (b) the best arm gains on autumn and
-  on all development months and gains on the confirmatory block: `supported`; (c) it gains on the
-  development autumn or all development months but its confirmatory interval includes zero:
-  `partly supported`; (d) its development interval excludes zero but its gain is under its bar:
+  on all development months and gains on the confirmatory block: `supported`; (c) it gains on the development autumn or on all development months, and its confirmatory
+  interval does not show harm (an interval that includes zero, or a gain that gives only one
+  development block or misses its bar or guard): `partly supported`; a confirmatory interval above
+  zero gives `not supported`; (d) its development interval excludes zero but its gain is under its bar:
   `small gain`; (e) otherwise `not supported`. The placebo C1p and the seed spread of C0 explain
   the result and decide nothing: a gain of C1 no larger than C1p's is not a cloud cover gain. No arm
   or threshold changes after the first score of a block; later changes are post hoc.
