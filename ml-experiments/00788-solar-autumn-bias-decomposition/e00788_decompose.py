@@ -691,7 +691,7 @@ def main() -> None:
         facts["decision"] = {"verdict": "inconclusive", "reason": str(error)}
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     path = FACTS_PATH_DEV if args.block == "dev" else FACTS_PATH_ALL
-    path.write_text(json.dumps(facts, indent=2))
+    path.write_text(json.dumps(facts, indent=2) + "\n")
     print(json.dumps(facts, indent=2), flush=True)
 
 
