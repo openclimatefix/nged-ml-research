@@ -1001,7 +1001,9 @@ listed = httpx.get(
 ).json()["data"]
 ids = [message["id"] for message in listed][:200]
 
-messages = httpx.get(f"{API}/remit", params={"messageId": [str(i) for i in ids]}, timeout=300).json()
+messages = httpx.get(
+    f"{API}/remit", params={"messageId": [str(i) for i in ids]}, timeout=300
+).json()
 # All revisions of one message:
 # httpx.get(f"{API}/remit/revisions", params={"mrid": "<mrid>"})
 ```
