@@ -229,6 +229,11 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
   2026-12-13 (manager): the deciding condition is the bias contrast, and the contrast on the mean
   absolute error is a no-harm condition (point estimate at least -0.20 points). A point estimate
   above +0.20 is reported as a bonus line, not required.
+- **No hourly fallback.** The 15-minute CAMS extension passed its validation, so the plan has no
+  fallback to hourly CAMS, and the code contains none.
+- **Origin 2026-11-27 may drop out of K.** Experiment 792's base rows keep only origins whose whole
+  348-hour horizon is observed, so the last origins of November 2026 can drop out of the confirmatory
+  month. The origins scored are listed in `facts_confirm.json`.
 - **Holdout rule.** The ml-experiment skill's rule that no experiment scores a valid time on or
   after 2026-07-01 does not apply to the solar farms, because the maintainer decided on 2026-12-05
   to use data to November 2026.

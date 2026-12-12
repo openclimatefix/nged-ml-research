@@ -21,12 +21,12 @@
 # cap, pinned to the slot's cores with one BLAS thread, through `.venv/bin/python`, never `uv run`.
 #
 # Settings: FIT_CAP (default 12G per fit process), SCORE_CAP (default 12G), FIT_STOP_SECONDS
-# (default 21600, the plan's stop line of 6 GPU-process-hours, counted from the fit lines already in
-# the time log), FIT_WARN_SECONDS (default 14400, the warn line of 4), WORKERS (default 3, reduced
+# (default 21600, the plan's stop line of 6 GPU-process-hours, counted from the fit-process lines
+# already in the time log), FIT_WARN_SECONDS (default 14400, the warn line of 4), WORKERS (default 3, reduced
 # so that at most 3 GPU processes run on the machine in total).
 #
 # --smoke runs smoke (a one-epoch fit of every family on one farm and one seed, refits 2025-08-01
-# and 2025-09-01, then scoring of origin month 2025-09 on the validation rows), with E00795_SMOKE=1
+# and 2025-09-01, then scoring of origin month 2025-09, a development month; the one-epoch numbers are not read), with E00795_SMOKE=1
 # and the data folder .claude/scratch/795-smoke.
 
 set -Eeuo pipefail
@@ -88,7 +88,7 @@ PYEOF
 scoped() {  # scoped <cap> <cores> <command...>: run in a capped systemd scope on the given cores
     local cap="$1" cores="$2"
     shift 2
-    systemd-run --user --scope --quiet -p MemoryMax="$cap" -p MemorySwapMax=0 \
+    systemd-run --user --scope --quiet -p MemoryMax="$cap" -p MemorySwapMax=0 -p OOMPolicy=continue \
         taskset -c "$cores" "$@"
 }
 
@@ -140,9 +140,9 @@ run_phase() {  # run_phase <phase> <device> <command...>
     log_phase "$PHASE" "$device" "$start" ok
 }
 
-fit_seconds_spent() {  # sum of the seconds of every fit line in the time log
+fit_seconds_spent() {  # sum of the seconds of every fit process (wall time, data loading included) in the time log
     if [[ -f "$DATA_DIR/time_log.csv" ]]; then
-        awk -F, '$1 ~ /^fit /{s += $5} END{printf "%d", s}' "$DATA_DIR/time_log.csv"
+        awk -F, '$1 ~ /^process worker /{s += $5} END{printf "%d", s}' "$DATA_DIR/time_log.csv"
     else
         echo 0
     fi
@@ -154,7 +154,7 @@ fit_all() {  # fit_all <fit args...>: n worker processes in parallel, stop line 
     if [[ $spent -ge $FIT_WARN_SECONDS ]]; then
         echo "WARNING: $spent s of fits logged, at or over the warn line of $FIT_WARN_SECONDS s; tell the manager" >&2
     fi
-    n=$(gpu_workers_or_exit)
+    n=$(gpu_workers_or_exit) || return $?
     budget=$(((FIT_STOP_SECONDS - spent) / n))
     if [[ $budget -le 0 ]]; then
         echo "fit budget: $spent s of fits already logged, at or over $FIT_STOP_SECONDS s" >&2

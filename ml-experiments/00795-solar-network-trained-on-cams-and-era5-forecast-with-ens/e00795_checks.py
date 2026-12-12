@@ -196,7 +196,7 @@ def known_answer() -> dict[str, Any]:
         both = stored.select(*KEYS, "new_mw", q50_old="q50").join(
             mine.select(*KEYS, q50_new="q50"), on=KEYS, how="inner"
         )
-        same_keys = both.height == stored.height
+        same_keys = both.height == stored.height == mine.height
         diff = (100.0 * (both["q50_new"] - both["q50_old"]) / both["new_mw"]).to_numpy()
         out[family] = {
             "rows_791": stored.height,
@@ -238,7 +238,9 @@ def verdict_mapping() -> dict[str, bool]:
         n_bad = kw.get("n_bad_seeds", 0)
         seeds = {str(i): {"bias": -1.0 if i < n_bad else 1.0, "mae": seed_mae} for i in range(10)}
         return {
-            "seeds_finished": 10,
+            "seeds_finished": kw.get("seeds_finished", 10),
+            "seeds_expected": 10,
+            "stop_line_reached": kw.get("stop_line", False),
             "sparse_blocks": False,
             "D": {
                 "A2_vs_E0": {
@@ -247,7 +249,7 @@ def verdict_mapping() -> dict[str, bool]:
                 },
                 "A2_vs_E0B": {
                     "bias": entry(kw.get("control_bias", 0.5), 2.0),
-                    "mae": entry(kw.get("control_mae", 0.0), 0.5),
+                    "mae": entry(kw.get("control_mae", 0.0), kw.get("control_mae_half", 0.5)),
                 },
             },
             "autumns": {
@@ -275,6 +277,11 @@ def verdict_mapping() -> dict[str, bool]:
         "bias_no_gain_not_supported": verdict(bias=1.0, bias_half=2.28, mae=0.0) == "not supported",
         "mae_loss_refuted": verdict(mae=-1.0, mae_half=0.3) == "refuted",
         "control_mae_below_limit_blocks": verdict(control_mae=-0.21) == "partly supported",
+        "control_mae_loss_blocks": verdict(control_mae=-0.10, control_mae_half=0.05)
+        == "partly supported",
+        "stop_line_before_all_seeds_inconclusive": verdict(stop_line=True, seeds_finished=8)
+        == "inconclusive",
+        "stop_line_with_all_seeds_supported": verdict(stop_line=True) == "supported",
         "control_bias_loss_blocks": verdict(control_bias=-3.0) == "partly supported",
         "seeds_below_80_percent_blocks": verdict(n_bad_seeds=3) == "partly supported",
         "seed_mae_below_limit_blocks": verdict(seed_mae=-0.5) == "partly supported",

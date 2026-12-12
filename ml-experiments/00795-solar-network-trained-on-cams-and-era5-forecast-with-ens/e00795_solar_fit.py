@@ -34,6 +34,7 @@ fit once its fits have taken `--budget-seconds`, with exit code 8; any failure w
 """
 
 import argparse
+import atexit
 import csv
 import os
 import sys
@@ -311,6 +312,11 @@ def make_jobs(*, args: argparse.Namespace) -> list[Job]:
     ]
 
 
+def log_process_at_exit(*, worker: int, start: float) -> None:
+    """Log this worker process's wall time when the process ends, whatever the exit path."""
+    atexit.register(lambda: log_time(job=f"process worker {worker}", start=start, end=time.time()))
+
+
 def main() -> None:
     """Fit every assigned job, skipping fits whose stamp matches."""
     args = parse_args()
@@ -332,6 +338,7 @@ def main() -> None:
         flush=True,
     )
     started = time.time()
+    log_process_at_exit(worker=args.worker, start=started)
     fit_seconds = 0.0
     frames: dict[Path, pl.DataFrame] = {}
     stamps: dict[tuple[str, Path], str] = {}
@@ -362,9 +369,9 @@ def main() -> None:
         path = paths.fit_path(family=family, refit=refit, seed=seed, root=job.fit_root)
         if not p745.claim(path=path, stamp=stamp):
             continue
-        if fit_seconds >= args.budget_seconds:
+        if time.time() - started >= args.budget_seconds:
             print(
-                f"budget: the fits took {fit_seconds:.0f} s, at or over "
+                f"budget: the process ran {time.time() - started:.0f} s, at or over "
                 f"{args.budget_seconds:.0f} s; stopping before {family} refit "
                 f"{refit:%Y-%m-%d} seed {seed}",
                 flush=True,

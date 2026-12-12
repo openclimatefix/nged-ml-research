@@ -492,6 +492,11 @@ def lead_bands(*, rows: pl.DataFrame, arms: tuple[str, ...], months: tuple[date,
 def decide(*, dev: dict[str, Any], confirm: dict[str, Any] | None, checks_ok: bool) -> dict:
     """Apply the registered verdict mapping (first match); `confirm` None gives the interim."""
     reasons: dict[str, bool] = {}
+    if dev.get("stop_line_reached") and dev.get("seeds_finished", 0) < dev.get("seeds_expected", 0):
+        return {
+            "verdict": "inconclusive",
+            "reasons": {"the stop line was reached before every deciding fit existed": True},
+        }
     if not checks_ok or dev.get("seeds_finished", 0) < 3 or dev.get("sparse_blocks"):
         return {"verdict": "inconclusive", "reasons": {"a control or the seed count failed": True}}
     d = dev["D"]["A2_vs_E0"]
@@ -507,7 +512,11 @@ def decide(*, dev: dict[str, Any], confirm: dict[str, Any] | None, checks_ok: bo
         and sum(v["mae"] >= -paths.MAE_NO_HARM_POINTS for v in seeds.values()) >= need
     )
     control = dev["D"]["A2_vs_E0B"]
-    control_ok = control["mae"]["point"] >= -paths.MAE_NO_HARM_POINTS and not loss(control["bias"])
+    control_ok = (
+        control["mae"]["point"] >= -paths.MAE_NO_HARM_POINTS
+        and not loss(control["mae"])
+        and not loss(control["bias"])
+    )
     harm = dev["harm_guard"]
     harm_ok = not any(v["interval"][0] > 0.0 for v in harm.values())
     k_ok = True
@@ -640,10 +649,30 @@ def checks_pass() -> bool:
     if not paths.CHECKS_PATH.exists():
         return False
     checks = json.loads(paths.CHECKS_PATH.read_text())
-    needed = ("look_ahead_rows", "training_rows", "cams_15_minute", "known_answer")
-    return all(k in checks for k in needed) and all(
-        v["passed"] for v in checks["known_answer"].values()
+    needed = (
+        "look_ahead_rows",
+        "training_rows",
+        "cams_15_minute",
+        "known_answer",
+        "same_keys_e0_a2",
+        "verdict_mapping",
     )
+    return (
+        all(k in checks for k in needed)
+        and all(v["passed"] for v in checks["known_answer"].values())
+        and all(checks["verdict_mapping"].values())
+    )
+
+
+def stop_line_reached() -> bool:
+    """Return True when a fit process hit its budget or the logged hours reach the stop line."""
+    if not paths.TIME_LOG_PATH.exists():
+        return False
+    log = pl.read_csv(paths.TIME_LOG_PATH)
+    process = log.filter(pl.col("job").str.starts_with("process worker "))
+    seconds = float(process["seconds"].sum()) if process.height else 0.0
+    ended_at_budget = log.filter(pl.col("status") == f"failed({paths.BUDGET_EXIT_CODE})").height > 0
+    return ended_at_budget or seconds >= paths.GPU_HOURS_STOP * 3600.0
 
 
 def write_facts(*, part: str, facts: dict[str, Any]) -> None:
@@ -818,6 +847,8 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
         "part": part,
         "head_sha": head_sha(),
         "seeds_finished": len(seeds),
+        "seeds_expected": len(paths.SEEDS),
+        "stop_line_reached": stop_line_reached(),
         "rows": rows.height,
         "months": [f"{m:%Y-%m}" for m in months],
         "per_month": per_month(stats=stats, arms=arms),
@@ -845,6 +876,9 @@ def main() -> None:
         power_check(sites=sites)
         return
     if args.part == "confirm":
+        if (paths.SCORE_DIR / "facts_confirm.json").exists() and not paths.SMOKE:
+            msg = "the confirmatory block is scored once and facts_confirm.json exists"
+            raise SystemExit(msg)
         if not facts_dev_committed():
             msg = "the confirmatory block is scored once facts_dev.json is committed"
             raise SystemExit(msg)

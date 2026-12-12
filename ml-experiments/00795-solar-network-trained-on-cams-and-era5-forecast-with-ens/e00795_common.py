@@ -111,7 +111,7 @@ YEAR1_MONTHS: Final[tuple[date, ...]] = D_MONTHS[:2]
 YEAR2_MONTHS: Final[tuple[date, ...]] = D_MONTHS[2:]
 LAST_VALID_791: Final[datetime] = p791.LAST_VALID
 """Experiment 791's last valid time, for the printed check against 791's numbers."""
-K_LATE_VALID_AFTER: Final[datetime] = datetime(2026, 11, 14, tzinfo=UTC)
+K_LATE_VALID_AFTER: Final[datetime] = datetime(2026, 11, 15, tzinfo=UTC)
 
 N_BLOCKS: Final[int] = 4
 MIN_BLOCKS_PER_MONTH: Final[int] = 3
