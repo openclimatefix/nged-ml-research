@@ -272,8 +272,8 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
 The code review's remaining minor findings are left in place, each failing loudly or changing a
 forecast only slightly:
 
-- The four tables `regional_hourly` and `regional_last_week_<origin>` (one per origin) hold values of the sealed months
-  (June to November 2026) on disk, although no forecast reads them.
+- The four tables `regional_hourly` and `regional_last_week_<origin>` (one per origin) hold values
+  of the sealed months (June to November 2026) on disk, although no forecast reads them.
 - The 925 hPa fetch must finish before the ENS step, because the hourly ENS table reads each run's
   925 hPa store and a run whose store is absent is written without `temperature_925hpa`.
 - An 08:00 UTC fold whose run fell back to the run 3 days before would need leads up to 95 hours,

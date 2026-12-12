@@ -121,9 +121,9 @@ ask at 11 CPU-hours.
        it.
 5. The 925 hPa fetch, once `review/t925_download_review.md` ends in `PASS`: stop the running
    sequential fetch first (two processes would overwrite `transfer.json` and clash on the shared
-   `.partial` name), then run `e00793_dynamical.py fetch --workers 3` (1 to 3 runs at once). Each run is validated before it
-   is written, a run missing from Dynamical's store is skipped and counted, and the fetch writes
-   `lineage.json` and a README beside the stores. A fetch that is running keeps going until the
+   `.partial` name), then run `e00793_dynamical.py fetch --workers 3` (1 to 3 runs at once). Each
+   run is validated before it is written, a run missing from Dynamical's store is skipped and
+   counted, and the fetch writes `lineage.json` and a README beside the stores. A fetch that is running keeps going until the
    new head has its review markers; the restarted fetch skips every run already on disk.
 6. The data-validation pass on every fetched source. Besides the skill's checks, confirm that INDO
    starts by April 2016: a later start shortens the GAM's training rows without an error. The
