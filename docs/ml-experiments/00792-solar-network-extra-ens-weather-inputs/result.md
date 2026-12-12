@@ -198,6 +198,35 @@ does not come from cloud cover.
 - **The mean error contrast.** In the confirmatory month the mean error of C1 minus C0 is +1.10
   (+0.05 to +1.96), so C1 moves the median up by about 1 point there.
 
+## Post hoc: the ENS inputs show no step change when cloud cover begins
+
+**This section is post hoc; it was not registered.** A read-only check compared the ENS inputs of
+the six farms with CAMS and ERA5 at the same valid times, by month from April 2024 to October 2026,
+pooled over the farms (daylight half-hours, 00 UTC runs, leads 12 to 347.5 hours).
+
+- **No step at the first run with cloud cover (2025-11-21).** The jump in the ENS-to-CAMS
+  irradiance ratio, the irradiance spread, the temperature difference, and the temperature spread
+  across that date lies between the 1st and 65th percentile of the same jump on other dates.
+- **The date is not a model change.** The
+  [ECMWF forum](https://forum.ecmwf.int/t/new-parameters-coming-to-ecmwf-open-data/14218) says
+  ECMWF added total cloud cover to its open data on 20 November 2025, and the
+  [Dynamical dataset page](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)
+  says the variable is NaN for runs from 2024-04-01 to 2025-11-20.
+- **Two forecast-model cycles fall in the range.** The
+  [ECMWF list of changes](https://confluence.ecmwf.int/display/FCST/Changes+to+the+forecasting+system)
+  gives cycle 49r1 on 12 November 2024 and cycle 50r1 on 12 May 2026. The jumps at 50r1 are typical
+  (50th to 87th percentile). At 49r1 the ratio dropped at the 97th to 99th percentile, and it was
+  back at 1.09 to 1.29 from December 2024 to February 2025. We found no ECMWF statement that either
+  cycle changed surface solar radiation or 2 m temperature output.
+- **The change is gradual.** The ENS-to-CAMS irradiance ratio for April to October was 1.088 in 2024,
+  1.040 in 2025, and 1.009 in 2026, and for September and October it was 1.13, 1.06, and 1.01. In
+  autumn 2026 CAMS irradiance rose 8% over 2025 while ENS rose 4%. These shifts are one to two
+  month-to-month standard deviations, and swings that large occur in other months with no model
+  change.
+- **Reading.** The data favours weather variation or a slow drift between ENS and CAMS over a model
+  change, and cannot rule out a drift in CAMS itself. A network trained on years when ENS overstated
+  autumn irradiance may learn to scale it down, which would fit a 2026 under-forecast.
+
 ## Data problems and how each was handled
 
 - **Total cloud cover is absent from runs before 2025-11-21.** Found when the first refits had no
@@ -242,8 +271,8 @@ type is null for runs 2024-04-01 to 2024-11-12. The other candidate columns have
   rain, snow, and other precipitation types, mean sea-level pressure, and the 500 hPa height (7,
   with a precipitation-type presence flag, 8).
 - **C4, all.** C0 plus every column of C1, C2, and C3 (14, with both flags).
-- **C1p, placebo.** C1 with its cloud cover columns permuted within each farm, day band, and half-hour of the day among the rows that hold cloud cover,
-  so it keeps each farm's seasonal and daily cloud pattern while breaking the link to the weather of
+- **C1p, placebo.** C1 with its cloud cover columns permuted within each farm, day band, and
+  half-hour of the day among the rows that hold cloud cover, so it keeps each farm's seasonal and daily cloud pattern while breaking the link to the weather of
   the run. It controls for the
   extra columns.
 
