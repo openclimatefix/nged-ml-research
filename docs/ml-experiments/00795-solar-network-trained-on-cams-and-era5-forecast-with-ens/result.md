@@ -208,6 +208,15 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
       them (8 of 10 when all finish).
 - **CAMS extension.** The 15-minute CAMS extension passed its validation: no gap, and hourly means
   of four rows within 0.015 W/m² of the hourly CAMS on daylight hours, against a limit of 1 W/m².
+- **Expected interval widths.** The registered bootstrap (inflated, 97.5%) on experiment 791's
+  stored
+  E0 and A2 tables over the same four development months and valid times to 2026-10-31 gives a
+  half-width of 2.28 points for the bias contrast and 0.65 points for the contrast on the mean
+  absolute error (`scores/facts_power_check_791.json`). A gain on the bias contrast therefore needs
+  a point estimate above 2.28, and a gain on the contrast on the mean absolute error needs one
+  above 0.65, so the bar of 0.20 points cannot bind and `small gain` is reachable only through the
+  bias contrast. The predicted +0.4 on the mean absolute error would not count as a gain, and the
+  predicted verdict `partly supported` follows from that as much as from any other condition.
 - **Holdout rule.** The ml-experiment skill's rule that no experiment scores a valid time on or
   after 2026-07-01 does not apply to the solar farms, because the maintainer decided on 2026-12-05
   to use data to November 2026.

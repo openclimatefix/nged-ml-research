@@ -150,13 +150,17 @@ def check_cams_alignment() -> dict[str, Any]:
     out: dict[str, Any] = {}
     for site in pv_sites()["site"].to_list():
         table = pl.read_parquet(paths.ANALYSIS_DIR / f"{site}.parquet")
-        night = table.filter(pl.col("elevation_deg") < -2.0)
+        night = table.filter(pl.col("elevation_deg") < -3.0)
+        twilight = table.filter(pl.col("elevation_deg").is_between(-3.0, -2.0))
         sun = np.maximum(np.sin(np.radians(table["elevation_deg"].to_numpy())), 0.0)
         ghi = table["ghi_mean"].to_numpy()
         corr = {shift: float(np.corrcoef(np.roll(sun, shift), ghi)[0, 1]) for shift in SHIFTS}
         best = max(corr, key=lambda k: corr[k])
         out[site] = {
             "night_rows_with_irradiance": int((night["ghi_mean"] > 0).sum()),
+            "largest_irradiance_between_minus_3_and_minus_2_degrees": float(
+                twilight["ghi_mean"].to_numpy().max()
+            ),
             "best_shift_half_hours": best,
             "correlation_by_shift": corr,
         }
