@@ -49,7 +49,8 @@ decision_rule: >-
   regime-adjusted: windows are binned into 5 bins of the station clear-sky index (Haurwitz clear
   sky from experiment 744), each product's bias change is taken in each bin, and the bins are
   reweighted to the pooled 2024 and 2025 distribution. The raw D_p is reported beside it. If the raw
-  and adjusted verdicts differ, the verdict is `cannot say`. Intervals resample 7-day blocks of days
+  and adjusted verdicts differ for (a), (b), or (c), the verdict is `cannot say`; a gate that
+  fails in only one of the two is reported as it stands and decides nothing. Intervals resample 7-day blocks of days
   20,000 times at 95%, jointly across stations (stations are spatially correlated), separately for
   each year. GATE: the ratio of mean ENS to mean CAMS on the matched windows must fall 2025 against
   2024 with an interval that excludes zero; otherwise the verdict is `stations do not show the
@@ -66,8 +67,9 @@ decision_rule: >-
   bin-reweighted means of ENS and CAMS, and every bootstrap resample repeats all of this. The raw
   D_p and the raw gate use the same estimator with one bin. (d1) `a product moved against the
   hypothesised direction; cannot attribute (possible station drift)`: the interval of D_ENS lies
-  above zero, or the interval of D_CAMS lies below zero. (d2) `inconsistent with the ratio fall`:
-  the gate's fall (percent) lies outside the interval of the percentage change of (CAMS minus ENS).
+  above zero with a point estimate of at least F, or the interval of D_CAMS lies below zero with a
+  point estimate of at most minus F. (d2) `inconsistent with the ratio fall`:
+  the gate's fall (percent) lies outside the interval of (D_CAMS minus D_ENS) expressed as a percentage of the pooled matched station mean.
   Clause (d2) is an arithmetic check, and if it fires the code is debugged before any verdict is
   reported. (a) `ENS changed`: the interval of D_ENS lies below zero, D_ENS is beyond the floor,
   and the signed point estimate of D_CAMS is below F. (b) `CAMS changed`: the interval of D_CAMS
