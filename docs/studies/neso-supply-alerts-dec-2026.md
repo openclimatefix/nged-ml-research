@@ -1,8 +1,7 @@
 # What was unusual about the forecasts behind NESO's margin notices of 7 and 8 December 2026?
 
-*Draft written 11 December 2026. ERA5 re-run pending (15 December): ERA5 is the European Centre for
-Medium-Range Weather Forecasts' reconstruction of past weather, and it does not yet cover 5 to 12
-December.*
+*Draft written 11 December 2026. ERA5 is the European Centre for Medium-Range Weather Forecasts'
+reconstruction of past weather.*
 
 ## Summary
 
@@ -222,7 +221,7 @@ The licence wording below was read from each provider's own page on 11 December 
 | Source | What the study read | Licence and attribution |
 |---|---|---|
 | [Elexon BMRS Insights API](https://bmrs.elexon.co.uk/api-documentation) (Balancing Mechanism Reporting Service) | Warnings (`SYSWARN`), day-ahead national and transmission demand forecasts (`NDF`, `TSDF`), initial demand outturn (`INDO`, `ITSDO`), wind forecast (`WINDFOR`), actual wind generation (`AGWS`), generation by fuel (`FUELHH`), interconnector outturn, indicated margin (`MELNGC`), de-rated margin and loss-of-load probability (`LOLPDRM`), 2 to 14 day availability by fuel (`FOU2T14D`), 2 to 14 day demand surplus (`OCNMFD`), and outage messages that generators publish under the Regulation on Wholesale Energy Market Integrity and Transparency (REMIT) | [Elexon's licence to use BMRS open data](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/): a worldwide, royalty-free, perpetual, non-exclusive licence, on condition of the attribution statement and of not suggesting official status. *Contains BMRS data © Elexon Limited copyright and database right 2026.* |
-| [Open-Meteo](https://open-meteo.com/) archive and Previous Runs APIs | Hourly 2 m temperature at 12 points in 11 regions of Great Britain: ERA5 values, and the forecasts issued one and two days earlier | [CC BY 4.0](https://open-meteo.com/en/licence) for the data. The free API is for non-commercial use ([terms](https://open-meteo.com/en/terms)). Weather data by [Open-Meteo.com](https://open-meteo.com/). |
+| [Open-Meteo](https://open-meteo.com/) archive and Previous Runs APIs | Hourly 2 m temperature at 12 points in 11 regions of Great Britain: ERA5 values, and the forecasts issued one and two days earlier | [CC BY 4.0](https://open-meteo.com/en/licence) for the data. The free API is for non-commercial use ([terms](https://open-meteo.com/en/terms)), and this study is non-commercial research. Weather data by [Open-Meteo.com](https://open-meteo.com/). |
 | [ERA5 reanalysis](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels), Copernicus Climate Change Service, read through Open-Meteo | The observed temperature behind the comparison days | Listed as CC-BY on the Copernicus Climate Data Store; cite [doi:10.24381/cds.adbb2d47](https://doi.org/10.24381/cds.adbb2d47). |
 
 *Table 2: the public sources, and the licence of each.*
@@ -230,10 +229,9 @@ The licence wording below was read from each provider's own page on 11 December 
 **The study does not use NESO's data portal, ENTSO-E (the European Network of Transmission System
 Operators for Electricity, which publishes continental data), or any restricted or paid data.** The
 notices reach the study through Elexon's warnings feed. Open-Meteo's ERA5 values for 5 to 12
-December were not yet published when the page was written. *ERA5 re-run pending (15 December).* For
-those days the study uses the Open-Meteo forecast of daily mean temperature issued two days
-earlier, which differs from ERA5 by 0.65 °C (root mean square) over the 189 comparison days that
-have both.
+December were not yet published when the page was written. For those days the study uses the
+Open-Meteo forecast of daily mean temperature issued two days earlier, which differs from ERA5 by
+0.65 °C (root mean square) over the 189 comparison days that have both.
 
 **The day's temperature is a population-weighted mean over 12 points in 11 regions.** The weights
 are approximate mid-2022 regional populations from the Office for National Statistics, and Scotland
@@ -527,8 +525,7 @@ and smaller than on 66 of 95 days.
 of two, the changes remain larger than on all or nearly all of the comparison days in the set.**
 The de-rated margin fell by more than on all 38 nearest days, and the transmission demand forecast
 rose by more than on all 40. The sum in panel E fell by more than on 35 of 38 days for 7 December
-and on all 38 for 8 December. The all-days counts do not depend on the temperature. *ERA5 re-run
-pending (15 December).*
+and on all 38 for 8 December. The all-days counts do not depend on the temperature.
 
 <!-- Figure 5 and its text: report.md "Part B (exploratory): change in each input from 12:00 on D-1
 to the notice cutoff" (N14 and N16 rows: value_d1_1200, value_at_cutoff, change_mw, n_above_all and
@@ -731,13 +728,12 @@ December 2026 marked.](assets/neso-supply-alerts-dec-2026/fig-09-comparison-days
 them for the level comparisons, and within 0.90 °C and 0.88 °C for the forecast-error
 comparisons.** Two kinds of set exist because forecast errors use only days with a forecast
 temperature. The temperature of the two December days is a forecast from two days earlier, not
-ERA5. *ERA5 re-run pending (15 December).* The two-day-ahead forecast gives 6.0 °C for 7 December
-and the one-day-ahead forecast gives 7.9 °C, and 7.2 °C against 8.2 °C for 8 December. A difference
-of 1.9 °C is about the size of the largest gap inside a level set (2.0 °C), so the choice of
-forecast moves which days are nearest. The choice moves some ranks (for example, the 7 December
-de-rated margin at 13:00 on the day before goes from larger than 22 of 40 to larger than 15 of 40),
-and leaves the wind shortfall and the demand error in the same part of the range. Figure 9 is a
-method check, with no planned contrast.
+ERA5. The two-day-ahead forecast gives 6.0 °C for 7 December and the one-day-ahead forecast gives
+7.9 °C, and 7.2 °C against 8.2 °C for 8 December. A difference of 1.9 °C is about the size of the
+largest gap inside a level set (2.0 °C), so the choice of forecast moves which days are nearest.
+The choice moves some ranks (for example, the 7 December de-rated margin at 13:00 on the day before
+goes from larger than 22 of 40 to larger than 15 of 40), and leaves the wind shortfall and the
+demand error in the same part of the range. Figure 9 is a method check, with no planned contrast.
 
 <!-- Figure 9 and sensitivity: report.md "Temperature of each notice day (descriptive)" (previous_day2
 6.0 and 7.2; previous_day1 7.9 and 8.2), "Nearest-40 temperature sets (descriptive)" (gaps 2.0 and
@@ -827,7 +823,7 @@ code availability](#data-and-code-availability) names.
 4. **ERA5 temperature is missing for 5 to 12 December 2026.** ERA5 trails real time by about 5
    days. The study uses the two-day-ahead forecast for the two notice days, and Open-Meteo's
    archive of two-day-ahead forecasts starts in February 2024, so the nearest-40 sets for forecast
-   errors lose 60 days before that date. *ERA5 re-run pending (15 December).*
+   errors lose 60 days before that date.
 5. **`INDO` and `ITSDO` are initial outturn.** A miss in embedded generation appears as a demand
    miss. The study cannot separate the two.
 
@@ -888,11 +884,13 @@ steadily. We have no evidence of which market actions produced the recovery.
 - **Wind measure.** Wind outturn is metered output after curtailment, and a negative wind error can
   be curtailment as well as a forecast miss. The wind miss is 1.0 to 1.2 GW depending on the label
   offset.
-- **Temperature.** The temperature of 7 and 8 December is a forecast, not ERA5, and it differs
-  between the two-day-ahead forecast (6.0 °C and 7.2 °C) and the one-day-ahead forecast (7.9 °C and
-  8.2 °C). The difference between the two forecasts is about the size of the largest gap inside the
-  nearest-40 set. Great Britain's temperature does not control continental weather, which also
-  drives exports. *ERA5 re-run pending (15 December).*
+- **Temperature.** The temperatures for 5 to 12 December were not yet published as ERA5 when the
+  page was written, so the page uses the Open-Meteo two-day-ahead forecast for those days. Over the
+  189 comparison days that have both, the two-day-ahead forecast differs from ERA5 by 0.65 °C (root
+  mean square). The temperature of 7 and 8 December differs between the two-day-ahead forecast (6.0
+  °C and 7.2 °C) and the one-day-ahead forecast (7.9 °C and 8.2 °C). The difference between the two
+  forecasts is about the size of the largest gap inside the nearest-40 set. Great Britain's
+  temperature does not control continental weather, which also drives exports.
 - **Forecast vintage.** Each forecast is read at an exact cutoff, but the study cannot know which
   forecast NESO's control room saw.
 - **Notice ends.** Ten of 20 notices lack a cancellation message of their own, and five of the ends
@@ -909,10 +907,10 @@ steadily. We have no evidence of which market actions produced the recovery.
 commits the project to nothing.** The suggestion has three steps. First, replicate the
 issue-by-issue analysis of Figure 6 over every Electricity Margin Notice and every winter day since
 2023. Second, check the definition of the indicated margin with Elexon or NESO. Third, split
-generator units from interconnector units using the Balancing Mechanism physical data (the maximum
-export limit of each unit), so that the sum of limits in Figure 5 can be rebuilt without the
-interconnectors. The cost would be about one workstation day and one Sonnet session. The run would
-repeat after the ERA5 re-run on 15 December.
+      generator units from interconnector units using the Balancing Mechanism physical data (the
+      maximum export limit of each unit), so that the sum of limits in Figure 5 can be rebuilt
+      without the interconnectors. The cost would be about one workstation day and one Sonnet
+      session. The run would use ERA5 for 5 to 12 December for those days.
 
 ## Scope
 
@@ -1059,7 +1057,8 @@ uv run python studies/neso_dec_2026_alerts/chart_results.py \
 
 **`fetch_elexon.py` writes the raw data to `$DATA_PATH_INTERNAL/studies/neso_dec_2026_alerts/raw/`,
 `validate_raw.py` writes `report_validation.md`, and `analyse.py` writes `report.md` and the
-results tables to `results/`.** Run the fetch again after 13 December to fill the last days and
-after 15 December to replace the preliminary ERA5 values; then re-run `analyse.py` and
-`chart_results.py`. `chart_results.py` draws the nine figures as SVG, optimises each with `npx
-svgo@4 --multipass --precision=1 --final-newline`, and copies them to the docs folder.
+results tables to `results/`.** To refresh the last days and the ERA5 values for 5 to 12 December,
+run the fetch again after 13 December (delete the 2026 files in `_city_cache/era5/` first to
+re-fetch the ERA5 values), then run `analyse.py` and `chart_results.py` again. `chart_results.py`
+draws the nine figures as SVG, optimises each with `npx svgo@4 --multipass --precision=1
+--final-newline`, and copies them to the docs folder.

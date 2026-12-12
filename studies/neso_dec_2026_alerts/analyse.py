@@ -2009,8 +2009,7 @@ def vintage_change_section(*, ctx: Context, vintage: pl.DataFrame) -> None:
         "The same ranks with the nearest-40 set centred on the `previous_day1` temperature of "
         f"the notice day (7 December {centres.get(DEC_DAYS[0], float('nan')):.2f} degC, 8 "
         f"December {centres.get(DEC_DAYS[1], float('nan')):.2f} degC) instead of the "
-        "`previous_day2` temperature. The all-days columns do not change. Re-run with ERA5 "
-        "after 15 December."
+        "`previous_day2` temperature. The all-days columns do not change."
     )
     report.table(
         title=(
@@ -2860,8 +2859,7 @@ def report_prev1_ranks(
     report.add(
         "The nearest-40 ranks of the 7 and 8 December notices at their cutoffs, with the set "
         "centred on the `previous_day1` temperature of the notice day (`_prev1`) and on the "
-        "default temperature (`_default`: ERA5, or `previous_day2` where ERA5 is missing). Re-run "
-        "with ERA5 after 15 December."
+        "default temperature (`_default`: ERA5, or `previous_day2` where ERA5 is missing)."
     )
     report.table(
         title="Part B (exploratory): nearest-40 ranks at the cutoff, previous_day1 temperature",
