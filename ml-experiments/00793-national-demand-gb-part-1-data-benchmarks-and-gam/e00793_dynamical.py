@@ -26,8 +26,13 @@ production ingests each run by about 09:00 UTC, with the same fall-back to the p
 folder and prints the transfer and the stored size, for the download plan. `fetch` downloads every
 run of the production table, one Zarr store per run under `T925_DIR`, stops at the plan's caps
 (100 GB transferred, 10 GB stored), and refuses to start until the download review's verdict file
-exists. The transfer counted against the cap is this process's own: the compressed bytes of every
-inner chunk a run's subset reads, plus the shard indexes, from the sharding codec's index
+exists. Each run is validated before it is written (`validate_run`: the box's shape, leads 0 to 72
+hours every 3 hours, no NaN, every value between -60 and 45 °C), and a run that fails stops the
+fetch with the run named. A production run absent from Dynamical's store is skipped, counted, and
+listed in the lineage note.
+
+The transfer counted against the cap is this process's own: the compressed bytes of every inner
+chunk a run's subset reads, plus the shard indexes, from the sharding codec's index
 (`requested_bytes`). The running total is saved to `transfer.json` beside the stores after every
 run, so a resumed fetch starts from the total so far. Each store holds leads 0 to 72 hours, rounded
 to 13 significand bits.
@@ -63,6 +68,7 @@ from e00793_settings import (
     T925_VARIABLE,
     GbOrigin,
 )
+from lineage import write_readme
 from zarr.abc.store import SuffixByteRequest
 from zarr.core.buffer import default_buffer_prototype
 from zarr.core.sync import sync
@@ -88,6 +94,20 @@ COMMIT_TIMES: Final[Path] = EXPERIMENT_DIR / "tables" / "ens_commit_times.parque
 DOWNLOAD_VERDICT: Final[Path] = EXPERIMENT_DIR / "review" / "t925_download_review.md"
 MEASUREMENT: Final[Path] = EXPERIMENT_DIR / "review" / "t925_measurement.json"
 SCRATCH_DIR: Final[Path] = Path(__file__).resolve().parents[2] / ".claude" / "scratch" / "e00793"
+EXPECTED_SIZES: Final[dict[str, int]] = {
+    "lead_time": 25,
+    "ensemble_member": 51,
+    "latitude": 49,
+    "longitude": 45,
+}
+"""The shape of one run's box: leads 0 to 72 hours every 3 hours, 51 members, 49 by 45 cells."""
+LEAD_STEP_HOURS: Final[int] = 3
+VALUE_RANGE_C: Final[tuple[float, float]] = (-60.0, 45.0)
+LICENCE: Final[str] = "CC-BY-4.0 (https://spdx.org/licenses/CC-BY-4.0)"
+ATTRIBUTION: Final[str] = (
+    "ECMWF IFS ENS forecast data processed by dynamical.org from ECMWF Open Data."
+)
+"""The store's own `attribution` attribute, quoted."""
 
 
 def open_repository() -> icechunk.Repository:
@@ -402,6 +422,43 @@ def run_subset(*, dataset: xr.Dataset, run: datetime) -> xr.DataArray:
     )
 
 
+def validate_run(*, subset: xr.DataArray, run: datetime) -> None:
+    """Refuse a run whose box has the wrong shape or leads, a NaN, or an implausible value.
+
+    Args:
+        subset: The loaded box of one run.
+        run: The run, named in the error.
+
+    Raises:
+        ValueError: If any check fails.
+    """
+    problems = []
+    if dict(subset.sizes) != EXPECTED_SIZES:
+        problems.append(f"shape {dict(subset.sizes)}, expected {EXPECTED_SIZES}")
+    leads = subset["lead_time"].to_numpy().astype("timedelta64[h]").astype(int).tolist()
+    expected_leads = list(range(0, GB_793.ens_max_lead_hours + 1, LEAD_STEP_HOURS))
+    if leads != expected_leads:
+        problems.append(f"leads {leads[:3]}...{leads[-3:]} hours, expected 0 to 72 every 3")
+    values = subset.to_numpy()
+    nans = int(np.isnan(values).sum())
+    if nans:
+        problems.append(f"{nans} NaN values")
+    low, high = VALUE_RANGE_C
+    if nans < values.size and (np.nanmin(values) < low or np.nanmax(values) > high):
+        problems.append(f"values span {np.nanmin(values):.1f} to {np.nanmax(values):.1f} °C")
+    if problems:
+        msg = f"run {run:%Y-%m-%d}: " + "; ".join(problems)
+        raise ValueError(msg)
+
+
+def write_json_atomic(*, payload: dict[str, Any], path: Path) -> None:
+    """Write a JSON file to a `.partial` name and rename it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(json.dumps(payload, indent=2, default=str))
+    partial.rename(path)
+
+
 def write_run(*, subset: xr.DataArray, path: Path) -> int:
     """Round, compress, and write one run's subset atomically; return the stored bytes.
 
@@ -447,9 +504,12 @@ def measure(*, run: datetime) -> dict[str, Any]:
     received, started = _received_bytes(), clock.monotonic()
     subset = run_subset(dataset=dataset, run=run).load()
     transferred = _received_bytes() - received
+    validate_run(subset=subset, run=run)
     scratch = SCRATCH_DIR / "t925_measure"
     scratch.mkdir(parents=True, exist_ok=True)
-    stored = write_run(subset=subset, path=scratch / f"{run:%Y%m%dT%H}.zarr")
+    store = scratch / f"{run:%Y%m%dT%H}.zarr"
+    shutil.rmtree(store, ignore_errors=True)  # an earlier measurement's store
+    stored = write_run(subset=subset, path=store)
     runs = production_runs()
     result = {
         "run": run.isoformat(),
@@ -466,14 +526,78 @@ def measure(*, run: datetime) -> dict[str, Any]:
         "projected_transfer_gb": requested * len(runs) / 1e9,
         "projected_stored_gb": stored * len(runs) / 1e9,
     }
-    MEASUREMENT.parent.mkdir(parents=True, exist_ok=True)
-    MEASUREMENT.write_text(json.dumps(result, indent=2))
+    write_json_atomic(payload=result | {"validated": True}, path=MEASUREMENT)
     print(json.dumps(result, indent=2))
     return result
 
 
+def write_product_notes(*, missing: list[datetime], transferred: int) -> None:
+    """Write the fetch's lineage note and README, both generated from what is on disk.
+
+    Args:
+        missing: The production runs absent from Dynamical's store, skipped.
+        transferred: The bytes transferred so far, from the ledger.
+    """
+    on_disk = sorted(path.stem for path in T925_DIR.glob("*.zarr"))
+    stored = sum(item.stat().st_size for item in T925_DIR.rglob("*") if item.is_file())
+    write_json_atomic(
+        path=T925_DIR / "lineage.json",
+        payload={
+            "source_address": f"s3://{BUCKET}/{PREFIX}",
+            "variable": T925_VARIABLE,
+            "box_degrees": GB_BOX,
+            "leads_hours": [0, GB_793.ens_max_lead_hours, LEAD_STEP_HOURS],
+            "units": "degrees Celsius, as Dynamical stores it",
+            "rounding": f"{NWP_SIGNIFICAND_BITS} significand bits",
+            "runs": len(on_disk),
+            "first_run": on_disk[0] if on_disk else None,
+            "last_run": on_disk[-1] if on_disk else None,
+            "runs_missing_from_store_count": len(missing),
+            "runs_missing_from_store": [f"{run:%Y-%m-%d}" for run in missing],
+            "transferred_bytes": transferred,
+            "stored_bytes": stored,
+            "licence": LICENCE,
+            "attribution": ATTRIBUTION,
+            "validation": "every stored run passed validate_run before it was written",
+            "script": f"ml-experiments/{T925_DIR.parent.name}/e00793_dynamical.py fetch",
+            "written_at_utc": datetime.now(tz=UTC).isoformat(),
+        },
+    )
+    write_readme(
+        product_dir=T925_DIR,
+        product_name="ECMWF IFS ENS 925 hPa temperature over Great Britain, leads 0 to 72 hours",
+        source_web_page="https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/",
+        script_path=f"ml-experiments/{T925_DIR.parent.name}/e00793_dynamical.py",
+        columns={
+            T925_VARIABLE: (
+                "Air temperature at 925 hPa, °C, rounded to "
+                f"{NWP_SIGNIFICAND_BITS} significand bits. One Zarr store per 00:00 UTC run, "
+                f"named `YYYYMMDDTHH.zarr`; {len(on_disk)} stores, {stored / 1e9:.2f} GB."
+            ),
+            "lead_time": "Hours after the run's initialisation: 0 to 72 every 3 (25 values).",
+            "ensemble_member": "The 51 ensemble members (0 is the control).",
+            "latitude": f"Degrees north, 0.25 degree steps, {GB_BOX['latitude']} (49 values).",
+            "longitude": f"Degrees east, 0.25 degree steps, {GB_BOX['longitude']} (45 values).",
+        },
+        missing_value_convention=(
+            "None: `validate_run` refuses a run with any NaN before writing it, so every stored "
+            "value is finite."
+        ),
+        gotchas=[
+            "Dynamical stores this variable in °C, not kelvin.",
+            (
+                f"{len(missing)} production runs were absent from the store and skipped; "
+                "`lineage.json` lists them."
+            ),
+            f"Attribution required: {ATTRIBUTION}",
+        ],
+        external_docs={"Dynamical catalogue": "https://dynamical.org/catalog/"},
+        lineage_filenames=["lineage.json", "transfer.json"],
+    )
+
+
 def fetch(*, runs: list[datetime]) -> None:
-    """Download every run not yet on disk, stopping at the plan's caps.
+    """Download every run not yet on disk, validating each, and stopping at the plan's caps.
 
     Args:
         runs: The runs.
@@ -490,47 +614,34 @@ def fetch(*, runs: list[datetime]) -> None:
     session = repository.readonly_session(branch="main")
     dataset = xr.open_zarr(session.store, consolidated=False)
     available = set(dataset["init_time"].to_numpy().astype("datetime64[us]").tolist())
+    missing = [run for run in runs if run not in available]
+    print(f"{len(missing)} of {len(runs)} production runs are absent from the store: skipped.")
     stored = sum(item.stat().st_size for item in T925_DIR.rglob("*") if item.is_file())
     transferred = read_ledger()
     downloaded = len(list(T925_DIR.glob("*.zarr")))
-    for run in runs:
-        path = T925_DIR / f"{run:%Y%m%dT%H}.zarr"
-        if path.exists() or run not in available:
-            continue
-        if transferred > TRANSFER_CAP_BYTES or stored > STORED_CAP_BYTES:
-            msg = f"a cap is reached: {transferred / 1e9:.1f} GB in, {stored / 1e9:.1f} GB stored"
-            raise RuntimeError(msg)
-        transferred += requested_bytes(session=session, dataset=dataset, run=run)
-        subset = run_subset(dataset=dataset, run=run).load()
-        stored += write_run(subset=subset, path=path)
-        downloaded += 1
-        write_ledger(transferred=transferred, runs=downloaded)
-        print(
-            f"{run:%Y-%m-%d}: {transferred / 1e9:.2f} GB in, {stored / 1e9:.2f} GB stored",
-            flush=True,
-        )
-        if transferred > TRANSFER_CAP_BYTES or stored > STORED_CAP_BYTES:
-            msg = f"a cap is reached: {transferred / 1e9:.1f} GB in, {stored / 1e9:.1f} GB stored"
-            raise RuntimeError(msg)
-    on_disk = sorted(path.stem for path in T925_DIR.glob("*.zarr"))
-    (T925_DIR / "lineage.json").write_text(
-        json.dumps(
-            {
-                "source_address": f"s3://{BUCKET}/{PREFIX}",
-                "variable": T925_VARIABLE,
-                "box_degrees": GB_BOX,
-                "leads_hours": [0, GB_793.ens_max_lead_hours],
-                "units": "degrees Celsius, as Dynamical stores it",
-                "rounding": f"{NWP_SIGNIFICAND_BITS} significand bits",
-                "runs": len(on_disk),
-                "first_run": on_disk[0] if on_disk else None,
-                "last_run": on_disk[-1] if on_disk else None,
-                "licence": "ECMWF open data, CC BY 4.0, via Dynamical.org",
-                "script": "e00793_dynamical.py fetch",
-            },
-            indent=2,
-        )
-    )
+    try:
+        for run in runs:
+            path = T925_DIR / f"{run:%Y%m%dT%H}.zarr"
+            if path.exists() or run not in available:
+                continue
+            if transferred > TRANSFER_CAP_BYTES or stored > STORED_CAP_BYTES:
+                msg = (
+                    f"a cap is reached: {transferred / 1e9:.1f} GB in, {stored / 1e9:.1f} GB stored"
+                )
+                raise RuntimeError(msg)
+            transferred += requested_bytes(session=session, dataset=dataset, run=run)
+            write_ledger(transferred=transferred, runs=downloaded)
+            subset = run_subset(dataset=dataset, run=run).load()
+            validate_run(subset=subset, run=run)
+            stored += write_run(subset=subset, path=path)
+            downloaded += 1
+            write_ledger(transferred=transferred, runs=downloaded)
+            print(
+                f"{run:%Y-%m-%d}: {transferred / 1e9:.2f} GB in, {stored / 1e9:.2f} GB stored",
+                flush=True,
+            )
+    finally:
+        write_product_notes(missing=missing, transferred=transferred)
 
 
 def main() -> None:

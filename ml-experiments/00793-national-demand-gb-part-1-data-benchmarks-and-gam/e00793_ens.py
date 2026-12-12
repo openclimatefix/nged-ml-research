@@ -182,7 +182,7 @@ def t925_stamps(*, init: datetime, era5_weights: pl.DataFrame) -> np.ndarray | N
         Shape (leads, members, series), or None.
 
     Raises:
-        RuntimeError: If a weighted grid point is missing from the store.
+        RuntimeError: If a weighted grid point is missing from the store, or a value is NaN.
     """
     store = T925_DIR / f"{init:%Y%m%dT%H}.zarr"
     if not store.exists():
@@ -194,6 +194,9 @@ def t925_stamps(*, init: datetime, era5_weights: pl.DataFrame) -> np.ndarray | N
         lat = np.round(values["latitude"].to_numpy(), 2)
         lon = np.round(values["longitude"].to_numpy(), 2)
         array = values.to_numpy().astype(np.float64)
+    if np.isnan(array).any():
+        msg = f"{init}: {int(np.isnan(array).sum())} NaN values in the 925 hPa store"
+        raise RuntimeError(msg)
     out = np.zeros((array.shape[0], array.shape[1], len(SERIES_IDS)))
     lat_index = {value: index for index, value in enumerate(lat.tolist())}
     lon_index = {value: index for index, value in enumerate(lon.tolist())}
