@@ -177,6 +177,14 @@ merge rules, and the local CI checks. Tell every planner to read
   marker check into the script. Disclose any phase that started before its marker existed in the PR
   body and in `result.md`, treat the outputs as unreviewed until the review passes, and start no
   later phase before the review passes.
+- **The manager writes review markers with `ml-experiments/gate_record.py`, never the worker.**
+  The auto-mode classifier denies a worker writing the marker that gates its own work. The manager
+  starts a fresh Opus reviewer, which writes a verdict file outside the worker's worktree and data
+  folder. The file holds a bare `Review-marker: <marker>` line, a bare `Reviewed-fingerprint:
+  <sha256>` line from `gate_record.py fingerprint`, and a last line that is exactly `PASS`. The
+  manager then runs `gate_record.py record`. One verdict file writes one marker, and after any edit
+  to a file in the experiment's code folder, tests included, every marker is recorded again in
+  order, each from a new verdict file.
 - **Check the rules in the `ml-experiment` skill's "Standing practices" section** for edits to a
   reviewed script (hash and diff-limited re-check), for a refit that reuses reviewed code (a verdict
   file, and in the full tier a marker that cites it), and for the per-phase time log. The manager
