@@ -1299,3 +1299,26 @@ def test_the_925_hpa_fetch_refuses_a_bad_run_and_too_many_workers(tmp_path, monk
     assert not (store_dir / "20250102T00.zarr").exists()
     with pytest.raises(ValueError, match="--workers must be 1 to 3"):
         dynamical.fetch(runs=runs, workers=4)
+
+
+def test_neso_dates_parse_with_two_and_four_digit_years():
+    frame = pl.DataFrame(
+        {"d": ["29-Oct-23", "29-OCT-2023", "2023-10-29", "29/10/23", "29/10/2023"]}
+    ).select(day=sources.parse_dates(column="d"))
+    assert frame["day"].to_list() == [date(2023, 10, 29)] * 5
+
+
+def test_historic_demand_refuses_a_date_before_the_earliest_year(tmp_path):
+    path = tmp_path / "historic.parquet"
+    pl.DataFrame(
+        {
+            "SETTLEMENT_DATE": ["0023-01-01"],
+            "SETTLEMENT_PERIOD": ["1"],
+            "ND": ["1"],
+            "TSD": ["1"],
+            "EMBEDDED_SOLAR_GENERATION": ["0"],
+            "EMBEDDED_SOLAR_CAPACITY": ["0"],
+        }
+    ).write_parquet(path)
+    with pytest.raises(ValueError, match="parse before 2001"):
+        sources.read_historic_demand(path=path)

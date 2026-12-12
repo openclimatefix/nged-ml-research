@@ -395,7 +395,22 @@ def agv_run(*, agv: pl.DataFrame, run: str) -> pl.DataFrame:
 # NESO
 # ---------------------------------------------------------------------------------------------
 
-_DATE_FORMATS: Final[tuple[str, ...]] = ("%Y-%m-%d", "%d-%b-%Y", "%d/%m/%Y", "%Y-%m-%dT%H:%M:%S")
+_DATE_FORMATS: Final[tuple[str, ...]] = (
+    "%Y-%m-%d",
+    "%d-%b-%y",
+    "%d-%b-%Y",
+    "%d/%m/%y",
+    "%d/%m/%Y",
+    "%Y-%m-%dT%H:%M:%S",
+)
+"""The date formats NESO's yearly files use, two-digit years before four-digit years.
+
+A non-strict `%Y` reads the two-digit year of "29-Oct-23" as year 23, while `%y` returns null
+on a four-digit year, so each two-digit format has to be tried first.
+"""
+
+EARLIEST_NESO_YEAR: Final[int] = 2001
+"""The earliest year a NESO date may parse to; an earlier year means a format was misread."""
 
 
 def parse_dates(*, column: str) -> pl.Expr:
@@ -409,8 +424,8 @@ def parse_dates(*, column: str) -> pl.Expr:
     """
     text = pl.col(column).str.strip_chars().str.to_titlecase()
     return pl.coalesce(
-        [text.str.to_date(format=fmt, strict=False) for fmt in _DATE_FORMATS[:3]]
-        + [text.str.to_datetime(format=_DATE_FORMATS[3], strict=False).dt.date()]
+        [text.str.to_date(format=fmt, strict=False) for fmt in _DATE_FORMATS[:-1]]
+        + [text.str.to_datetime(format=_DATE_FORMATS[-1], strict=False).dt.date()]
     )
 
 
@@ -424,13 +439,19 @@ def read_historic_demand(*, path: Path) -> pl.DataFrame:
         Columns `time`, `nd_mw`, `tsd_mw`, `embedded_solar_mw`, and `embedded_solar_capacity_mw`.
 
     Raises:
-        ValueError: If a date fails to parse or a half-hour repeats.
+        ValueError: If a date fails to parse, parses before `EARLIEST_NESO_YEAR`, or a half-hour
+            repeats.
     """
     raw = pl.read_parquet(path)
     frame = raw.with_columns(local_date=parse_dates(column="SETTLEMENT_DATE"))
     if frame["local_date"].null_count():
         bad = frame.filter(pl.col("local_date").is_null())["SETTLEMENT_DATE"].head(5).to_list()
         msg = f"{frame['local_date'].null_count()} unparsed SETTLEMENT_DATE values, e.g. {bad}"
+        raise ValueError(msg)
+    early = frame.filter(pl.col("local_date").dt.year() < EARLIEST_NESO_YEAR)
+    if early.height:
+        bad = early["SETTLEMENT_DATE"].head(5).to_list()
+        msg = f"{early.height} SETTLEMENT_DATE values parse before {EARLIEST_NESO_YEAR}, e.g. {bad}"
         raise ValueError(msg)
     frame = frame.select(
         time=settlement_period_start(
@@ -536,7 +557,8 @@ def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
         `embedded_solar_capacity_mw` (the largest capacity the issue states), one row per issue.
 
     Raises:
-        ValueError: If an issue time fails to parse, or the clock check fails.
+        ValueError: If an issue time fails to parse, parses before `EARLIEST_NESO_YEAR`, or the
+            clock check fails.
     """
     text = pl.col("Forecast_Datetime").str.strip_chars().str.replace(r"Z$", "")
     local = pl.coalesce(
@@ -550,6 +572,13 @@ def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
     if frame["issue_local"].null_count():
         bad = frame.filter(pl.col("issue_local").is_null())["Forecast_Datetime"].head(5).to_list()
         msg = f"{frame['issue_local'].null_count()} unparsed Forecast_Datetime values, e.g. {bad}"
+        raise ValueError(msg)
+    early = frame.filter(pl.col("issue_local").dt.year() < EARLIEST_NESO_YEAR)
+    if early.height:
+        bad = early["Forecast_Datetime"].head(5).to_list()
+        msg = (
+            f"{early.height} Forecast_Datetime values parse before {EARLIEST_NESO_YEAR}, e.g. {bad}"
+        )
         raise ValueError(msg)
     frame = frame.with_columns(
         issue_london=london_time(local=pl.col("issue_local")),
