@@ -29,7 +29,7 @@ run of the production table, one Zarr store per run under `T925_DIR`, stops at t
 exists. Each run is validated before it is written (`validate_run`: the box's shape, leads 0 to 72
 hours every 3 hours, no NaN, every value between -60 and 45 °C), and a run that fails stops the
 fetch with the run named. A production run absent from Dynamical's store is skipped, counted, and
-listed in the lineage note. `--workers` (1 to 3, default 1) downloads that many runs at once; the
+listed in the lineage note. `--workers` (1 to 8, default 1) downloads that many runs at once; the
 caps and the transfer ledger are updated under one lock, and a run whose store is already on disk
 is skipped, so a resumed fetch starts where the last one stopped.
 
@@ -90,7 +90,7 @@ GB_BOX: Final[dict[str, tuple[float, float]]] = {
 MAX_LEAD: Final[timedelta] = timedelta(hours=GB_793.ens_max_lead_hours)
 TRANSFER_CAP_BYTES: Final[float] = 100e9
 STORED_CAP_BYTES: Final[float] = 10e9
-MAX_WORKERS: Final[int] = 3
+MAX_WORKERS: Final[int] = 8
 """The most runs `fetch` downloads at once."""
 TRANSFER_LEDGER: Final[Path] = T925_DIR / "transfer.json"
 INDEX_ENTRY_BYTES: Final[int] = 16

@@ -1350,8 +1350,8 @@ def test_the_925_hpa_fetch_refuses_a_bad_run_and_too_many_workers(tmp_path, monk
     with pytest.raises(ValueError, match="values span"):
         dynamical.fetch(runs=runs, workers=2)
     assert not (store_dir / "20250102T00.zarr").exists()
-    with pytest.raises(ValueError, match="--workers must be 1 to 3"):
-        dynamical.fetch(runs=runs, workers=4)
+    with pytest.raises(ValueError, match="--workers must be 1 to 8"):
+        dynamical.fetch(runs=runs, workers=9)
 
 
 def test_neso_dates_parse_with_two_and_four_digit_years():
