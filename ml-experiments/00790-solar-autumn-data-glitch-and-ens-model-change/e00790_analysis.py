@@ -125,7 +125,7 @@ def part1_errors(*, rows: pl.DataFrame) -> dict[str, Any]:
 
 
 def part1_cleaning() -> dict[str, Any]:
-    """Return the share of daytime half-hours without a cleaned reading, in each autumn.
+    """Return the share of daytime half-hours without a cleaned, non-zero reading, in each autumn.
 
     Daytime half-hours are those stamped 08:00 to 15:30 UTC, 16 a day, which are above the horizon
     in September and October; night rows are left out because the cleaned table holds almost none
@@ -136,7 +136,7 @@ def part1_cleaning() -> dict[str, Any]:
     cleaned = (
         pl.scan_delta(CLEANED_PATH)
         .filter(pl.col("time_series_id").is_in(ids))
-        .select("time_series_id", "time", "drop_reason")
+        .select("time_series_id", "time", "power", "drop_reason")
         .with_columns(
             month=pl.col("time").dt.month(),
             year=pl.col("time").dt.year(),
@@ -148,7 +148,7 @@ def part1_cleaning() -> dict[str, Any]:
         )
         .group_by("time_series_id", "year")
         .agg(
-            clean=pl.col("drop_reason").is_null().sum(),
+            clean=(pl.col("drop_reason").is_null() & (pl.col("power") != 0.0)).sum(),
             flagged=pl.col("drop_reason").is_not_null().sum(),
         )
         .collect()
@@ -383,7 +383,8 @@ def yield_index(*, sites: pl.DataFrame) -> dict[str, Any]:
     The index is the daily mean observed power over the stored capacity, per unit of CAMS's daily
     mean clear-sky irradiance in kW per square metre, medianed over days that CAMS calls near clear
     (K_CAMS of 0.8 or more) and whose 16 daytime half-hours (08:00 to 15:30 UTC) are all
-    observed. Missing night half-hours count as zero power.
+    observed and non-zero (the stored data hold no zero reading from the second spring on).
+    Missing night half-hours count as zero power.
     """
     observed = e788.observed_power().rename({"valid_time": "time"})
     ids = {r["time_series_id"]: r["site"] for r in sites.iter_rows(named=True)}
@@ -400,7 +401,10 @@ def yield_index(*, sites: pl.DataFrame) -> dict[str, Any]:
         .group_by("site", "date")
         .agg(
             power=pl.col("actual").sum() / 48.0,
-            n=pl.col("time").dt.hour().is_between(*DAYTIME_STAMP_HOURS).sum(),
+            n=(
+                pl.col("time").dt.hour().is_between(*DAYTIME_STAMP_HOURS)
+                & (pl.col("actual") != 0.0)
+            ).sum(),
         )
         .filter(pl.col("n") == DAYTIME_HALF_HOURS_PER_DAY)
         .join(cams, on=["site", "date"])
