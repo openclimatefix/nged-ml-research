@@ -6,7 +6,8 @@ title: >-
   French national demand better than a published additive model with a Kalman filter?
 theme: hierarchy-and-pooling
 also_relevant_to: [demand-inputs, production-reference-and-best-guess]
-status: planned
+status: finished
+date: 2026-12-12
 kind: other
 size: >-
   Anything else (not simple). (1) What gets stored: 250 two-step training chains of a neural network
@@ -60,57 +61,294 @@ metric: >-
   MAE of the median forecast in MW against ENTSO-E's actual load for France, hourly, with the
   mean absolute percentage error, the MAE normalised by mean load, the quantile score (CRPS over 11
   quantiles), and the coverage and pinball loss at the 1%, 5%, 95%, and 99% quantiles beside it.
+verdict: inconclusive
+best_arm: >-
+  K1 issued at 08:00 UTC: mean absolute error (MAE) 854 MW over 17,514 hours, against 885 MW for
+  experiment 778's additive model with a Kalman filter (`GK`); plain difference -31 MW, 98.75%
+  interval -113 to +55 MW; C1 (K1 minus 0.98 times `GK`) -13 MW, 98.75% interval -93 to +71 MW.
+headline: >-
+  The K1 neural network, trained on France and its 12 regions, has a lower average error than the
+  published additive model with a Kalman filter (MAE 854 MW against 885 MW, 3.5% lower) and than
+  RTE's day-ahead forecast (884 MW), but the intervals include zero and the 2% threshold, so the
+  experiment cannot say that K1 is better. RTE's forecast corrected for its recent error scores 817
+  MW, below K1. K1's error varies by month more than `GK`'s, which may come from K1's level for a
+  month being fixed when training ends, and K1 is behind RTE on the coldest tenth of days.
+lessons: >-
+  The paired 98.75% intervals of the four planned contrasts are about 165 MW wide (about 9.6% of
+  K1's MAE on each side), so a gain of 2% (about 17 MW) cannot be resolved on 24 months of one
+  country's demand, and the observed gain of 3.5% over `GK` is within the noise. K1's monthly mean
+  error ranges from -719 MW to +901 MW, against -237 MW to +228 MW for `GK`: the Kalman filter's
+  daily level correction is worth more than the neural network's richer inputs, which is a post hoc
+  reading. In the first training step, 210 of the 214 chains ran all 60 epochs and 91 kept the last
+  epoch, so the cap on epochs may have limited every arm. The interim station-weather
+  pre-training control had an MAE 107 MW (11.9%) below K1's on four months, with a bootstrap
+  interval that excludes zero and a t interval that includes zero.
+take_home_message: >-
+  A neural network trained on France and its 12 regions forecasts the next day's French national
+  demand with an average error of 854 MW, about 3.5% lower than a published statistical model
+  (885 MW) and about 3.4% lower than RTE's own day-ahead forecast (884 MW). The 24 months of data
+  are too few to show that the gap is real, because the 98.75% interval against the statistical
+  model reaches from a 13% gain to a 6% loss, so the verdict is inconclusive. RTE's forecast with
+  its recent error removed scores 817 MW and still beats the network, and the network is weakest on
+  the coldest days and when its fixed monthly level drifts from the true level.
+production_status: not-for-production
+adopted_in: none
+advice:
+  - >-
+    Expect paired 98.75% intervals of about ±82 MW (9.6% of K1's MAE) for K1 against the
+    additive model with a Kalman filter, and set no threshold finer than that when comparing
+    forecasts of French national demand over 24 monthly folds (contrasts C1 and plain K1 against
+    `GK`).
+  - >-
+    Give K1 a way to follow the level of demand within a month, such as a Kalman filter on its
+    output or a recent-error input; K1's monthly mean error ranges from -719 MW to +901 MW,
+    against -237 MW to +228 MW for `GK` (error by month, post hoc reading).
+  - >-
+    Raise the cap on epochs of K1's first training step above 60, or show that the cap does not
+    bind: 210 of 214 first-step chains ran all 60 epochs and 91 kept the last epoch (training
+    losses figure).
+  - >-
+    Repeat the station-weather pre-training control with three seeds and on more months before
+    adopting or dropping it: it scored 107 MW below K1 on four months, bootstrap interval -213
+    to -15 MW, t interval -261 to +14 MW, and K1's own seeds differ by up to 46 MW on those months
+    (controls).
+  - >-
+    Score cold, dull winter days and the coldest tenth of days beside the all-hours MAE for any
+    neural network forecast of French demand: K1 scores 1,448 MW against 1,182 MW for RTE on the
+    coldest tenth of days (slice table).
 ---
 
-**This experiment is planned and has not run, and runs only after experiment 778 (national demand
-France part 1: data, benchmarks, and a GAM with a Kalman filter) has a verdict.** The series plan,
-with the data, the basis, the origin time, the folds, and the finalist rule shared by all four
-parts, is on the [national demand plan page](../national-demand-france-plan.md).
+**We asked whether the neural network behind our forecasts of demand at Primary substations, rebuilt
+for France, forecasts the next day's French national electricity demand better than a published
+statistical model.** The neural network is K1, the version that [experiment
+702 (per-substation versus global training of the modular demand network)](../00702-per-substation-versus-global-training-of-the-modular-demand-network/result.md)
+kept as the recipe for NGED's substations. The statistical model is the additive model with a Kalman
+filter of [experiment 778 (national demand France part 1: data, benchmarks, and a GAM with a Kalman
+filter)](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md), called `GK` here,
+which re-implements [Obst, de Vilmarest, and Goude (2020)](https://arxiv.org/abs/2009.06527). We
+trained K1 on France and its 12 regions together, with the same ensemble weather forecasts, and
+scored it against ENTSO-E's measured load for France on every hour from July 2024 to June 2026. Both
+K1 and `GK` read only what is known at 08:00 UTC on the day before the forecast day, and we set both
+beside RTE's own day-ahead forecast. RTE (Réseau de Transport d'Électricité) runs France's
+high-voltage electricity network, and we thank RTE for publishing the forecast.
 
-**We will ask whether the neural network behind our Primary substation demand forecast, rebuilt for
-France, beats a published statistical forecast of French demand.** The neural network is K1, the
-version that [experiment
-702](../00702-per-substation-versus-global-training-of-the-modular-demand-network/result.md) kept as
-the production recipe. The statistical forecast is the additive model with a Kalman filter of
-[experiment 778 (national demand France part 1: data, benchmarks, and a GAM with a Kalman
-filter)](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md), which follows
-[Obst, de Vilmarest, and Goude (2020)](https://arxiv.org/abs/2009.06527). Both forecasts read only
-what is known at 08:00 UTC on the day before, and both are set beside RTE's day-ahead forecast. K1
-trains on France and its 12 regions together, and the national forecast is K1's output for the
-France series. The comparison is of two systems, not of two kinds of model: K1 reads more weather
-variables and more hours of past demand than the GAM, which follows the paper's inputs.
+**K1's average error was 854 MW against 885 MW for `GK` and 884 MW for RTE, but 24 months are too
+few to say that K1 is better.** The 98.75% interval of the difference between K1 and `GK` runs from
+-113 MW (K1 better) to +55 MW (`GK` better). RTE's forecast with its own recent error removed scores
+817 MW, 37 MW below K1. K1 improves on `GK` in winter and loses to it in summer. On the coldest tenth
+of days K1 (1,448 MW) is 266 MW behind RTE (1,182 MW). A control that pre-trains K1 on measured
+weather scored 107 MW below K1 on four months, a reading that is interim and needs a repeat.
 
-## Smoke test
+## Verdict
 
-**The smoke test on 12 December 2026 ran every stage of the experiment on the real GPU and the real
-input files, and every stage finished without an error.** The smoke test trains each of the nine
-arms for one epoch per step, on the test month 2025-07 with seed 0, and writes everything to a
-scratch folder rather than the experiment's data folder. No number from the smoke test is a result:
-a network trained for one epoch forecasts a nearly flat line.
+**Inconclusive: C1's interval contains zero, and the plain difference's upper bound is above zero.**
+C1 is the per-row absolute error of K1 minus 0.98 times that of `GK`, so a negative number means K1
+beat `GK` by more than 2%. C1 is -13.4 MW, with a 98.75% interval from resampling whole calendar
+months of -93.0 to +71.5 MW, and a t interval over the 24 monthly differences of -102.7 to +74.0 MW.
+The plain difference (K1 minus `GK`, without the 2%) is -31.1 MW, 98.75% interval -112.6 to +55.2
+MW, so the verdict rule gives neither "supported", "small gain", nor "refuted". The 2% threshold
+(17 MW) sits inside an interval about 165 MW wide.
 
-- **Fits:** all 9 chains exited with code 0 and wrote their forecasts, both fitted networks, and
-  their loss histories. Each chain took 15 to 20 seconds, and the run logged 0.04
-  GPU-process-hours in total, against the slot's limit of 0.5.
-- **GPU memory:** the largest chain, the station arm, peaked at 0.39 GB, and K1 at 0.34 GB.
-  The launcher reserves 3 GB per chain, so it refused 3 workers in the slot's 9 GB share and ran
-  with 2 workers.
-- **Rows:** each chain forecast 19,656 rows, the held-out weeks of 13 series between July 2023
-  and May 2025, and no row of the test month. The scorer, the report, and the figures read only
-  those validation rows.
-- **Look-ahead check:** every ENS row at both origins (649,896 rows at 08:00 UTC and 650,208 at
-  09:00 UTC) and every station row passed every rule that keeps an input inside what was known at
-  the forecast origin.
-- **Benchmarks:** the scorer read all 12 sets of benchmark forecasts from experiment 778 (national
-  demand France part 1: data, benchmarks, and a GAM with a Kalman filter), 17,514 rows each,
-  without scoring them.
-- **Figure fix:** the loss figure first left out `t-max`, `t-min`, and `t-mean`, because the
-  report gave those three arms no colour. The report now colours all 9 arms and draws each
-  ablation arm from the first winter month of the ablation when the arm has no fit in the screen
-  month.
+| Forecast, issued at 08:00 UTC unless stated | MAE (MW) | MAPE | Mean error, actual minus forecast (MW) |
+|---|---|---|---|
+| K1, mean of 3 seeds | 854 | 1.72% | +7 |
+| K1 twin, issued at 09:00 UTC | 836 | 1.69% | +3 |
+| `GK`, additive model with Kalman filter | 885 | 1.76% | -3 |
+| `GK`, issued at 09:00 UTC | 861 | 1.71% | -1 |
+| RTE's day-ahead forecast | 884 | 1.78% | -44 |
+| RTE debiased (mean error of the last 28 days at each hour removed) | 817 | 1.64% | +3 |
+| Same hour last week | 3,452 | 6.61% | +58 |
+| Month-by-hour climatology | 3,978 | 8.12% | -2,719 |
 
-## Method (planned)
+Every row is scored on the same 17,514 hours. A positive mean error means the forecast was too low.
+K1's three seeds score 856, 853, and 853 MW. K1's quantile score over 11 quantiles (CRPS) is 479 MW,
+and its coverage at the 1%, 5%, 95%, and 99% quantiles is 1.5%, 5.8%, 95.9%, and 99.3%. No other
+forecast in the table gives quantiles.
 
-The bullets describe K1 and then the differences of the 09:00 UTC twin and the four controls.
+**The three other planned contrasts do not separate K1 from RTE either.** Each is read through a
+98.75% interval, and none sets a verdict.
+
+| Contrast | Difference (MW) | Share of the reference MAE | 98.75% interval (MW) | t interval (MW) |
+|---|---|---|---|---|
+| C2: K1 minus RTE | -29.6 | -3.4% | -108.0 to +53.0 | -116.4 to +56.0 |
+| C3: K1 minus debiased RTE | +37.0 | +4.5% | -38.0 to +119.3 | -47.5 to +120.7 |
+| C4: K1 twin (09:00 UTC) minus RTE | -47.3 | -5.4% | -125.3 to +34.6 | -133.2 to +37.1 |
+
+K1 did not beat RTE or the debiased RTE forecast with an interval below zero at either origin. K1
+had a lower MAE than `GK` in 15 of the 24 months, than RTE in 14, and than the debiased RTE forecast
+in 11.
+
+**Six of the seven pre-registered predictions held, and two of those sit on the edge of their
+range.** The three control rows are interim figures from four months.
+
+| Prediction | Range | Result | Held |
+|---|---|---|---|
+| K1's MAE below `GK`'s | 3% to 10% | 3.5% | Yes, near the lower edge |
+| C2, K1 minus RTE | -10% to +20% of RTE's MAE | -3.4% | Yes |
+| C3 over C2 | 0% to 15% of the debiased MAE | 8.2% | Yes |
+| C4 below C2 | 2 to 6 percentage points | 2.0 | Yes, at the lower edge |
+| Calendar control within 2% of K1 | ±2% | +0.7% | Yes |
+| Control without 925 hPa columns within 1% | ±1% | +3.0% | No |
+| Control without temperature history 0% to 3% above K1 | 0% to 3% | +2.8% | Yes |
+
+**K1 beats `GK` in winter, on holidays, and in the evening, and loses to `GK` in summer and at
+night.** The table gives the MAE in MW at 08:00 UTC on slices that experiment 778
+defined (the sealed block is not scored).
+
+| Slice | Hours | K1 | `GK` | RTE | RTE debiased |
+|---|---|---|---|---|---|
+| All hours | 17,514 | 854 | 885 | 884 | 817 |
+| Winter | 4,314 | 1,064 | 1,253 | 1,131 | 1,064 |
+| Spring | 4,414 | 807 | 866 | 854 | 810 |
+| Summer | 4,416 | 826 | 707 | 742 | 681 |
+| Autumn | 4,370 | 723 | 722 | 814 | 717 |
+| Coldest tenth of target days | 1,775 | 1,448 | 1,489 | 1,182 | 1,145 |
+| Days below 3 °C | 887 | 1,698 | 1,861 | 1,312 | 1,328 |
+| Cold, dull days | 72 | 1,228 | 1,824 | 895 | 838 |
+| Ordinary winter weekdays | 2,587 | 926 | 1,011 | 1,077 | 968 |
+| Public holidays | 527 | 1,327 | 1,588 | 1,207 | 1,111 |
+| Bridge days | 192 | 1,118 | 1,232 | 1,214 | 1,214 |
+| Evening peak (19:00 local) | 729 | 1,038 | 1,060 | 938 | 938 |
+
+**K1 improves on `GK` in most winter slices but remains behind RTE on cold days and on holidays.**
+On the coldest tenth of days K1 forecasts 753 MW too low on average, against 482 MW for `GK` and 289
+MW for RTE. The cold, dull slice is only 3 days (72 hours), so its numbers carry little weight.
+K1's coverage of its 95% upper quantile falls to 90.3% on the coldest tenth of days, and its 1%
+lower quantile covers 7.0% of public-holiday hours.
+
+**K1's mean error changes sign from month to month by far more than `GK`'s.** K1's monthly mean
+error runs from -719 MW (August 2024) to +901 MW (January 2026), against -237 MW to +228 MW for
+`GK`. K1 holds a level for each month that is fixed when training ends, as K1 does for NGED's
+substations, while the Kalman filter of `GK` adjusts the level every day. This explanation is a
+post hoc reading that no arm tested. K1's worst month against `GK` is August 2024, with an MAE of
+1,086 MW against 698 MW, and all three seeds agree (1,078, 1,085, and 1,096 MW).
+
+**The controls are interim, from four months and one seed, and each seed of K1 on those months
+differs by up to 46 MW.** K1's three seeds score 899, 853, and 887 MW on the four screen months, so
+a control that moves the MAE by about 30 MW is within the seed-to-seed spread. Each control is read
+through a 95% interval from resampling whole ISO weeks (20 weeks), with seed 0 of the control
+against seed 0 of K1 (reference MAE 899 MW).
+
+| Control | MAE (MW) | Difference from K1 (MW) | 95% interval (MW) | t interval (MW) |
+|---|---|---|---|---|
+| Calendar: no day-of-year column | 906 | +6.2 | -34.3 to +39.8 | -52.1 to +52.8 |
+| No 925 hPa columns | 926 | +26.7 | -45.6 to +98.6 | -81.7 to +104.1 |
+| No temperature-history columns | 925 | +25.4 | -31.4 to +84.5 | -37.2 to +87.9 |
+| Pre-trained on station weather | 792 | -107.0 | -213.4 to -14.6 | -260.7 to +14.0 |
+
+On the coldest tenth of days (4 ISO weeks), the control without temperature history is +287.7 MW
+worse than K1, 95% interval -39.7 to +651.6 MW. **The pre-trained control's bootstrap interval
+excludes zero and its t interval does not, so we report it as a lead and not a finding.** Reading it
+as a gain would be a post hoc choice, and it does not change the verdict.
+
+**The daily temperature summary ablation could not choose between the forecast minimum and maximum,
+the maximum alone, the minimum alone, and the mean.** The arms differ only in the target day's
+summary columns and run on six winter months with three seeds. On ordinary winter weekdays at all
+hours, with `T-mean` as the reference (MAE 950 MW), `T-mm` (K1's own columns) is -23.0 MW (95%
+interval -79.0 to +28.8 MW), `T-max` is +12.8 MW (-39.3 to +62.9 MW), and `T-min` is +13.7 MW (-38.9
+to +65.9 MW). On the coldest tenth of winter days at midday, `T-mm` is -255.9 MW (-751.9 to +204.5
+MW), but only 7 ISO weeks fall in that slice. Every 95% bootstrap interval of the ablation includes
+zero, so the France study's weak lead for the daily maximum is not confirmed.
+
+## Figures
+
+![National demand and three day-ahead forecasts in the week from 12 January 2026](forecast_week.svg)
+
+**The figure draws measured demand, K1 with its 10% to 90% band, `GK`, and RTE's forecast for the
+week from Monday 12 January 2026, all issued at 08:00 UTC on the day before.** K1's curve is seed 0.
+January 2026 is K1's worst month by MAE, at of 1,385 MW against 1,709
+MW for `GK`, and K1's mean error in the month is +901 MW.
+
+![Mean absolute error of each forecast by local hour and by month](error_by_hour_and_month.svg)
+
+**The figure draws the MAE of K1, the K1 twin, `GK`, RTE, and the debiased RTE forecast by local hour
+(top) and by target month (bottom).** K1 beats `GK` in 15 of the 24 months and loses badly in August
+2024 and in June 2026. By hour, K1 is below `GK` from 19:00 to 22:00 local time (by 99 MW at 20:00)
+and above it in the night, for example by 44 MW at 00:00.
+
+![Mean absolute error on cold days and on cold, dull days](cold_dull_days.svg)
+
+**The figure draws the MAE of the same five forecasts on all hours, days below 3 °C, the coldest
+tenth of days, cold and dull days, and ordinary winter weekdays.** RTE or the debiased RTE forecast is
+the best on each of the three cold slices, and K1 is the best on ordinary winter weekdays. The
+cold-dull slice is 3 days.
+
+![Training and held-out loss of each arm at every step](losses.svg)
+
+**The figure draws the training loss and the held-out loss of each arm, for seed 0 and the test
+month July 2025 (December 2024 for the three ablation arms), with the kept epoch marked by a
+dot.** The three panels show
+the pre-training step (the station control only), the first step on ensemble forecasts (called
+`ens`), and the fine-tuning step (called `finetune`). In the first step the held-out loss is still
+falling at the cap of 60 epochs for most chains, and Checks gives the count.
+
+## Checks
+
+- **Median forecast minus mean forecast:** not stored. K1's output is a mixture of three Gaussian
+  components read as 11 quantiles, and the chains kept the quantiles and not the mixture's mean. The
+  mean error of the median forecast against the measured load (actual minus median) is +7.0 MW
+  over all hours, and ranges by month as the verdict section says. The only series scored is France,
+  so there is no per-site table.
+- **Error of the point forecast beside every quantile-score contrast:** every planned contrast is
+  on the absolute error of the median forecast. The one quantile score, K1's CRPS of 479 MW, has no
+  counterpart because `GK`, RTE, and the benchmarks are point forecasts, so no contrast of quantile
+  scores exists to disagree with the MAE.
+- **Audit triggers that fired:** trigger 2, a result contradicting its prediction (the control
+  without the 925 hPa columns moved the MAE by 3.0%, against a range of 1%); and trigger 7, a later
+  experiment's design that depends on this result (experiments 780 and 781 build on K1's forecasts
+  and compare with K1, and the station control, if confirmed, would change K1's recipe). The other
+  triggers did not fire: no positive control exists in this experiment (1), the calendar control
+  moved the MAE by 6.2 MW against a half-width of 37 MW (5), no contrast has a sister experiment's
+  interval to compare with at the same level (6), and no leave-one-out applies to one series (4).
+  No audit has run yet, so the audit and its triage are still to do before merge.
+- **Look-ahead test:** every ENS row at both origins (649,896 at 08:00 UTC and 650,208 at 09:00 UTC)
+  and every station row (1,307,891) passed every rule, as in the smoke test, before any real chain
+  started.
+- **Training length:** in the first step on ensemble forecasts, 210 of the 214 scored chains ran
+  all 60 epochs, 91 kept the last epoch (epoch 59, counting from 0), and 207 kept epoch 55 or later.
+  For K1, 70 of 72 chains hit the cap and 31 kept the last epoch, with a median kept epoch of 58. The
+  median change in K1's held-out loss over the last 5 epochs is -0.0055, so the loss was still
+  falling slowly. The fine-tuning step never hit its cap (median kept epoch 2.5 for K1). The cap may
+  therefore have limited every arm, and this is the first lesson for the next experiment.
+- **Failures:** 214 scored chains ran and none failed. The time log holds 0 non-zero exit codes.
+- **Reviews:** two Opus code reviews returned FAIL and the third returned PASS before the smoke
+  test; the smoke test found the missing colours of three arms in the loss figure, and a fix
+  commit followed. The real run checked the review markers and the hashes of 12 scripts before every
+  phase.
+
+### Data bugs found and corrected
+
+- **In the 08:00 UTC fold of September 2024, 39 target hours of K1 had a missing input, which the
+  code sets to the training mean.** Each chain counts its rows with a null feature, and the count
+  found them in all 3 seeds and at no other test month. The 117 rows (39 hours in each of 3 seeds)
+  are 0.2% of K1's 52,542 scored rows. The probable cause is experiment 778's ensemble run of
+  2024-09-05, which has 94 missing precipitation values after lead 0; we did not check. The held
+  weeks of 133 of the 214 chains held 5,187 filled rows in all. The run of 2026-07-13, which also has
+  missing values, lies in the sealed block and is never read.
+- **No other input bug showed up in this experiment's real run.** The inputs, the tables, and the
+  corrections of experiment 778's data bugs (the one-hour-late ENTSO-E load in 2023, the station
+  coverage floor, and the gaps in éCO2mix) come from [experiment
+  778](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md).
+- **The loss figure first drew no line for three arms.** The report gave `t-max`, `t-min`, and
+  `t-mean` no colour. The smoke test's check of the figure found it, and the report now colours all
+  nine arms.
+
+## What the next experiment should answer
+
+**The next experiment should test whether a daily level correction closes K1's gap to the debiased
+RTE forecast, and should first test whether more epochs help.** K1's monthly mean error swings by
+-719 to +901 MW while `GK`'s stays within about ±240 MW, and the debiased RTE forecast, which only
+corrects its level, scores 817 MW against K1's 854 MW. A Kalman filter on K1's output, or K1's
+recent errors as an input, answers that question. The cap of 60 epochs bound for 210 of 214 chains,
+so one arm with a larger cap should run beside it. The station pre-training control needs its own
+repeat with three seeds on more months before anyone acts on it. Experiments 780 (an axial-attention
+network that reads the last 14 days as a grid) and 781 (a small network that reads the 12 regional
+forecasts) can use K1's stored forecasts as their reference and must carry its interval of about ±82
+MW, because K1's 3.5% lead over `GK` is not resolved.
+
+## Method
+
+The bullets describe K1 and then the differences of the 09:00 UTC twin and the controls.
 
 ### Architecture
 
@@ -151,9 +389,10 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   the Tempo columns known at the origin (the colour of the day before and the red days left in the
   season).
 - **Lag inputs:** the 24 hours of demand ending at 06:00 UTC on the day before, and the target
-  day's hours 7 days earlier. 779 builds the day lag itself: each target hour reads the same hour
-  on the newest day whose hour ends by the cutoff, so a target day's 24 lags are the 24 hours
-  ending at the cutoff. The week lag is experiment 778's.
+  day's hours 7 days earlier. Experiment 779 builds the day lag itself: each target hour reads the
+  same hour on the newest day whose hour ends by the cutoff, so a target day's 24 lags are the 24
+  hours ending at the cutoff. The week lag is experiment 778's. A lag that is missing is set to the
+  training mean and flagged by an input of its own.
 - **Origin time:** every ENS value comes from the 00:00 UTC run of two days before the target day
   (leads 47 to 71 hours, or 46 to 70 in summer), and every measured value is from 06:00 UTC on the
   day before or earlier, which experiment 778's look-ahead test asserts row by row.
@@ -162,39 +401,30 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   probably uses this run, so in winter the twin is the like-for-like comparison with RTE.
 - **Calendar control:** K1 without the day-of-year column. The monthly offset knots, days from
   Christmas, and the sun's height stay, because the knots are how K1 follows a slow change in
-  level and the other two carry physics and holidays; the control tests only the column that can
-  tie a level to a date most directly.
-- **Temperature-history control:** K1 without the temperature-history columns. The columns were
-  added in planning, so the control measures what they add, on all rows and on the coldest tenth
-  of days. An MAE more than 5% below K1's triggers an audit.
-- **925 hPa control:** K1 without the 925 hPa temperature and the inversion column. The column was
-  chosen after the fog episode of 7 December 2026, so the control is also scored on the sealed
-  block if K1 or a network built on K1's inputs is the finalist.
-- **Ablation of the daily temperature summary:** the France study found a weak lead for the daily
-  maximum temperature (see the series plan's leads from the France study), so three arms vary only
-  the target day's summary columns, all from the ENS run that the origin reads, so none looks past
-  the origin. `T-mm` is K1 itself, with the forecast minimum and maximum; `T-max` keeps the maximum
-  only; `T-min` keeps the minimum only; `T-mean` replaces both with the target day's forecast mean
-  temperature. Every other temperature-history column is unchanged. The arms run at the 08:00 UTC
-  origin on the six winter months of the development window (December to February of 2024-25 and
-  2025-26) with seeds 0, 1, and 2; `T-mm` reuses K1's own chains. The ablation is exploratory and
-  sets no verdict: each arm minus `T-mean` is read through a 95% paired interval from 20,000
-  resamples of whole ISO weeks, on two slices, the ordinary winter weekdays (Monday to Friday,
-  December to February, not a public holiday, a bridge day, or 20 December to 5 January) and the
-  days of the series' coldest tenth that fall in those months, each at all hours and at midday
-  (the four hours starting 10:00, 11:00, 12:00, and 13:00 UTC). The page also plots the errors on
-  the days that combine cold with dull weather, the rare combination behind the miss of 7 December
-  2026.
+  level and the other two carry physics and holidays.
+- **Temperature-history control:** K1 without the temperature-history columns, scored on all rows
+  and on the coldest tenth of days.
+- **925 hPa control:** K1 without the 925 hPa temperature and the inversion column.
+- **Ablation of the daily temperature summary:** four arms vary only the target day's summary
+  columns, all from the ENS run that the origin reads. `T-mm` is K1 itself, with the forecast minimum
+  and maximum; `T-max` keeps the maximum only; `T-min` keeps the minimum only; `T-mean` replaces both
+  with the target day's forecast mean temperature. The arms run at the 08:00 UTC origin on the six
+  winter months of the development window (December to February of 2024-25 and 2025-26) with seeds
+  0, 1, and 2; `T-mm` reuses K1's own chains. The ablation is exploratory and sets no verdict:
+  each arm minus `T-mean` is read through a 95% paired interval from 20,000 resamples of whole ISO
+  weeks, on the ordinary winter weekdays (Monday to Friday, December to February, not a public
+  holiday, a bridge day, or 20 December to 5 January) and on the coldest tenth of days that fall in
+  those months, each at all hours and at midday (the four hours starting 10:00, 11:00, 12:00, and
+  13:00 UTC).
 - **Station pre-training control:** K1's three-step recipe, with a first step that pre-trains on
   station weather from 2015 (the population-weighted temperature and the dew point computed from
   temperature and humidity), then the ENS step with frozen encoders, then the fine-tune. From the
   ENS step on, the weather encoder reads the ENS temperature and dew point on the station scale,
   and the mixer alone reads the other six ENS variables, the inversion column, and the
   temperature-history columns. Every step runs up to 60 epochs with patience 8, as in experiment
-  702. The ENS step reads all ENS rows from 15 October 2020, as K1 does, rather than experiment
-  702's 730 days, so that the control differs from K1 only by the pre-training. Global radiation is
-  left out because the backfill found only 2 of Auvergne-Rhône-Alpes's 20 stations measuring it on
-  90% of hours. The control tests whether a longer measured history adds to 5.7 years of ENS.
+  702. The ENS step reads all ENS rows from 15 October 2020, as K1 does, so that the control differs
+  from K1 only by the pre-training. Global radiation is left out because the backfill found only 2
+  of Auvergne-Rhône-Alpes's 20 stations measuring it on 90% of hours.
 
 ### Training regime
 
@@ -202,49 +432,98 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   beat K1's three-step recipe at NGED's Primaries. With about 5.7 years of ENS, experiment 707 found
   that pre-training on estimates of past weather kept about a third of its benefit at the
   apparent-power Primaries and none at the signed-megawatt Primaries.
-- **Step 1** trains every weight from scratch on the ENS forecasts from 15 October 2020 to the
-  fold's training end minus a 3-day embargo: AdamW at learning rate 0.0005, batch 16,384, weight
-  decay 0.001, gradient clip 1.0, up to 60 epochs (experiment 710 used 40), patience 6. K1 reads
-  730 days of ENS; the longer history departs from experiment 751's advice to retest it first,
-  because France has no shorter history that would allow a fair test.
-- **Step 2** fine-tunes every weight at learning rate 0.0002 with a 90-day half-life, a 7-day
-  embargo, and half weight on the next 7 days, without K1's synthetic load shifts.
+- **Step 1** (called `ens` in the logs) trains every weight from scratch on the ENS forecasts from
+  15 October 2020 to the fold's training end minus a 3-day embargo: AdamW at learning rate 0.0005,
+  batch 16,384, weight decay 0.001, gradient clip 1.0, up to 60 epochs (experiment 710 used 40),
+  patience 6. K1 reads about 460,000 training rows in step 1 (462,339 for July 2025, seed 0). K1
+  reads all ENS history, not 730 days, because France has no shorter history that would allow a fair
+  test; this departs from experiment 751's advice to retest it first.
+- **Step 2** (called `finetune`) fine-tunes every weight at learning rate 0.0002 with a 90-day
+  half-life, a 7-day embargo, and half weight on the next 7 days, without K1's synthetic load
+  shifts, on about 206,000 rows (206,112 for July 2025, seed 0).
 - **Lockdowns:** the three COVID-19 lockdowns are dropped from every training set.
 - **Early stopping:** one held week in 12, grouped by valid time. The held weeks' demand still
   reaches neighbouring rows through the lags, which affects only when training stops.
 - **Folds and seeds:** a refit on the first day of each of the 24 months from July 2024 to June
-  2026, at each origin, seeds 0, 1, and 2. After the verdict, the 08:00 UTC fits are extended to the
-  12 months from July 2023, which are never scored and give experiment 781 regional forecasts made
-  without seeing their own month. The four controls run on the four screen months with seed 0.
-- **Compute:** about 19 GPU-process-hours, stop line 28, after one chain is measured. Every fitted
-  network and its loss history is saved.
+  2026, at each origin, seeds 0, 1, and 2. The four controls run on the four screen months (2025-07,
+  2025-10, 2026-01, and 2026-04) with seed 0. After the verdict, the 08:00 UTC fits are extended to
+  the 12 months from July 2023 (36 chains), which are never scored and give experiment 781 regional
+  forecasts made without seeing their own month.
+- **Screen:** the four screen months ran first, and K1's interim MAE there was 0.905 times `GK`'s,
+  under the advance limit of 1.2, so K1 advanced to the other 20 months.
+- **Compute:** 214 chains of the scored phases used 2.46 GPU-process-hours (screen 0.54, main
+  1.29, ablation 0.63), against a plan of about 19 and a stop line of 28. The extension phase had
+  used a further 0.10 GPU-process-hours when this page was written. The launcher ran 4 workers in
+  a 16 GB memory cap on 8 cores with single-threaded matrix libraries. Every fitted network and its
+  loss history is saved.
 
 ### Measurement
 
 - **Rows:** experiment 778's rows for each origin, every hour of every French calendar day in the
-  24 months where ENTSO-E's actual load and RTE's forecast exist; every arm must forecast every
-  row.
-- **Metrics:** as in the front matter, with the slices of the series plan.
-- **Screen:** the four months 2025-07, 2025-10, 2026-01, and 2026-04 are scored first and labelled
-  interim. K1 advances to the other 20 months unless its screen MAE is more than 20% above `GK`'s,
-  a rule set to stop a broken adaptation from using the rest of the GPU budget.
-- **Regional basis:** each region's ratio to ENTSO-E's national load is printed by month. The
-  rescaling removes the level difference between the consolidated and real-time regional series,
-  but not a difference in their shape within a day.
-- **Sealed block:** no forecast from 1 July 2026 is scored here; the series plan's finalist rule
-  decides what is scored there.
-- **Peak memory:** scoring streams one fold at a time, under 2 GB.
-- **Figures:** a winter week and a summer week of K1, `GK`, and RTE against measured demand with
-  K1's bands; MAE by hour of day for each forecast; and the training and validation losses of one
-  fold and seed.
+  24 months where ENTSO-E's actual load and RTE's forecast exist: 17,514 hours. Every arm forecasts
+  every row, and the 52,542 K1 rows are the 17,514 rows once per seed.
+- **Metrics:** the MAE of the median forecast in MW against ENTSO-E's actual load, the mean
+  absolute percentage error, the MAE normalised by the mean load, the mean error (actual minus
+  forecast), the CRPS over 11 quantiles, and coverage and pinball loss at the 1%, 5%, 95%, and
+  99% quantiles, on all rows and on the slices of the series plan.
+- **Benchmarks:** `GK` and `G` and their 09:00 UTC twins from experiment 778, RTE's day-ahead
+  forecast, the debiased RTE forecast, the same hour last week, and the month-by-hour climatology.
+- **Intervals:** C1 to C4 at 98.75% (Bonferroni across four) from 20,000 resamples of whole
+  calendar months through `studies.bootstrap.bootstrap_difference_at_level`, with each seed of K1
+  paired with the same rows of the benchmark and a t interval over the 24 monthly differences. The
+  controls and the ablation use 95% intervals from resamples of whole ISO weeks.
+- **Verdict rule:** supported when C1's upper bound is below zero; small gain when C1's interval
+  contains zero and the plain difference's upper bound is below zero; refuted when the plain
+  difference's lower bound is above zero; inconclusive otherwise. The 2% threshold is set by the
+  cost of adopting a neural network, which needs a GPU to train and three steps to refit.
+- **Sealed block:** no forecast from 1 July 2026 is scored here.
+- **Regional basis:** each region's ratio to ENTSO-E's national load is printed by month (from
+  0.037 to 0.159 across the 12 regions and the months, and moving by up to 0.03 within a region).
+  The rescaling removes the level difference between the consolidated and real-time regional
+  series, but not a difference in their shape within a day.
 
-## Files (planned)
+### Smoke test
 
-- **`e00779_world.py`:** builds the pooled training rows of the 13 series from experiment 778's
-  tables.
-- **`e00779_model.py`, `e00779_train.py`, and `e00779_fit.py`:** set K1's input widths, run the
-  three steps, and write each fold's forecasts for all 13 series.
-- **`e00779_score.py` and `e00779_report.py`:** score every arm and print every number the page
-  will quote.
-- **Read:** experiment 778's tables and forecasts, and the France study's folder.
-- **Written:** `data/ml-experiments/00779-national-demand-france-part-2-k1-network/`.
+**The smoke test on 12 December 2026 ran every stage on the real GPU and the real input files
+before the real run, and every stage finished without an error.** It trained each of the nine arms
+for one epoch per step on the test month 2025-07 with seed 0, wrote to a scratch folder, and read
+validation rows only. No number from it is a result, because a network trained for one epoch
+forecasts a nearly flat line.
+
+- **Fits:** all 9 chains exited with code 0 and wrote their forecasts, both fitted networks, and
+  their loss histories, in 15 to 20 seconds each and 0.04 GPU-process-hours in all.
+- **GPU memory:** the largest chain, the station arm, peaked at 0.39 GB, and K1 at 0.34 GB.
+- **Look-ahead check and benchmarks:** every input row passed every rule at both origins, and the
+  scorer read all 12 sets of benchmark forecasts from experiment 778 without scoring them.
+- **Figure fix:** the loss figure left out the three ablation arms because the report gave them no
+  colour; the report now colours all 9 arms.
+
+## Files
+
+- **`e00779_settings.py` and `e00779_paths.py`:** the country settings, the arms, the folds, the
+  seeds, and the paths of the data folder.
+- **`e00779_world.py` and `test_e00779_world.py`:** build the pooled training rows of the 13 series
+  from experiment 778's tables, and test the builder.
+- **`e00779_model.py` and `e00779_train.py`:** set K1's input widths and run the training steps,
+  with the early stopping on held weeks.
+- **`e00779_chain.py`:** fits one chain (one arm, month, and seed), writes the forecasts, the
+  fitted networks, and the loss history.
+- **`e00779_launch.py` and `e00779_gate.py`:** launch the chains of each phase within the memory
+  and GPU limits, write the time log, and check the review markers and script hashes.
+- **`e00779_lookahead.py`:** the look-ahead test of every input row, reusing experiment 778's rules.
+- **`e00779_score.py` and `e00779_report.py`:** score every arm, test the contrasts, print every
+  number on this page, and draw the four figures.
+- **Read:** experiment 778's tables and forecasts under
+  `data/ml-experiments/00778-national-demand-france-part-1-data-benchmarks-and-gam/`, and the
+  network classes of experiments 559, 560, 574, 591, and 677.
+- **Written, under `data/ml-experiments/00779-national-demand-france-part-2-k1-network/`:**
+    - `chains/<arm>/<month>/s<seed>/`: the forecasts, both fitted networks, `losses.json`, and
+      `summary.json` of each chain;
+    - `scores/`: `verdict.json`, `final.json`, `screen.json`, `controls.json`, `ablation.json`,
+      `slices.parquet`, `temperature_deciles.parquet`, and `rows.parquet` (one row per scored hour,
+      arm, and seed);
+    - `figures/`: the four figures on this page;
+    - `logs/`: the log of each chain and `time_log.jsonl`, the time of each chain;
+    - `lookahead/` and `review/`: the look-ahead counts and the review markers.
+- **Extension:** the extension phase, K1 on July 2023 to June 2024 for experiment 781, was still
+  running when this page was written and has not been scored.
