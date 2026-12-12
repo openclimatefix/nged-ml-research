@@ -194,6 +194,87 @@ def test_seed_maes_reports_the_mean_of_seed_maes_and_the_seed_averaged_median() 
     assert result == {"mean_of_seed_maes_mw": 10.0, "seed_averaged_median_mae_mw": 0.0, "seeds": 2}
 
 
+def test_the_approximate_mean_of_a_normal_distributions_quantiles_is_its_mean() -> None:
+    """The 11 quantiles of N(1000, 100): the integrated mean lies within 1 MW of 1000 MW."""
+    from statistics import NormalDist
+
+    from e00779_score import QUANTILE_COLUMNS
+    from e00779_settings import QUANTILE_LEVELS
+    from e00780_report import approximate_mean
+
+    normal = NormalDist(mu=1000.0, sigma=100.0)
+    row = {
+        column: [normal.inv_cdf(level)]
+        for level, column in zip(QUANTILE_LEVELS, QUANTILE_COLUMNS, strict=True)
+    }
+    mean = pl.DataFrame(row).select(approximate_mean()).item()
+    assert mean == pytest.approx(1000.0, abs=1.0)
+
+
+def test_seed_gaps_average_the_absolute_gap_of_each_pair_of_seeds() -> None:
+    """Seeds 0, 1, and 2 at 0, 10, and 40 MW: gaps 10, 40, and 30 MW."""
+    from e00780_report import seed_gaps
+
+    rows = pl.DataFrame({"time": [1, 1, 1], "seed": [0, 1, 2], "q50": [0.0, 10.0, 40.0]})
+    assert seed_gaps(rows=rows) == {"seed_0_vs_1_mw": 10.0, "all_pairs_mw": pytest.approx(80 / 3)}
+
+
+def test_season_contrasts_leave_each_season_out() -> None:
+    """M beats K1 by 10 MW in January and loses by 30 MW in July."""
+    from datetime import date
+
+    from e00780_report import season_contrasts
+
+    wide = pl.DataFrame(
+        {
+            "local_date": [date(2025, 1, 5), date(2025, 7, 5)],
+            "m": [90.0, 130.0],
+            "k": [100.0, 100.0],
+            "k1": [100.0, 100.0],
+        }
+    )
+    table = season_contrasts(wide=wide)
+    winter_only = table.filter((pl.col("season") == "winter") & (pl.col("scope") == "only"))
+    no_winter = table.filter((pl.col("season") == "winter") & (pl.col("scope") == "leave out"))
+    assert winter_only["m_minus_k1_mw"].item() == -10.0
+    assert winter_only["C1_mw"].item() == pytest.approx(-8.0)
+    assert no_winter["C3_mw"].item() == 30.0
+
+
+def test_fine_tune_worse_counts_a_kept_epoch_above_the_entering_loss(tmp_path: Path) -> None:
+    """One chain ends 0.1 above its entering loss and one 0.1 below: one of two is worse."""
+    from e00780_report import fine_tune_worse
+
+    paths = []
+    for k, best in enumerate((0.6, 0.4)):
+        path = tmp_path / f"{k}.json"
+        steps = [{"step": "finetune", "best_val": best, "initial_val": 0.5}]
+        path.write_text(json.dumps({"steps": steps}))
+        paths.append(path)
+    counts = fine_tune_worse(paths=paths)
+    assert counts is not None
+    assert (counts["chains"], counts["worse"]) == (2, 1)
+    assert fine_tune_worse(paths=[]) is None
+
+
+def test_gpu_hours_split_finished_and_killed_processes(tmp_path: Path, capsys: Any) -> None:
+    """A finished hour and a half-hour killed by a signal: 1.50 GPU-process-hours in total."""
+    from e00780_report import print_gpu_hours
+
+    (tmp_path / "logs").mkdir()
+    lines = [
+        {"phase": "main", "seconds": 3600.0, "exit_code": 0},
+        {"phase": "main", "seconds": 1800.0, "exit_code": -15},
+    ]
+    (tmp_path / "logs" / "time_log.jsonl").write_text(
+        "".join(json.dumps(line) + "\n" for line in lines)
+    )
+    print_gpu_hours(root=tmp_path)
+    out = capsys.readouterr().out
+    assert "killed" in out
+    assert "Grand total: 1.50 GPU-process-hours over 2 processes" in out
+
+
 def test_the_planned_level_is_bonferroni_across_three() -> None:
     """Three planned contrasts at 5% overall give 98.33% each."""
     from e00780_score import CONTRAST_LEVEL
