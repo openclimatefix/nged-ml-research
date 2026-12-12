@@ -271,7 +271,7 @@ def test_gpu_hours_split_finished_and_killed_processes(tmp_path: Path, capsys: A
     )
     print_gpu_hours(root=tmp_path)
     out = capsys.readouterr().out
-    assert "killed" in out
+    assert "Killed: 0.50 GPU-process-hours over 1 processes" in out
     assert "Grand total: 1.50 GPU-process-hours over 2 processes" in out
 
 

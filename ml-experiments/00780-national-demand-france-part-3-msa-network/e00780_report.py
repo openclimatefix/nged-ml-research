@@ -254,6 +254,8 @@ def print_gpu_hours(*, root: Path) -> None:
     with pl.Config(tbl_rows=-1, float_precision=2):
         print(table)
         print(totals)
+    killed = log.filter(pl.col("status") == "killed")
+    print(f"Killed: {killed['hours'].sum():.2f} GPU-process-hours over {killed.height} processes")
     print(f"Grand total: {log['hours'].sum():.2f} GPU-process-hours over {log.height} processes")
 
 
@@ -338,9 +340,9 @@ def seed_gaps(*, rows: pl.DataFrame) -> dict[str, float]:
 def print_seed_disagreement(*, rows: pl.DataFrame) -> None:
     """Print, per arm, the seeds' disagreement and the seed-averaged forecast's MAE and CRPS."""
     print(
-        "\n== Seed disagreement: mean |median of one seed minus median of another| over the same "
-        "hours, and the seed-averaged forecast (each quantile averaged over the seeds) beside the "
-        "mean of the per-seed values =="
+        "\n== Post hoc: seed disagreement: mean |median of one seed minus median of another| "
+        "over the same hours, and the seed-averaged forecast (each quantile averaged over the "
+        "seeds) beside the mean of the per-seed values =="
     )
     for system in PLANNED_SYSTEMS:
         own = rows.filter(pl.col("system") == system)
@@ -366,7 +368,7 @@ def print_seed_disagreement(*, rows: pl.DataFrame) -> None:
 def print_mean_error_spread(*, rows: pl.DataFrame) -> None:
     """Print each arm's spread of the month-by-seed mean error (actual minus median)."""
     pairs = rows.group_by("system", "month", "seed").agg(mean_error_mw=pl.col("error").mean())
-    print("\n== Mean error (actual minus median) by month and seed, MW ==")
+    print("\n== Post hoc: mean error (actual minus median) by month and seed, MW ==")
     for system in PLANNED_SYSTEMS:
         own = pairs.filter(pl.col("system") == system).sort("mean_error_mw")
         if own.height < MIN_SEEDS:
@@ -429,8 +431,8 @@ def print_season_contrasts(*, rows: pl.DataFrame) -> None:
         print("\n== Season contrasts: M, K, or K1 missing, skipped ==")
         return
     print(
-        "\n== Point estimates by meteorological season (winter DJF, spring MAM, summer JJA, "
-        "autumn SON), MW of absolute error; C1 = M - 0.98 x K1, C3 = M - K =="
+        "\n== Post hoc: point estimates by meteorological season (winter DJF, spring MAM, summer "
+        "JJA, autumn SON), MW of absolute error; C1 = M - 0.98 x K1, C3 = M - K =="
     )
     with pl.Config(tbl_rows=-1, float_precision=1):
         print(season_contrasts(wide=wide))
@@ -493,9 +495,10 @@ def arm_summaries(*, settings: MsaSettings, root: Path, arm: str) -> list[Path]:
 def print_fine_tune_worse(*, settings: MsaSettings, root: Path, k1_root: Path) -> None:
     """Print, per arm and for experiment 779's K1, the share of chains with a worse fine-tune."""
     print(
-        "\n== Fine-tune epoch rule: chains whose kept fine-tune epoch has a worse held-out "
-        "negative log-likelihood (summary.json best_val) than the state entering the fine-tune "
-        "(initial_val); 780's arms over the 24 final months, 779's K1 over all its chains =="
+        "\n== Post hoc: fine-tune epoch rule: chains whose kept fine-tune epoch has a worse "
+        "held-out negative log-likelihood (summary.json best_val) than the state entering the "
+        "fine-tune (initial_val); 780's arms over the final months, 779's K1 over all its "
+        "chains =="
     )
     groups = {arm: arm_summaries(settings=settings, root=root, arm=arm) for arm in PLANNED_ARMS}
     groups["779 k1"] = sorted((k1_root / "chains" / K1_ARM).glob("*/s*/summary.json"))
@@ -678,19 +681,15 @@ def losses_chart(*, settings: MsaSettings, root: Path) -> alt.VConcatChart | Non
         rows = frame.filter(pl.col("step") == step)
         if rows.is_empty():
             continue
-        # The points are a layer of their own: on a line mark with `point=True`, Vega-Lite gives
-        # the line-style legend a transparent stroke, so its dashed and solid glyphs vanish.
+        # The lines carry no per-epoch points: on a line mark with `point=True`, Vega-Lite gives
+        # the line-style legend a transparent stroke, and a separate point layer would leave the
+        # arm legend's line glyph unlike the marks.
         lines = alt.Chart(rows, mark=alt.MarkDef(type="line", strokeWidth=1.5)).encode(
             x=alt.X("epoch:Q", title="Epoch"),
             y=alt.Y("loss:Q", title="Loss (negative log-likelihood)", scale=alt.Scale(zero=False)),
             color=colour,
             strokeDash=dash,
             detail="kind:N",
-        )
-        points = alt.Chart(rows, mark=alt.MarkDef(type="point", filled=True, size=15)).encode(
-            x="epoch:Q",
-            y="loss:Q",
-            color=alt.Color("arm:N", scale=alt.Scale(domain=arms), legend=None),
         )
         kept = alt.Chart(
             rows.filter(pl.col("kept") & (pl.col("kind") == "held-out")).with_columns(
@@ -708,7 +707,7 @@ def losses_chart(*, settings: MsaSettings, root: Path) -> alt.VConcatChart | Non
             ),
         )
         panels.append(
-            alt.layer(lines, points, kept).properties(
+            alt.layer(lines, kept).properties(
                 title=f"Step: {step}", width=CONTENT_WIDTH_PX - 90, height=PANEL_HEIGHT_PX
             )
         )
@@ -979,7 +978,7 @@ def error_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
         .with_columns(name=pl.col("system").replace_strict(SYSTEM_NAMES))
         for key in ("local_hour", "month")
     )
-    mark = alt.MarkDef(type="line", point=True)
+    mark = alt.MarkDef(type="line")
     hour = alt.Chart(by_hour, mark=mark).encode(
         x=alt.X("local_hour:Q", title="Local hour", axis=alt.Axis(values=HOUR_TICKS)),
         y=alt.Y("mae_gw:Q", title="MAE (GW; smaller is better)"),
