@@ -271,7 +271,7 @@ def test_gpu_hours_split_finished_and_killed_processes(tmp_path: Path, capsys: A
     )
     print_gpu_hours(root=tmp_path)
     out = capsys.readouterr().out
-    assert "Killed: 0.50 GPU-process-hours over 1 processes" in out
+    assert "Killed: 0.50 GPU-process-hours over 1 process\n" in out
     assert "Grand total: 1.50 GPU-process-hours over 2 processes" in out
 
 
@@ -352,6 +352,7 @@ def test_the_projection_scales_a_measured_chain_to_250_chains() -> None:
 
 def test_the_chain_writes_a_failure_for_an_unknown_arm(tmp_path: Path, monkeypatch: Any) -> None:
     """An unknown `--arm` writes `failure.json` and exits with the failed-chain code."""
+    pytest.importorskip("torch")
     import e00780_chain
     import e00780_gate
     from e00779_gate import failure_path
@@ -379,6 +380,7 @@ def test_the_chain_refuses_an_epoch_cap_outside_a_smoke_run(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
     """`--max-epochs` without `--smoke` takes the phase-refused code."""
+    pytest.importorskip("torch")
     import e00780_chain
 
     monkeypatch.setattr(

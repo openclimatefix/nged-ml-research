@@ -255,7 +255,10 @@ def print_gpu_hours(*, root: Path) -> None:
         print(table)
         print(totals)
     killed = log.filter(pl.col("status") == "killed")
-    print(f"Killed: {killed['hours'].sum():.2f} GPU-process-hours over {killed.height} processes")
+    print(
+        f"Killed: {killed['hours'].sum():.2f} GPU-process-hours over {killed.height} "
+        f"{'process' if killed.height == 1 else 'processes'}"
+    )
     print(f"Grand total: {log['hours'].sum():.2f} GPU-process-hours over {log.height} processes")
 
 
