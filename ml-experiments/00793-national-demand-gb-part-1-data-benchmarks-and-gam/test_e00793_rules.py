@@ -8,7 +8,7 @@ import ast
 import importlib
 import json
 import sys
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import h3
@@ -926,3 +926,70 @@ def test_the_moving_block_bootstrap_resamples_consecutive_months():
         score.moving_block_bootstrap(
             totals=totals[:2], hours=np.ones(2), block_months=3, level=95.0, n_resamples=10
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# ERA5 download
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_era5_plan_has_one_request_per_variable_and_half_year_under_the_field_limit():
+    era5 = pytest.importorskip("e00793_era5")
+    chunks = era5.plan_chunks()
+    assert len(chunks) == 44
+    assert all(era5.expected_cost(chunk=chunk) <= era5.FIELD_LIMIT for chunk in chunks)
+    assert all(chunk.first.year == chunk.last.year for chunk in chunks)
+    assert chunks[0].first == date(2016, 1, 1)
+    assert chunks[-1].last == date(2026, 11, 30)
+    body = era5.request_body(chunk=chunks[-1])
+    assert body["month"] == ["07", "08", "09", "10", "11"]
+    assert body["year"] == ["2026"]
+    assert len(body["variable"]) == 1
+
+
+def test_the_era5_fetch_refuses_without_a_passing_review(tmp_path, monkeypatch):
+    era5 = pytest.importorskip("e00793_era5")
+    monkeypatch.setattr(era5, "DOWNLOAD_VERDICT", tmp_path / "era5_download_review.md")
+    with pytest.raises(SystemExit, match="missing or does not pass"):
+        era5.fetch(chunks=era5.plan_chunks()[:1])
+    (tmp_path / "era5_download_review.md").write_text("Verdict: FAIL\n")
+    with pytest.raises(SystemExit, match="missing or does not pass"):
+        era5.fetch(chunks=era5.plan_chunks()[:1])
+
+
+def test_the_era5_fetch_stops_above_the_stored_limit(tmp_path, monkeypatch):
+    era5 = pytest.importorskip("e00793_era5")
+    monkeypatch.setattr(era5, "stored_bytes", lambda: int(31e9))
+    monkeypatch.setattr(era5, "CHUNK_DIR", tmp_path)
+    chunk = era5.Chunk("t2m", date(2016, 1, 1), date(2016, 6, 30))
+    with pytest.raises(RuntimeError, match="stop and ask"):
+        era5.run_chunk(chunk=chunk)
+
+
+def test_the_era5_weighted_mean_uses_each_series_weights(tmp_path):
+    era5 = pytest.importorskip("e00793_era5")
+    pl.DataFrame(
+        {
+            "group": ["GB", "GB", "_A"],
+            "latitude": [52.0, 52.25, 52.0],
+            "longitude": [0.0, 0.0, 0.0],
+            "weight": [0.25, 0.75, 1.0],
+        }
+    ).write_parquet(tmp_path / "weights.parquet")
+    weights = era5.load_weights(path=tmp_path / "weights.parquet")
+    hour = datetime(2025, 1, 1, 12, tzinfo=UTC)
+    frame = pl.DataFrame(
+        {
+            "time": [hour] * 3,
+            "latitude": [52.0, 52.25, 52.5],
+            "longitude": [0.0, 0.0, 0.0],
+            "value": [3600.0, 7200.0, 99.0],
+            "expver": ["0001"] * 3,
+        }
+    )
+    out = era5.weighted_chunk(frame=frame, weights=weights, variable="ssrd").sort("series_id")
+    assert out["series_id"].to_list() == ["GB", "_A"]
+    assert out["ssrd_w_m2"].to_list() == pytest.approx([1.75, 1.0])
+    assert out["time"].to_list() == [datetime(2025, 1, 1, 12)] * 2
+    with pytest.raises(ValueError, match="weighted points found"):
+        era5.weighted_chunk(frame=frame.slice(1), weights=weights, variable="ssrd")
