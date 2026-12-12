@@ -612,9 +612,21 @@ def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
         text.str.to_datetime(format="%Y-%m-%d %H:%M:%S", strict=False, time_unit="us"),
         text.str.to_datetime(format="%Y-%m-%dT%H:%M", strict=False, time_unit="us"),
     )
-    frame = pl.read_parquet(
-        path, columns=["Forecast_Datetime", "DATE_GMT", "TIME_GMT", "EMBEDDED_SOLAR_CAPACITY"]
-    ).with_columns(issue_local=local)
+    period_end = pl.col("DATE_GMT").str.slice(0, 10).str.to_date(format="%Y-%m-%d").cast(
+        pl.Datetime("us")
+    ) + pl.col("TIME_GMT").str.slice(0, 5).str.to_time(format="%H:%M").cast(pl.Duration("us"))
+    # The archive has about 40 million rows but only about 65,000 issues, so each issue's text is
+    # reduced to one row (its first half-hour's end and its largest capacity) before any parsing.
+    frame = (
+        pl.scan_parquet(path)
+        .group_by("Forecast_Datetime")
+        .agg(
+            first_end=period_end.min(),
+            capacity=pl.col("EMBEDDED_SOLAR_CAPACITY").cast(pl.Float64).max(),
+        )
+        .collect()
+        .with_columns(issue_local=local)
+    )
     if frame["issue_local"].null_count():
         bad = frame.filter(pl.col("issue_local").is_null())["Forecast_Datetime"].head(5).to_list()
         msg = f"{frame['issue_local'].null_count()} unparsed Forecast_Datetime values, e.g. {bad}"
@@ -637,24 +649,16 @@ def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
             .then(pl.max_horizontal("local_reading", "issue_local"))
             .otherwise(pl.col("local_reading")),
             summer_time=pl.col("issue_london").dt.dst_offset() != pl.duration(hours=0),
-            period_end=pl.col("DATE_GMT")
-            .str.slice(0, 10)
-            .str.to_date(format="%Y-%m-%d")
-            .cast(pl.Datetime("us"))
-            + pl.col("TIME_GMT")
-            .str.slice(0, 5)
-            .str.to_time(format="%H:%M")
-            .cast(pl.Duration("us")),
         )
     )
     check_issue_clock(
         issues=frame.filter(~pl.col("changed_convention"))
         .group_by("issue_time")
-        .agg(pl.col("summer_time").first(), first_end=pl.col("period_end").min())
+        .agg(pl.col("summer_time").first(), first_end=pl.col("first_end").min())
     )
     return (
         frame.group_by("issue_time")
-        .agg(embedded_solar_capacity_mw=pl.col("EMBEDDED_SOLAR_CAPACITY").cast(pl.Float64).max())
+        .agg(embedded_solar_capacity_mw=pl.col("capacity").max())
         .sort("issue_time")
     )
 
