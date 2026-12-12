@@ -191,6 +191,14 @@ def check_fill(*, frame: pl.DataFrame) -> dict[str, float]:
     if not np.isfinite(x).all():
         msg = "a filled matrix still holds a non-finite value"
         raise AssertionError(msg)
+    early = (frame["init_time"] < datetime(2025, 11, 30, tzinfo=UTC)).to_numpy()
+    try:
+        fit.design(frame=frame, arm="C1", fill=None, is_fit=early)
+    except ValueError:
+        pass
+    else:
+        msg = "a fit with almost no cloud cover rows did not raise"
+        raise AssertionError(msg)
     return {"fill_tcc_mean": float(fill[column])}
 
 

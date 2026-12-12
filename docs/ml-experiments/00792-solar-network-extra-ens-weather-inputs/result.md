@@ -46,7 +46,7 @@ decision_rule: >-
   least 5 degrees up) of the six metered solar farms on 00 UTC runs, leads 12 to 347.5 hours, served
   monthly at refit age 0. Cloud cover is absent from the ENS table for runs from 2024-04-01 to
   2025-11-20, so no arm with cloud cover can forecast an origin before 2025-11-21; every arm is
-  therefore scored on origin months 2025-12 to 2026-10 (the development block, 11 months, which
+  therefore scored on origin months 2026-03 to 2026-10 (the development block, 8 months, which
   holds the second autumn, origin months 2026-09 and 2026-10) and on origins 2026-11-01 to
   2026-11-27 (the confirmatory block, whose 14-day horizons are observed to 2026-12-11; no earlier
   experiment scored them, and every arm is scored on them once, after the development report is
@@ -85,7 +85,9 @@ metric: >-
 # Planned: more ENS weather inputs for the solar network
 
 Plan only; no fit has run. The first plan review (Opus) found three blockers (the cloud cover and
-precipitation-type gaps, and a reproduction control that could not pass), fixed below.
+precipitation-type gaps, and a reproduction control that could not pass), fixed below. The code
+review then found that refits before 2026-03 hold no cloud cover in their fit rows, so the
+development block starts at 2026-03 (8 months).
 
 ## What the network reads now
 
@@ -124,15 +126,19 @@ type is null for runs 2024-04-01 to 2024-11-12. The other candidate columns have
 Every arm trains on the same rows of experiment 745's span (init times from 2024-04-01), and the
 missing cloud cover or precipitation type is filled with the training mean and marked by the
 presence flag, so the arms differ only in their columns. Refits and scored origins start where the
-variable exists: refit months 2025-12 to 2026-11 (12 refits), so that arm C1 learns cloud cover from
-the 2025-11-21 runs on. This keeps production's own history, because production's ENS table has the same
+variable exists: refit months 2026-03 to 2026-11 (9 refits), so that arm C1 learns cloud cover from
+the 2025-11-21 runs on. A refit trains on runs at least a day before it, and the 61 days before
+that cut stop the fit, so the first refit whose fit rows hold cloud cover in volume is 2026-03
+(about 6% of its fit rows); the refits of 2025-12 to 2026-02 would train the cloud cover arms
+on fewer than 1% of their rows and are not run. A column's mean and spread are taken over the fit
+rows that hold it, and a fit raises when fewer than 5,000 fit rows hold a column. This keeps production's own history, because production's ENS table has the same
 gap. The multi-year history of 2020 to 2024, which holds cloud cover, is not used (it would need
 a 2020 to 2024 input build and refits on older ECMWF cycles); the write-up names it as the follow-up
 if the cloud cover arm shows a gain.
 
 ## Compute
 
-Six arms, 12 refits, 6 seeds (300 to 305), 432 fits at about 30 seconds each, about 3.6
+Six arms, 9 refits, 6 seeds (300 to 305), 324 fits at about 30 seconds each, about 2.7
 GPU-process-hours (stop line 6), cores 16 to 23, 16 GB cap, one-thread BLAS, after the manager grants
 a GPU slot. The input build is CPU only (experiment 745's build took 10 minutes for 31 months). The
 build passes the extra native columns through production's `_upsample_nwp_to_half_hourly`, which

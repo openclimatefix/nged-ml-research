@@ -8,8 +8,10 @@ with a lead below 348 h. Only the input columns change, per arm of `e00792_commo
 
 - **Missing variables.** Total cloud cover is absent from runs before 2025-11-21 and the
   precipitation type from runs before 2024-11-13. The input tables hold NaN there. Each fit fills a
-  NaN with the mean of that column over the fit rows that hold it, so the standardised column is
-  zero, and the presence flag (`has_tcc`, `has_ptype`) says which rows were filled.
+  NaN with the mean of that column over the fit rows that hold it, and standardises with that mean
+  and the spread over the same rows, so a filled value is zero, and the presence flag (`has_tcc`,
+  `has_ptype`) says which rows were filled. A fit raises when fewer than 5,000 fit rows hold a
+  column that can be missing.
 - **Placebo.** Arm C1p reads the cloud cover columns permuted among the rows of one farm that share
   a day band and a half-hour of the day, within the rows that hold cloud cover, with a fixed seed.
   The flags and the NaN pattern are unchanged.
@@ -166,9 +168,15 @@ def design(
         if is_fit is None:
             msg = "either fill or is_fit is needed"
             raise ValueError(msg)
-        with np.errstate(all="ignore"):
-            fill = np.nanmean(np.where(is_fit[:, None], x, np.nan), axis=0)
-        fill = np.where(np.isfinite(fill), fill, 0.0)
+        present = np.isfinite(x[is_fit])
+        counts = present.sum(axis=0)
+        gap_columns = np.flatnonzero(counts < is_fit.sum())
+        thin = [c for c in gap_columns if counts[c] < paths.MIN_PRESENT_FIT_ROWS]
+        if thin:
+            names = [columns_of(arm=arm)[c] for c in thin]
+            msg = f"fewer than {paths.MIN_PRESENT_FIT_ROWS} fit rows hold {names}"
+            raise ValueError(msg)
+        fill = np.nanmean(np.where(np.isfinite(x) & is_fit[:, None], x, np.nan), axis=0)
     x = np.where(np.isfinite(x), x, fill[None, :])
     return x, x[:, paths.BASE.index("pl_mean")].copy(), fill
 
@@ -209,7 +217,11 @@ def train_and_forecast(
     is_stop = (train["time"] >= cutoff - timedelta(days=paths.VALIDATION_DAYS)).to_numpy()
     is_fit = ~is_stop
     x, mu, fill = design(frame=train, arm=arm, fill=None, is_fit=is_fit)
-    mean, std = x[is_fit].mean(axis=0), np.maximum(x[is_fit].std(axis=0), 1e-6)
+    raw = train.select(columns_of(arm=arm)).to_numpy().astype(np.float64)
+    held = np.isfinite(raw) & is_fit[:, None]
+    mean = fill.copy()
+    std = np.sqrt(np.nanmean(np.where(held, (raw - fill[None, :]) ** 2, np.nan), axis=0))
+    std = np.maximum(np.where(np.isfinite(std), std, 1.0), 1e-6)
     model, state, history = e742.fit_network_with_history(
         x=x,
         mu=mu,

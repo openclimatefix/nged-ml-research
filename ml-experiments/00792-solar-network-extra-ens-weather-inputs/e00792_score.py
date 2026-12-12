@@ -51,7 +51,17 @@ N_BLOCKS: Final[int] = 4
 RNG_SEED: Final[int] = 792
 DECIDING_LEVEL: Final[float] = 100.0 * (1.0 - 0.05 / 8)
 CONFIRM_LEVEL: Final[float] = 95.0
-STATS: Final[tuple[str, ...]] = ("abs", "crps", "q01", "uptail", "err", "above99")
+STATS: Final[tuple[str, ...]] = (
+    "abs",
+    "crps",
+    "q01",
+    "q05",
+    "q95",
+    "q99",
+    "uptail",
+    "err",
+    "above99",
+)
 BAR_SMALL: Final[float] = 0.05
 BAR_LARGE: Final[float] = 0.10
 ADDED_COLUMNS: Final[dict[str, int]] = {"C1": 3, "C2": 3, "C3": 8, "C4": 14}
@@ -174,6 +184,9 @@ def arm_statistics(*, rows: pl.DataFrame, served: pl.DataFrame) -> pl.DataFrame:
         gap=100.0 * (pl.col("q50") - pl.col("mean_mw")) / pl.col("cap_mw"),
         crps=2.0 * pl.mean_horizontal(*pins.values()),
         q01=pins["q01"],
+        q05=pins["q05"],
+        q95=pins["q95"],
+        q99=pins["q99"],
         uptail=pl.mean_horizontal(pins["q95"], pins["q99"]),
         above99=(100.0 * pl.col("actual") > 100.0 * pl.col("q99") / pl.col("cap_mw")).cast(
             pl.Float64
@@ -256,24 +269,25 @@ def gather(*, rows: pl.DataFrame, arms: tuple[str, ...], blocks: tuple[str, ...]
             facts["arms"].setdefault(arm, {})[block] = {
                 s: float(point[pick, column[f"{s}_{arm}"]].mean()) for s in STATS
             }
-        for arm in arms:
-            if arm == "C0":
-                continue
+        pairs = [(arm, "C0") for arm in arms if arm != "C0"] + [("C1", "C1p")]
+        for arm, reference in pairs:
             entry: dict[str, Any] = {}
-            for s in STATS:
+            for s_name in STATS:
                 delta = (
-                    draws[:, pick, column[f"{s}_{arm}"]] - draws[:, pick, column[f"{s}_C0"]]
+                    draws[:, pick, column[f"{s_name}_{arm}"]]
+                    - draws[:, pick, column[f"{s_name}_{reference}"]]
                 ).mean(axis=1)
                 level = CONFIRM_LEVEL if block == "confirm" else DECIDING_LEVEL
-                entry[s] = {
+                entry[s_name] = {
                     "point": float(
-                        point[pick, column[f"{s}_{arm}"]].mean()
-                        - point[pick, column[f"{s}_C0"]].mean()
+                        point[pick, column[f"{s_name}_{arm}"]].mean()
+                        - point[pick, column[f"{s_name}_{reference}"]].mean()
                     ),
                     "interval": interval(draws=delta, level=level),
                     "level": level,
                 }
-            facts["contrasts"].setdefault(arm, {})[block] = entry
+            key = arm if reference == "C0" else f"{arm}_vs_{reference}"
+            facts["contrasts"].setdefault(key, {})[block] = entry
     facts["by_month"] = {
         arm: {
             f"{m:%Y-%m}": {s: float(point[i, column[f"{s}_{arm}"]]) for s in STATS}
@@ -286,6 +300,15 @@ def gather(*, rows: pl.DataFrame, arms: tuple[str, ...], blocks: tuple[str, ...]
 
 def gains(*, facts: dict[str, Any], arm: str, block: str) -> dict[str, Any]:
     """Return whether an arm gains in a block, with the three conditions of the decision rule."""
+    if block not in facts["contrasts"][arm]:
+        return {
+            "excludes_zero": False,
+            "size_ok": False,
+            "guard_ok": False,
+            "gain": False,
+            "bar": 0.0,
+            "block_absent": True,
+        }
     contrast = facts["contrasts"][arm][block]
     mae = contrast["abs"]
     bar = bar_of(arm=arm) if arm in ADDED_COLUMNS else BAR_SMALL
@@ -307,7 +330,7 @@ def gains(*, facts: dict[str, Any], arm: str, block: str) -> dict[str, Any]:
 
 
 def decide_dev(*, facts: dict[str, Any], controls_ok: bool) -> dict[str, Any]:
-    """Return the development-block gains, the best arm, and the pre-confirmation verdict."""
+    """Return the development gains, the best arm, and the arms with a small gain."""
     per_arm = {
         arm: {block: gains(facts=facts, arm=arm, block=block) for block in ("autumn", "all")}
         for arm in CHALLENGERS
@@ -315,32 +338,60 @@ def decide_dev(*, facts: dict[str, Any], controls_ok: bool) -> dict[str, Any]:
     candidates = [
         a for a in CHALLENGERS if per_arm[a]["autumn"]["gain"] or per_arm[a]["all"]["gain"]
     ]
-    best = None
-    if candidates:
-        best = min(candidates, key=lambda a: facts["arms"][a]["all"]["abs"])
+    best = min(candidates, key=lambda a: facts["arms"][a]["all"]["abs"]) if candidates else None
     small = [
         a
         for a in CHALLENGERS
         if any(
-            per_arm[a][b]["excludes_zero"] and not per_arm[a][b]["gain"] for b in ("autumn", "all")
+            per_arm[a][b]["excludes_zero"] and not per_arm[a][b]["size_ok"]
+            for b in ("autumn", "all")
         )
     ]
     return {"per_arm": per_arm, "best": best, "small_gain_arms": small, "controls_ok": controls_ok}
 
 
-def final_verdict(*, dev: dict[str, Any], confirm_gain: bool | None) -> str:
-    """Return the pre-registered verdict, first match of the decision rule."""
+def final_verdict(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> str:
+    """Return the pre-registered verdict, the first match of the plan's rules (a) to (e).
+
+    Args:
+        dev: `decide_dev`'s result.
+        confirm: The best arm's `gains` on the confirmatory block, or None before it is scored.
+    """
     if not dev["controls_ok"]:
         return "inconclusive"
     best = dev["best"]
     if best is not None:
         both = dev["per_arm"][best]["autumn"]["gain"] and dev["per_arm"][best]["all"]["gain"]
-        if confirm_gain and both:
+        if confirm is not None and confirm["gain"] and both:
             return "supported"
         return "partly supported"
     if dev["small_gain_arms"]:
         return "small gain"
     return "not supported"
+
+
+def seed_spread(*, rows: pl.DataFrame, arm: str, refits: list[datetime]) -> dict[str, float]:
+    """Return the range over seeds of one arm's mean absolute error on the rows (descriptive)."""
+    values = []
+    for seed in paths.SEEDS:
+        pieces = [
+            pl.read_parquet(
+                paths.fit_path(arm=arm, refit=r, seed=seed),
+                columns=["time_series_id", "init_time", "time", "q50"],
+            ).with_columns(pl.col("time_series_id").cast(pl.Int8))
+            for r in refits
+        ]
+        joined = rows.select(*KEYS, "cap_mw", "actual").join(
+            pl.concat(pieces), on=KEYS, how="inner", validate="1:1"
+        )
+        values.append(
+            float(
+                joined.select(
+                    (100.0 * (pl.col("q50") / pl.col("cap_mw") - pl.col("actual"))).abs().mean()
+                ).item()
+            )
+        )
+    return {"min": min(values), "max": max(values), "seeds": len(values)}
 
 
 def climatology_mae(*, rows: pl.DataFrame, sites: list[str]) -> dict[str, float]:
@@ -382,29 +433,10 @@ def climatology_mae(*, rows: pl.DataFrame, sites: list[str]) -> dict[str, float]
     return out
 
 
-def main() -> None:
-    """Score the development or the confirmatory block and write its facts file."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--part", choices=("dev", "confirm"), required=True)
-    parser.add_argument("--sites", nargs="+", default=None)
-    parser.add_argument(
-        "--controls-ok", action="store_true", help="Every control of checks passed."
-    )
-    args = parser.parse_args()
-    sites = args.sites or pv_sites()["site"].to_list()
-    paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
-    dev_path = paths.SCORE_DIR / "facts_dev.json"
-    if args.part == "confirm":
-        if not dev_path.exists():
-            msg = "the confirmatory block is scored once the development report is committed"
-            raise SystemExit(msg)
-        refits = [paths.CONFIRM_FIRST]
-        blocks: tuple[str, ...] = ("confirm",)
-    else:
-        refits = [r for r in paths.REFITS if r < paths.CONFIRM_FIRST]
-        blocks = ("autumn", "all")
-    rows = base_rows(refits=refits, sites=sites)
-    arms = paths.ARMS
+def add_arm_statistics(
+    *, rows: pl.DataFrame, arms: tuple[str, ...], refits: list[datetime]
+) -> pl.DataFrame:
+    """Join every arm's per-row statistics onto the rows; raise if an arm lacks a row."""
     for arm in arms:
         stat_frames = [
             arm_statistics(rows=rows, served=served_arm(arm=arm, refit=r)) for r in refits
@@ -419,31 +451,85 @@ def main() -> None:
         if rows[f"abs_{arm}"].null_count():
             msg = f"arm {arm} lacks {rows[f'abs_{arm}'].null_count()} of the scored rows"
             raise ValueError(msg)
-    facts = gather(rows=rows, arms=arms, blocks=blocks)
-    facts["rows"] = {
-        "scored": rows.height,
-        "farms": len(sites),
-        "origin_days": rows.select(pl.col("init_time").dt.date().n_unique()).item(),
-    }
+    return rows
+
+
+def write_facts(*, part: str, facts: dict[str, Any]) -> None:
+    """Write the facts file of one part atomically."""
+    out = paths.SCORE_DIR / f"facts_{part}.json"
+    tmp = out.with_suffix(".tmp")
+    tmp.write_text(json.dumps(facts, indent=2, default=str))
+    tmp.rename(out)
+    print(f"wrote {out}", flush=True)
+
+
+def describe(*, rows: pl.DataFrame, arms: tuple[str, ...], sites: list[str]) -> dict[str, Any]:
+    """Return the row counts, the median-minus-mean ranges, and the climatology benchmark."""
     gaps = {a: rows[f"gap_{a}"].to_numpy() for a in arms}
-    facts["median_minus_mean"] = {a: [float(g.min()), float(g.max())] for a, g in gaps.items()}
-    facts["climatology_mae"] = climatology_mae(rows=rows, sites=sites)
+    return {
+        "rows": {
+            "scored": rows.height,
+            "farms": len(sites),
+            "origin_days": rows.select(pl.col("init_time").dt.date().n_unique()).item(),
+        },
+        "median_minus_mean": {a: [float(g.min()), float(g.max())] for a, g in gaps.items()},
+        "climatology_mae": climatology_mae(rows=rows, sites=sites),
+    }
+
+
+def main() -> None:
+    """Score the development or the confirmatory block and write its facts file."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--part", choices=("dev", "confirm"), required=True)
+    parser.add_argument("--sites", nargs="+", default=None)
+    args = parser.parse_args()
+    sites = args.sites or pv_sites()["site"].to_list()
+    paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
+    dev_path = paths.SCORE_DIR / "facts_dev.json"
+    if args.part == "confirm":
+        if not dev_path.exists():
+            msg = "the confirmatory block is scored once the development report is committed"
+            raise SystemExit(msg)
+        refits = [paths.CONFIRM_FIRST]
+        blocks: tuple[str, ...] = ("confirm",)
+    else:
+        refits = [r for r in paths.REFITS if r < paths.CONFIRM_FIRST]
+        blocks = ("autumn", "all")
+    controls_ok = (paths.DATA_DIR / "checks.json").exists()
+    rows = base_rows(refits=refits, sites=sites)
+    arms = paths.ARMS
+    rows = add_arm_statistics(rows=rows, arms=arms, refits=refits)
+    try:
+        facts = gather(rows=rows, arms=arms, blocks=blocks)
+    except ValueError as error:
+        if "non-empty blocks" not in str(error):
+            raise
+        facts = {
+            "verdict": "inconclusive",
+            "reason": f"{error}",
+            "decision": {"controls_ok": False, "best": None, "per_arm": {}, "small_gain_arms": []},
+        }
+        write_facts(part=args.part, facts=facts)
+        print(f"inconclusive: {error}", flush=True)
+        return
+    facts |= describe(rows=rows, arms=arms, sites=sites)
     if args.part == "dev":
-        dev = decide_dev(facts=facts, controls_ok=args.controls_ok)
+        dev = decide_dev(facts=facts, controls_ok=controls_ok)
         facts["decision"] = dev
-        facts["verdict_if_no_confirmatory_gain"] = final_verdict(dev=dev, confirm_gain=False)
+        facts["verdict_if_no_confirmatory_gain"] = final_verdict(dev=dev, confirm=None)
+        facts["seed_spread"] = {
+            arm: seed_spread(rows=rows, arm=arm, refits=refits) for arm in ("C0", "C1")
+        }
     else:
         dev = json.loads(dev_path.read_text())["decision"]
         best = dev["best"]
-        confirm_gain = None
+        confirm = None
         if best is not None:
-            confirm_gain = gains(facts=facts, arm=best, block="confirm")["gain"]
-            facts["confirm_gain"] = {"arm": best, **gains(facts=facts, arm=best, block="confirm")}
-        facts["verdict"] = final_verdict(dev=dev, confirm_gain=confirm_gain)
-    out = paths.SCORE_DIR / f"facts_{args.part}.json"
-    out.write_text(json.dumps(facts, indent=2, default=str))
+            confirm = gains(facts=facts, arm=best, block="confirm")
+            facts["confirm_gain"] = {"arm": best, **confirm}
+        facts["verdict"] = final_verdict(dev=dev, confirm=confirm)
+    write_facts(part=args.part, facts=facts)
     print(json.dumps({k: facts[k] for k in ("rows", "months")}, default=str), flush=True)
-    print(f"wrote {out}", flush=True)
 
 
 if __name__ == "__main__":

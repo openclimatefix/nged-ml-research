@@ -10,7 +10,7 @@ reads experiment 745's 18 inputs. Every output goes to the experiment's own data
   spread, presence flag); C2 adds dew point (mean, spread) and the spread of relative humidity; C3
   adds seven columns of 100 m wind, precipitation, precipitation type, pressure, and height, with a
   presence flag; C4 adds every column. C1p is C1 with the cloud cover columns permuted across runs.
-- **Refits.** One per month from 2025-12-01 to 2026-11-01; each fit forecasts the origins of its
+- **Refits.** One per month from 2026-03-01 to 2026-11-01; each fit forecasts the origins of its
   own month (refit age 0).
 - **Guards.** The code-hash stamp, the check that imported attributes exist, and the failure
   record of experiment 745, with the record going to this experiment's folder.
@@ -112,20 +112,20 @@ ARM_COLUMNS: Final[dict[str, tuple[str, ...]]] = {
 }
 SEEDS: Final[tuple[int, ...]] = (300,) if SMOKE else tuple(range(300, 306))
 REFITS: Final[tuple[datetime, ...]] = tuple(
-    datetime(2025 + (11 + k) // 12, (11 + k) % 12 + 1, 1, tzinfo=UTC)
-    for k in range(2 if SMOKE else 12)
+    datetime(2026 + (2 + k) // 12, (2 + k) % 12 + 1, 1, tzinfo=UTC)
+    for k in range(2 if SMOKE else 9)
 )
-"""The 12 first-of-month refits, 2025-12-01 to 2026-11-01."""
+"""The 9 first-of-month refits, 2026-03-01 to 2026-11-01."""
+MIN_PRESENT_FIT_ROWS: Final[int] = 5_000
+"""A fit raises when fewer fit rows than this hold a column that can be missing."""
 REFIT_GAP_DAYS: Final[int] = 1
 VALIDATION_DAYS: Final[int] = 61
 EPOCHS: Final[int] = 20
 MIN_ELEVATION_DEG: Final[float] = 5.0
 RESAMPLES: Final[int] = 2_000 if SMOKE else 20_000
 MIN_BLOCKS_PER_MONTH: Final[int] = 3
-DEV_MONTHS: Final[tuple[date, ...]] = tuple(
-    date(2025 + (k + 11) // 12, (k + 11) % 12 + 1, 1) for k in range(11)
-)
-"""The 11 origin months of the development block, 2025-12 to 2026-10."""
+DEV_MONTHS: Final[tuple[date, ...]] = tuple(date(2026, 3 + k, 1) for k in range(8))
+"""The 8 origin months of the development block, 2026-03 to 2026-10."""
 CONFIRM_FIRST: Final[datetime] = datetime(2026, 11, 1, tzinfo=UTC)
 CONFIRM_LAST: Final[datetime] = LAST_INIT
 AUTUMN_MONTHS: Final[tuple[date, date]] = (date(2026, 9, 1), date(2026, 10, 1))

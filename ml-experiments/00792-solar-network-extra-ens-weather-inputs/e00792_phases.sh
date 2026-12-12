@@ -175,7 +175,7 @@ fi
 if want score_dev; then
     PHASE=score_dev
     need fixed_code_review
-    run_phase score_dev CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00792_score.py" --part dev --controls-ok
+    run_phase score_dev CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00792_score.py" --part dev
 fi
 if want score_confirm; then
     PHASE=score_confirm
