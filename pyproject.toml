@@ -666,6 +666,7 @@ include = [
     "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/*.py",
     "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/analysis/*.py",
     "ml-experiments/00779-national-demand-france-part-2-k1-network/*.py",
+    "ml-experiments/00780-national-demand-france-part-3-msa-network/*.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_cap_scores.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_export_bundle.py",
 ]
