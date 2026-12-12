@@ -909,6 +909,9 @@ def main() -> None:
         with ProcessPoolExecutor(max_workers=min(args.workers, len(jobs))) as pool:
             results = list(pool.map(_job, jobs))
     suffix = "" if args.weather == "ens" else "_era5_check"
+    if args.month:
+        # A run over some months writes its own file, so the full file the scorer reads stays whole.
+        suffix += "_months_" + "_".join(months)
     pl.concat(results).write_parquet(out_dir / f"gam_{origin.name}{suffix}.parquet")
 
 

@@ -141,7 +141,7 @@ class GbPaths:
         oa_scotland: Census 2022 output areas of Scotland: code and centroid.
         bank_holidays: GOV.UK's bank-holiday JSON.
         gsp_estimates: Experiment 773's per-GSP half-hours, with each GSP's group and estimate flag.
-        era5: The population-weighted hourly ERA5 table, written by the ERA5 download session with
+        era5: The population-weighted hourly ERA5 table, written by `e00793_era5.py build` with
             this experiment's ERA5 weights: `series_id`, `time`, `t2m_k`, `ssrd_w_m2`.
         pv_live: PV_Live's solar estimate per GSP group region, with installed capacity.
     """

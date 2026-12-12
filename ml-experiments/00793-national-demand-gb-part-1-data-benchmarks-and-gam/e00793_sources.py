@@ -4,7 +4,7 @@ Every reader returns timezone-naive UTC `Datetime("us")` columns. A half-hour is
 start, and `hourly_mean` labels an hour by its start too. The look-ahead decisions (which issue or
 which settlement run a forecaster at an origin could have read) live in the `*_as_of` and
 `agv_vintage` functions, which take the decision time as an argument and are tested in
-`test_e00793_sources.py`.
+`test_e00793_rules.py`.
 
 Elexon's Aggregated GSP Group Take (AGV) is signed here: a group's net take is its import minus its
 export, so a group that exports more than it imports has a negative take. `net_mw` is twice the
@@ -459,7 +459,8 @@ def check_issue_clock(*, issues: pl.DataFrame) -> timedelta:
     UTC in July and at 12:30 UTC in January, and 30 March 2025 had no 01:12 issue. Once the issue
     times are converted to UTC, the gap from an issue to the end of its first half-hour must be
     the same in summer time and in winter; if NESO's convention changed, the two gaps differ by an
-    hour.
+    hour. The check runs per calendar year, so a minority of years written in another convention
+    still fails it. A year with issues in only one season is skipped.
 
     Args:
         issues: Columns `issue_time` (UTC), `summer_time` (of the issue), and `first_end` (the end
@@ -469,25 +470,54 @@ def check_issue_clock(*, issues: pl.DataFrame) -> timedelta:
         The median gap over every issue.
 
     Raises:
-        ValueError: If the median gaps of summer-time and winter issues differ by more than
-            `CLOCK_TOLERANCE`, or either season has no issue.
+        ValueError: If, in any year, the median gaps of summer-time and winter issues differ by
+            more than `CLOCK_TOLERANCE`, or no year has issues in both seasons.
     """
     gaps = issues.with_columns(
         gap_minutes=(pl.col("first_end") - pl.col("issue_time")).dt.total_seconds() / 60.0
     )
-    by_season = dict(gaps.group_by("summer_time").agg(pl.col("gap_minutes").median()).iter_rows())
-    if set(by_season) != {True, False}:
+    by_year = (
+        gaps.group_by(year=pl.col("issue_time").dt.year())
+        .agg(
+            summer=pl.col("gap_minutes").filter(pl.col("summer_time")).median(),
+            winter=pl.col("gap_minutes").filter(~pl.col("summer_time")).median(),
+        )
+        .drop_nulls()
+        .sort("year")
+    )
+    if by_year.is_empty():
         msg = "the embedded archive needs issues in both summer time and winter to check its clock"
         raise ValueError(msg)
-    summer = timedelta(minutes=by_season[True])
-    winter = timedelta(minutes=by_season[False])
-    if abs(summer - winter) > CLOCK_TOLERANCE:
+    tolerance = CLOCK_TOLERANCE.total_seconds() / 60.0
+    failed = by_year.filter((pl.col("summer") - pl.col("winter")).abs() > tolerance)
+    if not failed.is_empty():
         msg = (
-            f"Forecast_Datetime does not read as London local time: the median gap to the first "
-            f"half-hour is {summer} in summer time and {winter} in winter"
+            "Forecast_Datetime does not read as London local time in every year; median gap to "
+            f"the first half-hour, minutes, per year and season: {failed.rows()}"
         )
         raise ValueError(msg)
     return timedelta(minutes=gaps.select(pl.col("gap_minutes").median()).item())
+
+
+def london_time(*, local: pl.Expr) -> pl.Expr:
+    """Attach `Europe/London` to naive local times, including the two clock-change days.
+
+    On the October clock-change day the repeated hour is read as its later instance. On the March
+    clock-change day an hour from 01:00 to 01:59 does not exist on London's clock; a time in that
+    hour is read as one hour later (01:12 becomes 02:12 BST, which is 01:12 UTC).
+
+    Args:
+        local: Naive London local times.
+
+    Returns:
+        The times with the `Europe/London` zone attached.
+    """
+    return pl.coalesce(
+        local.dt.replace_time_zone(LONDON, ambiguous="latest", non_existent="null"),
+        (local + pl.duration(hours=1)).dt.replace_time_zone(
+            LONDON, ambiguous="latest", non_existent="null"
+        ),
+    )
 
 
 def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
@@ -495,7 +525,8 @@ def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
 
     `Forecast_Datetime` is London local time (`check_issue_clock`) and is converted to UTC here.
     On the October clock-change day the repeated hour is read as its later, summer-time-free
-    instance, so an ambiguous issue counts as published at the later of its two possible times.
+    instance, so an ambiguous issue counts as published at the later of its two possible times. A
+    time in the hour that the March clock change skips is read as one hour later (`london_time`).
 
     Args:
         path: The parquet of the archive written by `e00793_fetch.py neso`.
@@ -521,14 +552,10 @@ def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
         msg = f"{frame['issue_local'].null_count()} unparsed Forecast_Datetime values, e.g. {bad}"
         raise ValueError(msg)
     frame = frame.with_columns(
-        issue_time=pl.col("issue_local")
-        .dt.replace_time_zone(LONDON, ambiguous="latest")
-        .dt.convert_time_zone("UTC")
-        .dt.replace_time_zone(None),
-        summer_time=pl.col("issue_local")
-        .dt.replace_time_zone(LONDON, ambiguous="latest")
-        .dt.dst_offset()
-        != pl.duration(hours=0),
+        issue_london=london_time(local=pl.col("issue_local")),
+    ).with_columns(
+        issue_time=pl.col("issue_london").dt.convert_time_zone("UTC").dt.replace_time_zone(None),
+        summer_time=pl.col("issue_london").dt.dst_offset() != pl.duration(hours=0),
         period_end=pl.col("DATE_GMT")
         .str.slice(0, 10)
         .str.to_date(format="%Y-%m-%d")

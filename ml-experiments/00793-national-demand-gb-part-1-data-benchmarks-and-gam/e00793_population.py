@@ -12,15 +12,18 @@ Two weight tables are written to the experiment's `tables/` folder:
   table stores it), and `weight`. An output area whose cell holds no ENS row goes to the nearest
   ENS cell.
 - `population_era5.parquet`: `group`, `latitude`, `longitude`, and `weight` on the 0.25 degree
-  ERA5 grid, for the ERA5 download session.
+  ERA5 grid, which `e00793_era5.py build` reads.
 
-Each series' weights sum to 1; `series_id` (or `group`) is a GSP group letter or `GB`.
+Each series' weights sum to 1; `series_id` (or `group`) is a GSP group letter or `GB`. A real run
+writes only once the code review's marker records every script as it is now; `--smoke` writes
+under the smoke folder instead.
 
 ```bash
-.venv/bin/python ml-experiments/<this folder>/e00793_population.py
+.venv/bin/python ml-experiments/<this folder>/e00793_population.py [--smoke]
 ```
 """
 
+import argparse
 import json
 from pathlib import Path
 from typing import Final
@@ -30,6 +33,7 @@ import numpy as np
 import polars as pl
 import shapely
 from e00793_ens import ens_cells
+from e00793_gate import gate_or_smoke
 from e00793_settings import EXPERIMENT_DIR, GB_PATHS, GB_REGIONS, NATIONAL_SERIES_ID
 from e00793_sources import read_output_areas
 from pyproj import Transformer
@@ -249,6 +253,11 @@ def build_weights(
 
 def main() -> None:
     """Build and write both weight tables, and print the population of each group."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--smoke", action="store_true", help="write under the smoke folder")
+    args = parser.parse_args()
+    root = gate_or_smoke(smoke=args.smoke, marker="code_review")
+    out = root / "tables" if args.smoke else TABLES_DIR
     polygons = licence_areas(path=GB_PATHS.licence_areas)
     areas = assign_groups(
         areas=read_output_areas(
@@ -268,12 +277,10 @@ def main() -> None:
         .sort("group")
     )
     h3_table, era5 = build_weights(areas=areas, allowed_cells=np.array(sorted(ens_cells())))
-    TABLES_DIR.mkdir(parents=True, exist_ok=True)
-    h3_table.select("series_id", "h3_index", "weight").write_parquet(
-        TABLES_DIR / "population_h3.parquet"
-    )
+    out.mkdir(parents=True, exist_ok=True)
+    h3_table.select("series_id", "h3_index", "weight").write_parquet(out / "population_h3.parquet")
     era5.select("group", "latitude", "longitude", "weight").write_parquet(
-        TABLES_DIR / "population_era5.parquet"
+        out / "population_era5.parquet"
     )
     sums = h3_table.group_by("series_id").agg(pl.col("weight").sum())
     print(f"H3 weights: {h3_table.height} rows; weight sums {sorted(set(sums['weight'].round(9)))}")

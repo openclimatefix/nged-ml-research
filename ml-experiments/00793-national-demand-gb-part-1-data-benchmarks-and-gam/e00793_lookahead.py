@@ -42,13 +42,13 @@ class Rule:
     columns: tuple[str, ...]
 
 
-def _per_origin(attribute: str) -> pl.Expr:
+def _per_origin(*, attribute: str) -> pl.Expr:
     """Return an origin attribute per row, from the row's `origin` name."""
     mapping = {origin.name: getattr(origin, attribute) for origin in GB_793.origins}
     return pl.col("origin").replace_strict(mapping, return_dtype=pl.Int64)
 
 
-def with_limits(frame: pl.DataFrame) -> pl.DataFrame:
+def with_limits(*, frame: pl.DataFrame) -> pl.DataFrame:
     """Add `origin_time`, `measured_cutoff`, `permitted_run`, and the target day's two starts.
 
     Args:
@@ -58,11 +58,13 @@ def with_limits(frame: pl.DataFrame) -> pl.DataFrame:
         The rows with the five limits.
     """
     day_start = pl.col("local_date").cast(pl.Datetime("us"))
-    origin_time = day_start - pl.duration(days=1) + pl.duration(hours=_per_origin("hour_utc"))
+    origin_time = (
+        day_start - pl.duration(days=1) + pl.duration(hours=_per_origin(attribute="hour_utc"))
+    )
     return frame.with_columns(
         origin_time=origin_time,
         measured_cutoff=origin_time - pl.duration(hours=GB_793.measured_lag_hours),
-        permitted_run=day_start - pl.duration(days=_per_origin("ens_run_days_before")),
+        permitted_run=day_start - pl.duration(days=_per_origin(attribute="ens_run_days_before")),
         target_day_start=day_start,
         target_day_local_start=local_midnight_utc(local_date=pl.col("local_date")),
     )
@@ -245,7 +247,7 @@ def check_frame(*, frame: pl.DataFrame, rules: list[Rule]) -> pl.DataFrame:
     Raises:
         LookaheadError: If a rule's column is missing, or a row breaks a rule.
     """
-    limited = with_limits(frame)
+    limited = with_limits(frame=frame)
     failures = []
     for rule in rules:
         absent = [column for column in rule.columns if column not in limited.columns]

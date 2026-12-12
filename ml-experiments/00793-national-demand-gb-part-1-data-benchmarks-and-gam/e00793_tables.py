@@ -50,7 +50,7 @@ from e00778_gate import local_columns
 from e00778_tables import in_lockdown
 from e00793_dynamical import COMMIT_TIMES, available_run, permitted_run
 from e00793_ens import ENS_HOURLY_DIR, read_ens_hourly
-from e00793_gate import gate_or_smoke
+from e00793_gate import check_months, gate_or_smoke
 from e00793_settings import (
     EXPERIMENT_DIR,
     GB,
@@ -116,7 +116,7 @@ def target_days(*, first: date, last: date) -> list[date]:
     return [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
 
 
-def with_local(frame: pl.DataFrame) -> pl.DataFrame:
+def with_local(*, frame: pl.DataFrame) -> pl.DataFrame:
     """Add `local_date`, `local_hour`, and `summer_time` to a frame with a naive UTC `time`."""
     local = local_columns(settings=GB, time=pl.col("time"))
     return frame.with_columns(
@@ -145,7 +145,7 @@ def build_national() -> pl.DataFrame:
     frame = (
         target.join(published, on="time", how="left")
         .join(historic.rename({"nd_mw": "nd_settlement_mw"}), on="time", how="left")
-        .pipe(with_local)
+        .pipe(lambda rows: with_local(frame=rows))
         .filter(pl.col("local_date") >= FIRST_DAY)
     )
     return frame.with_columns(lockdown=in_lockdown(settings=GB, dates=pl.col("local_date"))).sort(
@@ -381,20 +381,34 @@ def corrected(*, frame: pl.DataFrame, correction: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def build_day_ahead(*, differences: pl.DataFrame, correction: pl.DataFrame) -> pl.DataFrame:
-    """Return every hour's corrected ENS of the run one UTC day before.
+def build_day_ahead(*, ens: pl.DataFrame, correction: pl.DataFrame) -> pl.DataFrame:
+    """Return every hour's corrected ENS of the run one UTC day before, or two days before.
+
+    An hour with no run one UTC day before (the production table has no run for 2024-01-03, so
+    the 24 hours of 2024-01-04 have none) reads the run two UTC days before, at leads 48 to 71 h,
+    and is flagged `day_ahead_fallback`. The fallback hour takes the same correction as the run
+    one day before would, so its correction is fitted on leads one day shorter than its own.
 
     Args:
-        differences: The output of `day_ahead_differences` (its ENS columns are used).
+        ens: The output of `national_ens`.
         correction: The output of `build_correction`.
 
     Returns:
-        Columns `time`, `t2m_c_day_ahead`, `ssrd_day_ahead`, `day_ahead_init_time`, and
-        `day_ahead_correction_end`.
+        Columns `time`, `t2m_c_day_ahead`, `ssrd_day_ahead`, `day_ahead_init_time`,
+        `day_ahead_fallback`, and `day_ahead_correction_end`.
     """
-    rows = differences.select(
-        "time", "init_time", *(f"{name}_mean" for name in CORRECTED)
-    ).with_columns(local_date=local_date_of(time=pl.col("time")))
+    days_before = (pl.col("valid_time").dt.date() - pl.col("init_time").dt.date()).dt.total_days()
+    rows = (
+        ens.with_columns(days_before=days_before)
+        .filter(pl.col("days_before").is_in([1, 2]))
+        .sort("valid_time", "days_before")
+        .unique(subset="valid_time", keep="first", maintain_order=True)
+        .rename({"valid_time": "time"})
+        .with_columns(
+            local_date=local_date_of(time=pl.col("time")),
+            day_ahead_fallback=pl.col("days_before") == 2,
+        )
+    )
     return (
         corrected(frame=rows, correction=correction)
         .select(
@@ -402,6 +416,7 @@ def build_day_ahead(*, differences: pl.DataFrame, correction: pl.DataFrame) -> p
             t2m_c_day_ahead="t2m_c",
             ssrd_day_ahead="ssrd_w_m2",
             day_ahead_init_time="init_time",
+            day_ahead_fallback="day_ahead_fallback",
             day_ahead_correction_end="correction_window_end",
         )
         .sort("time")
@@ -448,7 +463,7 @@ def build_regional(*, agv: pl.DataFrame) -> pl.DataFrame:
         frame = frame.join(estimates, on=["gsp_group", "time"], how="left")
     else:
         frame = frame.with_columns(estimated_share=pl.lit(None, dtype=pl.Float64))
-    return frame.pipe(with_local).sort("gsp_group", "time")
+    return frame.pipe(lambda rows: with_local(frame=rows)).sort("gsp_group", "time")
 
 
 def build_regional_last_week(
@@ -531,6 +546,7 @@ def main() -> None:
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     wanted = set(args.only.split(","))
+    check_months(months=[args.last_day.strftime("%Y-%m")], sealed=False)
     root = gate_or_smoke(smoke=args.smoke, marker="code_review")
     out = root / "tables" if args.smoke else TABLES_DIR
     out.mkdir(parents=True, exist_ok=True)
@@ -538,9 +554,9 @@ def main() -> None:
     if "national" in wanted:
         national = build_national()
         write(frame=national, name="national_hourly", out=out)
-        survey = national.filter(pl.col("nd_settlement_mw").is_not_null()).group_by(
-            pl.col("local_date").dt.truncate("1mo").alias("month")
-        )
+        survey = national.filter(
+            pl.col("nd_settlement_mw").is_not_null(), pl.col("local_date") <= args.last_day
+        ).group_by(pl.col("local_date").dt.truncate("1mo").alias("month"))
         print(
             survey.agg(
                 indo_minus_nd_mean=(pl.col("target") - pl.col("nd_settlement_mw")).mean(),
@@ -585,15 +601,18 @@ def main() -> None:
                 f"{frame['ens_init_time'].null_count()} days have no run."
             )
     if "correction" in wanted or "day_ahead" in wanted:
+        ens = national_ens()
         differences = day_ahead_differences(
-            ens=national_ens(), era5=pl.read_parquet(out / "era5_national.parquet")
+            ens=ens, era5=pl.read_parquet(out / "era5_national.parquet")
         )
         correction = build_correction(differences=differences, days=days)
         write(frame=correction, name="ens_correction", out=out)
-        write(
-            frame=build_day_ahead(differences=differences, correction=correction),
-            name="ens_day_ahead",
-            out=out,
+        day_ahead = build_day_ahead(ens=ens, correction=correction)
+        write(frame=day_ahead, name="ens_day_ahead", out=out)
+        fallback = day_ahead.filter(pl.col("day_ahead_fallback"))
+        print(
+            f"ens_day_ahead: {fallback.height} hours read the run two UTC days before: "
+            f"{sorted(set(fallback['time'].dt.date().to_list()))}"
         )
     if "regional" in wanted:
         agv = read_agv(path=GB_PATHS.agv, publication_delay_days=GB_793.agv_publication_delay_days)

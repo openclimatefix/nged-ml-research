@@ -25,6 +25,7 @@ check; both are asserted before anything is written.
 
 import argparse
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Final
 
 import polars as pl
@@ -35,7 +36,7 @@ from e00793_settings import EXPERIMENT_DIR, GB, GB_793, GB_PATHS, GbOrigin
 from e00793_sources import agv_vintage, hourly_mean, read_agv
 from e00793_tables import with_local
 
-TABLES: Final = EXPERIMENT_DIR / "tables"
+TABLES: Final[Path] = EXPERIMENT_DIR / "tables"
 WEEKEND_FIRST_WEEKDAY: Final[int] = 6
 
 
@@ -222,7 +223,7 @@ def regional_benchmarks(*, origin: GbOrigin, months: list[str], agv: pl.DataFram
         training = (
             hourly_mean(frame=vintage, value="net_mw", by=("gsp_group",))
             .filter(pl.col("time") + pl.duration(hours=1) <= cutoff)
-            .pipe(with_local)
+            .pipe(lambda rows: with_local(frame=rows))
         )
         climate = training.group_by(
             "gsp_group",

@@ -7,7 +7,10 @@ Every test builds a small synthetic frame, so no test needs the private data fol
 import ast
 import importlib
 import json
+import os
+import signal
 import sys
+import threading
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -16,6 +19,7 @@ import numpy as np
 import polars as pl
 import pytest
 import shapely
+import xarray as xr
 
 HERE = Path(__file__).resolve().parent
 FRANCE_DIR = HERE.parent / "00778-national-demand-france-part-1-data-benchmarks-and-gam"
@@ -860,7 +864,7 @@ def test_the_eight_o_clock_origin_scores_without_neso_and_keeps_a_summer_side_ta
     score = pytest.importorskip("e00793_score")
     root = _score_root(tmp_path)
     eight = GB_793.origin(name="08utc")
-    rows = score.scored_rows(root=root, origin=eight)
+    rows = score.scored_rows(root=root, origin=eight, tables=root / "tables")
     assert set(rows["fold_month"].unique()) == {"2025-07"}
     overall = score.metrics(rows=rows, arms=score.arms_of(origin=eight))
     assert "neso" not in overall["arm"].to_list()
@@ -875,13 +879,13 @@ def test_a_missing_gam_forecast_on_a_scored_row_stops_the_scorer(tmp_path):
     score = pytest.importorskip("e00793_score")
     root = _score_root(tmp_path, drop_gam_hour=True)
     with pytest.raises(ValueError, match="lack a forecast"):
-        score.scored_rows(root=root, origin=GB_793.origin(name="08utc"))
+        score.scored_rows(root=root, origin=GB_793.origin(name="08utc"), tables=root / "tables")
 
 
 def test_the_slices_cover_the_plan(tmp_path):
     score = pytest.importorskip("e00793_score")
     root = _score_root(tmp_path)
-    rows = score.scored_rows(root=root, origin=GB_793.origin(name="08utc"))
+    rows = score.scored_rows(root=root, origin=GB_793.origin(name="08utc"), tables=root / "tables")
     winter = pl.read_parquet(root / "benchmarks" / "national_09utc.parquet").join(
         score.slice_columns(tables=root / "tables"), on="local_date", how="left"
     )
@@ -963,7 +967,7 @@ def test_the_era5_fetch_stops_above_the_stored_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(era5, "CHUNK_DIR", tmp_path)
     chunk = era5.Chunk("t2m", date(2016, 1, 1), date(2016, 6, 30))
     with pytest.raises(RuntimeError, match="stop and ask"):
-        era5.run_chunk(chunk=chunk)
+        era5.run_chunk(chunk=chunk, stop=threading.Event())
 
 
 def test_the_era5_weighted_mean_uses_each_series_weights(tmp_path):
@@ -993,3 +997,184 @@ def test_the_era5_weighted_mean_uses_each_series_weights(tmp_path):
     assert out["time"].to_list() == [datetime(2025, 1, 1, 12)] * 2
     with pytest.raises(ValueError, match="weighted points found"):
         era5.weighted_chunk(frame=frame.slice(1), weights=weights, variable="ssrd")
+
+
+def test_the_era5_fetch_refuses_more_than_two_requests_in_flight(tmp_path, monkeypatch):
+    era5 = pytest.importorskip("e00793_era5")
+    verdict = tmp_path / "era5_download_review.md"
+    verdict.write_text("Verdict\n\nPASS\n")
+    monkeypatch.setattr(era5, "DOWNLOAD_VERDICT", verdict)
+    for in_flight in (0, 3):
+        with pytest.raises(SystemExit, match="--max-requests must be 1 to 2"):
+            era5.fetch(chunks=era5.plan_chunks()[:1], in_flight=in_flight)
+
+
+class _QueuedJob:
+    """A CDS job that never becomes ready, recording whether it was deleted."""
+
+    def __init__(self, deleted: list[str]) -> None:
+        self.request_id = "job-1"
+        self.results_ready = False
+        self._deleted = deleted
+
+    def delete(self) -> None:
+        self._deleted.append(self.request_id)
+
+
+def test_a_sigterm_deletes_the_queued_cds_job_and_submits_no_more(tmp_path, monkeypatch):
+    era5 = pytest.importorskip("e00793_era5")
+    verdict = tmp_path / "era5_download_review.md"
+    verdict.write_text("Verdict\n\nPASS\n")
+    monkeypatch.setattr(era5, "DOWNLOAD_VERDICT", verdict)
+    monkeypatch.setattr(era5, "CHUNK_DIR", tmp_path / "chunks")
+    monkeypatch.setattr(era5, "RECORD_DIR", tmp_path / "records")
+    monkeypatch.setattr(era5, "SCRATCH_DIR", tmp_path / "scratch")
+    monkeypatch.setattr(era5, "stored_bytes", lambda: 0)
+    submitted: list[dict[str, object]] = []
+    deleted: list[str] = []
+
+    class FakeClient:
+        def submit(self, collection, request) -> _QueuedJob:
+            submitted.append(request)
+            return _QueuedJob(deleted)
+
+    timer = threading.Timer(0.5, lambda: os.kill(os.getpid(), signal.SIGTERM))
+    timer.start()
+    try:
+        with pytest.raises(SystemExit, match="stopped by a signal"):
+            era5.fetch(chunks=era5.plan_chunks()[:3], in_flight=1, client_factory=FakeClient)
+    finally:
+        timer.cancel()
+    assert len(submitted) == 1
+    assert deleted == ["job-1"]
+    assert not list((tmp_path / "records").glob("*.json"))
+
+
+def _t925_box(*, leads: int = 25, value: float = 5.0) -> xr.DataArray:
+    sizes = dict(dynamical.EXPECTED_SIZES) | {"lead_time": leads}
+    return xr.DataArray(
+        np.full(tuple(sizes.values()), value, dtype=np.float32),
+        dims=tuple(sizes),
+        coords={"lead_time": np.arange(leads) * np.timedelta64(3, "h")},
+    )
+
+
+def test_a_valid_925_hpa_run_passes_validation():
+    dynamical.validate_run(subset=_t925_box(), run=datetime(2025, 1, 1))
+
+
+@pytest.mark.parametrize(
+    ("box", "problem"),
+    [
+        (_t925_box(leads=24), "shape"),
+        (_t925_box(value=float("nan")), "NaN"),
+        (_t925_box(value=280.0), "values span"),
+    ],
+)
+def test_a_bad_925_hpa_run_is_refused(box, problem):
+    with pytest.raises(ValueError, match=problem):
+        dynamical.validate_run(subset=box, run=datetime(2025, 1, 1))
+
+
+def test_the_925_hpa_lineage_counts_the_missing_runs_and_carries_the_attribution(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(dynamical, "T925_DIR", tmp_path)
+    (tmp_path / "20250101T00.zarr").mkdir()
+    (tmp_path / "20250101T00.zarr" / "zarr.json").write_text("{}")
+    dynamical.write_product_notes(missing=[datetime(2024, 1, 3)], transferred=28_000_000)
+    lineage = json.loads((tmp_path / "lineage.json").read_text())
+    assert lineage["runs_missing_from_store_count"] == 1
+    assert lineage["runs_missing_from_store"] == ["2024-01-03"]
+    assert lineage["runs"] == 1
+    assert lineage["attribution"] == (
+        "ECMWF IFS ENS forecast data processed by dynamical.org from ECMWF Open Data."
+    )
+    assert "CC-BY-4.0" in lineage["licence"]
+    assert (tmp_path / "README.md").exists()
+    assert not list(tmp_path.glob("*.partial"))
+
+
+# ---------------------------------------------------------------------------------------------
+# Tables: the day-ahead fallback, the clock check, and the sealed months
+# ---------------------------------------------------------------------------------------------
+
+
+def test_an_hour_with_no_run_one_day_before_reads_the_run_two_days_before():
+    tables = pytest.importorskip("e00793_tables")
+    ens = pl.DataFrame(
+        [
+            {
+                "init_time": init,
+                "valid_time": init + timedelta(hours=lead),
+                "temperature_2m_mean": float(init.day),
+                "downward_short_wave_radiation_flux_surface_mean": 0.0,
+            }
+            # The production table has no run on 2024-01-03.
+            for init in (datetime(2024, 1, 2), datetime(2024, 1, 4))
+            for lead in range(72)
+        ]
+    )
+    correction = pl.DataFrame(
+        {"local_date": [date(2024, 1, 4), date(2024, 1, 5)]},
+    ).join(pl.DataFrame({"utc_hour": pl.int_range(0, 24, eager=True).cast(pl.Int8)}), how="cross")
+    correction = correction.with_columns(
+        correction_temperature_2m=pl.lit(0.5),
+        correction_downward_short_wave_radiation_flux_surface=pl.lit(0.0),
+        correction_values=pl.lit(20, dtype=pl.UInt32),
+        correction_window_end=pl.lit(datetime(2023, 12, 27)),
+    )
+    day_ahead = tables.build_day_ahead(ens=ens, correction=correction)
+    jan_4 = day_ahead.filter(pl.col("time").dt.date() == date(2024, 1, 4))
+    jan_5 = day_ahead.filter(pl.col("time").dt.date() == date(2024, 1, 5))
+    assert jan_4.height == 24
+    assert jan_4["day_ahead_fallback"].all()
+    assert jan_4["day_ahead_init_time"].unique().to_list() == [datetime(2024, 1, 2)]
+    assert jan_4["t2m_c_day_ahead"].unique().to_list() == [1.5]
+    assert not jan_5["day_ahead_fallback"].any()
+    assert jan_5["day_ahead_init_time"].unique().to_list() == [datetime(2024, 1, 4)]
+
+
+def _clock_issues(*, gaps: dict[tuple[int, bool], int]) -> pl.DataFrame:
+    rows = []
+    for (year, summer), minutes in gaps.items():
+        issue = datetime(year, 7 if summer else 1, 10, 11, 12)
+        rows.append(
+            {
+                "issue_time": issue,
+                "summer_time": summer,
+                "first_end": issue + timedelta(minutes=minutes),
+            }
+        )
+    return pl.DataFrame(rows)
+
+
+def test_the_clock_check_runs_per_year():
+    ok = {(2024, True): 18, (2024, False): 18, (2025, True): 18, (2025, False): 18}
+    assert sources.check_issue_clock(issues=_clock_issues(gaps=ok)) == timedelta(minutes=18)
+    # One year in a different convention fails, though the medians over all years agree.
+    one_bad = ok | {(2026, True): 78, (2026, False): 18}
+    with pytest.raises(ValueError, match="2026"):
+        sources.check_issue_clock(issues=_clock_issues(gaps=one_bad))
+    # A year with issues in one season only is skipped.
+    partial = ok | {(2026, False): 78}
+    sources.check_issue_clock(issues=_clock_issues(gaps=partial))
+
+
+def test_a_local_time_skipped_by_the_spring_clock_change_reads_one_hour_later():
+    frame = pl.DataFrame(
+        {"local": [datetime(2025, 3, 30, 1, 12), datetime(2025, 10, 26, 1, 12)]}
+    ).with_columns(
+        utc=sources.london_time(local=pl.col("local"))
+        .dt.convert_time_zone("UTC")
+        .dt.replace_time_zone(None)
+    )
+    # 01:12 on 30 March is read as 02:12 BST; 01:12 on 26 October as its later, GMT instance.
+    assert frame["utc"].to_list() == [datetime(2025, 3, 30, 1, 12), datetime(2025, 10, 26, 1, 12)]
+
+
+def test_the_tables_refuse_a_last_day_in_the_sealed_months(monkeypatch):
+    tables = pytest.importorskip("e00793_tables")
+    monkeypatch.setattr(sys, "argv", ["e00793_tables.py", "--last-day", "2026-06-01", "--smoke"])
+    with pytest.raises(SystemExit):
+        tables.main()
