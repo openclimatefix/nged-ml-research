@@ -9,15 +9,50 @@ Britain. GB part 1 builds the data, scores NESO's own day-ahead forecast and a p
 statistical method, and measures how small a difference the later parts can detect. GB part 2
 trains the K1 demand neural network on Great Britain and its 14 GSP groups. GB parts 3 and 4 repeat
 France's axial-attention network and France's regional summation network, and run only if the
-French verdicts call for them. No experiment id is reserved yet. Nothing runs until the series plan
+French results call for them. No experiment id is reserved yet. Nothing runs until the series plan
 has had its review and the ML research manager has given each part a compute slot.
 
 **We thank NESO and Elexon for publishing the data this plan rests on.** NESO publishes every issue
 of its day-ahead demand forecast, the national demand measured in real time, and its own estimates
 of the solar and wind generation inside the distribution networks. Elexon, which runs electricity
 settlement in Great Britain, publishes the settled energy that each GSP group takes from the
-transmission system. Both organisations publish under open licences, listed under [The data and
-their licences](#the-data-and-their-licences).
+transmission system. The licence of each source is quoted under [The data and their
+licences](#the-data-and-their-licences).
+
+## Working decisions awaiting the maintainer's review
+
+**Six design choices on this page are working decisions, which the maintainer reviews on Monday 14
+December 2026.** The ML research manager made each choice so that the plan could be finished, and
+the page marks each place where a choice applies with *working decision, maintainer review Monday*:
+
+- **Origins.** The headline origin is 09:00 UTC on the day before, with a twin at 12:00 UTC. The
+  08:00 UTC origin runs for the GAM only, for comparison with France.
+- **Windows.** The development window runs from January 2023 to May 2026. The sealed block, June to
+  November 2026, is read once. The prospective block is the winter from December 2026 to February
+  2027.
+- **Hourly rows.** The rows are hourly, because adapting the French code to half-hourly rows would
+  take more than a day ([Three origins, one headline](#three-origins-one-headline) gives the
+  estimate).
+- **No contact with NESO or Elexon.** The series reads public documents and published files only.
+  Two questions for the maintainer to send are listed below.
+- **Weather downloads.** ERA5 (from 2001) and CAMS (from February 2004) for Great Britain come
+  from the session running experiment 789 once its French download is validated. GB part 2 runs a
+  pre-trained arm from 2015 and, at the maintainer's request, a second from 2001. GB part 1
+  downloads the ENS 925 hPa temperature, up to 100 GB of transfer and 10 GB stored on `/mnt/data`,
+  and MIDAS Open, whose licence allows the use.
+- **The counterfactual live-GSP arm stays**, labelled "not issuable today".
+
+**Two questions are ready for the maintainer to send.** The series does not depend on the answers,
+and records what the public files show in place of each answer:
+
+1. **To NESO:** which issue of the day-ahead national demand forecast does the [day-ahead
+   half-hourly demand forecast performance
+   file](https://www.neso.energy/data-portal/day-ahead-half-hourly-demand-forecast-performance)
+   score? The file's forecasts match Elexon issues published about 48 minutes (winter) or 108
+   minutes (summer) before the file's `Publish_Datetime`.
+2. **To Elexon:** what does the estimate flag `T` mean in the Aggregated GSP Group Take Volume files
+   (data flow CDCA-I029)? The flag is set on 78% to 90% of rows in every settlement run, while
+   1.7% to 2.8% of the per-GSP half-hours (data flow CDCA-I030) carry the same flag.
 
 ## The question and the bar to beat
 
@@ -30,12 +65,14 @@ each GSP group's demand, and favours designs that would extend from 14 GSP group
 Great Britain.
 
 **NESO's day-ahead forecast of national demand had a mean absolute error (MAE) of 749 MW against
-INDO over the 13 months from September 2025 to September 2026, about 2.9% of mean demand.** The
-figure is a probe run while planning, on the half-hourly forecasts and outturns already on disk,
-taking for each half-hour the newest forecast published by 09:00 UTC on the day before. NESO's own
-forecast-performance file gives MAEs of 598 to 679 MW for the calendar years 2022 to 2025, and 756
-MW for 2026 to 12 December. GB part 1 rebuilds the benchmark over the whole development window from
-the full download.
+INDO on half-hourly values over the 13 months from September 2025 to September 2026, about 2.9% of
+mean demand.** The figure is a probe run while planning, on the half-hourly forecasts and outturns
+already on disk, taking for each half-hour the newest forecast published by 09:00 UTC on the day
+before. NESO's own forecast-performance file gives half-hourly MAEs of 598 to 679 MW for the
+calendar years 2022 to 2025, and 756 MW for 2026 to 12 December. The series scores hourly values
+(see [Three origins, one headline](#three-origins-one-headline)), and averaging two half-hours
+lowers an MAE, so the series' hourly scores are not comparable with NESO's half-hourly figures. GB
+part 1 prints NESO's MAE on both and rebuilds the benchmark over the whole development window.
 
 **The closest published work is [de Vilmarest, Browell, Fasiolo, Goude, and Wintenberger
 (2024)](https://arxiv.org/abs/2301.10090), who forecast net load in Great Britain's 14 regions from
@@ -61,10 +98,11 @@ against INDO.** NESO's demand terms differ in what they count:
 **NESO's National Demand Forecast (NDF) forecasts ND, and its Transmission System Demand Forecast
 (TSDF) forecasts TSD.** In the planning probe, the NDF issued by 09:00 UTC on the day before was
 41 MW too high on average against INDO. The TSDF issued by the same time was 2,083 MW too low on
-average against ITSDO, with an MAE of 2,171 MW. Interconnector exports explain most of that gap,
-because the day-ahead electricity auctions that set the next day's exports close after 09:00 UTC.
-A forecast of TSD would therefore be mostly a forecast of the auction result, so the series
-forecasts ND.
+average against ITSDO, with an MAE of 2,171 MW. Interconnector exports explain most of that gap.
+Most of the next day's interconnector flows follow from the European day-ahead auction, whose
+results appear after its gate closes at 12:00 Central European Time, which is 11:00 UTC in winter
+and 10:00 UTC in summer. The auction result is therefore unknown at the 09:00 UTC origin, and a
+forecast of TSD would be mostly a forecast of the auction result, so the series forecasts ND.
 
 **INDO is the scoring truth, and NESO's settlement-based ND is not.** NESO's forecast-performance
 file scores NESO's day-ahead forecast against an outturn that equals INDO in every half-hour of the
@@ -72,10 +110,59 @@ file scores NESO's day-ahead forecast against an outturn that equals INDO in eve
 issues](#neso-publishes-a-day-ahead-issue-at-0845-local-time)). The settlement-based ND differs
 from INDO by a mean of +28 MW and a mean absolute difference of 49 MW over January to November
 2026, and NESO may revise the settlement-based ND months later. A target that is revised later
-would leak information into training rows that a forecaster at the origin never had. INDO starts
-in March 2016 on Elexon's data service. Pre-training rows before March 2016 use the
-settlement-based ND, rescaled to INDO's level by the ratio over the overlap, and GB part 1 prints
-that ratio.
+would leak information into training rows that a forecaster at the origin never had. Pre-training
+may use revised values, so pre-training reads the settlement-based ND, which reaches back to 2001.
+
+### How far back each demand series goes
+
+**The longest usable demand series is NESO's settlement-based ND, which starts on 1 January 2001,
+so pre-training reaches back to 2001; INDO starts in March 2016 and the regional series in May
+2018.** Each first date below comes from reading the data on 12 December 2026, not from
+documentation:
+
+| Series | First date | How the probe found the date |
+|---|---|---|
+| NESO's settlement-based ND (historic demand data) | 1 January 2001 | Downloaded all 26 yearly files, 2001 to 2026; the `ND` column is filled in every half-hour of every year |
+| INDO (Elexon) | 23:30 to 00:00 UTC on 29 February 2016, the only half-hour of that day; complete days from 1 March 2016 | Queried Elexon's outturn endpoint day by day: no rows on 1 January, 15 January, 1 February, or 15 February 2016; one row on 29 February; 48 rows on every day of March 2016 except the clock-change day (46) |
+| AGV, all 14 GSP groups | 5 May 2018, in the DF run | Downloaded every AGV zip Elexon publishes (publication years 2020 to 2026) and took the earliest settlement date of each run; Elexon serves no zip before 2020 (the URLs for 2016 to 2019 return 403), and the open settlement data page links none |
+
+**The earliest settlement day of each AGV run follows from the zips starting with the runs
+published on 1 September 2020.** The zips hold each run from its earliest settlement day onwards,
+with all 14 groups on every day and no gap:
+
+| Run | Earliest settlement day |
+|---|---|
+| DF | 5 May 2018 |
+| RF | 16 July 2019 |
+| R3 | 30 January 2020 |
+| R2 | 12 May 2020 |
+| R1 | 15 July 2020 |
+| SF | 11 August 2020 |
+| II | 26 August 2020 |
+
+A regional training target before August 2020 therefore reads a late run (DF, RF, or R3) even in a
+fold where a forecaster would have had an earlier run. Every training cutoff in the series, the
+folds of 2022 included, falls after December 2021, by which time the zips hold a run of every
+settlement day from May 2018, so the vintage rule finds a run for each of those days.
+
+**NESO's settlement-based ND is the same measure as INDO, revised.** Over the months of overlap
+probed (March 2016 to March 2017, and one month each in 2018, 2020, 2022, 2024, and 2025), the
+monthly mean of INDO minus the settlement-based ND runs from -98 to +8 MW, and the ratio of the two
+from 0.997 to 1.0004. Two windows stand out. From 29 February to 26 March 2016, INDO sits about 100
+MW below the settlement-based ND every day, and the two agree within 25 MW on most days from 27
+March 2016, the first day of British Summer Time. January 2024 shows the same offset of about 95 MW.
+GB part 1 extends the month-by-month comparison to every month from March 2016 and lists every
+month whose mean difference exceeds 50 MW. Before 2016 there is no INDO to compare with, so GB part
+1 checks the settlement-based ND for steps instead. The demand outside England and Wales (`ND` minus
+`ENGLAND_WALES_DEMAND`) falls smoothly from about 4,400 MW in January 2005 to 3,756 MW in April
+2005, the month the British electricity market took in Scotland, so the probe found no step at that
+change.
+
+**Three data bugs in NESO's historic demand data are corrected when the files are read.** The file
+for 2023 writes its years with two digits. TSD is empty from 2001 to 2004 and zero from January to
+March 2005, so TSD is usable from 1 April 2005; the series does not forecast TSD, so the gap only
+affects the TSD columns of the probe. The embedded wind columns start in 2007, and the embedded
+solar columns hold zero capacity until 2010.
 
 ## NESO's forecast issues and the origins
 
@@ -83,15 +170,29 @@ that ratio.
 
 **NESO publishes one day-ahead issue each morning at 08:45 British local time, covering 05:00 on
 the target day to 05:00 on the day after, so NESO's forecast of the whole target day exists by
-09:00 UTC all year.** The planning probe read every issue of the NDF from September 2025 to
-September 2026. NESO publishes a rolling issue about every 30 minutes. Each rolling issue covers
-the half-hours from its publication to 05:00 local time, on the next morning until 11:47 local
-time, and on the morning after from 11:47 onwards. The extra issue at 08:45 local time (08:45 UTC
-in winter, 07:45 UTC in summer) covers the 48 half-hours from 05:00 on the target day. The newest
-rolling issue covers the hours from midnight to 05:00 on the target day. At 09:00 UTC on the day
-before, the two issues together cover every half-hour of the target day on 394 of 395 days. At
-08:00 UTC they cover the whole day on 240 of 395 days, the summer days, when the 08:45 local issue
-appears at 07:45 UTC.
+09:00 UTC all year, according to Elexon's publication times.** The planning probe read every issue
+of the NDF from September 2025 to September 2026. NESO publishes a rolling issue about every 30
+minutes. Each rolling issue covers the half-hours from its publication to 05:00 local time, on the
+next morning until 11:47 local time, and on the morning after from 11:47 onwards. The extra issue
+at 08:45 local time (08:45 UTC in winter, 07:45 UTC in summer) covers the 48 half-hours from 05:00
+on the target day. The newest rolling issue covers the hours from midnight to 05:00 on the target
+day. At 09:00 UTC on the day before, the two issues together cover every half-hour of the target
+day on 394 of 395 days. At 08:00 UTC they cover the whole day on 240 of 395 days, the summer days,
+when the 08:45 local issue appears at 07:45 UTC.
+
+**In winter, the 08:45 local issue may not be public by 09:00 UTC, and that uncertainty can only
+favour NESO's benchmark.** Elexon's `publishTime` for the issue may be the nominal issue time rather
+than the moment the issue reached the public. NESO's forecast-performance file stamps the same
+values about 48 minutes later in winter, at about 09:33 UTC. If the issue becomes public after
+09:00 UTC, the benchmark at the 09:00 UTC origin holds a forecast that a buyer did not yet have, so
+NESO's score is too good, never too bad. Two steps bound the effect:
+
+- **A live capture before the rows are frozen.** GB part 1 polls Elexon's NDF endpoint once a
+  minute from 08:50 to 09:05 UTC on at least 5 winter weekdays, and records when the 08:45 local
+  issue first appears and the `publishTime` it carries.
+- **A pre-registered 09:30 UTC sensitivity row.** Every arm's 09:00 UTC forecasts are also scored
+  against NESO's newest issue published by 09:30 UTC. The row costs no fit, and tells the reader
+  whether a verdict against NESO survives a benchmark 30 minutes fresher than the origin.
 
 **NESO's day-ahead forecast improves between 09:00 and 12:00 UTC: in the probe, the newest issue by
 12:00 UTC scored 707 MW against 749 MW for the newest issue by 09:00 UTC.** The rolling issue at
@@ -103,26 +204,35 @@ GB part 1 takes every issue time from Elexon.** In the file's summer months, the
 are local times labelled as UTC. Each forecast in the file equals the value of an Elexon issue
 published about 48 minutes before the file's `Publish_Datetime` in winter, and about 108 minutes
 before in summer. The file's publication times also change over the years (10:45 local time in most
-rows of 2021 to 2024, 09:33 local time in most rows of 2026). We would welcome NESO's view of which
-issue the file scores.
+rows of 2021 to 2024, 09:33 local time in most rows of 2026). The first question for the maintainer
+to send asks NESO which issue the file scores.
 
 ### Three origins, one headline
 
 **The headline origin is 09:00 UTC on the day before, and two further origins measure what an
-earlier and a later issue time change.** Each origin is a time at which every forecast in a row is
-issued:
+earlier and a later issue time change** (*working decision, maintainer review Monday*). Each origin
+is a time at which every forecast in a row is issued:
 
-| Origin | NESO benchmark | ENS run read | Purpose |
+| Origin | NESO benchmark | ENS run read | Who runs it |
 |---|---|---|---|
-| 09:00 UTC on D-1 (headline) | Newest issue by 09:00 UTC: the 08:45 local issue and the newest rolling issue | 00:00 UTC run of D-1 | The like-for-like comparison with NESO, all year |
-| 12:00 UTC on D-1 | Newest issue by 12:00 UTC, including the 11:47 local issue | 00:00 UTC run of D-1 | The comparison with NESO's later, better forecast |
-| 08:00 UTC on D-1 | None in winter; summer days only, in a side table | 00:00 UTC run of D-2 | Comparability with the French headline |
+| 09:00 UTC on D-1 (headline) | Newest issue by 09:00 UTC: the 08:45 local issue and the newest rolling issue; a sensitivity row uses the newest issue by 09:30 UTC | 00:00 UTC run of D-1 | Every arm |
+| 12:00 UTC on D-1 (twin) | Newest issue by 12:00 UTC, including the 11:47 local issue | 00:00 UTC run of D-1 | The GAM, `K1-12`, and the finalist |
+| 08:00 UTC on D-1 | None in winter; summer days only, in a side table | 00:00 UTC run of D-2 | The GAM only, for comparison with France |
 
 D is the target day and D-1 the day before. ENS is the 51-member ensemble forecast of the European
-Centre for Medium-Range Weather Forecasts (ECMWF). The French series treats a 00:00 UTC run as
-available 9 hours after it starts, so the run of D-1 is usable at 09:00 UTC and not at 08:00 UTC;
-the table on disk holds the 00:00 UTC runs only, so the 12:00 UTC origin reads the same run as the
-09:00 UTC origin and gains only 3 hours of measured demand.
+Centre for Medium-Range Weather Forecasts (ECMWF). The table on disk holds the 00:00 UTC runs only,
+so the 12:00 UTC origin reads the same run as the 09:00 UTC origin and gains only 3 hours of
+measured demand.
+
+**The French series treats a 00:00 UTC run as usable 9 hours after it starts, but production's own
+ingest writes each run at about 10:32 UTC.** Production's constant `NWP_PUBLICATION_DELAY_HOURS` is
+9 hours, which makes the run of D-1 usable at 09:00 UTC and not at 08:00 UTC. The Delta log of the
+production ENS table shows each 00:00 UTC run from 21 November to 12 December 2026 committed between
+10:31 and 10:33 UTC. Production as it runs today could therefore not issue a 09:00 UTC forecast
+from the run of D-1, although ECMWF's data may reach Dynamical's store earlier. GB part 1 reads the
+commit time of each run in Dynamical's store over the development window. Any day whose run of D-1
+reached the store after 09:00 UTC reads the run of D-2 at the 09:00 UTC origin, and GB part 1
+reports how many days that rule moves.
 
 **The 09:00 UTC origin makes the GB headline comparable with France's 09:00 UTC twin, not with
 France's 08:00 UTC headline.** In France the 09:00 UTC twin was the like-for-like comparison with
@@ -136,11 +246,16 @@ be compared at the French headline's origin at the cost of a few CPU-hours.
 the clocks change.** Elexon's settlement day is the same local day.
 
 **Every score is on hourly values, each the mean of an hour's two half-hours, for the target, NESO's
-forecast, and every arm alike.** The French code builds hourly rows throughout (24 rows per day, a
-1-hour grid, and 1-hour cutoffs in the look-ahead test), and the maintainer asked for the French
-code to be reused wherever possible. Averaging the target and the benchmark the same way keeps the
-comparison fair, and halves the rows. A half-hourly version is listed under [New
-code](#new-code), for the step from GSP groups to all GSPs.
+forecast, and every arm alike** (*working decision, maintainer review Monday*). The French code
+assumes hourly rows in about 40 places across experiment 778's table builder of 1,690 lines and
+experiment 779's world builder of 1,084 lines: a 1-hour grid, one row per local hour, 1-hour
+cutoffs in the look-ahead test, and one GAM per hour of the day, 24 GAMs that would become 48. By
+our estimate, changing those places, re-running the tests, and repeating the two Opus code reviews
+would take more than a day, which is the limit the ML research manager set, so the series builds
+hourly rows. A target day has one row per local hour, 24 rows, or 23 and 25 on the days the clocks
+change. Averaging the target and the benchmark the same way keeps the comparison fair. A
+half-hourly version is listed under [New code](#new-code), for the step from GSP groups to all
+GSPs.
 
 ## Embedded solar and wind
 
@@ -155,17 +270,35 @@ embedded generation and keeps ND as the target:
 - **ENS short-wave radiation and 100 m wind for each GSP group.** The 100 m wind components are
   already in the ENS table on disk, unlike in the French download.
 - **NESO's embedded solar and wind capacity, as known at the origin.** NESO's archive of its
-  embedded solar and wind forecasts records each issue's time and the capacity it assumed. The
-  networks read the capacity from the newest issue published before the origin, and the solar and
-  wind columns are also offered multiplied by that capacity. [Experiment 755 (GSP PV capacity: three
-  methods and a capacity-scaled solar test)](00755-gsp-pv-capacity-three-methods-and-s-cap-test/result.md)
-  found a gain from a capacity-scaled solar column at one GSP that a wrongly timed capacity path
-  matched, so GB part 2 tests the capacity input with a control.
+  embedded solar and wind forecasts, from 2019, records each issue's `Forecast_Datetime` and the
+  capacity the issue assumed. The networks read the capacity from the newest issue published before
+  the origin, and the solar and wind columns are also offered multiplied by that capacity.
+  Pre-training rows from 2001 to 2018 read the `EMBEDDED_SOLAR_CAPACITY` and
+  `EMBEDDED_WIND_CAPACITY` columns of NESO's historic demand data (in the file for 2015, solar
+  capacity rises from 5,994 MW to 9,063 MW, and wind capacity stays near 4,000 MW). Those columns
+  hold NESO's capacity as stated today, not as known at each origin, so they feed pre-training
+  only. The wind columns start in 2007, so earlier rows hold the first value of 2007 with an
+  indicator column; the solar capacity before 2010 is zero. [Experiment 755 (GSP PV capacity:
+  three methods and a capacity-scaled solar
+  test)](00755-gsp-pv-capacity-three-methods-and-s-cap-test/result.md) found a gain from a
+  capacity-scaled solar column at one GSP that a wrongly timed capacity path matched, so GB part 2
+  tests the capacity input with a control.
 - **NESO's own embedded solar and wind forecasts, from the newest issue before the origin**, as an
   arm of GB part 2. NESO's forecasts carry information that NESO had at the origin and the ENS run
   of D-1 may not.
-- **PV_Live's estimate of each GSP group's installed solar capacity**, from Sheffield Solar, as a
-  per-group weight for the short-wave column.
+- **Fixed per-group weights for the short-wave column, from PV_Live's installed solar capacity**,
+  published by Sheffield Solar. PV_Live revises its capacity history as late registrations arrive,
+  so the history served today is not what a forecaster knew. Each group's weight is the group's
+  share of PV_Live's national capacity on 1 January 2020 as served at download, held fixed for
+  every row. A fixed share cannot carry growth that happened after an origin. GB part 1 reports how
+  far the shares move between 2020 and 2026 in today's vintage.
+
+**The time stamps of NESO's embedded files need checking before any capacity is read.** In NESO's
+historic demand data, each settlement period is numbered within the local day. In the embedded
+forecasts, `TIME_GMT` marks the end of each half-hour in UTC. Whether the archive's
+`Forecast_Datetime` is UTC or local time cannot be told in winter, when the two agree. GB part 1
+therefore compares `Forecast_Datetime` with the first half-hour that each summer issue covers in
+2026, because an issue covers the half-hours from its publication onwards.
 
 **The series does not train on gross demand (ND plus estimated embedded generation) as a target.**
 Both estimates of embedded generation are themselves modelled and revised: NESO corrects its
@@ -188,6 +321,15 @@ embedded in the group, like ND. Twice the sum of AGV over the 14 groups is about
 The gap is the demand connected directly to the transmission system and the losses, which no GSP
 group carries.
 
+**AGV is signed, and North Scotland (`_P`) exports to the transmission system in more than a third
+of its half-hours.** In the SF run from September 2025 to September 2026, `_P` took a negative
+volume in 36.8% of half-hours, down to -731 MW, with a mean of 85 MW. South West England (`_L`)
+exported in 2.0% of half-hours, and South Wales (`_K`), the East Midlands (`_B`), and South and
+Central Scotland (`_N`) in under 0.2%; the other 9 groups never exported. The group means run from
+85 MW (`_P`) to 2,852 MW (`_A`). The regional target therefore keeps AGV's sign. No table reports a
+mean absolute percentage error (MAPE) for `_P`, whose demand crosses zero, and the regional tables
+report each group's MAE in MW and as a share of the group's mean absolute demand.
+
 ### How Elexon's settlement runs work
 
 **Elexon publishes each half-hour's AGV several times, in settlement runs of increasing age, and a
@@ -205,33 +347,39 @@ the AGV files for 2026 on disk, the median delay from the settlement day to the 
 | RF | 413 |
 | DF | 848 |
 
-**Between runs, about two in five half-hours change, by a few MW on a group's demand of 1 to 2
-GW.** In the same files, 41% of group half-hours changed from II to SF, by a mean absolute 3.2 MWh
+**Between runs, about two in five half-hours change, by a few MW on group means of 85 MW to 2,852
+MW.** In the same files, 41% of group half-hours changed from II to SF, by a mean absolute 3.2 MWh
 (6.4 MW), and 38% changed from SF to R3, by a mean absolute 2.8 MWh (5.5 MW).
 
 **Elexon's grid-supply-point files mark which half-hours are estimated rather than metered, but the
 group-level AGV flag does not mean the same.** [Experiment 773 (a survey of Elexon's estimated GSP
 values)](00773-gsp-elexon-estimate-survey/result.md) read the per-GSP flows (data flow CDCA-I030)
-for 371 GSP ids: in the latest run, 1.7% of half-hours carry the estimate flag `T`, 2.8% in the
-first run, and the share falls as the run gets later. The AGV files flag `T` on 78% to 90% of rows
-in every run, so the AGV flag cannot mark estimated meter readings, and Elexon's files do not say
-what the flag means. GB part 1 therefore sums the per-GSP flows of each group, compares the sum
-with AGV, and takes each group half-hour's estimated share from the per-GSP flags.
+for 371 GSP ids from December 2021: in the latest run, 1.7% of half-hours carry the estimate flag
+`T`, 2.8% in the first run, and the share falls as the run gets later. The AGV files flag `T` on
+78% to 90% of rows in every run, so the AGV flag cannot mark estimated meter readings, and Elexon's
+files do not say what the flag means. GB part 1 therefore sums the per-GSP flows of each group,
+compares the sum with AGV, and takes each group half-hour's estimated share from the per-GSP flags.
+The estimated share exists from December 2021, when the per-GSP flows on disk begin.
 
 **A revised value leaks future information in two ways, and the series blocks both.** An input
 read from a later run than the origin could see carries a correction nobody had at the origin. A
 training target read from a later run than the fold's training cutoff could see teaches the
-network from a more accurate history than a forecaster refitting at that cutoff had. The rules:
+network from a more accurate history than a forecaster refitting at that cutoff had. Each AGV file
+carries a `flow_run_date`, and the series treats each run as published at 00:00 UTC two days after
+that date, the end of the day after the run. The rules:
 
 - **Every regional input reads the newest run published before the origin.** II arrives about 4
   days after the settlement day, so at an origin on D-1 the newest regional values are about 5 days
-  old. A region's week lag (the target day's hours 7 days earlier) reads the II run where II has
-  been published, and the hours 14 days earlier otherwise. A region's day lag has no public source
-  in time, so the day lag is the national INDO lag multiplied by the region's share of the national
-  total over the 28 days of the newest run available.
+  old. A region's week lag (the target day's hours 7 days earlier) reads the newest run published
+  before the origin where one exists, and the hours 14 days earlier otherwise; an indicator column
+  marks each row that fell back to 14 days. A region's day lag has no public source in time, so the
+  day lag is the national INDO lag multiplied by the region's ratio to INDO: the region's summed
+  AGV divided by INDO's summed value over the same half-hours, across the 28 days of the newest run
+  available. The ratio is signed, and the 14 ratios sum to about 0.93.
 - **Every regional training target reads the newest run published before the fold's training
-  cutoff**, so the last weeks of each fold's training rows are II values, as they would be for a
-  forecaster refitting that day.
+  cutoff**, the timestamp 00:00 UTC three days before the fold's first day. A target row with no
+  run published by that timestamp is dropped, not filled, so each fold's last few regional training
+  days are missing, as they would be for a forecaster refitting that day.
 - **Every regional score reads the SF run.** SF exists for every month of the development window,
   the sealed block, and the prospective winter block within about 20 days, so every regional score
   reads the same run. GB part 1 also scores each regional benchmark on R3 for the months that have
@@ -241,10 +389,11 @@ network from a more accurate history than a forecaster refitting at that cutoff 
 runs matter for the regional scores and for GB part 4, which reads the regional forecasts.
 
 **A counterfactual arm assumes that NESO's live GSP data would be shared, as the French plan
-assumed.** NESO measures every GSP in real time for operating the system. The arm reads regional
-lags from the newest run as if each value were available 2 hours after the half-hour. The arm is
-not a forecast anyone could issue from public data today, and its pages say so; it measures how
-much live GSP data would add.
+assumed, and is labelled "not issuable today"** (*working decision, maintainer review Monday*).
+NESO measures every GSP in real time for operating the system. The arm reads regional lags from
+the newest settlement run as if each value were available 2 hours after the half-hour. The newest
+settlement run is more accurate than live telemetry would be, so the arm overstates what live GSP
+data would add. Every table and chart that shows the arm carries the label.
 
 ## The weather
 
@@ -254,10 +403,28 @@ from 15 October 2020, all 51 members, leads 0 to 360 hours (3-hourly to 144 hour
 on 1,671 cells of the H3 grid at resolution 5 (cells of about 250 km²) covering Great Britain. The
 table holds 2 m temperature, 2 m dew point, downward short-wave and long-wave radiation, the 10 m
 and 100 m wind components, precipitation, total cloud cover, and four further fields, in 384 GB.
-Each H3 cell gets the population of the census output areas whose population-weighted centres fall
-in the cell, and each GSP group's weather is the population-weighted mean of its cells. GSP groups
-take their outlines from NESO's distribution licence areas, whose 14 polygons carry the GSP group
-letters. The national weather is the population-weighted mean over Great Britain.
+
+**Each GSP group's weather is the population-weighted mean over the group, and GB part 1 builds the
+weights from census output areas and NESO's licence-area polygons.** The steps, each with its
+check:
+
+- **Reproject the polygons.** NESO's licence-area GeoJSON is in the British National Grid
+  (EPSG:27700). GB part 1 reprojects the polygons to latitude and longitude explicitly and asserts
+  that every polygon falls between 49.8°N and 60.9°N and between 8.7°W and 1.8°E.
+- **Join on the group letters through an asserted lookup.** Each polygon carries an `ID` from 10 to
+  23 and a `Name` from `_A` to `_P`, and the ids do not follow the letters (id 17 is `_P`, 18 is
+  `_N`, 19 is `_J`, and 20 is `_H`). The join uses the letters, and asserts the full table of 14 id
+  and letter pairs.
+- **Assign each output area by polygon.** Each census output area's population-weighted centre is
+  assigned to the polygon that contains the centre, and to the H3 cell that contains the centre.
+  GB part 1 reports the population whose centre falls inside no polygon.
+- **Cross-check the polygons against Elexon's GSP groups.** Each GSP's location must fall inside
+  the polygon of the group that Elexon assigns the GSP to. GB part 1 reports each GSP that does not,
+  and the population of the output areas nearer that GSP than any GSP of the polygon's own group.
+- **Write the weights for the ERA5 grid.** For the session that downloads ERA5, GB part 1 writes a
+  Parquet file with the columns `group`, `latitude`, `longitude`, and `weight`, on the 0.25° ERA5
+  grid, one row per group and grid point, the weights of each group summing to one. The groups are
+  `_A` to `_P` and `GB` for the national weather.
 
 **Each ENS variable is interpolated in time by the French series' rules, and no value is held flat
 across a 3-hour window.** Each member's population-weighted value is interpolated to half-hours,
@@ -278,39 +445,75 @@ are means over the 3 hours ending at the stamp, the precipitation unit, and that
 cover the Scottish islands. The French download came from Dynamical's copy of ENS, so the table
 adapter is new code.
 
-**The 925 hPa temperature is the one ENS variable the production table lacks, and its download is
-small enough for the workstation.** The French series added the 925 hPa temperature after fog under
-an inversion caused RTE's miss of 7 December 2026. Dynamical stores each variable in chunks of 8°
-by 8° holding all 85 leads and 51 members, and a box over Great Britain from 49.5°N to 61.5°N and
-8.75°W to 2.25°E touches 6 chunks per run. The French download's estimate of 2.5 to 5.6 MB per
-chunk gives 34 to 76 GB of transfer for the 2,249 runs from 15 October 2020, and the French store's
-57.8 GB for 8 variables over a box of similar size gives about 6 to 8 GB stored. The transfer and
-the store are both far below the few hundred GB above which a fetch moves to a virtual machine on
-Amazon Web Services. A full
-re-download of all 8 French variables for Great Britain, which the plan does not need, would
-transfer about 0.3 to 0.8 TB and store about 60 GB.
+**The 925 hPa temperature is the one ENS variable the production table lacks, and its download fits
+the approved limit of 100 GB of transfer and 10 GB stored** (*working decision, maintainer review
+Monday*). The French series added the 925 hPa temperature after fog under an inversion caused
+RTE's miss of 7 December 2026. Dynamical stores each variable in chunks of 8° by 8° holding all 85
+leads and 51 members, and a box over Great Britain from 49.5°N to 61.5°N and 8.75°W to 2.25°E
+touches 6 chunks per run. The French download's estimate of 2.5 to 5.6 MB per chunk gives 34 to 76
+GB of transfer for the 2,249 runs from 15 October 2020. The French store's 57.8 GB for 8 variables
+over a box of similar size gives about 6 to 8 GB stored, on `/mnt/data`. The download script
+measures one run first and stops before passing either limit.
 
-**Pre-training and the GAM need a record of past weather from 2015, which ENS does not have.** Two
-records are downloaded, following [experiment 789 (France ERA5 and CAMS for
-pre-training)](https://github.com/openclimatefix/nged-ml-research/tree/ml-exp-789-france-era5-cams-download):
+**Pre-training and the GAM need a record of past weather back to 2001, which ENS does not have, and
+the session running [experiment 789 (France ERA5 and CAMS for
+pre-training)](https://github.com/openclimatefix/nged-ml-research/tree/ml-exp-789-france-era5-cams-download)
+downloads both records for Great Britain once its French download is validated** (*working
+decision, maintainer review Monday*). The maintainer asked for an arm pre-trained on the longest
+history that the demand supports, beside the arm pre-trained from 2015. The longest usable demand
+series, NESO's settlement-based ND, starts with the half-hour from 00:00 UTC on 1 January 2001 (see
+[How far back each demand series goes](#how-far-back-each-demand-series-goes)), so the weather
+download starts in 2001. ERA5 reaches back to 1940, but no demand series reaches before 2001. The
+pre-training weather window and the pre-training demand window are separate quantities, and GB
+part 2's two pre-trained arms differ only in their start:
 
-- **ERA5 reanalysis** for the same 9 variables (the 8 French variables and the 100 m wind
-  components, with the 925 hPa temperature from ERA5's pressure levels), hourly, over the Great
-  Britain box with a 1° margin, from 1 January 2015. About 2,600 cells, 105,000 hours, and 10
-  variables come to about 11 GB as 32-bit floats. ERA5 arrives about 5 days late.
+| Window | `K1-P` starts | `K1-P01` starts | Both end |
+|---|---|---|---|
+| Pre-training weather, ERA5 | 1 January 2015 | 1 January 2001 | 7 days before each fold's first day |
+| Pre-training weather, CAMS | 1 January 2015 | 1 February 2004, the first month of the all-sky product over Europe; earlier rows marked missing | 7 days before each fold's first day |
+| Pre-training demand, national (NESO's settlement-based ND) | 1 January 2015 | 1 January 2001 | The fold's training cutoff, and never later than the ERA5 end |
+| Pre-training demand, regional (AGV) | 5 May 2018; earlier rows national only | 5 May 2018; earlier rows national only | The fold's training cutoff, and never later than the ERA5 end |
+
+- **ERA5 reanalysis**, hourly, from 1 January 2001, over the box from 48.5°N to 62.5°N and 9.75°W
+  to 3.25°E, the Great Britain box with a 1° margin. The variables are experiment 789's 9 (the 8
+  variables the K1 network reads from ENS, including the 925 hPa temperature, and total cloud
+  cover) plus the two 100 m wind components, 11 in all. The box holds 57 by 53 grid points, 3,021
+  in all, and 3,021 points, about 227,000 hours to November 2026, and 11 variables come to about
+  30 GB as 32-bit floats. The 14 years from 2001 to 2014, which only `K1-P01` reads, account for
+  about 16 GB of the 30 GB. The historical download is the final ERA5, not the early release (ERA5T)
+  that a forecaster would have read in the week after each day. The final values replace ERA5T
+  about two to three months later, and the series accepts that small difference as a named
+  look-ahead.
 - **CAMS irradiance at a 15-minute step** at about 100 points, the population-weighted centres of
-  1° blocks of the population-weighted cells, from 1 January 2015, as experiment 789 does for
-  France. The CAMS radiation service publishes irradiation in Wh/m² summed over each 15-minute
-  step, so each value is multiplied by 4 to give W/m².
+  1° blocks of the population-weighted cells, as experiment 789 does for France. The CAMS radiation
+  service's all-sky values start in February 2004 over Meteosat's field of view, so the CAMS window
+  starts on 1 February 2004, three years after the ERA5 window. Rows from 2001 to January 2004 read
+  ERA5's short-wave radiation alone, with the CAMS columns marked missing. The service publishes
+  irradiation in Wh/m² summed over each 15-minute step, so each value is multiplied by 4 to give
+  W/m². About 800,000 steps at each of 100 points come to about 10 GB of CSV transfer and about
+  1.3 GB stored as 32-bit floats, of which the years from February 2004 to 2014, which only `K1-P01`
+  reads, account for about half. GB part 1 checks the CAMS values at the northern points, where
+  Meteosat views Great Britain at a low angle.
 - **Met Office MIDAS Open station weather**, hourly, at every Great Britain station that reports
-  temperature, for the station pre-training arm. The 38 stations on disk cover 2017 to 2025; the
-  download adds the other stations and 2015 to 2016. MIDAS Open is released yearly, so 2026 is not
-  yet public, and the station arm pre-trains on rows to 31 December 2025.
+  temperature, for the station pre-training arm, which GB part 1 downloads itself. The 38 stations
+  on disk cover 2017 to 2025; the download adds the other stations and 2015 to 2016. MIDAS Open is
+  released yearly, so 2026 is not yet public, and the station arm pre-trains on rows to 31 December
+  2025.
+
+**ERA5 is published about 5 days after real time, so every row fed by ERA5 or CAMS ends at least 7
+days before the fold's first day.** The rule covers every training row and every pre-training step,
+in the GAM and in the networks alike, and the look-ahead test asserts the rule row by row. The 2
+days of margin cover a late ERA5 release. The GAM's Kalman filter updates daily from outturns up
+to the origin, and the filter's updates on the days that ERA5 has not reached read the corrected
+ENS temperature of the run of the day before each day, at the same leads as the forecast.
 
 **The GAM trains on ERA5's population-weighted temperature in place of the French stations, and
 forecasts from ENS corrected to ERA5's level.** MIDAS Open stops at the end of 2025, and the GAM
 refits monthly through 2026. The correction is the mean of ENS minus ERA5 at each hour of the day
-over the 28 days ending 7 days before the target day, because ERA5 arrives about 5 days late.
+over the 28 days ending 8 days before the target day. For each past day in the window, the ENS
+value is the forecast from the run of the day before, at the leads of 24 to 47 hours that the
+09:00 UTC origin reads for its target day. An ERA5 value 8 days old at the target day is 7 days old
+at the origin, which leaves the same 2 days of margin.
 
 ## The calendar and the masks
 
@@ -330,7 +533,8 @@ dates and widens a window where a nation's lockdown ran longer.
 slice.** NESO's forecast-performance file records an estimate of Triad avoidance (large customers
 cutting demand at the expected annual peaks) on 30 to 90 half-hours a year up to 2025. NESO's
 Demand Flexibility Service has paid households to cut demand on some winter evenings since November
-2022. GB part 1 lists both kinds of day, and every part reports a slice without them.
+2022, and NESO's Demand Flexibility Service dataset lists the event days. GB part 1 lists both
+kinds of day, and every part reports a slice without them.
 
 ## The data and their licences
 
@@ -340,52 +544,81 @@ in the table.
 
 | Input | Source and licence | What the probe found |
 |---|---|---|
-| INDO and ITSDO, half-hourly | [Elexon BMRS demand outturn](https://bmrs.elexon.co.uk/demand-outturn); [BMRS data licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/) | On disk September 2025 to September 2026; the API serves values from March 2016, published 30 minutes after each half-hour |
+| INDO and ITSDO, half-hourly | [Elexon BMRS demand outturn](https://bmrs.elexon.co.uk/demand-outturn); [BMRS data licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/) | On disk September 2025 to September 2026; the API serves values from the last half-hour of 29 February 2016, each with its `publishTime`, 30 minutes after each half-hour |
 | NDF and TSDF, every issue | [Elexon BMRS day-ahead demand forecast](https://bmrs.elexon.co.uk/day-ahead-demand-forecast); BMRS data licence | On disk September 2025 to September 2026 (1,111,695 rows each); the API serves issues from mid-2021 (none on 1 June 2021, all 48 issues on 15 July 2021) |
 | NESO's forecast-performance file (day-ahead forecast, outturn, Triad estimate) | [NESO data portal](https://www.neso.energy/data-portal/day-ahead-half-hourly-demand-forecast-performance); [NESO Open Data Licence](https://www.neso.energy/data-portal/ngeso-open-licence) | April 2021 to 12 December 2026, 99,905 rows; outturn equals INDO |
 | NESO historic day-ahead forecasts | [NESO data portal](https://www.neso.energy/data-portal/1-day-ahead-demand-forecast); NESO Open Data Licence | From 2018, cardinal points only (the day's peaks and troughs), not half-hours |
-| NESO historic demand data (settlement-based ND, TSD, embedded solar and wind, interconnector flows) | [NESO data portal](https://www.neso.energy/data-portal/historic-demand-data); NESO Open Data Licence | One file per year from 2001; 2026 runs to 21 November |
+| NESO historic demand data (settlement-based ND, TSD, embedded solar and wind with capacity, interconnector flows) | [NESO data portal](https://www.neso.energy/data-portal/historic-demand-data); NESO Open Data Licence | One file per year from 2001; 2026 runs to 21 November; `ND` in every half-hour from 1 January 2001; embedded wind capacity from 2007 |
 | NESO embedded solar and wind forecasts, every issue, with capacity | [NESO data portal](https://www.neso.energy/data-portal/embedded-wind-and-solar-forecasts); NESO Open Data Licence | Archives for 2019 to 2026; 5,465,982 rows in 2021, each with its forecast time |
-| AGV, every run | [Elexon open settlement data](https://www.elexon.co.uk/data/open-settlement-data/), announced as open data | Zips by publication year from 2020; 2025 and 2026 on disk |
-| Per-GSP flows with estimate flags (CDCA-I030) | Elexon open settlement data | All 371 ids, December 2021 to December 2026, in experiment 773's folder |
+| Demand Flexibility Service event days | [NESO data portal](https://www.neso.energy/data-portal/demand-flexibility-service); NESO Open Data Licence | Utilisation reports by event; to download |
+| AGV, every run | [Elexon open settlement data](https://www.elexon.co.uk/data/open-settlement-data/); no licence named on the page | Zips by publication year from 2020, holding settlement days from 5 May 2018 (DF run) |
+| Per-GSP flows with estimate flags (CDCA-I030) | Elexon open settlement data; no licence named on the page | All 371 ids, December 2021 to December 2026, in experiment 773's folder |
 | PV_Live solar by GSP group, with capacity | [Sheffield Solar PV_Live](https://www.solar.sheffield.ac.uk/pvlive/); [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | GSP-group series on disk September 2025 to September 2026; the API serves the history |
-| ECMWF ENS, 51 members, 00:00 UTC runs | Production table (from [Dynamical](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)); CC BY 4.0 and [ECMWF's terms of use](https://apps.ecmwf.int/datasets/licences/general/) | 2,249 runs, 15 October 2020 to 12 December 2026, 1,671 cells, 85 leads, no 925 hPa temperature |
+| ECMWF ENS, 51 members, 00:00 UTC runs | Production table (from [Dynamical](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)); CC BY 4.0 and [ECMWF's terms of use](https://apps.ecmwf.int/datasets/licences/general/) | 2,249 runs, 15 October 2020 to 12 December 2026, 1,671 cells, 85 leads, no 925 hPa temperature; each run committed at about 10:32 UTC |
 | ENS 925 hPa temperature | [Dynamical](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/); CC BY 4.0 and ECMWF's terms | To download: 34 to 76 GB of transfer, about 6 to 8 GB stored |
-| ERA5, hourly, 2015 onwards | Copernicus Climate Data Store, [single levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels) and [pressure levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels); CC BY 4.0 | To download: about 11 GB |
-| CAMS irradiance, 15-minute | [CAMS radiation service](https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries); Copernicus licence | To download: about 100 points |
+| ERA5, hourly, 2001 onwards | Copernicus Climate Data Store, [single levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels) and [pressure levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels); CC BY | To download, by experiment 789's session, from 2001: about 30 GB |
+| CAMS irradiance, 15-minute | [CAMS solar radiation time-series](https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries); CC BY | To download, by experiment 789's session, from February 2004: about 100 points, about 10 GB of transfer |
 | MIDAS Open station weather | [Met Office through CEDA](https://help.ceda.ac.uk/article/4982-midas-open-user-guide); [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) | 38 stations on disk, 2017 to 2025 |
-| GSP group outlines | [NESO distribution licence areas](https://www.neso.energy/data-portal/gis-boundaries-gb-dno-license-areas); NESO Open Data Licence | 14 polygons named `_A` to `_P` |
-| Population of census output areas | [Office for National Statistics](https://geoportal.statistics.gov.uk/) (England and Wales, Census 2021) and [National Records of Scotland](https://www.nrscotland.gov.uk/) (Census 2022); Open Government Licence v3.0 | To download |
+| GSP group outlines | [NESO distribution licence areas](https://www.neso.energy/data-portal/gis-boundaries-gb-dno-license-areas); NESO Open Data Licence | 14 polygons named `_A` to `_P`, in EPSG:27700, ids 10 to 23 |
+| Population of census output areas | [Office for National Statistics](https://geoportal.statistics.gov.uk/) (England and Wales, Census 2021) and [National Records of Scotland](https://www.nrscotland.gov.uk/) (Census 2022); Open Government Licence v3.0, with Ordnance Survey attribution for the boundaries | To download |
 | Bank holidays | [GOV.UK](https://www.gov.uk/bank-holidays.json); Open Government Licence v3.0 | To download; earlier years from a fixed rule |
 
-**BMRS data carry the attribution "Contains BMRS data © Elexon Limited copyright and database right
-2026"**, as Elexon's terms ask. The licence text of Elexon's open settlement data has not been
-checked line by line, and the maintainer accepted the licence for the AGV download of October 2026.
+**Each licence's own words, as read on 12 December 2026:**
+
+- **Elexon's BMRS data licence** "grants You a worldwide, royalty-free, perpetual, non-exclusive
+  licence to Use the BMRS Data", under which a user is free to "copy, publish, distribute and
+  transmit the BMRS Data; adapt the BMRS Data; exploit the BMRS Data, including commercially". Every
+  output carries the attribution "Contains BMRS data © Elexon Limited copyright and database right
+  2026", with a link to the licence where possible.
+- **Elexon's open settlement data page**, which serves AGV and the per-GSP flows, names no licence.
+  The page says "We have provided this data for you to download and use as part of ad hoc
+  analysis". Elexon's announcement of the page says that the first datasets on the page are "made
+  available for free to anyone under an open data licence", and that Elexon is "working to make more
+  of the datasets covered by the P114 licence available on our open Settlement data page under an
+  open data licence". The maintainer accepted these terms for the AGV download of October 2026, and
+  the series publishes AGV only as scores and charts of GSP groups, never as a redistributed file.
+- **NESO's Open Data Licence** is "based on version 3.0 of the Open Government Licence with specific
+  amendments for NESO" and grants "a worldwide, royalty-free, perpetual, non-exclusive licence to use
+  the Information". Every output carries the attribution "Supported by National Energy SO Open
+  Data".
+- **PV_Live**: "PV_Live by Sheffield Solar is licensed under CC BY 4.0", in the words of Sheffield
+  Solar's PV_Live page.
+- **ERA5 and CAMS**: the Climate Data Store's and the Atmosphere Data Store's dataset pages each
+  name a "CC-BY licence".
+- **MIDAS Open, the census populations, and the bank holidays** are under the Open Government
+  Licence v3.0, under which a user is free to "copy, publish, distribute and transmit the
+  Information; adapt the Information; exploit the Information commercially and non-commercially".
+  The use in this series is permitted, so the MIDAS Open download is approved. The output-area
+  boundaries also carry the Ordnance Survey attribution "Contains OS data © Crown copyright and
+  database right 2026"; GB part 1 copies the exact statements from each download page into the
+  write-up.
 
 ## Folds, rows, the metric, and the intervals
 
 **Each fold refits monthly and forecasts one month, the development window runs for 41 months from
-January 2023 to May 2026, and the months from 1 June to 30 November 2026 are sealed.** Training rows
-end at the fold's first day minus 3 days. The first fold trains on 26 months of ENS. The screen of
-each part uses four test months, one per season: 2025-01, 2025-04, 2025-07, and 2025-10. The French
-24-month window gave paired 98.75% intervals about ±82 MW wide (9.6% of K1's MAE) for K1 against the
-GAM, too wide to resolve a 2% gain, and 41 months should narrow the intervals by roughly a quarter,
-an estimate that GB part 1 replaces with measured widths.
+January 2023 to May 2026, and the months from 1 June to 30 November 2026 are sealed** (*working
+decision, maintainer review Monday*). The training cutoff of each fold is the timestamp 00:00 UTC
+three days before the fold's first day. Rows fed by ERA5 or CAMS end 7 days before the fold's first
+day, and every pre-training step obeys the same two limits. The first fold trains on 26 months of
+ENS. The screen of each part uses four test months, one per season: 2025-01, 2025-04, 2025-07, and
+2025-10.
 
-**The confirmatory test has two blocks.** The sealed block, 1 June to 30 November 2026, is 6 months
-of data that exist today and that no part scores until the finalist is chosen; 6 months is what
-`studies.bootstrap` asks for. The sealed block holds no winter, so a prospective block, 1 December
-2026 to 28 February 2027, scores the finalist on a winter that had not happened when the plan was
-written. The finalist and the GAM refit monthly through both blocks with the development recipe.
+**The confirmatory test has two blocks, and the planning probes have already read NESO's figures
+over part of both.** The sealed block, 1 June to 30 November 2026, is 6 months of data that exist
+today, and no forecast of ours is scored on them until the finalist is chosen; the block is read
+once. The sealed block holds no winter, so a prospective block, 1 December 2026 to 28 February 2027,
+scores the finalist on a winter that had not happened when the plan was written. The planning
+probes read NESO's day-ahead forecast and INDO over June to September 2026, and NESO's
+forecast-performance file to 12 December 2026, so the benchmark side of the sealed block and of the
+first 12 days of the prospective block has been seen; no forecast of ours has. Three months are
+fewer than the 6 months that `studies.bootstrap` asks for, so the prospective block is reported
+descriptively on its own, and pooled with the sealed block (9 months) for the confirmatory
+interval. The finalist and the GAM refit monthly through both blocks with the development recipe.
 
 **GB part 2 also forecasts the 12 months of 2022, so that GB part 4's summation network can train on
 regional forecasts made without seeing their own month.** Those folds are never scored as a result.
-
-**The finalist is chosen by a rule fixed now.** The finalist is the arm with the lowest
-development-window MAE at 09:00 UTC among K1 and its pre-trained twin (GB part 2), the
-axial-attention network (GB part 3), and the summation network (GB part 4), counting only arms whose
-own verdict is supported or small gain; K1 is the finalist if none qualifies. The sealed headline
-is the finalist's MAE minus NESO's and minus the debiased NESO forecast's, at 09:00 and 12:00 UTC.
+The fold of January 2022 trains on about 14 months of ENS, from 15 October 2020, so the regional
+forecasts of early 2022 come from a network with a shorter history than the scored folds.
 
 **A row is one hour of one target day, and every arm and benchmark is scored on the same rows.** GB
 part 1 fixes the rows once, from INDO and NESO's forecast alone: a row is kept where both halves of
@@ -396,12 +629,12 @@ exists.
 
 **The headline metric is the MAE of the median forecast, in MW, against INDO.** NESO publishes one
 number per half-hour, so a point error is the only score that compares with NESO. Each table also
-gives the mean absolute percentage error (MAPE), the MAE normalised by mean demand, the quantile
-score over 11 quantiles (CRPS), and the coverage and pinball loss at the 1%, 5%, 95%, and 99%
-quantiles. The slices are the coldest tenth of target days, days with a national mean temperature
-below 0 °C, winter weekdays, bank holidays, the Christmas period, the evening peak (17:00 to 18:00
-local time), the sunniest tenth of summer middays, Triad-avoidance and Demand Flexibility Service
-days, and each forecast's mean error by decile of national temperature.
+gives the MAPE (national series and the groups other than `_P`), the MAE normalised by mean demand,
+the quantile score over 11 quantiles (CRPS), and the coverage and pinball loss at the 1%, 5%, 95%,
+and 99% quantiles. The slices are the coldest tenth of target days, days with a national mean
+temperature below 0 °C, winter weekdays, bank holidays, the Christmas period, the evening peak
+(17:00 to 18:00 local time), the sunniest tenth of summer middays, Triad-avoidance and Demand
+Flexibility Service days, and each forecast's mean error by decile of national temperature.
 
 **Two benchmarks come from NESO's forecast.** The first is NESO's forecast as issued at the origin.
 The second removes NESO's recent bias: it subtracts, hour by hour, NESO's mean error over the 28
@@ -418,14 +651,51 @@ offset.
 times. Each part corrects its planned contrasts with Bonferroni. Arms pair on the seed, and a
 benchmark with no seed repeats once per seed. A gain also needs a t-test over the 41 monthly
 differences to agree in sign at the same level. A threshold set as a share of a benchmark's MAE is
-tested row by row, as in the French series.
+tested row by row, as in the French series. Every write-up plots the 41 monthly differences of each
+planned contrast.
 
-**A look-ahead test asserts, row by row, that no input postdates the origin.** The test reuses
-experiment 778's test with GB's origins, and adds four rules: each NESO issue and each embedded
-forecast was published by the origin; each regional value comes from a settlement run published
-before the origin; each regional training target comes from a run published before the fold's
-training cutoff; and each ERA5 value used in the ENS correction is at least 7 days older than the
-target day.
+**Two pre-stated sensitivity analyses check the month bootstrap, which stays the primary
+interval.** The first resamples months within each season, so every resample holds the window's mix
+of winters and summers. The second resamples moving blocks of 3 consecutive months, which keeps
+errors that run across a month boundary together. Both are reported beside each planned contrast,
+and neither changes a verdict.
+
+**The verdict rule is the French series' rule.** For a contrast with a threshold, such as an arm
+against 0.98 times a reference:
+
+- **Supported:** the upper bound of the interval of the arm minus the threshold times the reference
+  is below zero, and the t-test agrees in sign.
+- **Small gain:** that interval contains zero, and the upper bound of the plain difference (the arm
+  minus the reference) is below zero.
+- **Refuted:** the lower bound of the plain difference is above zero.
+- **Inconclusive:** none of the three above.
+
+A contrast with a threshold of zero is supported, refuted, or inconclusive by the same bounds on the
+plain difference.
+
+**A look-ahead test asserts, row by row, that no input postdates the origin and no training row
+postdates the fold's cutoffs.** The test reuses experiment 778's test with GB's origins, and asserts
+these rules:
+
+- **INDO:** each lag's per-row `publishTime` is at or before the origin.
+- **NESO's forecasts:** each NDF issue's `publishTime` is at or before the origin, and each embedded
+  forecast's `Forecast_Datetime`, in UTC after GB part 1's check, is at or before the origin.
+- **Regional inputs:** each value comes from a settlement run published before the origin.
+- **Regional training targets:** each value comes from a run published before the fold's training
+  cutoff.
+- **ERA5 and CAMS:** each value in a training or pre-training row is valid at least 7 days before
+  the fold's first day, and each ERA5 value in the ENS correction is valid at least 8 days before
+  the target day.
+- **PV_Live:** no PV_Live value is an input. The fixed group shares of 1 January 2020 are a declared,
+  time-invariant exception.
+- **NESO's capacity for 2001 to 2018:** read from the historic demand data as stated today, in
+  pre-training rows only, a declared exception.
+
+**Each source's time-stamp convention is tested at 30-minute resolution before the look-ahead test
+can be trusted.** On clear days, PV_Live's solar and NESO's embedded solar should each be symmetric
+about solar noon, and a shift of half a period shows as an asymmetry of 15 minutes. The
+cross-correlation of NESO's forecast with INDO should peak at a lag of zero half-hours. GB part 1
+also repeats experiment 778's month-by-month lag survey of INDO against NESO's settlement-based ND.
 
 ## What carries over from the French series
 
@@ -436,80 +706,206 @@ same code, so a GB arm tests whether a French lead holds on a second country, wi
 |---|---|---|
 | The GAM with a Kalman filter tied RTE, and RTE's debiased forecast was 8% better ([experiment 778](00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md)) | Supported (GAM within 1.25 times RTE's MAE) | GB part 1 scores the GAM with and without the filter, NESO's forecast, and the debiased NESO forecast |
 | K1 scored 854 MW against the GAM's 885 MW, with an interval from 113 MW better to 55 MW worse ([experiment 779](00779-national-demand-france-part-2-k1-network/result.md)) | Inconclusive | GB part 2's main arm, K1, on 41 months instead of 24 |
-| K1's monthly mean error ran from -719 to +901 MW; the audit traced the swing to K1's monthly offset knots, because the test month holds the knot fitted on the previous month (experiment 779) | Post hoc analysis by the audit | GB part 2 adds the level-following arm `K1-L`, which subtracts K1's mean error at each hour over the 28 days ending 2 days before the target day; a Kalman filter on K1's output is proposed if `K1-L` helps |
+| K1's monthly mean error ran from -719 to +901 MW; the audit traced the swing to K1's monthly offset knots, because the test month holds the knot fitted on the previous month (experiment 779) | Post hoc analysis by the audit | GB part 2 adds the level-following arm `K1-L` as planned contrast C6, inside the Bonferroni family; a Kalman filter on K1's output is proposed if `K1-L` is supported |
 | Pre-training on station weather scored 107 MW below K1's seed 0 on the 4 screen months, and 88 MW below the mean of K1's 3 seeds; the t interval over the 4 monthly differences is -367 to +154 MW (experiment 779) | Interim lead, 1 seed | GB part 2's arm `K1-S` pre-trains on MIDAS station weather, with 3 seeds on the screen months |
-| ERA5 and 15-minute CAMS for France from 2015 ([experiment 789](https://github.com/openclimatefix/nged-ml-research/tree/ml-exp-789-france-era5-cams-download)) | Planned; a French pre-training fit follows | GB part 2's arm `K1-P` pre-trains on ERA5 and 15-minute CAMS from 2015, on the full window |
+| ERA5 and 15-minute CAMS for France from 2015 ([experiment 789](https://github.com/openclimatefix/nged-ml-research/tree/ml-exp-789-france-era5-cams-download)) | Planned; a French pre-training fit follows | GB part 2's arm `K1-P` pre-trains on ERA5 and 15-minute CAMS from 2015, on the full window; `K1-P01` starts the same pre-training in 2001 (contrast C7) |
 | Daily temperature summary: K1's daily minimum and maximum (`T-mm`) against the daily mean (`T-mean`), -23 MW, interval -79 to +29 MW (experiment 779) | Inconclusive | No GB arm; GB keeps K1's daily minimum and maximum, because the French intervals were 5 times the effect and a GB repeat on 6 winter months would be as wide |
 | Removing the 925 hPa columns moved the MAE by +3.0% against a predicted ±1% (experiment 779) | Interim; prediction failed | GB downloads the 925 hPa temperature, and GB part 2 runs the same control on the screen months |
 | The calendar control (+0.7%) and the temperature-history control (+2.8%) (experiment 779) | Interim | GB part 2 repeats both on the screen months |
 | 210 of 214 first-step chains ran all 60 epochs (experiment 779) | Check failed | GB part 2 raises the first step's cap to 100 epochs, and reports the kept epochs |
 | The 09:00 UTC twin, which reads the fresher weather run, scored 18 to 24 MW below the 08:00 UTC forecasts (experiments 778 and 779) | Measured | GB's headline origin is 09:00 UTC, built around NESO's 08:45 local issue; the 12:00 UTC origin uses NESO's 11:47 local issue |
-| The axial-attention network ([experiment 780](00780-national-demand-france-part-3-msa-network/result.md)) | Planned, not yet run | GB part 3 runs only if experiment 780 is supported or a small gain |
-| The regional summation network ([experiment 781](00781-national-demand-france-part-4-summation-network/result.md)) | Planned, not yet run | GB part 4 runs only if experiment 781 is supported or a small gain, or if experiment 781 finds that the regions carry information |
+| The axial-attention network ([experiment 780](00780-national-demand-france-part-3-msa-network/result.md)) | Planned, not yet run | GB part 3 runs if and only if experiment 780's verdict is supported or a small gain |
+| The regional summation network ([experiment 781](00781-national-demand-france-part-4-summation-network/result.md)) | Planned, not yet run | GB part 4 runs if and only if experiment 781's contrast C2 (N minus F, "the regions carry information") has an upper bound below zero |
 | Two ENS runs held missing values, and one fold had 39 target hours with a missing input (experiments 778 and 779) | Data bug, filled with the training mean | GB part 1 counts missing values in every production-table run, and drops a member with a missing value, as `studies.dp_ens_weather` does |
 | ENTSO-E's French load was stamped one hour late in two windows (experiment 778) | Data bug, corrected | GB part 1 runs the same month-by-month lag survey of INDO against NESO's settlement-based ND |
 
 ## The experiments
 
+**The planned contrasts of GB parts 1 and 2 can detect only large differences.** The French
+24-month window gave a paired 98.75% interval about ±82 MW wide (9.6% of K1's MAE) for K1 against
+the GAM. Scaled to 41 months and to GB part 2's 99.29% interval (Bonferroni across 7), the
+half-width of a contrast between unlike forecasts is about ±7.9% of the reference's MAE, about ±55
+MW at an MAE of 700 MW. The smallest effect such a contrast detects 4 times in 5 (the minimum
+detectable effect) is about 1.31 times the half-width: about 10% of the MAE, or 73 MW. No French
+interval exists for a like pair over a full window, so the plan assumes the same width for the
+contrasts between K1's variants (`K1-P`, `K1-P01`, and `K1-L`),
+and GB part 1 replaces every assumed width with a measured one. The sealed and prospective blocks
+pooled (9 months, 6 contrasts at 99.17%) give a half-width of about ±17%.
+
+### GB part 1: data, benchmarks, and the GAM
+
 **GB part 1 asks whether the GAM with a Kalman filter, given only what is known at 09:00 UTC on the
 day before, comes within 25% of NESO's day-ahead MAE.** Part 1 downloads the inputs, builds the
-national and regional tables and the look-ahead test, and scores NESO's forecast, the debiased NESO
-forecast, a same-hour-last-week forecast, a month-by-hour climatology, and the GAM with and without
-the filter, at all three origins. The GAM follows experiment 778's terms, with two GB changes: the
-GAM trains on ERA5 temperature, and adds a smooth term in short-wave radiation multiplied by NESO's
-embedded solar capacity, because ND falls at midday by up to 16 GW on sunny days. Experiment 778's
-positive control reruns unchanged, as a regression test of the GAM code. A second check feeds the
-GAM ERA5 temperature in place of ENS on the development window, which bounds how much of the GAM's
-error comes from the weather forecast. Part 1 prints the paired interval widths of unlike forecasts,
-for parts 2 to 4.
+national and regional tables, the population weights, and the look-ahead test, and scores NESO's
+forecast, the debiased NESO forecast, a same-hour-last-week forecast, a month-by-hour climatology,
+and the GAM with and without the filter. The GAM follows experiment 778's terms, with two GB
+changes: the GAM trains on ERA5 temperature, and adds a smooth term in short-wave radiation
+multiplied by NESO's embedded solar capacity, because ND falls at midday by up to 16 GW on sunny
+days. Experiment 778's positive control reruns unchanged, as a regression test of the GAM code. A
+second check feeds the GAM ERA5 temperature in place of ENS on the development window, which bounds
+how much of the GAM's error comes from the weather forecast. Part 1 prints the paired interval
+widths of unlike forecasts, for parts 2 to 4.
 
-- **Prediction:** NESO's MAE on hourly values is 550 to 800 MW; the GAM with the filter has an MAE
-  of 1.0 to 1.35 times NESO's; the filter lowers the GAM's MAE by 5% to 15%; the debiased NESO
-  forecast is within 3% of NESO's.
-- **Compute:** CPU only; downloads of about 120 GB of transfer and 30 GB stored; under 4 CPU-hours
-  of fitting (41 folds at 3 origins).
+- **Contrasts:** C1 is the GAM with the filter minus 1.25 times NESO's forecast at 09:00 UTC (the
+  verdict); C2 is the GAM with the filter minus the GAM without it. Each is read through a 97.5%
+  interval (Bonferroni across 2), with the verdict rule above.
+- **Prediction:** the GAM with the filter has an MAE of 1.05 to 1.30 times NESO's, so C1 is
+  supported or inconclusive; the filter lowers the GAM's MAE by 5% to 15%; NESO's MAE on hourly
+  values is 550 to 800 MW; the debiased NESO forecast is within 3% of NESO's. A ratio outside 1.05
+  to 1.30 falsifies the prediction.
+- **Compute:** CPU only; 34 to 76 GB of transfer for the 925 hPa temperature and under 5 GB for the
+  other sources; about 10 GB stored; under 4 CPU-hours of fitting (41 folds at 3 origins).
+
+### GB part 2: the K1 network
 
 **GB part 2 asks whether K1, trained on Great Britain and its 14 GSP groups, beats the GAM with a
 Kalman filter on national MAE by at least 2%.** The national forecast is K1's own output for the
-national series. The 2% is set by the cost of adopting the network, as in France. The arms:
+national series. The 2% threshold is set by the extra work of adopting K1 for Great Britain rather
+than copied from France: K1 needs a GPU to refit each month, three steps per refit, the
+vintage-aware regional tables, and a full review tier for each change, while the GAM needs INDO,
+ENS, and ERA5 temperature and refits on a CPU in minutes. The arms:
 
 - **`K1`:** experiment 710's ENS-only recipe on 15 series, at 09:00 UTC, 3 seeds, all folds.
 - **`K1-12`:** the same at 12:00 UTC, 3 seeds, all folds.
-- **`K1-P`:** pre-trained on ERA5 and 15-minute CAMS from 2015, then K1's ENS and fine-tune steps,
-  3 seeds, all folds at 09:00 UTC.
+- **`K1-P`:** the date-time and weather encoders pre-trained on ERA5 and 15-minute CAMS from 1
+  January 2015, with NESO's settlement-based ND as the national target, then K1's ENS and
+  fine-tune steps, 3 seeds, all folds at 09:00 UTC. The 2015 start matches experiment 789's French
+  download.
+- **`K1-P01`:** `K1-P` with the pre-training starting on 1 January 2001, the first half-hour of
+  NESO's settlement-based ND, and otherwise identical. CAMS starts in February 2004, so the CAMS
+  columns of the 37 months from January 2001 to January 2004 are marked missing, with an indicator
+  column, and those rows read ERA5's short-wave radiation alone. From February 2004 the two arms
+  read the same columns, so the contrast between them measures the 14 extra years and not a change
+  of radiation source. An ERA5-only radiation input throughout was rejected because the contrast
+  would then also measure the loss of CAMS.
+- **Both pre-trained arms** treat rows before 5 May 2018, the first settlement day in the AGV
+  files, as national only: the regional targets carry no loss and the regional inputs are marked
+  missing.
 - **`K1-L`:** `K1`'s stored forecasts minus their mean error at each hour over the 28 days ending
   2 days before the target day; no extra fit.
 - **`K1-S`:** pre-trained on MIDAS station weather, 3 seeds, screen months.
 - **Controls on the screen months, 1 seed each:** no day-of-year columns, no 925 hPa columns, no
   temperature-history columns, no embedded capacity columns, NESO's embedded forecasts added, and
-  the counterfactual live GSP lags.
+  the counterfactual live GSP lags ("not issuable today").
 
-The planned contrasts are `K1` against 0.98 times the GAM with the filter (the verdict), `K1`
-against NESO, `K1` against the debiased NESO forecast, `K1-12` against NESO at 12:00 UTC, and `K1-P`
-against `K1` (threshold zero, because production's K1 already pre-trains on ERA5 and CAMS), each
-through a 99% interval (Bonferroni across 5).
+**Seven planned contrasts share a 99.29% interval (Bonferroni across 7):**
 
-- **Prediction:** `K1`'s MAE 0% to 8% below the GAM's; `K1-P` 0% to 6% below `K1`.
-- **Compute:** about 450 two-step or three-step chains, about 18 GPU-process-hours, stop line 28.
+| Contrast | Difference | Threshold | Prediction |
+|---|---|---|---|
+| C1 (the verdict) | `K1` minus 0.98 times the GAM with the filter | 2% | `K1`'s MAE 0% to 8% below the GAM's |
+| C2 | `K1` minus NESO's forecast, 09:00 UTC | Zero | `K1`'s MAE 0% to 15% above NESO's |
+| C3 | `K1` minus the debiased NESO forecast, 09:00 UTC | Zero | `K1`'s MAE 0% to 15% above the debiased forecast's |
+| C4 | `K1-12` minus NESO's forecast, 12:00 UTC | Zero | `K1-12`'s MAE 0% to 15% above NESO's |
+| C5 | `K1-P` minus `K1` | Zero, because production's K1 already pre-trains on ERA5 and CAMS | `K1-P`'s MAE 0% to 6% below `K1`'s |
+| C6 | `K1-L` minus `K1` | Zero; post hoc, from experiment 779's audit | `K1-L`'s MAE 0% to 4% below `K1`'s |
+| C7 | `K1-P01` minus `K1-P` | Zero | `K1-P01`'s MAE 0% to 3% below `K1-P`'s |
 
-**GB part 3 asks whether the axial-attention network beats K1, and runs only if experiment 780 is
-supported or a small gain.** The design is experiment 780's: the last 14 days as a grid, a placebo
-with random history days, and the learned read-out without attention. If experiment 780 is refuted
-or inconclusive, GB part 3 does not run, and the plan records the reason.
+Each contrast is also scored at the 09:30 UTC sensitivity row where the benchmark is NESO's
+forecast. The predicted gain in C1 is below the minimum detectable effect of about 10%, so an
+inconclusive C1 is the likely result even if K1 is better than the GAM.
 
-- **Compute if run:** 41 folds, 3 seeds, 3 arms, about 90 GPU-process-hours at the French rate of
-  0.24 per chain; a stop line of 110. A smaller version runs only the full arm and the placebo.
+**Each contrast leads to a decision fixed now:**
+
+- **C1:** supported or small gain makes K1 a candidate to replace the GAM for Great Britain;
+  inconclusive or refuted means the GAM stays the reference, and parts 3 and 4 still run under
+  their own conditions, because each tests a network against K1, not against the GAM.
+- **C2 to C4:** reported as the headline comparison with NESO; none gates a later part.
+- **C5:** supported makes `K1-P` eligible as finalist and the recipe for parts 3 and 4.
+- **C6:** supported makes `K1-L` eligible as finalist and moves the proposed Kalman filter on
+  K1's last layer into the next plan.
+- **C7:** supported makes `K1-P01` eligible as finalist, and makes the 2001 start the pre-training
+  recipe for parts 3 and 4 in place of the 2015 start; refuted or inconclusive keeps the 2015
+  start, which needs half the pre-training compute. The minimum detectable effect of about 10%
+  is far above the predicted gain, so C7 is likely to be inconclusive.
+
+**`K1-S` and the six controls are exploratory, outside the Bonferroni family, and read on the 4
+screen months only.** `K1-S` is read through a t interval over the 4 monthly differences of seed
+means against `K1`. A full-window `K1-S` is proposed, not run, if its mean difference is below -2%
+of K1's MAE and 3 of the 4 months are negative. Each control has a prediction in experiment 779's
+style:
+
+- **No day-of-year columns:** MAE rises by 0% to 2%.
+- **No 925 hPa columns:** MAE rises by 0% to 2%.
+- **No temperature-history columns:** MAE rises by 1% to 4%.
+- **No embedded capacity columns:** MAE rises by 0% to 3%.
+- **NESO's embedded forecasts added:** MAE falls by 0% to 2%.
+- **Counterfactual live GSP lags:** the national MAE falls by 0% to 2%, and the regional MAE falls
+  by 3% to 15%.
+
+A control that moves the MAE by more than 5% in either direction triggers an audit of that input
+before the write-up is drafted.
+
+- **Prediction:** as in the table and the control list.
+- **Compute:** about 560 two-step or three-step chains, about 32 GPU-process-hours, stop line 42.
+  `K1-P01` adds about 7 GPU-process-hours to the arms without it.
+
+### GB part 3: the axial-attention network
+
+**GB part 3 asks whether the axial-attention network beats K1, and runs if and only if experiment
+780's verdict is supported or a small gain.** If experiment 780 is refuted or inconclusive, GB part
+3 does not run, and the plan records the reason. The arms are experiment 780's:
+
+- **`M`:** the axial-attention network, reading the last 14 days as a grid.
+- **`Q`:** the placebo, the same network reading 14 history days drawn at random.
+- **`K`:** the learned read-out without attention.
+
+The planned contrasts are C1 `M` minus 0.98 times `K1` (the verdict), C2 `M` minus `Q`, and C3 `M`
+minus `K`, each through a 98.33% interval (Bonferroni across 3), with the verdict rule above.
+Supported or small gain makes `M` eligible as finalist; C2 and C3 say whether a gain comes from the
+history grid and from the attention. The prediction is copied from experiment 780's result before
+GB part 3 starts, scaled to Great Britain.
+
+- **Compute if run:** 41 folds, 3 seeds, 3 arms (369 chains), about 90 GPU-process-hours at the
+  French planning rate of 0.24 per chain, and a stop line of 110. The estimate is redone from
+  experiment 780's measured rate once experiment 780 has run. A smaller version runs only `M` and
+  `Q`.
+
+### GB part 4: the regional summation network
 
 **GB part 4 asks whether a small network that reads the 14 GSP-group forecasts gives a better
-national forecast than K1's own, and runs only if experiment 781 is supported or a small gain.** The
-design is experiment 781's, trained on GB part 2's stored forecasts from the 2022 folds onwards.
-The regional forecasts read only public regional inputs, so the result is a test of public GSP data;
-a twin reads the counterfactual live-lag forecasts.
+national forecast than K1's own.** GB part 4 runs if and only if experiment 781's contrast C2 (N
+minus F, "the regions carry information") has an upper bound below zero. The design is experiment
+781's, trained on GB part 2's stored forecasts from the 2022 folds onwards. The arms:
 
-- **Compute if run:** 41 folds, 3 seeds, 3 arms, under 3 GPU-process-hours.
+- **`N`:** the summation network, reading K1's 14 regional forecasts and K1's national forecast.
+- **`F`:** the national-only twin, the same network reading K1's national forecast alone.
+- **`S`:** the scaled sum of the regional medians, with no fit.
+- **`N-live`:** `N` trained and scored on K1 forecasts made with the counterfactual live GSP lags,
+  labelled "not issuable today", outside the contrasts.
+
+The planned contrasts are C1 `N` minus 0.99 times `K1` (the verdict), C2 `N` minus `F` ("the
+regions carry information", supported when C2's upper bound is below zero), and C3 `N` minus `S`,
+each through a 98.33% interval (Bonferroni across 3). As in experiment 781, supported and small
+gain both also need C2's upper bound below zero, and either makes `N` eligible as finalist. The
+regional forecasts of `N` read only public regional inputs, so `N` tests public GSP data. `N-live`
+needs K1 forecasts with live lags for the 41 scored and 12 unscored folds, which GB part 2 does not
+make. The newest settlement run that the live lags read is more accurate than live telemetry, so
+`N-live` overstates what live GSP data would add.
+
+- **Compute if run:** 41 folds, 3 seeds, 3 arms (369 small fits), under 3 GPU-process-hours; the
+  live-lag K1 forecasts, 53 folds and 3 seeds (159 chains), about 5 GPU-process-hours; about 8 in
+  all, and a stop line of 11.
+
+### The finalist and the sealed blocks
+
+**The finalist is chosen by a rule fixed now.** `K1` is always eligible. `K1-P`, `K1-L`, and
+`K1-P01` are eligible if their contrasts C5, C6, and C7 are supported, `M` if GB part 3's verdict
+is supported or a small gain, and `N` if GB part 4's verdict is supported or a small gain. The
+finalist is the eligible arm with the lowest development-window MAE at 09:00 UTC.
 
 **The sealed and prospective scoring runs the finalist and the GAM once, after the maintainer
-approves.** About 6 GPU-process-hours for 9 monthly refits at two origins.
+approves.** The sealed headline holds six contrasts at 99.17%: the finalist minus NESO's forecast,
+minus the debiased NESO forecast, and minus the GAM with the filter, each at 09:00 and 12:00 UTC.
+The interval pools the sealed and prospective blocks (9 months). The compute and the stop line
+depend on the finalist:
+
+| Finalist | Fits | Estimate | Stop line |
+|---|---|---|---|
+| `K1` or `K1-L` | 9 refits, 3 seeds, 2 origins (54 chains) | About 3 GPU-process-hours | 6 |
+| `K1-P` | 54 chains, each pre-trained from 2015 | About 4 GPU-process-hours | 7 |
+| `K1-P01` | 54 chains, each pre-trained from 2001 | About 7 GPU-process-hours | 10 |
+| `M` | 54 chains at experiment 780's measured rate | About 13 GPU-process-hours at 0.24 per chain | 18 |
+| `N` | The 54 K1 chains plus 54 small fits | About 4 GPU-process-hours | 7 |
 
 **Three ideas are proposed and not planned.** Each waits for parts 1 and 2:
 
@@ -522,6 +918,11 @@ approves.** About 6 GPU-process-hours for 9 monthly refits at two origins.
   the level helps.
 - **ENS runs at 06:00 UTC for the 12:00 UTC origin**, which the production table does not hold.
 
+**A secondary analysis pools the French and GB contrasts of K1 against the GAM.** Each month's
+difference is expressed as a share of the GAM's MAE, and the 24 French and 41 GB months are
+resampled by month within each country. The pooled interval is reported descriptively and sets no
+verdict.
+
 ## New code
 
 **The French code takes one `CountrySettings` object per country, so most of the GB work is a
@@ -530,24 +931,30 @@ benchmarks, and scorer contain no literal that names France, and experiment 779'
 wraps a country's settings. Experiments 780 and 781 read experiment 779's tables. The GB code adds:
 
 - **A GB `CountrySettings` and `CountryAdapters`**: readers for INDO, NESO's issues, AGV with every
-  run, the per-GSP flows, NESO's embedded forecasts, PV_Live, the census populations, the bank
-  holidays, and the school-holiday rule. `tariff_days` is None.
+  run, the per-GSP flows, NESO's embedded forecasts and historic capacity, PV_Live, the census
+  populations, the bank holidays, the Demand Flexibility Service days, and the school-holiday rule.
+  `tariff_days` is None.
 - **A production-table ENS adapter**, which reads the H3 table through `delta_store.nwp` in place
   of Dynamical's Zarr stores, plus a 925 hPa download for Great Britain from experiment 778's
-  fetch script with a GB box.
-- **A third origin name**, `12utc`, in `OriginNameType`, and an NESO benchmark reader that takes the
-  newest issue published by each origin.
-- **Vintage-aware regional tables**: the newest settlement run before a given time, for lags at the
-  origin and for targets at the training cutoff, and the SF run for scoring.
-- **A separate gap for the ENS correction**, so the correction to ERA5 can end 7 days before the
-  target day while the debiasing window still ends 2 days before.
+  fetch script with a GB box, and a reader of each run's commit time in Dynamical's store.
+- **A third origin name**, `12utc`, in `OriginNameType`, an NESO benchmark reader that takes the
+  newest issue published by each origin, and the 09:30 UTC benchmark for the sensitivity row.
+- **A live-capture script** for the NDF endpoint, run from 08:50 to 09:05 UTC.
+- **Vintage-aware regional tables**: the newest settlement run published before a given timestamp,
+  for lags at the origin and for targets at the training cutoff, the SF run for scoring, and the
+  week-lag fallback indicator.
+- **The population weights**: the reprojection, the asserted id and letter lookup, the output-area
+  assignment, the cross-check against Elexon's GSP groups, and the Parquet file on the ERA5 grid.
+- **Separate cutoffs for ERA5 and CAMS**, so rows fed by ERA5 or CAMS end 7 days before the fold's
+  first day and the ENS correction ends 8 days before the target day, while the debiasing window
+  still ends 2 days before.
 - **GAM terms set per country**, so the GB GAM can add the solar term.
 - **The level-following arm, the capacity columns, and NESO's embedded forecasts as columns** in
-  experiment 779's world builder.
-- **ERA5 and CAMS downloads for Great Britain**, from experiment 789's fetch scripts with a GB box
-  and point table, and a MIDAS Open download of every Great Britain station.
+  experiment 779's world builder, and regional masking in pre-training rows.
+- **A MIDAS Open download of every Great Britain station.** The ERA5 and CAMS downloads for Great
+  Britain belong to experiment 789's session.
 - **A half-hourly row step**, for the proposed all-GSP network only. The French code assumes
-  hourly rows in about 40 places (a 1-hour grid, 24 rows per day, and 1-hour cutoffs).
+  hourly rows in about 40 places (a 1-hour grid, one row per local hour, and 1-hour cutoffs).
 
 ## Reviews, compute, and stop lines
 
@@ -560,16 +967,19 @@ checks its review marker before it starts.
 
 | Part | Fits | Device | Estimate | Stop line |
 |---|---|---|---|---|
-| GB part 1 | Downloads; 41 GAM folds at each of 3 origins; the positive control | CPU and network | About 120 GB of transfer, 30 GB stored, under 4 CPU-hours | 200 GB of transfer, 8 CPU-hours |
-| GB part 2 | `K1` and `K1-12`, 41 folds, 3 seeds (246 chains); `K1-P`, 41 folds, 3 seeds (123 chains); `K1-S` and 6 controls on 4 screen months (36 chains); 12 folds of 2022, 3 seeds (36 chains) | GPU | About 18 GPU-process-hours | 28 GPU-process-hours |
-| GB part 3 (conditional) | 41 folds, 3 seeds, 3 arms (369 chains) | GPU | About 90 GPU-process-hours | 110 GPU-process-hours |
-| GB part 4 (conditional) | 41 folds, 3 seeds, 3 arms (369 small fits) | GPU or CPU | Under 3 GPU-process-hours | 5 GPU-process-hours |
-| Sealed and prospective | The finalist and the GAM, 9 refits, 2 origins | GPU | About 6 GPU-process-hours | 10 GPU-process-hours |
+| GB part 1 | Downloads; 41 GAM folds at each of 3 origins; the positive control | CPU and network | 34 to 76 GB of transfer for ENS and under 5 GB for the rest, about 10 GB stored, under 4 CPU-hours | 100 GB of transfer and 10 GB stored for ENS, 8 CPU-hours |
+| GB part 2 | `K1` and `K1-12`, 41 folds, 3 seeds (246 chains); `K1-P` and `K1-P01`, 41 folds, 3 seeds (246 chains); `K1-S` and 6 controls on 4 screen months (36 chains); 12 folds of 2022, 3 seeds (36 chains) | GPU | About 32 GPU-process-hours | 42 GPU-process-hours |
+| GB part 3 (conditional) | 41 folds, 3 seeds, 3 arms (369 chains) | GPU | About 90 GPU-process-hours, redone from experiment 780's rate | 110 GPU-process-hours |
+| GB part 4 (conditional) | 41 folds, 3 seeds, 3 arms (369 small fits); live-lag K1 forecasts (159 chains) | GPU | About 8 GPU-process-hours | 11 GPU-process-hours |
+| Sealed and prospective | The finalist and the GAM, 9 refits, 2 origins | GPU | 3 to 13 GPU-process-hours, by finalist | 6 to 18 GPU-process-hours, by finalist |
 
 **The GPU estimates are rough, and each part measures one chain before it commits.** Experiment
 779's 214 scored chains used 2.46 GPU-process-hours, about 0.012 per chain. The GB estimate allows
-0.03 per chain for 15 series and a 100-epoch cap, and 0.06 for a chain pre-trained on 11 years of
-ERA5. Peak memory is under 8 GB per fit, and scoring streams one fold at a time.
+0.03 per chain for 15 series and a 100-epoch cap, 0.06 for a chain pre-trained from 2015 (8 to 11
+years of ERA5), and 0.12 for a chain pre-trained from 2001 (22 to 25 years), if each fold
+pre-trains afresh. A pre-trained network may be reused by later folds, never by an earlier fold,
+which would lower the figure. Peak memory is under 8 GB per fit, and scoring streams one fold at a
+time.
 
 ## Risks
 
@@ -577,11 +987,14 @@ ERA5. Peak memory is under 8 GB per fit, and scoring streams one fold at a time.
   performance file shows changes between 2021 and 2026, and the probe covered only September 2025
   to September 2026. GB part 1 tabulates the issue time of the 08:45 local issue for every day from
   2023, and drops from the 09:00 UTC rows any day whose day-ahead issue came later than the origin.
+- **The 08:45 local issue may reach the public after 09:00 UTC in winter.** The live capture and
+  the 09:30 UTC sensitivity row bound the effect, which can only favour NESO.
 - **The regional lags are days old.** Without live GSP data, the regional series lean on the
-  national lag scaled by each region's share. The counterfactual arm measures the cost.
+  national lag scaled by each region's ratio to INDO. The counterfactual arm measures an upper bound
+  on the cost.
 - **AGV and the per-GSP flows may not agree.** GB part 1 compares them per group and per run before
-  either is trusted, and asks Elexon what the AGV estimate flag means if the comparison does not
-  settle it.
+  either is trusted. The meaning of the AGV estimate flag is the second question for the maintainer
+  to send.
 - **Demand fell in 2022 as energy prices rose.** The development window starts in 2023, but the
   training rows hold the fall. K1's monthly knots and the GAM's filter both follow a level change,
   and `K1-L` tests whether K1 follows it fast enough.
@@ -591,6 +1004,8 @@ ERA5. Peak memory is under 8 GB per fit, and scoring streams one fold at a time.
 - **The 925 hPa download and the production table come from different copies of ENS.** The
   production table was built from the same Dynamical source by the production pipeline, so the
   values should agree; GB part 1 compares the 2 m temperature of both on one run before mixing them.
+- **The planned contrasts can detect only gains of about 10%.** The 2% threshold sits far below
+  that, so GB part 2's verdict is likely to be inconclusive unless K1 is much better than the GAM.
 
 ## Standing practices and earlier advice
 
@@ -662,7 +1077,8 @@ for filename, resource_id in RESOURCES.items():
 ```
 
 `package_show?id=historic-demand-data` and `package_show?id=embedded-wind-and-solar-forecasts` list
-the resource ids of the other years.
+the resource ids of the other years; the historic demand data for 2015 to 2018 supply NESO's
+embedded capacity for pre-training.
 
 **AGV for every settlement run published in one year, from Elexon's open settlement data** (2020
 onwards):
@@ -704,8 +1120,9 @@ t925 = (
 )
 ```
 
-**ERA5 for one month over the Great Britain box, from the Climate Data Store** (needs a free CDS
-account and the licence accepted in the account holder's name):
+**ERA5 for one month over the Great Britain box, from the Climate Data Store** (experiment 789's
+session runs the full download; needs a free CDS account and the licence accepted in the account
+holder's name):
 
 ```python
 import cdsapi
@@ -715,14 +1132,14 @@ cdsapi.Client().retrieve(
     {
         "product_type": ["reanalysis"],
         "variable": ["2m_temperature", "2m_dewpoint_temperature"],
-        "year": ["2015"],
+        "year": ["2001"],
         "month": ["01"],
         "day": [f"{day:02d}" for day in range(1, 32)],
         "time": [f"{hour:02d}:00" for hour in range(24)],
         "area": [62.5, -9.75, 48.5, 3.25],
         "data_format": "netcdf",
     },
-    "era5_gb_2015_01.nc",
+    "era5_gb_2001_01.nc",
 )
 ```
 
@@ -738,16 +1155,23 @@ cdsapi.Client(url="https://ads.atmosphere.copernicus.eu/api").retrieve(
         "sky_type": "observed_cloud",
         "location": {"latitude": 52.5, "longitude": -1.9},
         "altitude": ["-999."],
-        "date": ["2015-01-01/2015-12-31"],
+        "date": ["2004-02-01/2004-12-31"],
         "time_step": "15minute",
         "time_reference": "universal_time",
         "data_format": "csv",
     },
-    "cams15_52.5_-1.9_2015.csv",
+    "cams15_52.5_-1.9_2004.csv",
 )
 ```
 
-**The GSP group outlines, from NESO:**
+**The Demand Flexibility Service utilisation report, from NESO** (one row per accepted or rejected
+bid, with its event date):
+
+```bash
+curl -L -o dfs_utilisation_report.csv "https://api.neso.energy/dataset/e5277fca-2a2b-4836-933b-f24a676b9ed8/resource/ed7019b0-32b7-425c-a2fb-5ba9e32733fb/download/dfs-utilisation-report.csv"
+```
+
+**The GSP group outlines, from NESO** (in EPSG:27700; reproject before use):
 
 ```bash
 curl -L -o dno_licence_areas.geojson "https://api.neso.energy/dataset/0e377f16-95e9-4c15-a1fc-49e06a39cfa0/resource/1c6a7dc0-1b6c-443a-bc67-5f7125649434/download/gb-dno-license-areas-20240503-as-geojson.geojson"
