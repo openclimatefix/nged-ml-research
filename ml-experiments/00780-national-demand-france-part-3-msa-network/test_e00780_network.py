@@ -520,3 +520,38 @@ def test_a_samples_forecast_does_not_depend_on_its_batch(switches: str) -> None:
     for k in (0, 5, 11):
         alone = model(assemble(source=source, samples=tensors, idx=torch.tensor([k]))[0]).out
         assert torch.allclose(together[k], alone[0], atol=1e-5)
+
+
+def test_only_the_allowed_gpu_processes_pass() -> None:
+    """A process counts as busy unless its id is allowed, and a malformed line never passes."""
+    from e00780_launch import unexpected_gpu_processes
+
+    busy = ["123, python, 1748 MiB", "456, python, 900 MiB"]
+    assert unexpected_gpu_processes(busy=busy, allowed=frozenset({123, 456})) == []
+    assert unexpected_gpu_processes(busy=busy, allowed=frozenset({123})) == [busy[1]]
+    assert unexpected_gpu_processes(busy=busy, allowed=frozenset()) == busy
+    assert unexpected_gpu_processes(busy=["[N/A], x, 1 MiB"], allowed=frozenset({1})) == [
+        "[N/A], x, 1 MiB"
+    ]
+
+
+def test_the_launcher_shares_the_gpu_only_with_allowed_pids(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    """An allowed process is logged and passes; any other process refuses with the busy code."""
+    import argparse
+
+    import e00780_launch
+
+    monkeypatch.setattr(e00780_launch, "gpu_processes", lambda: ["123, python, 1748 MiB"])
+    args = argparse.Namespace(
+        workers=1, gpu_share_gb=16.0, device="cuda", allow_gpu_pid=[123], phase="measure"
+    )
+    e00780_launch.check_resources(settings=FRANCE_780, root=tmp_path, args=args)
+    record = json.loads((tmp_path / "logs" / "gpu_sharing.jsonl").read_text().splitlines()[0])
+    assert record["phase"] == "measure"
+    assert record["shared_with"] == ["123, python, 1748 MiB"]
+    args.allow_gpu_pid = [999]
+    with pytest.raises(SystemExit) as refused:
+        e00780_launch.check_resources(settings=FRANCE_780, root=tmp_path, args=args)
+    assert refused.value.code == EXIT_GPU_BUSY

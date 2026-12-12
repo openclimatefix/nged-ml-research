@@ -16,6 +16,12 @@ Four refusals come before any chain starts:
 - the workers would get less GPU memory each than `chain_gpu_gb`: exit `EXIT_PHASE_REFUSED`;
 - the GPU-process-hours already logged reach the stop line: exit `EXIT_STOP_LINE`.
 
+A compute process another experiment runs on the GPU counts as busy unless its process id is passed
+with `--allow-gpu-pid` (repeatable), which the slot's manager approves. The launcher
+still refuses any process not named there, and appends each allowed sharing to
+`logs/gpu_sharing.jsonl` with the phase, the time (UTC), and the `nvidia-smi` lines it saw. Chains
+timed while sharing give an upper bound on the idle-GPU time.
+
 Every finished chain appends one line to `logs/time_log.jsonl`: the phase, arm, month, seed,
 device, start and end (UTC), seconds, and exit code. The GPU-process-hours are the summed seconds
 of every logged chain on a CUDA device, over all phases, divided by 3,600. The launcher starts no
@@ -449,6 +455,26 @@ def ablation_arm_or_refuse(*, requested: str | None) -> str:
     return ranked
 
 
+def unexpected_gpu_processes(*, busy: list[str], allowed: frozenset[int]) -> list[str]:
+    """Return the `nvidia-smi` lines whose process id is not in `allowed`.
+
+    Args:
+        busy: One line per compute process, as `gpu_processes` returns them, with the process id
+            as the first comma-separated field.
+        allowed: The process ids the slot's manager approved for sharing.
+
+    Returns:
+        The lines of processes not allowed; a line whose first field is not an integer counts as
+        not allowed.
+    """
+    unexpected = []
+    for line in busy:
+        field = line.split(",", maxsplit=1)[0].strip()
+        if not (field.isdigit() and int(field) in allowed):
+            unexpected.append(line)
+    return unexpected
+
+
 def check_resources(*, settings: MsaSettings, root: Path, args: argparse.Namespace) -> None:
     """Refuse too little GPU memory per chain, a busy GPU, or a reached stop line."""
     if (
@@ -469,8 +495,16 @@ def check_resources(*, settings: MsaSettings, root: Path, args: argparse.Namespa
         busy = gpu_processes()
     except RuntimeError as error:
         refuse(reason=str(error), code=EXIT_GPU_BUSY)
+    others = unexpected_gpu_processes(busy=busy, allowed=frozenset(args.allow_gpu_pid))
+    if others:
+        refuse(reason=f"the GPU is busy: {others}", code=EXIT_GPU_BUSY)
     if busy:
-        refuse(reason=f"the GPU is busy: {busy}", code=EXIT_GPU_BUSY)
+        record = {"phase": args.phase, "at": datetime.now(tz=UTC).isoformat(), "shared_with": busy}
+        sharing_log = root / "logs" / "gpu_sharing.jsonl"
+        sharing_log.parent.mkdir(parents=True, exist_ok=True)
+        with sharing_log.open(mode="a") as handle:
+            handle.write(json.dumps(record) + "\n")
+        print(f"Sharing the GPU with the allowed processes: {busy}", flush=True)
     used = logged_gpu_hours(log_path=root / "logs" / "time_log.jsonl")
     if used >= settings.stop_line_gpu_hours:
         refuse(reason=f"{used:.2f} GPU-process-hours reach the stop line.", code=EXIT_STOP_LINE)
@@ -486,6 +520,13 @@ def main() -> None:
     parser.add_argument("--device", default="cuda")
     parser.add_argument(
         "--ablation-arm", default=None, help="the ablation arm; 779's ranking by default"
+    )
+    parser.add_argument(
+        "--allow-gpu-pid",
+        type=int,
+        action="append",
+        default=[],
+        help="a GPU process id the manager approved for sharing (repeatable)",
     )
     parser.add_argument(
         "--limit-days", type=int, default=None, help="a smoke run's cap on the training days"
