@@ -628,6 +628,9 @@ def fetch_remit() -> list[str]:
 def fetch_remit_batches(*, missing: list[int]) -> list[str]:
     """Fetch the full text of the REMIT messages `missing`, in batches.
 
+    Args:
+        missing: The identifiers of the REMIT messages to fetch.
+
     Returns:
         The descriptions of the failed batches.
     """

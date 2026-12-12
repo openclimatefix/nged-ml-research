@@ -475,6 +475,9 @@ def rank_panel(
         x_title: The axis title.
         height_per_row: Pixels per row.
         tiers: The number of heights at which labels alternate.
+
+    Returns:
+        The layered chart of the dots, the band, and the notes.
     """
     count = len(labels)
     scale_x = alt.Scale(domain=[0, 100])

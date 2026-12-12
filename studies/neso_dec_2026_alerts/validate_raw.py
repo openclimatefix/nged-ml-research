@@ -179,6 +179,9 @@ def table(*, frame: pl.DataFrame, max_rows: int = MAX_ROWS_SHOWN) -> str:
 def load(*, name: str) -> tuple[pl.DataFrame, int]:
     """Load every parquet file of a raw folder.
 
+    Args:
+        name: The name of the folder under the raw data directory.
+
     Returns:
         The combined frame (empty chunk files have no columns) and the number of files.
     """
@@ -960,6 +963,9 @@ def local_to_utc(*, year: int, month: int, day: int, hour: int, minute: int) -> 
 
 def parse_warnings(*, df: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame, list[str]]:
     """Parse the Electricity Margin Notices and their cancellations.
+
+    Args:
+        df: The system warnings, with `publish_time`, `warning_type`, and `warning_text` columns.
 
     Returns:
         The notices, the cancellations, and a list of rows that failed to parse.

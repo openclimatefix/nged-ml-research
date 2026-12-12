@@ -355,6 +355,9 @@ def build_notices(*, report: Report) -> tuple[pl.DataFrame, pl.DataFrame, tuple[
     period inside it (a replacement that no message announces); failing that, at the first later
     cancellation whose period overlaps. The method is recorded in `end_method`.
 
+    Args:
+        report: The report that the parsing notes are written to.
+
     Returns:
         The notices of 1 November to 11 December 2026 with one row per notice, the
         cancellations, and the days of any earlier notice found in the warnings of the winters.
@@ -924,6 +927,12 @@ def build_tables(
     *, series: Series, half_hourly_targets: pl.DataFrame, hourly_targets: pl.DataFrame, offset: int
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Read every forecast at each target's cutoff and attach the outturn and the errors.
+
+    Args:
+        series: The published forecast and outturn series.
+        half_hourly_targets: The half-hourly targets, each with its `key` and cutoff.
+        hourly_targets: The hourly targets, each with its `key` and cutoff.
+        offset: The offset applied to the cutoffs when the forecasts are read.
 
     Returns:
         The half-hourly table (columns `key`, `start_time`, `cutoff`, the five forecast columns
@@ -1746,6 +1755,10 @@ def load_flows(*, report: Report) -> pl.DataFrame:
 def notice_stats(*, ctx: Context, at: str) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Aggregate each notice's period, with forecasts read at the notice's cutoff or end time.
 
+    Args:
+        ctx: The shared context.
+        at: The notice column that gives the time to read at, `cutoff` or `end`.
+
     Returns:
         The wide stats (`key` is the notice id) and the half-hourly table behind them.
     """
@@ -2288,6 +2301,9 @@ def issue_pairs(*, ctx: Context) -> pl.DataFrame:
 
 def issue_to_issue_section(*, ctx: Context) -> pl.DataFrame:
     """Report how MELNGC and LOLPDRM move with NDF and with the TSDF minus NDF difference.
+
+    Args:
+        ctx: The shared context.
 
     Returns:
         The fitted coefficients, one row per dependent change.
@@ -2870,6 +2886,11 @@ def report_prev1_ranks(
 
 def part_b(*, ctx: Context, remit: pl.DataFrame, fou: pl.DataFrame) -> pl.DataFrame:
     """Write Part B and contrast (f): the inputs at each notice's cutoff against the levels band.
+
+    Args:
+        ctx: The shared context.
+        remit: The REMIT messages.
+        fou: The fuel outturn data.
 
     Returns:
         The wide stats of each notice at its cutoff.
@@ -3905,6 +3926,9 @@ def nearest_sets(
         ctx: The shared context.
         centres: The temperature to centre each set on; the default is the ERA5 temperature of
             the day or, where ERA5 is missing, its `previous_day2` forecast.
+
+    Returns:
+        The set of nearest levels-band days, keyed by each of 7 and 8 December.
     """
     nearest: dict[date, set[date]] = {}
     for target in DEC_DAYS:
