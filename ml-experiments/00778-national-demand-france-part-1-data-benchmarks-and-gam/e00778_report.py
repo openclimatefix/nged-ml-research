@@ -178,12 +178,37 @@ def print_fallbacks(*, fits: Path) -> None:
     )
 
 
-def colour_scale(*, keys: list[str]) -> alt.Color:
-    """Return a colour encoding with one explicit colour per forecast."""
+LINE_WITH_DOT_SYMBOL: Final[str] = "M-1,0H1M-0.3,0A0.3,0.3,0,1,1,0.3,0A0.3,0.3,0,1,1,-0.3,0Z"
+"""A legend glyph for a line drawn with a dot at each point: a short line with a dot on it."""
+
+
+def colour_scale(*, keys: list[str], with_dots: bool = False) -> alt.Color:
+    """Return a colour encoding with one explicit colour per forecast.
+
+    Args:
+        keys: The forecasts, in legend order.
+        with_dots: Whether the marks are lines with a dot at each point, so the legend glyph needs
+            the dot too.
+
+    Returns:
+        The colour encoding.
+    """
+    legend = (
+        alt.Legend(
+            title=None,
+            orient="top",
+            symbolType=LINE_WITH_DOT_SYMBOL,
+            symbolSize=150,
+            symbolStrokeWidth=2,
+            labelLimit=0,
+        )
+        if with_dots
+        else alt.Legend(title=None, orient="top", symbolType="stroke", labelLimit=0)
+    )
     return alt.Color(
         "forecast:N",
         scale=alt.Scale(domain=[NAMES[k] for k in keys], range=[COLOURS[k] for k in keys]),
-        legend=alt.Legend(title=None, orient="top", symbolType="stroke", labelLimit=0),
+        legend=legend,
     )
 
 
@@ -240,7 +265,7 @@ def mae_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
     ).with_columns(error=(pl.col("mw") - pl.col("actual_mw")).abs() / 1000)
     by_hour = long.group_by("key", "local_hour").agg(mae=pl.col("error").mean())
     by_month = long.group_by("key", "month").agg(mae=pl.col("error").mean())
-    colour = colour_scale(keys=keys)
+    colour = colour_scale(keys=keys, with_dots=True)
     hour = (
         alt.Chart(
             by_hour.with_columns(forecast=pl.col("key").replace_strict(NAMES)),

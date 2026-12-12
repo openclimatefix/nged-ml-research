@@ -58,86 +58,109 @@ metric: >-
   by season, cold days, winter weekdays, public holidays and bridge days, and the evening peak.
 verdict: supported
 best_arm: >-
-  `GK`, the GAM with a Kalman filter, issued at 08:00 UTC: MAE 885 MW against RTE's 884 MW over
-  17,514 hours; C1 (`GK` minus 1.25 times RTE) -219.4 MW, 97.5% interval -290.8 to -142.4 MW.
-  RTE's forecast with its recent bias removed scores 817 MW.
+  `GK`, the generalised additive model (GAM) with a Kalman filter, issued at 08:00 UTC: mean
+  absolute error (MAE) 885 MW against 884 MW for RTE's day-ahead forecast over 17,514 hours; C1
+  (`GK`'s error minus 1.25 times RTE's) -219.4 MW, 97.5% interval -290.8 to -142.4 MW. RTE's
+  forecast corrected by its own recent error at each hour scores 817 MW.
 headline: >-
   The re-implemented GAM with a Kalman filter matches RTE's day-ahead forecast of French national
-  demand over 24 months (MAE 885 MW against 884 MW), well inside the 1.25 times gate, at both
-  origins. The match comes largely from the filter learning a correction for each hour of the day;
-  RTE's forecast given a 28-day correction for each hour scores 817 MW, 8% below the GAM. The GAM
-  is clearly worse than RTE on cold days and public holidays.
+  demand over 24 months (MAE 885 MW against 884 MW), well inside the gate of 1.25 times RTE's MAE,
+  at 08:00 UTC and at 09:00 UTC. RTE's forecast has a stable error at each hour of the day when
+  measured against the load that ENTSO-E (the European Network of Transmission System Operators
+  for Electricity) publishes, and the GAM's filter learns a correction for each hour from that
+  same load. RTE's forecast given a 28-day correction for each hour scores 817 MW, 8%
+  below the GAM. The GAM falls behind RTE on cold days, on public holidays, and at the evening peak.
 lessons: >-
-  A filter that re-weights a frozen GAM every day removes most of the GAM's level error (`G`'s
-  mean error of +467 MW, from a time trend held flat after training, falls to -3 MW) and lowers the
-  MAE by 13.4%. RTE's forecast carries an error at each local hour that is stable across two years,
-  and a forecast trained on ENTSO-E's load does not, so the debiased RTE forecast is the fairer
-  bar. The positive control found a bug: one ridge sized from the mean diagonal of the normal
-  equations crushed every smooth term, and a ridge sized per entry fixed the control before any
-  development score was seen. Paired intervals between unlike forecasts on these 24 months have
-  half-widths of 55 to 64 MW, about 7% of the MAE.
+  A Kalman filter that re-weights a frozen GAM every day removes most of the GAM's level error: the
+  GAM alone forecasts 467 MW too low on average, because its time trend is held flat after
+  training, and the GAM with the filter only 3 MW too high; the filter lowers the MAE by 13.4%.
+  RTE's forecast carries an error at each local hour that is stable across two years when measured
+  against ENTSO-E's load, and a forecast trained on ENTSO-E's load does not, so RTE's forecast with
+  that error removed is the fairer comparison. The positive control found a bug in the GAM's fit:
+  the small stabilising penalty (the ridge) was sized once for all columns, from the average column
+  scale, and swamped every smooth curve; sizing the penalty for each column fixed the control before
+  any development score was seen. Paired intervals between unlike forecasts on these 24 months have
+  half-widths of 55 to 64 MW (about 7% of the MAE) for the GAM with the filter against RTE's
+  forecasts, and about 90 MW (10%) for the GAM with the filter against the GAM alone.
 take_home_message: >-
   A published statistical forecast of French national demand, given only what is known at 08:00 UTC
   on the day before, is as accurate on average as RTE's own day-ahead forecast over two years
-  (average error 885 MW against 884 MW). Most of that match comes from a daily update that learns a
-  correction for each hour of the day, and RTE's forecast with the same kind of correction is still
-  8% better (817 MW). The statistical forecast is clearly worse than RTE's on cold days and public
-  holidays, so the neural networks of experiments 779 to 781 should be judged against the corrected
-  RTE forecast and on those days as well.
+  (average error 885 MW against 884 MW, about 1.8% of demand). The forecast of RTE,
+  France's transmission operator, has a stable error at each hour of the day against the load that
+  ENTSO-E (the European network of transmission operators) publishes, and the statistical forecast
+  learns a correction for each hour from that same load. RTE's forecast with a similar correction
+  has an 8% lower error (817 MW). The statistical forecast falls behind RTE's on cold days, on public
+  holidays, and at the evening peak, so the neural networks of experiments 779 to 781 are best
+  judged against the corrected RTE forecast and on those days as well.
 production_status: not-for-production
 adopted_in: none
 advice:
   - >-
-    Compare a French national demand forecast with RTE's forecast after removing RTE's 28-day error
-    at each local hour (817 MW at 08:00 UTC), not only with RTE's published forecast (884 MW),
-    because that correction alone lowers RTE's MAE by 7.5% (P4) and is most of what the Kalman
-    filter learns (audit).
+    Compare a forecast of French national demand with RTE's forecast after subtracting RTE's mean
+    error at each local hour over the previous 28 days (MAE 817 MW at 08:00 UTC), not only with
+    RTE's published forecast (884 MW), because that correction alone lowers RTE's error by 7.5%
+    and the statistical forecast's error at every hour is within ±60 MW while RTE's is not
+    (prediction table and audit findings).
   - >-
-    Report the cold-day and public-holiday slices beside the all-hours MAE for any French national
-    demand forecast; `GK` ties RTE overall but scores 1,489 MW against 1,182 MW on the coldest tenth
-    of days and 1,588 MW against 1,207 MW on public holidays (slices).
+    Report the cold-day, public-holiday, and evening-peak slices beside the all-hours MAE for any
+    forecast of French national demand; the GAM with a Kalman filter ties RTE overall but scores
+    1,489 MW against 1,182 MW on the coldest tenth of days and 1,588 MW against 1,207 MW on public
+    holidays (slice table).
   - >-
     Give a GAM refitted monthly a way to follow the level of demand after its training rows end,
-    such as a Kalman filter; with its time trend held flat, `G` under-forecasts by 467 MW on average
-    and the filter cuts its MAE by 13.4% (C2, P3).
+    such as a Kalman filter; with its time trend held flat, the GAM alone forecasts 467 MW too low
+    on average, and the filter cuts its MAE by 13.4% (contrast C2).
   - >-
-    Size a ridge per diagonal entry of the normal equations when columns in megawatts and spline
-    columns share one fit; one ridge sized from the mean diagonal crushed every smooth term, and
-    sizing the ridge per entry moved the positive control from 2.79% to 1.55% MAPE (positive
-    control).
+    Size a ridge (the small penalty that keeps a regression stable) for each column of the fit
+    when columns in megawatts and spline columns between -1 and 1 share one fit; one ridge sized
+    from the average column swamped every smooth curve, and the positive control scored 2.79% mean
+    absolute percentage error with the bug against 1.55% with the per-column ridge (diagnosis of
+    the positive control and the handover note; positive-control section).
   - >-
-    Expect paired 95% intervals of about ±60 MW (7% of the MAE) between unlike forecasts of hourly
-    French national demand over 24 months, and set a threshold no finer than that (resolution).
+    Expect paired 95% intervals of about ±55 to 64 MW (7% of the MAE) between a GAM with a Kalman
+    filter and RTE's forecasts of hourly French national demand over 24 months, and about ±90 MW
+    (10%) between the GAM with and without the filter; set no threshold finer than that (resolution
+    paragraph).
 ---
 
-**We asked how close a published statistical method gets to RTE's day-ahead forecast of French
-national demand, when the method is given only what a forecaster knows at 08:00 UTC on the day
-before.** RTE (Réseau de Transport d'Électricité) runs France's high-voltage electricity network and
-publishes a forecast of each hour's national demand on the day before. [Obst, de Vilmarest, and
-Goude (2020)](https://arxiv.org/abs/2009.06527) built a generalised additive model (GAM) of French
-demand, a sum of smooth curves in temperature, time of year, and past demand. The authors corrected the
-GAM day by day with a Kalman filter, a method that re-weights each curve as new demand arrives. We
-re-implemented their method, first with their own inputs to check that our code reproduces their
-published error, then with weather forecasts and only the demand known at 08:00 UTC on the day
-before. We scored the forecast against the measured demand on every hour of the two years from July
-2024 to June 2026.
+**We asked how close a published statistical method gets to RTE's forecast of French national
+electricity demand for the next day, when the method is given only what a forecaster knows at 08:00
+UTC (Coordinated Universal Time) on the day before.** RTE (Réseau de Transport d'Électricité) runs
+France's high-voltage electricity network, and we thank RTE for publishing its day-ahead forecast of
+each hour's national demand openly. [Obst, de Vilmarest, and Goude
+(2020)](https://arxiv.org/abs/2009.06527) built a generalised additive model (GAM) of French demand:
+a sum of smooth curves in temperature, time of year, and past demand. A Kalman filter then each day
+adjusts how much each curve contributes, to match the latest demand. On their test period, 1
+September 2019 to 15 March 2020, the GAM with a Kalman filter (`GK`) had a mean absolute percentage
+error (MAPE) of 1.26%, but it read the measured temperature and all of the previous day's demand.
 
-**On average the statistical forecast matched RTE's: its absolute error, averaged over every hour,
-was 885 MW, against 884 MW for RTE.** The match comes largely from the daily correction learning a
-fixed adjustment for each hour of the day. RTE's own forecast, given the same kind of adjustment
-from its errors over the previous 28 days, is 8% more accurate (817 MW). On cold days and public
-holidays the statistical forecast is clearly worse than RTE's. The experiment also built the
-weather, demand, and calendar tables that experiments 779 to 781 read. The series plan is on the
-[national demand plan page](../national-demand-france-plan.md).
+**We re-implemented their method and checked that our code reproduces their published error with
+their inputs.** We then gave `GK` what a forecaster has at 08:00 UTC on the day before: the
+51-member ensemble weather forecast of the European Centre for Medium-Range Weather Forecasts
+(ECMWF) issued two days earlier, and the demand measured up to 06:00 UTC. Each forecast covers the
+24 hourly values of the next French calendar day. We scored the forecasts against the actual load
+that ENTSO-E (the European Network of Transmission System Operators for Electricity) publishes for
+France, on every hour from July 2024 to June 2026.
+
+**On average `GK` matched RTE's forecast: its mean absolute error (MAE) was 885 MW, about 1.8% of
+demand, against 884 MW for RTE.** `GK` learns a correction for each hour of the day, updated daily,
+from ENTSO-E's load. RTE's own forecast, given a similar correction from its errors over the
+previous 28 days, has an 8% lower error (817 against 885 MW). `GK` falls behind RTE's forecast on
+cold days, on public holidays, and at the evening peak. The experiment also built the weather,
+demand, and calendar tables that experiments 779 to 781 read; those three experiments train neural
+networks on the same data, and the [national demand plan page](../national-demand-france-plan.md)
+describes the series.
 
 ## Verdict
 
-**Supported: `GK`, the GAM with a Kalman filter, is within 1.25 times RTE's MAE at both origins.**
-At the 08:00 UTC origin, C1 (the per-row loss of `GK` minus 1.25 times RTE's) is -219.4 MW, with a
-97.5% month-block bootstrap interval of -290.8 to -142.4 MW and a t interval over the 24 monthly
-differences of -298.7 to -139.4 MW. The twin issued at 09:00 UTC, which reads the fresher weather
-forecast of the day before, gives -243.5 MW (-311.3 to -174.2 MW; t interval -316.9 to -169.0 MW).
-C2 (`GK` minus `G`) is -137.4 MW at 08:00 UTC (-240.4 to -34.4 MW), so the filter helps.
+**Supported: `GK` is within 1.25 times RTE's MAE at 08:00 UTC, the pre-registered origin, and the
+09:00 UTC forecast agrees.** The origin is the time a forecast is issued. C1 is the per-row
+absolute error of `GK` minus 1.25 times RTE's. At 08:00 UTC, C1 is -219.4 MW, with a 97.5%
+interval of -290.8 to -142.4 MW from resampling whole calendar months, and a t interval over the
+24 monthly differences of -298.7 to -139.4 MW. The forecast issued at 09:00 UTC, which reads the
+weather forecast of the day before, gives -243.5 MW (-311.3 to -174.2 MW; t interval -316.9 to
+-169.0 MW). C2 (`GK`'s MAE minus that of `G`, the GAM without the filter) is -137.4 MW at 08:00
+UTC (-240.4 to -34.4 MW), so the filter lowers the error.
 
 | Forecast | MAE (MW) | MAPE | Mean error, actual minus forecast (MW) |
 |---|---|---|---|
@@ -145,101 +168,113 @@ C2 (`GK` minus `G`) is -137.4 MW at 08:00 UTC (-240.4 to -34.4 MW), so the filte
 | `GK`, issued at 09:00 UTC | 861 | 1.71% | -1 |
 | `G`, GAM without the filter | 1,023 | 2.08% | +467 |
 | RTE's day-ahead forecast | 884 | 1.78% | -44 |
-| RTE debiased (28-day error at each hour removed) | 817 | 1.64% | +3 |
+| RTE debiased (mean error of the last 28 days at each hour removed) | 817 | 1.64% | +3 |
 | Same hour last week | 3,452 | 6.61% | +58 |
 | Month-by-hour climatology | 3,978 | 8.12% | -2,719 |
 
 Every row is scored on the same 17,514 hours, at the 08:00 UTC origin unless the row says
-otherwise. MAPE is the mean absolute percentage error. A positive mean error means the forecast was
-too low.
+otherwise. A positive mean error means the forecast was too low.
 
-**Two caveats limit what the tie with RTE means.** First, RTE's forecast carries an error at each
-local hour that is stable across the two years, measured against ENTSO-E's actual load: 977 MW and
-721 MW at 13:00, and errors of opposite signs, each 615 to 860 MW, at 22:00 and 23:00. `GK` learns
-those hours from ENTSO-E's load, and `GK`'s mean error at every hour is within ±60 MW, so `GK` beats
+**`GK` ties RTE overall largely because both are measured against ENTSO-E's load, which `GK` also
+learns from.** Measured against ENTSO-E's load, RTE's forecast has an error at each local hour that
+is stable across the two years of the development window. An audit (described under Checks) found
+977 MW and 721 MW at 13:00 local time, one value for each year, and errors of opposite signs, each
+615 to 860 MW, at 22:00 and 23:00. `GK`'s mean error at every hour is within ±60 MW, so `GK` beats
 RTE at 00:00 to 02:00, at 13:00, and at 22:00 to 23:00, and loses at 07:00 to 11:00 and 16:00 to
-19:00. The debiased RTE forecast removes the same kind of error and still beats `GK`, by 817 MW
-against 885 MW. Second, `GK` is clearly worse than RTE when demand is hardest to forecast:
+19:00. The gap may reflect how ENTSO-E's load and RTE's own consumption series are defined. We
+checked only the timing: RTE's forecast fits best unshifted. We have not confirmed the cause, and
+we would welcome RTE's view. The debiased RTE forecast removes the same kind of error and still
+beats `GK`, by 817 MW against 885 MW.
+
+**`GK` falls behind RTE on cold days, on public holidays, and at the evening peak.**
 
 | Slice | Hours | `GK` MAE (MW) | RTE MAE (MW) | RTE debiased MAE (MW) |
 |---|---|---|---|---|
 | Coldest tenth of target days | 1,775 | 1,489 | 1,182 | 1,145 |
 | Days with a national mean temperature below 3 °C | 887 | 1,861 | 1,312 | 1,328 |
 | Public holidays | 527 | 1,588 | 1,207 | 1,111 |
-| Bridge days | 192 | 1,232 | 1,214 | 1,214 |
 | Evening peak (19:00 local) | 729 | 1,060 | 938 | 938 |
+| Bridge days | 192 | 1,232 | 1,214 | 1,214 |
 | Winter weekdays | 2,971 | 1,116 | 1,126 | 1,034 |
 
-On the coldest tenth of days `GK` under-forecasts by 482 MW on average, against 289 MW for RTE.
-`GK` beats RTE in summer (707 MW against 742 MW) and autumn (722 MW against 814 MW) and loses in
-winter (1,253 MW against 1,131 MW).
+On the coldest tenth of days `GK` forecasts 482 MW too low on average, against 289 MW for RTE. `GK`
+is slightly better than RTE on winter weekdays (1,116 against 1,126 MW) and ties on bridge days (a
+day between a public holiday and a weekend). By season, `GK` beats RTE in summer (707 against 742
+MW) and autumn (722 against 814 MW), and loses in spring (866 against 854 MW) and winter (1,253
+against 1,131 MW).
 
-**Four of the six pre-registered predictions held; the two that failed both failed in the
-favourable direction.**
+**Three of the six pre-registered predictions held. P2 and P3 failed in the favourable direction,
+and P0 failed in the unfavourable direction.**
 
 | Prediction | Range | Result | Held |
 |---|---|---|---|
-| P0: positive control, `G` and `GK` MAPE | 1.39% and 1.26%, ±0.15 points | 1.565% and 1.544% | No |
+| P0: positive control, MAPE of `G` and `GK` | 1.39% and 1.26%, ±0.15 points | 1.565% and 1.544% | No |
 | P1: RTE's MAE | 0.5 to 1.1 GW | 884 MW | Yes |
-| P2: `GK` MAE over RTE's | 1.10 to 1.40 | 1.00 | No |
+| P2: `GK`'s MAE over RTE's | 1.10 to 1.40 | 1.00 | No |
 | P3: the filter's gain over `G` | 3% to 10% | 13.4% | No |
 | P4: the debiased RTE forecast's gain over RTE | 3% to 25% | 7.5% | Yes |
 | P5: climatology's MAE over RTE's | 4 to 8 | 4.50 | Yes |
 
-**The positive control narrowly missed the paper, but by less than the 0.3 points that would void
-the verdict.** With Obst and co-authors' inputs and the pre-registered day types (the 7 weekdays),
-`G` scored 1.565% MAPE (0.175 points above the paper's 1.39%) and `GK` 1.544% (0.284 points above
-1.26%). Two differences may explain the miss: our training starts in 2015 where theirs starts in
-2012, and we score hours where the paper scored half-hours. A post hoc control, added after the
-pre-registered control missed and setting no verdict, uses the calendar day types of the main arms
-(the 7 weekdays, a public holiday, and a bridge day) and scores 1.368% and 1.192%, inside the
-tolerance.
+**The positive control missed the paper by 0.175 and 0.284 points against a tolerance of 0.15
+points, and the miss of `GK` sits 0.016 points under the 0.3-point line that would void the
+verdict.** The positive control re-runs our code with Obst and co-authors' inputs and the
+pre-registered day types, the 7 weekdays: `G` scored 1.565% MAPE against the paper's 1.39%, and `GK`
+1.544% against 1.26%. The candidate explanation is the day types. A post hoc run, added after the
+pre-registered control missed and setting no verdict, uses the day types of the main forecasts (the
+7 weekdays, a public holiday, and a bridge day) and scores 1.368% and 1.192%, inside the tolerance.
 
 **Diagnosing the positive control found a bug in the GAM's fit, which was fixed before any
-development score was seen.** The first control scored 2.79% (`G`) and 1.92% (`GK`). The cause was
-a single ridge sized from the mean diagonal entry of the normal equations: the demand-lag columns
-are in megawatts and the spline columns lie between -1 and 1, so the lag columns' diagonal entries
-are about 10^9 times larger, and the one ridge crushed every smooth term. A ridge sized from each
-diagonal entry fixed the fit. Two input fixes from the first code review then moved the control
-from 1.549% to 1.565% (`G`): the week lag now steps back 7 local days rather than 168 UTC hours,
-and a gap in the station temperature is carried forward from the last hour measured rather than
-interpolated from a later hour.
+development score was seen.** Before the fix, the control scored 2.79% (`G`) and 1.92% (`GK`),
+figures from the diagnosis of the control. The fit adds a small ridge penalty to keep the
+regression stable, and the ridge was one number sized from the average diagonal entry of the
+regression's normal equations. The demand columns are in megawatts and the spline columns lie
+between -1 and 1, so the demand columns' diagonal entries are about 10^9 times larger, and the one
+ridge swamped every smooth curve. A ridge sized from each diagonal entry fixed the fit, and gave
+1.549% for `G` (from the experiment's handover note). Two input fixes from the first code review
+then moved the control to 1.565%: the demand of a week before now steps back 7 local days rather
+than 168 UTC hours, and a gap in the station temperature is carried forward from the last hour
+measured rather than interpolated from a later hour.
 
 **The filter state used for target day D holds rows only to the end of day D-2.** A row's inputs
 include the day's smoothed minimum and maximum temperature, which are known only once the whole
 French day has ended, so the filter cannot update on day D-1 before the 08:00 UTC origin. The
-demand of D-1 up to 06:00 UTC reaches the forecast through the day lag instead.
+demand of D-1 up to 06:00 UTC reaches the forecast through the day lag, described under Method.
 
-**Paired intervals between unlike forecasts on these rows have half-widths of about 55 to 64 MW,
-about 7% of `GK`'s MAE.** At 08:00 UTC the 95% half-widths are 64.1 MW for `GK` against RTE, 62.1
-MW for `GK` against the debiased RTE forecast, and 89.8 MW for `G` against `GK`; at 09:00 UTC the
-half-widths are 57.2, 55.0, and 89.0 MW. These widths tell parts 2 to 4 how small a gain their
-intervals can resolve.
+**Paired intervals on these rows have half-widths of 55 to 64 MW (about 7% of `GK`'s MAE) between
+`GK` and RTE's forecasts, and about 90 MW (10%) between `G` and `GK`.** At 08:00 UTC the 95%
+half-widths are 64.1 MW for `GK` against RTE, 62.1 MW for `GK` against the debiased RTE forecast,
+and 89.8 MW for `G` against `GK`; at 09:00 UTC the half-widths are 57.2, 55.0, and 89.0 MW. These
+widths show how small a gain experiments 779 to 781 can resolve.
 
-**What the next experiment should answer.** Part 2 ([experiment 779 (the K1 neural network on
-France and its regions)](../00779-national-demand-france-part-2-k1-network/result.md)) asks whether
-a neural network beats `GK`. Because `GK` ties RTE overall, part 2's contrast against the debiased
-RTE forecast is the stricter test, and the cold-day and holiday slices are where a network has
-most room to improve on `GK`.
+**What the next experiment should answer.** The cold-day, holiday, and evening-peak slices are
+where a neural network has most room to improve on `GK`, and the debiased RTE forecast is a
+stricter comparison than RTE's published forecast. [Experiment
+779](../00779-national-demand-france-part-2-k1-network/result.md) asks whether a neural network
+trained on France and its 12 regions beats `GK`.
 
 ## Figures
 
-![National demand and three day-ahead forecasts over a winter and a summer week](weeks.svg)
+![National demand and three day-ahead forecasts in a winter week and a summer week](weeks.svg)
 
-**Over a cold winter week, `GK` sits above the measured demand on several days; in summer the three
-forecasts lie close together.** Both weeks fall inside the development window, which ends on 30
-June 2026.
+**The figure draws measured demand, `GK`, RTE's forecast, and the debiased RTE forecast, all issued
+at 08:00 UTC, for the week from 12 January 2026 and the week from 7 July 2025.** In the January
+week `GK` sits above measured demand on most days. That matches `GK`'s average on days with a
+national mean temperature of 5.3 to 11.6 °C, where `GK` is 249 to 328 MW too high; on the coldest
+tenth of days `GK` is instead 482 MW too low on average. In the July week the three forecasts lie
+close together. Both weeks fall inside the development window, which ends on 30 June 2026.
 
 ![Mean absolute error of every forecast by local hour and by month](mae_by_hour_and_month.svg)
 
-**`GK` is close to RTE at every hour and in almost every month; January 2026 is its worst month.**
-RTE's error rises at 13:00 and at 22:00 to 23:00, the hours of RTE's stable error. The two naive
-benchmarks are 4 to 5 times worse.
+**The figure draws the MAE of all six forecasts issued at 08:00 UTC, by local hour (top) and by
+month (bottom); `GK` is close to RTE at every hour and in almost every month, and January 2026 is
+`GK`'s worst month.** RTE's error rises at 13:00 and at 22:00 to 23:00, the hours of RTE's stable
+error. The same-hour-last-week and climatology forecasts are 4 to 5 times worse.
 
 ![MAPE of the pre-registered positive control against the paper](positive_control.svg)
 
-**The pre-registered positive control misses the paper by 0.175 points for `G` and 0.284 points
-for `GK`.** The post hoc control with calendar day types is not drawn.
+**The figure draws the MAPE of `G` and `GK` in the pre-registered positive control beside the
+paper's; the control misses by 0.175 points for `G` and 0.284 points for `GK`.** The post hoc run
+with calendar day types is not drawn.
 
 ## Checks
 
@@ -247,109 +282,123 @@ for `GK`.** The post hoc control with calendar day types is not drawn.
   hour, so there is no spread and no quantile score.
 - **Error of the point forecast beside every quantile-score contrast:** not applicable for the same
   reason; every contrast is on the absolute error of the point forecast.
-- **Triggers that fired:** trigger 1 (the positive control missed P0), trigger 2 (P2 and P3
-  contradict their predictions), and trigger 7 (experiments 779 to 781 build on this result). An
-  audit was run by a fresh Opus agent, which re-derived the contrasts from the stored predictions
-  with its own code. The audit's verdict was CLEAN, and none of the audit's findings needed a
-  fix:
-    - every arm has the same 17,514 hours at each origin, and the stored sets match the fold
+- **Audit triggers that fired:** trigger 1, a failed control (the positive control missed P0);
+  trigger 2, a result that contradicts its own prediction (P2 and P3); and trigger 7, a result that
+  later experiments build on (experiments 779 to 781). The audit was run by a fresh AI agent (Opus)
+  that had not written the code, and re-derived the contrasts from the stored predictions with its
+  own code. The audit's verdict was CLEAN, and none of the audit's findings needed a fix:
+    - every forecast has the same 17,514 hours at each origin, and the stored sets match the fold
       outputs exactly;
     - the audit's own month-block bootstrap of `GK`'s MAE over RTE's gives a 95% interval of 0.934
       to 1.079 at 08:00 UTC and 0.914 to 1.042 at 09:00 UTC;
-    - every provenance column is at or before the cutoff: the newest filter row ends 7 to 31 hours
-      before 06:00 UTC, at the end of D-2; the ENS run is exactly the 00:00 UTC run of D-2 for the
-      08:00 UTC origin and of D-1 for 09:00 UTC; and the training ends 3 days before the month;
+    - every record of when an input was known is at or before the cutoff: the newest filter row
+      ends 7 to 31 hours before 06:00 UTC, at the end of D-2; the ensemble run is exactly the 00:00
+      UTC run of D-2 for the 08:00 UTC origin and of D-1 for 09:00 UTC; and the training ends 3
+      days before the month;
     - RTE's forecast is aligned in time: its MAE is lowest unshifted (884 MW, against 1,547 MW
       shifted by -1 hour and 2,041 MW by +1 hour), and RTE's forecast is on ENTSO-E's basis;
     - RTE's stable error at each local hour, and `GK`'s errors within ±60 MW, as the verdict
       section reports;
     - `GK`'s hour-to-hour changes correlate with the measured changes at 0.972, against 0.946 for
       RTE's;
-    - `G`'s bias comes from its time trend held flat after training while mean demand rose from
-      48.6 GW in 2023 to 49.6 GW in 2025, and `G` forecasts too low on average in 23 of the 24 months;
+    - `G`'s mean error comes from its time trend held flat after training while mean demand rose
+      from 48.6 GW in 2023 to 49.6 GW in 2025, and `G` forecasts too low on average in 23 of the
+      24 months;
     - an independent ridge regression with the same cutoffs scored 1,181 MW, and 1,129 MW with a
       correction for each hour;
-    - Météo-France's station readings are instantaneous at HH UTC but labelled as an hour starting
-      at HH, which is conservative: the pipeline treats each reading as known an hour later than
-      it was.
+    - Météo-France's files give each station reading as an instantaneous value at the full hour,
+      and our table labels the reading as the hour starting then; the table therefore treats each
+      reading as known an hour later than it was, which is conservative.
 - **Look-ahead test:** all 701,701 rows of the weather table pass every rule at each origin, and
-  `check_gam_frame` passes every scored row of both origins. The test checks that each ENS value
-  comes from the permitted run or an older run, published by the origin (run time plus 9 hours),
-  that every measured value, the ENS correction, and the regional rescaling read only values from
-  2 hours before the origin or earlier, and that each GAM row's training rows and filter rows end
-  before the cutoff.
+  `check_gam_frame` passes every scored row of both origins. The test checks that each ensemble
+  value comes from the permitted run or an older run, published by the origin (run time plus 9
+  hours); that every measured value, the ensemble correction, and the regional rescaling read only
+  values from 2 hours before the origin or earlier; and that each GAM row's training rows and
+  filter rows end before the cutoff.
 - **Lag fallbacks:** the day lag never fell back on a scored row; the week lag fell back to 14
   days on 8 of the 17,514 scored hours at each origin, and the same-hour-last-week benchmark on the
   same 8 hours.
 - **Reviews:** two code reviews before the first fit whose numbers are quoted, a review of the
-  smoke test, and a review of the fixed code; the real run checked the review marker and the
-  hashes of its 14 scripts. One review finding was rejected and is a caveat: the ENS correction
-  is also applied to the hours of D-1 after the cutoff, which are never scored but continue the
-  temperature smoothers at shorter leads.
+  smoke test, and a review of the fixed code, each by a fresh AI agent that had not written the
+  code; the real run checked the review marker and the hashes of its 14 scripts. One review
+  finding was rejected and is a caveat: the ensemble correction is also applied to the hours of D-1
+  after the cutoff, which are never scored but continue the temperature smoothers at shorter leads.
 
 ### Data bugs found and corrected
 
-- **ENTSO-E's actual load is stamped one hour late from 21 July to 31 October 2023.** A
-  month-by-month lag survey against éCO2mix's consolidated consumption found the late stamps: in
-  those months the hourly changes of ENTSO-E's load match éCO2mix's 4 to 5 times better one hour
-  later. The table builder moves the
+- **ENTSO-E's actual load for France is stamped one hour late from 21 July to 31 October 2023.** A
+  month-by-month comparison with RTE's éCO2mix consolidated consumption (RTE's open data on French
+  electricity, finalised months later) found the late stamps: in those months the hourly changes of
+  ENTSO-E's load match éCO2mix's 4 to 5 times better one hour later. Our table builder moves the
   load one hour earlier inside the window and sets the two edge days to null; after the correction
-  the survey flags none of 140 months. The window affects training rows only. The France study's
-  correction for February and March 2024 is applied as well.
+  the comparison flags none of 140 months. The window affects training rows only. The correction
+  for February and March 2024 that the [France December 2026
+  study](../../studies/france-wind-solar-demand-misses-dec-2026.md) found is applied as well. We
+  offer the month-by-month comparison to ENTSO-E and RTE.
 - **The station coverage floor first left region 24 (Centre-Val de Loire) and France with no
-  regional station value in 2016 to 2018.** The floor counted the weight of every station in a
-  region, including stations that never report the variable. The floor now counts only the stations that
-  report that variable in that year.
+  regional station value in 2016 to 2018.** The table build's output held no station rows for
+  those two series in those years; the record of the first build says no more. The floor counted
+  the weight of every station in a region, including stations that never report the variable. The
+  floor now counts only the stations that report that variable in that year.
 - **éCO2mix's consolidated national consumption has gaps in June to September 2015.** The national
   table's validation shows a 2015 ratio of consolidated consumption to ENTSO-E's load of 0.82,
-  against 1.004 to 1.029 in the other full years. The missing hours are left as gaps and drop out of
-  the positive control's training rows.
-- **Centre-Val de Loire's consumption is missing in 2024.** The table builder rebuilds the region
-  as éCO2mix's national consumption minus the other 11 regions for 8,781 hours of 2024.
-- **The ENS dew point at lead 0 has impossible values, down to -144 °C, in 62 runs.** The values sit
-  over the Alps around 46.5°N 8°E in some members. Validation of all 2,249 stored runs found them.
-  Those cells carry zero population weight, so no regional value is affected, and the lowest
-  regional dew point is -19.5 °C. Nothing was changed.
-- **Two ENS runs hold missing values after lead 0:** the run of 2024-09-05 (94 precipitation values)
-  and the run of 2026-07-13 (39 short-wave radiation and 221 precipitation values). The download's
-  NaN count found them. The GAM reads only temperature, so no score here is affected; later parts
-  must handle them.
-- **The ODRÉ export of national éCO2mix for October 2015 came back empty once during the backfill.**
-  The download raised an error, and a rerun fetched the month.
-- **RTE's Tempo file says blue on 2022-05-24 and 2024-02-20, where api-couleur-tempo.fr says
-  white.** With RTE's colours the seasons 2021-22 and 2023-24 have 42 white days, against the 43 of
-  a normal season. The calendar fetch sets both days to white and records them in the lineage note.
-  The GAM does not read Tempo colours.
+  against 1.004 to 1.029 in the other full years. The missing hours are left as gaps and drop out
+  of the positive control's training rows.
+- **Centre-Val de Loire's consumption is missing in 2024.** The France December 2026 study had
+  already found the gap, and the table build's count of missing hours per region and year confirms
+  the gap. The table builder rebuilds the region as éCO2mix's national consumption minus the other
+  11 regions for 8,781 hours of 2024.
+- **The ensemble dew point at lead 0 has impossible values, down to -144 °C, in 62 runs.** The
+  values sit over the Alps around 46.5°N 8°E in some members. Validation of all 2,249 stored runs
+  found them. Those cells carry zero population weight, so no regional value is affected, and the
+  lowest regional dew point is -19.5 °C. Nothing was changed.
+- **Two ensemble runs hold missing values after lead 0:** the run of 2024-09-05 (94 precipitation
+  values) and the run of 2026-07-13 (39 short-wave radiation and 221 precipitation values). The
+  download's count of missing values found them. The GAM reads only temperature, so no score here
+  is affected; experiments 779 to 781 must handle them.
+- **The ODRÉ (Open Data Réseaux Énergies) export of national éCO2mix for October 2015 came back
+  empty once during the download.** The download raised an error, and a rerun fetched the month.
+- **On 2022-05-24 and 2024-02-20 RTE's Tempo file says blue where api-couleur-tempo.fr says
+  white.** Tempo is EDF's tariff with red, white, and blue days, whose colours RTE sets. With RTE's
+  colours the seasons 2021-22 and 2023-24 have 42 white days, against the 43 of a normal season.
+  The calendar download sets both days to white and records them in the lineage note. We have not
+  confirmed which source is right, and would welcome RTE's view. The GAM does not read Tempo
+  colours.
 
 ## Method
 
 ### Architecture
 
-- **One GAM per local hour of the French day,** following equation 1 of Obst and co-authors: a
-  level for each day type and clock-change state, the day lag and the week lag of demand (the day
-  lag multiplied by a coefficient per day type), and smooth effects of time, time of year,
-  temperature crossed with time, temperature smoothed with hourly factors 0.95² and 0.99², and the
-  smoothed daily minimum and maximum temperature.
+- **One GAM per local hour of the French day,** following equation 1 of Obst and co-authors. The
+  inputs are a level for each day type and clock-change state (whether France is on summer or
+  winter time), the day lag and the week lag of demand (the day lag multiplied by a coefficient
+  per day type), and smooth curves of time, time of year, temperature crossed with time, two
+  smoothed temperatures, and the smoothed daily minimum and maximum temperature.
+- **The smoothed temperatures** are exponential averages: each hour the average keeps 0.95² (or
+  0.99²) of its previous value and takes the rest from the new temperature. The squares turn the
+  paper's half-hourly factors of 0.95 and 0.99 into hourly factors.
 - **The day types** are the 7 weekdays, a French public holiday (11 a year), and a bridge day (a
   Friday after a Thursday holiday or a Monday before a Tuesday holiday).
 - **The day lag** is the national demand at 06:00 UTC on the day before (07:00 UTC for the 09:00
-  UTC twin), because the same hour of the day before is not known at the origin. **The week lag** is
-  the same local hour 7 local days before, or 14 local days before where that hour is missing.
+  UTC forecast), because the same hour of the day before is not known at the origin. **The week
+  lag** is the demand at the same local hour 7 local days before, or 14 local days before where
+  that hour is missing.
 - **The temperature** is the national population-weighted mean. At forecast time the GAM reads the
-  mean of the 51 ENS members over 1,117 grid cells, weighted by the population of the communes in
-  each cell, from the 00:00 UTC run of two days before the target day (the day before for the 09:00
-  UTC twin). The ENS temperature is interpolated from 3-hourly to hourly values and corrected to the
-  stations' level by the mean of ENS minus the stations at each hour of the day over the 28 days
-  ending 2 days before the target day. The forecast is spliced onto the measured temperature up to
-  the cutoff, 2 hours before the origin, and the smoothers continue across the splice.
-- **The smooth effects** are cubic penalised regression splines (P-splines) with 5 to 20 basis
-  functions each, a cyclic basis for the time of year, and tensor products for temperature crossed
-  with time and for the daily minimum and maximum. One smoothing parameter shared by every penalty
-  is chosen by generalised cross-validation from a grid of 10^-4 to 10^4. A ridge of 10^-8 times
-  each diagonal entry of the normal equations fixes the directions the centring leaves unidentified.
-  A spline's input is clamped to its training range, so the time trend is held flat after the
+  mean of the 51 members of ECMWF's Integrated Forecasting System ensemble (ENS) over 1,117 grid
+  cells, each weighted by the population of the communes in the cell, from the 00:00 UTC run of
+  two days before the target day (the day before for the 09:00 UTC forecast). The ensemble
+  temperature is interpolated from 3-hourly to hourly values and corrected to the stations' level
+  by the mean of the ensemble minus the stations at each hour of the day over the 28 days ending 2
+  days before the target day. The forecast is spliced onto the measured temperature up to the
+  cutoff, 2 hours before the origin, and the smoothed temperatures continue across the splice.
+- **The smooth curves** are penalised cubic B-splines (P-splines) with 5 to 20 basis functions
+  each, a cyclic basis for the time of year, and tensor products for temperature crossed with time
+  and for the daily minimum and maximum. One smoothing parameter shared by every penalty is chosen
+  by generalised cross-validation from a grid of 10^-4 to 10^4. A ridge of 10^-8 times each
+  diagonal entry of the normal equations fixes the directions the centring leaves unidentified. A
+  spline's input is clamped to its training range, so the time trend is held flat after the
   training rows end.
-- **`GK`** freezes `G`'s 9 effects and a bias and re-weights them every day with the "Kalman
+- **`GK`** freezes `G`'s 9 effects and a constant and re-weights them every day with the "Kalman
   Dynamic" filter of Obst and co-authors' Algorithm 1. The state noise is diagonal, each entry 0 or
   a power of two from 2^-30 to 1, chosen by their greedy likelihood search on the training rows.
   The filter updates only on rows whose inputs were all known at the cutoff, so the state for day D
@@ -362,7 +411,7 @@ for `GK`.** The post hoc control with calendar day types is not drawn.
   test month's first day, without the three COVID-19 lockdowns (17 March to 10 May 2020, 30 October
   to 14 December 2020, and 3 April to 2 May 2021): 79,398 to 96,192 hours per fold. The target is
   ENTSO-E's actual load. The GAM trains on the measured temperature from 240 Météo-France stations,
-  as Obst and co-authors' GAM did, and forecasts from the corrected ENS mean.
+  as Obst and co-authors' GAM did, and forecasts from the corrected ensemble mean.
 - **Folds:** 24 monthly refits for each origin, test months July 2024 to June 2026, 48 fits in all.
   No fit has a seed: the fit is penalised least squares in closed form and the noise search is
   deterministic. No loss curve is plotted, because no fit iterates over epochs.
@@ -370,56 +419,61 @@ for `GK`.** The post hoc control with calendar day types is not drawn.
   and tested from 1 September 2019 to 15 March 2020 (4,725 hours) against éCO2mix's consolidated
   consumption, with the measured temperature, the same hour of the day before as the day lag, the 7
   weekdays as day types, and the filter updated on the whole of the day before, as in the paper.
-- **Compute:** CPU only, at most 4 processes on 8 cores with single-threaded BLAS; the whole real
-  run, from the tables to the report, used 5.68 CPU-hours. The ENS store is 57.8 GB on disk.
+- **Compute:** CPU only, at most 4 processes on 8 cores with single-threaded BLAS (Basic Linear
+  Algebra Subprograms, the matrix library). The whole real run, from the tables to the report, used
+  5.68 CPU-hours by the unit's CPU accounting; the time log holds the phases. The ensemble store is
+  57.8 GB on disk.
 - **Data sources:**
     - [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) actual total load for France,
-      data owner RTE: the target of every score; credited as "ENTSO-E Transparency Platform, data
-      owner RTE".
+      data owner RTE: the target of every score. Actual load is not on ENTSO-E's list of data
+      available for free re-use (18 October 2023), so ENTSO-E's general terms apply; as on the
+      France December 2026 study page, we credit "ENTSO-E Transparency Platform, data owner RTE".
     - RTE's day-ahead total load forecast on the same platform: [CC BY
       4.0](https://creativecommons.org/licenses/by/4.0/), on ENTSO-E's list of data available for
-      free re-use (18 October 2023).
+      free re-use.
     - [éCO2mix national](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-cons-def/)
       and [regional](https://odre.opendatasoft.com/explore/dataset/eco2mix-regional-cons-def/)
       consolidated consumption, RTE through the ODRÉ (Open Data Réseaux Énergies) portal: [Licence
       Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence).
     - [Météo-France hourly station data](https://meteo.data.gouv.fr/datasets/6569b4473bedf2e7abad3b72):
       Licence Ouverte 2.0.
-    - [ECMWF IFS ENS forecasts](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)
-      from the European Centre for Medium-Range Weather Forecasts, processed by dynamical.org: CC BY
-      4.0 and [ECMWF's terms of use](https://apps.ecmwf.int/datasets/licences/general/); 2,249
-      runs at 00:00 UTC from 15 October 2020, leads 0 to 72 hours, 8 variables.
+    - [ECMWF IFS ENS forecasts](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/),
+      processed by dynamical.org: CC BY 4.0 and [ECMWF's terms of
+      use](https://apps.ecmwf.int/datasets/licences/general/); 2,249 runs at 00:00 UTC from 15
+      October 2020, leads 0 to 72 hours, 8 variables.
     - Tempo day colours from [RTE's éCO2mix files](https://www.rte-france.com/eco2mix) (RTE's
       éCO2mix terms of use) and [api-couleur-tempo.fr](https://www.api-couleur-tempo.fr/) (no
       licence stated), and [French school holidays](https://www.data.gouv.fr/datasets/le-calendrier-scolaire)
       (Licence Ouverte 2.0): built for experiments 779 to 781; the GAM reads neither.
     - Commune populations from [geo.api.gouv.fr](https://geo.api.gouv.fr/communes), from the
       [France December 2026 study](../../studies/france-wind-solar-demand-misses-dec-2026.md), for
-      the population weights of the ENS cells.
+      the population weights of the ensemble cells; no licence is stated on the API's pages that
+      we checked.
 
 ### Measurement
 
 - **Rows:** every hour of every French calendar day from July 2024 to June 2026 where ENTSO-E's
-  actual load and RTE's forecast both exist and neither was filled: 17,514 hours. Every arm and
-  benchmark forecasts every row. The 09:00 UTC twin is scored on the same hours under the row set
+  actual load and RTE's forecast both exist and neither was filled: 17,514 hours. Every forecast
+  covers every row. The 09:00 UTC forecast is scored on the same hours under the row set
   `france_national_d1_09utc_hourly_2024_07_to_2026_06`. The target hours lie about 14 to 39 hours
   after the origin. No valid time on or after 1 July 2026 is scored.
 - **Metrics:** the MAE in MW against ENTSO-E's actual load, the MAPE, the MAE normalised by the
   mean load, and the mean error (actual minus forecast).
 - **Benchmarks:** RTE's day-ahead forecast; RTE's forecast minus its mean error at the same local
-  hour over the 28 local days ending 2 days before the target day; the same local hour 7 local days
-  before; and the mean load of the same local month, local hour, and weekday or weekend over the
-  fold's training rows. The climatology is computed in the experiment's code, because
-  `baseline_forecasters.climatology.ClimatologyForecaster` reads the production contracts' frames
-  and the British clock.
+  hour over the 28 local days ending 2 days before the target day (the debiased RTE forecast); the
+  same local hour 7 local days before; and the mean load of the same local month, local hour, and
+  weekday or weekend over the fold's training rows. The climatology is computed in the
+  experiment's code, because `baseline_forecasters.climatology.ClimatologyForecaster` reads the
+  production contracts' frames and the British clock.
 - **Intervals:** C1 and C2 at 97.5% (Bonferroni across two) from 20,000 resamples of whole calendar
   months, with a t interval over the 24 monthly mean differences that must agree for a gain. The
   resolution half-widths are paired 95% intervals.
-- **Slices:** the four seasons; cold days (a national population-weighted measured mean below 3 °C);
-  the coldest tenth of target days; winter weekdays (December to February, Monday to Friday, not a
-  holiday or bridge day); public holidays; bridge days; the evening peak (19:00 local); and the
-  four screen months (2025-07, 2025-10, 2026-01, and 2026-04). The mean error is also printed by
-  decile of the daily national temperature.
+- **Slices:** the four seasons; cold days (a national population-weighted measured mean below 3
+  °C); the coldest tenth of target days; winter weekdays (December to February, Monday to Friday,
+  not a holiday or bridge day); public holidays; bridge days; the evening peak (19:00 local); and
+  the four screen months, one per season (2025-07, 2025-10, 2026-01, and 2026-04), which the
+  series uses for quick first rankings. The mean error is also printed by decile of the daily
+  national temperature.
 
 ## Files
 
