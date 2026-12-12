@@ -55,6 +55,7 @@ ENTSOE_TARGET: Final[str] = "entsoe"
 ENTSOE_FORECAST: Final[str] = "entsoe_day_ahead"
 MIN_NORMAL_DAYS_PER_HOUR: Final[int] = 10
 HOURS_PER_DAY: Final[int] = 24
+PARIS_TIME_ZONE: Final[str] = "Europe/Paris"
 FIRST_WEEKEND_ISO_DAY: Final[int] = 6
 """Polars numbers Monday 1 to Sunday 7, so a weekday has a number below 6."""
 BAND_LOW: Final[float] = 0.05
@@ -214,8 +215,13 @@ def read_table(*, data_dir: Path, name: str) -> pl.DataFrame:
 
 
 def read_demand_inputs(*, data_dir: Path) -> pl.DataFrame:
-    """Read the measured demand, RTE's forecast, and the normal-day flag of every hour."""
-    return pl.read_parquet(
+    """Read the measured demand, RTE's forecast, and the normal-day flags of every hour.
+
+    `normal_winter_weekend` mirrors `normal_winter_weekday` for Saturdays and Sundays: a Paris day
+    in December, January, or February that is not a public holiday, not 24 December to 1 January,
+    not an event day, and has all 24 hours with both the target and RTE's forecast.
+    """
+    frame = pl.read_parquet(
         data_dir / "demand_inputs.parquet",
         columns=[
             "time",
@@ -223,11 +229,26 @@ def read_demand_inputs(*, data_dir: Path) -> pl.DataFrame:
             "demand_gw",
             "rte_da_gw",
             "normal_winter_weekday",
+            "day_of_week",
+            "holiday",
+            "christmas_period",
+            "is_event_day",
             "target_source",
             "rte_source",
             "temperature",
             ARPEGE_D1_COLUMN,
         ],
+    )
+    complete = (pl.col("demand_gw").is_not_null() & pl.col("rte_da_gw").is_not_null()).sum().over(
+        "paris_date"
+    ) == HOURS_PER_DAY
+    return frame.with_columns(
+        normal_winter_weekend=complete
+        & (pl.col("day_of_week") >= FIRST_WEEKEND_ISO_DAY)
+        & pl.col("paris_date").dt.month().is_in([12, 1, 2])
+        & (pl.col("holiday") == 0)
+        & ~pl.col("christmas_period")
+        & ~pl.col("is_event_day")
     )
 
 
@@ -280,11 +301,21 @@ def normal_error_quantiles(*, errors: pl.DataFrame) -> pl.DataFrame:
     return quantiles
 
 
+def paris_date(*, time: pl.Expr) -> pl.Expr:
+    """Return the Paris calendar day of a naive UTC time, the day the normal-day flags use."""
+    return time.dt.replace_time_zone("UTC").dt.convert_time_zone(PARIS_TIME_ZONE).dt.date()
+
+
 class PanelSource(NamedTuple):
-    """One headline panel's data: the hourly series, and the normal-day and all-day errors."""
+    """One headline panel's data: the hourly series, and the normal-day and all-day errors.
+
+    `normal_errors` holds the normal winter weekdays, and `weekend_errors` the normal winter
+    Saturdays and Sundays, which set the band on weekends.
+    """
 
     hourly: pl.DataFrame
     normal_errors: pl.DataFrame
+    weekend_errors: pl.DataFrame
     all_errors: pl.DataFrame
 
 
@@ -303,12 +334,12 @@ def headline_sources(
     """Build each headline panel's hourly series and its normal-day and all-day errors.
 
     The error is measured minus forecast, in gigawatts, for all three panels. The normal days are
-    the normal winter weekdays of the study's demand inputs up to `NORMAL_DAYS_END`, so the event
-    days and the days after them stay out. The demand set keeps the days whose measured demand
-    and RTE's forecast both come from ENTSO-E, and drops the days on which RTE's load forecast is
-    missing. The solar and wind sets keep the same days from `RTE_SOLAR_ALIGNED_FROM` on, because
-    ENTSO-E's generation files cover 2026 only, and drop the days on which RTE's solar forecast is
-    missing.
+    the normal winter weekdays, and separately the normal winter weekend days, of the study's demand
+    inputs up to `NORMAL_DAYS_END`, so the event days and the days after them stay out. The demand
+    set keeps the days whose measured demand and RTE's forecast both come from ENTSO-E, and drops
+    the days on which RTE's load forecast is missing. The solar and wind sets keep the same days
+    from `RTE_SOLAR_ALIGNED_FROM` on, because ENTSO-E's generation files cover 2026 only, and drop
+    the days on which RTE's solar forecast is missing.
 
     Args:
         demand_inputs: The output of `read_demand_inputs`.
@@ -317,18 +348,24 @@ def headline_sources(
     Returns:
         One `PanelSource` for each of demand, solar, and wind.
     """
-    normal = demand_inputs.filter(
-        pl.col("normal_winter_weekday")
-        & (pl.col("paris_date") < NORMAL_DAYS_END)
+    on_entsoe = (
+        (pl.col("paris_date") < NORMAL_DAYS_END)
         & (pl.col("target_source") == ENTSOE_TARGET)
         & (pl.col("rte_source") == ENTSOE_FORECAST)
     )
-    dropped_demand = missing_rte_load_days(frame=normal)
-    demand_normal = normal.filter(~pl.col("paris_date").is_in(dropped_demand)).select(
-        "time", error_gw=pl.col("demand_gw") - pl.col("rte_da_gw")
-    )
+    demand_errors = {}
+    for flag in ("normal_winter_weekday", "normal_winter_weekend"):
+        normal = demand_inputs.filter(pl.col(flag) & on_entsoe)
+        dropped_demand = missing_rte_load_days(frame=normal)
+        demand_errors[flag] = normal.filter(~pl.col("paris_date").is_in(dropped_demand)).select(
+            "time", error_gw=pl.col("demand_gw") - pl.col("rte_da_gw")
+        )
     generation = entsoe.join(
-        demand_inputs.select("time", "paris_date", "normal_winter_weekday"), on="time", how="left"
+        demand_inputs.select(
+            "time", "paris_date", "normal_winter_weekday", "normal_winter_weekend"
+        ),
+        on="time",
+        how="left",
     )
     solar_check = generation.select(
         day=pl.col("time").dt.date(),
@@ -337,27 +374,38 @@ def headline_sources(
         entsoe_actual_gw=pl.col("solar_actual_gw"),
     )
     dropped_solar = missing_rte_solar_days(frame=solar_check)
-    generation_normal = generation.filter(
-        pl.col("normal_winter_weekday").fill_null(value=False)
-        & (pl.col("paris_date") >= RTE_SOLAR_ALIGNED_FROM)
+    generation_kept = (
+        (pl.col("paris_date") >= RTE_SOLAR_ALIGNED_FROM)
         & (pl.col("paris_date") < NORMAL_DAYS_END)
-        & ~pl.col("time").dt.date().is_in(dropped_solar)
+        & ~pl.col("paris_date").is_in(dropped_solar)
     )
+    generation_normal = {
+        flag: generation.filter(pl.col(flag).fill_null(value=False) & generation_kept)
+        for flag in ("normal_winter_weekday", "normal_winter_weekend")
+    }
     sources: dict[PanelKind, PanelSource] = {}
-    for name, measured, forecast, normal_frame in (
-        ("demand", "demand_gw", "rte_da_gw", None),
-        ("solar", "solar_actual_gw", "solar_da_gw", generation_normal),
-        ("wind", "wind_actual_gw", "wind_da_gw", generation_normal),
+    for name, measured, forecast in (
+        ("demand", "demand_gw", "rte_da_gw"),
+        ("solar", "solar_actual_gw", "solar_da_gw"),
+        ("wind", "wind_actual_gw", "wind_da_gw"),
     ):
         base = demand_inputs if name == "demand" else entsoe
+        error = pl.col(measured) - pl.col(forecast)
+        if name == "demand":
+            weekday, weekend = (
+                demand_errors["normal_winter_weekday"],
+                demand_errors["normal_winter_weekend"],
+            )
+        else:
+            weekday, weekend = (
+                generation_normal[flag].select("time", error_gw=error)
+                for flag in ("normal_winter_weekday", "normal_winter_weekend")
+            )
         sources[name] = PanelSource(
             hourly=base.select("time", measured=measured, forecast=forecast),
-            normal_errors=(
-                demand_normal
-                if normal_frame is None
-                else normal_frame.select("time", error_gw=pl.col(measured) - pl.col(forecast))
-            ),
-            all_errors=base.select("time", error_gw=pl.col(measured) - pl.col(forecast)),
+            normal_errors=weekday,
+            weekend_errors=weekend,
+            all_errors=base.select("time", error_gw=error),
         )
     return sources
 
@@ -366,15 +414,15 @@ def headline_frame(*, sources: dict[PanelKind, PanelSource]) -> pl.DataFrame:
     """Build the long frame of the headline figure: three panels, hourly, 1 to 9 December.
 
     The band of each panel is RTE's day-ahead forecast plus the 5th and 95th percentile of its own
-    error (measured minus forecast) at the same UTC hour on the normal winter weekdays of
-    `headline_sources`. The band is drawn on weekdays only.
+    error (measured minus forecast) at the same UTC hour: on weekdays, over the normal winter
+    weekdays of `headline_sources`, and on Saturdays and Sundays, over its normal winter weekends.
 
     Args:
         sources: The output of `headline_sources`.
 
     Returns:
         Columns `panel`, `time`, `day`, `measured`, `forecast`, `band_low`, `band_high`, and
-        `n_normal_days`, in gigawatts. The band columns are null on weekends.
+        `n_normal_days`, in gigawatts. `n_normal_days` counts the weekday days.
     """
     parts = []
     window = (
@@ -382,17 +430,27 @@ def headline_frame(*, sources: dict[PanelKind, PanelSource]) -> pl.DataFrame:
         datetime.combine(LAST_DAY + timedelta(days=1), datetime.min.time()),
     )
     for name, source in sources.items():
-        quantiles = normal_error_quantiles(errors=source.normal_errors)
+        weekday = paris_date(time=pl.col("time")).dt.weekday() < FIRST_WEEKEND_ISO_DAY
+        quantiles = pl.concat(
+            [
+                normal_error_quantiles(errors=errors).with_columns(weekday=pl.lit(is_weekday))
+                for errors, is_weekday in (
+                    (source.normal_errors, True),
+                    (source.weekend_errors, False),
+                )
+            ]
+        )
         shown = (
             source.hourly.filter(pl.col("time") >= window[0], pl.col("time") < window[1])
-            .with_columns(hour=pl.col("time").dt.hour(), day=pl.col("time").dt.date())
-            .join(quantiles, on="hour", how="left")
-            .with_columns(weekday=pl.col("time").dt.weekday() < FIRST_WEEKEND_ISO_DAY)
             .with_columns(
-                band_low=pl.when(pl.col("weekday")).then(pl.col("forecast") + pl.col("low_gw")),
-                band_high=pl.when(pl.col("weekday")).then(pl.col("forecast") + pl.col("high_gw")),
+                hour=pl.col("time").dt.hour(), day=pl.col("time").dt.date(), weekday=weekday
+            )
+            .join(quantiles, on=["weekday", "hour"], how="left")
+            .with_columns(
+                band_low=pl.col("forecast") + pl.col("low_gw"),
+                band_high=pl.col("forecast") + pl.col("high_gw"),
                 panel=pl.lit(name),
-                n_normal_days=pl.col("n_days").max(),
+                n_normal_days=pl.col("n_days").filter(pl.col("weekday")).max(),
             )
             .select(
                 "panel",
@@ -1117,6 +1175,15 @@ def headline_figure(*, data_dir: Path) -> Figure:
         f"Temperature panel legend: {ARPEGE_TEMPERATURE}",
     ]
     summary = {name: midday_summary(source=source) for name, source in sources.items()}
+    weekend_days = {
+        name: source.weekend_errors.group_by(day=paris_date(time=pl.col("time")))
+        .len()
+        .filter(pl.col("len") == HOURS_PER_DAY)
+        .height
+        for name, source in sources.items()
+    }
+    if weekend_days["solar"] != weekend_days["wind"]:
+        raise ValueError(f"solar and wind weekend day counts differ: {weekend_days}")
     demand, solar, wind = summary["demand"], summary["solar"], summary["wind"]
     title = (
         "On Monday 7 December, France used more electricity, and its solar farms produced less, "
@@ -1140,9 +1207,12 @@ def headline_figure(*, data_dir: Path) -> Figure:
         "start on 9 January 2026, because ENTSO-E's copy of RTE's solar forecast is mis-timed "
         f"before then. {NORMAL_WEEKDAYS}. On each of the three power panels, the orange shading "
         "is RTE's forecast plus the 5th to 95th percentile of its error at the same hour on those "
-        "days, drawn on weekdays only. Temperature is the mean of Météo-France's station "
-        "readings, weighted by population. ARPEGE is Météo-France's global weather model, shown "
-        "as its forecast from about one day earlier."
+        "days. On Saturday and Sunday, French time (from 23:00 UTC on Friday), the shading uses "
+        "normal winter weekend days instead, chosen "
+        f"by the same rules ({weekend_days['demand']} days for demand, "
+        f"{weekend_days['solar']} for solar and wind). Temperature is the mean of "
+        "Météo-France's station readings, weighted by population. ARPEGE is Météo-France's "
+        "global weather model, shown as its forecast from about one day earlier."
     )
     texts += [f"Legend: {line.label}" for line in lines] + [
         f"Legend: {NORMAL_RANGE}",
