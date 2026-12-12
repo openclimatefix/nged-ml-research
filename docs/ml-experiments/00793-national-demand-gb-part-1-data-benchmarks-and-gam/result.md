@@ -101,7 +101,10 @@ thank NESO and Elexon for publishing the data this experiment rests on.
   where both half-hours exist in INDO and in NESO's forecast at the 09:00 UTC origin.
 - **Origins:** 09:00 UTC on the day before (the headline, every arm); 12:00 UTC on the day before
   (the GAM and the benchmarks, a second row-set id); and 08:00 UTC on the day before (the GAM only,
-  for comparison with France's headline origin).
+  for comparison with France's headline origin, on the April to September months of the
+  development window only). At 08:00 UTC NESO's forecast is reported in a side table on the rows
+  it covers, which are summer-time days only, because NESO publishes its day-ahead issue at 08:45
+  local time.
 - **Development window:** the 41 months from January 2023 to May 2026, one fold per month. The
   months from June 2026 onwards are sealed, and every script refuses them without `--sealed`.
 - **Training cutoffs:** a fold's demand targets end at 00:00 UTC 3 days before its first day; every
@@ -120,8 +123,11 @@ thank NESO and Elexon for publishing the data this experiment rests on.
   level at each UTC hour.
 - **`G`:** the same GAM without the filter.
 - **`GK-era5`:** a check, not an arm. `GK` given ERA5 in place of ENS on the target days, which
-  bounds how much of the GAM's error comes from the weather forecast.
-- **NESO's NDF:** the newest half-hourly value published by the origin, averaged to hours. A
+  bounds how much of the GAM's error comes from the weather forecast. The check runs on the 12
+  months of 2025 at 09:00 UTC.
+- **NESO's NDF:** for each half-hour, the newest issue published by the origin that covers the
+  half-hour, averaged to hours. NESO's issues cover different stretches of time, so a target day
+  usually combines the 08:45 local issue with an earlier issue for the hours before 05:00. A
   sensitivity row scores every 09:00 UTC forecast against NESO's newest issue by 09:30 UTC.
 - **Debiased NESO:** the NDF minus its mean error (forecast minus INDO) at the same local hour over
   the 28 local days ending 2 days before the target day.
@@ -160,14 +166,21 @@ for GB parts 2 to 4.
 
 - **INDO:** each lag's `publish_time` is at or before the origin.
 - **NESO's NDF:** each issue's `publish_time` is at or before the origin.
-- **NESO's embedded capacity:** each issue's forecast time, in UTC, is at or before the origin.
+- **NESO's embedded capacity:** each issue's forecast time, converted from London local time to
+  UTC, is at or before the origin. NESO writes `Forecast_Datetime` in local time, unlike its other
+  time columns, and the reader checks that convention on every read.
 - **ENS:** each run read was committed to Dynamical's store by the origin, else the previous run is
-  read; each run is at or before the origin's permitted run.
+  read; each run is at or before the origin's permitted run. Only 88 of the production table's
+  2,249 runs have a commit time in Dynamical's history (16 September to 12 December 2026). Every
+  older run, including every run of the development window, is assumed committed 9 hours after
+  its initialisation. The assumption may favour the forecasts: 73 of the 88 runs with a commit time
+  arrived 8.2 to 8.7 hours after initialisation, but the 15 runs of 3 to 17 November 2026 were
+  committed together on 17 November after the store stopped updating.
 - **Regional inputs:** each value comes from a settlement run published (2 days after its
   `flow_run_date`) before the origin; regional training targets from a run published before the
   fold's training cutoff.
 - **ERA5:** each value in a training row is valid at least 7 days before the fold's first day, and
-  each value in the ENS correction at least 8 days before the target day.
+  each value in the ENS correction at least 8 days before the target day's local midnight.
 - **Declared exceptions:** the fixed PV_Live group shares of 1 January 2020, and NESO's capacity as
   stated today in its historic demand data, read only for rows before the first issue of NESO's
   embedded forecast archive.
@@ -182,7 +195,35 @@ saved, the code passes `ty check` with no suppression, and each phase checks its
 
 ### Compute
 
-CPU only: about 34 to 76 GB of transfer for the 925 hPa temperature and under 5 GB for the other
-sources; about 10 GB stored; about 4 CPU-hours to reduce the 2,249 ENS runs of the production table
-to hourly group means, and under 4 CPU-hours of GAM fitting (41 folds at 3 origins). The stop line is
-100 GB of transfer and 10 GB stored for the 925 hPa download, and 8 CPU-hours for the fits.
+CPU only: about 61 GB of transfer and 7.7 GB stored for the 925 hPa temperature (measured on one
+run), 44 requests to the Climate Data Store for this experiment's own ERA5 over Great Britain from
+January 2016 to November 2026, and under 5 GB for the other sources. About 1 CPU-hour reduces the
+2,249 ENS runs of the production table to hourly group means. The GAM fits take about 10.5
+CPU-hours: 114 folds at about 330 s each (41 months at 09:00 UTC, 41 at 12:00 UTC, the 20 April to
+September months at 08:00 UTC, and 12 months of the `GK-era5` check). The stop lines are 100 GB of
+transfer and 10 GB stored for the 925 hPa download, 30 GB stored for the ERA5 download, and 13
+CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
+
+### Data sources and licences
+
+- **Elexon's INDO and NDF:** Elexon's [BMRS data
+  licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/),
+  with the attribution "Contains BMRS data © Elexon Limited copyright and database right [year]."
+- **Elexon's AGV:** the [open settlement data page](https://elexon.co.uk/data/open-settlement-data)
+  states no licence, only that the data is provided "to download and use as part of ad hoc
+  analysis".
+- **Scotland's output areas:** National Records of Scotland's usual residents and
+  population-weighted centroids of the 2022 census, under the Open Government Licence v3.0, from
+  the [2022 census geography products](https://www.nrscotland.gov.uk/publications/2022-census-geography-products)
+  page.
+
+### Decisions and working decisions
+
+The manager approved the CPU line, the two cuts above, and the ERA5 fetch: the experiment fetches
+its own ERA5 with experiment 789's downloader, adapted. The ERA5 fetch starts in January 2016
+rather than January 2022, because the GAM trains from April 2016 on ERA5. The working decisions
+listed for the maintainer's review are the 12:00 UTC origin defined only in the GB settings, the
+2016 to 2018 GAM training rows that read the capacity in NESO's historic demand data, the regional
+estimated share taken from experiment 773's flags (missing before December 2021), and the deferred
+items (school holidays, MIDAS stations, the DFS utilisation report, the regional day-lag ratio, the
+NDF live capture, figures, and the GSP-location cross-check).
