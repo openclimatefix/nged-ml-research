@@ -220,7 +220,7 @@ the numbers were seen.
   [experiment 788](../00788-solar-autumn-bias-decomposition/result.md) scored, from
   [experiment 782](../00782-solar-seasonal-bias-calendar-input-and-monthly-refits/result.md)'s
   family N0, and reads the ensemble `ghi_mean` inputs of
-  [experiment 745](../00745-solar-physics-inputs-and-multistep-refit/result.md) arm C.
+  [experiment 745](../00745-ens-interpolation-fast-path-for-shipping-models/result.md) arm C.
 - **Weather inputs.** The ensemble rows are the 00 UTC runs and take the day-ahead lead of 24 to 48
   hours after the run, so each row carries only what was known at the forecast origin. CAMS hourly
   irradiance and clear-sky values come from the cached CAMS table with its extension to 31 October.
