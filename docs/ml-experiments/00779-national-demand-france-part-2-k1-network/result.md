@@ -222,6 +222,14 @@ K1's three seeds score 856, 853, and 853 MW. K1's quantile score over 11 quantil
 ranked probability score, CRPS) is 479 MW, and its coverage at the 1%, 5%, 95%, and 99% quantiles is
 1.5%, 5.8%, 95.9%, and 99.3%. No other forecast in the table gives quantiles.
 
+### Note after the verdict
+
+**The 09:00 UTC twin's 836 MW is not a production result, so K1's 854 MW at 08:00 UTC stays the
+headline.** The twin assumes that the 00:00 UTC run of the European Centre for Medium-Range Weather
+Forecasts' ensemble (ENS) is available at 09:00 UTC. The production service's ENS ingest commits
+that run at about 10:32 UTC, according to its Delta log from 21 November to 12 December 2026, so
+production could not read that run by 09:00 UTC.
+
 ### The three other planned contrasts
 
 **The three other planned contrasts do not separate K1 from RTE either.** Each is read through a

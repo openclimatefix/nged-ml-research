@@ -9,9 +9,10 @@ also_relevant_to: [lagged-power-and-error-correction]
 status: planned
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: 246 two-step training chains (3 arms, 24
-  folds, and 3 seeds, plus a full placebo on the 4 screen folds with 3 seeds, and one arm of the
-  daily temperature ablation on 6 winter folds with 3 seeds), their forecasts,
+  Anything else (not simple). (1) What gets stored: 250 two-step training chains (3 arms, 24
+  folds, and 3 seeds, plus a full placebo on the 4 screen folds with 3 seeds, a calendar control
+  on the 4 screen folds with 1 seed, and one arm of the daily temperature ablation on 6 winter
+  folds with 3 seeds), their forecasts,
   attention weights for one fold, and the scores, all private.
   (2) More than one defensible design: yes (the row layout across clock changes, the history
   depth, the placebo's draw), so each choice is fixed in this plan. (3) Spans code whose callers
@@ -37,8 +38,9 @@ decision_rule: >-
   the 24 monthly differences required to agree in sign at the same level. C1 is the per-row loss of
   `M` minus 0.98 times the per-row loss of K1, C2 is `M`'s MAE minus `Q`'s, and C3 is `M`'s MAE
   minus `K`'s; losses are absolute errors in MW. Supported: C1's upper bound and C2's upper bound
-  are below zero. Small gain: C1's interval contains zero, the plain difference of `M`'s MAE and
-  K1's has an upper bound below zero, and C2's upper bound is below zero. Partly supported: C1's
+  are below zero. Small gain: C1's upper bound is not below zero, the plain difference of `M`'s
+  MAE and K1's has an upper bound below zero, and C2's upper bound is below zero. Partly supported:
+  C1's
   upper bound, or the plain difference's, is below zero and C2's interval contains zero. Refuted:
   the plain difference's lower bound is above zero. Inconclusive otherwise. C3 credits the
   attention layers only when C3's upper bound is below zero. The 2% threshold is set by the cost of
@@ -85,8 +87,79 @@ choosing similar days matters.
   the choice of similar days alone.
 - **`P`, the full placebo:** `M` with all 14 history rows drawn the same way, run on the four
   screen months only, as a check that the history rows carry information at all.
-- **`K`, the read-out without attention:** `M` with the two axial blocks removed, so the forecast is
-  the learned similar-day read-out over the 14 history rows (experiment 713's arm `K`).
+- **`K`, the read-out without attention:** `M` without the attention layers of its two axial
+  blocks, which keep their transition layers, so the forecast is the learned similar-day read-out
+  over the 14 history rows (experiment 713's arm `K`).
+- **`m-no-doy`, the calendar control:** `M` without the day-of-year columns (`doy_sin` and
+  `doy_cos`) in every row, on the four screen months with seed 0 only. The calendar control is an
+  interim check and sets no verdict.
+
+## Amendments before the first fit
+
+**These amendments were written after a code review and before any network was fitted.** The plan
+above already carries them where a sentence of the plan changed.
+
+**The "small gain" branch of the verdict needs C1's upper bound not to be below zero, rather than
+C1's interval to contain zero.** The two wordings differ only when C1's interval lies wholly above
+zero while the plain difference and C2 lie wholly below zero. The plan's wording sends that case to
+"inconclusive"; experiment 779's scorer sends that case to "small gain", and this experiment follows
+experiment 779.
+
+**A calendar control, `m-no-doy`, joins the screen.** `m-no-doy` is `M` without the day-of-year
+columns in every row, on the four screen months with seed 0, about 1 GPU-process-hour. The control
+is read like experiment 779's controls: an interim contrast against `M` at 95%, resampling ISO
+weeks, with an audit triggered when the control's MAE differs from `M`'s by more than 5%. The
+control is not a planned contrast and sets no verdict. The chains rise from 246 to 250.
+
+**C1 pairs `M` with K1 seed by seed, and K1's MAE in C1 is the mean of the per-seed MAEs.** That
+MAE is 854 MW for K1 issued at 08:00 UTC, the figure experiment 779 reports. The scorer also
+reports a second MAE for K1 and for `M`: the MAE of the median averaged over the three seeds, which
+is 840 MW for K1.
+
+**The daily temperature ablation runs `m-t-mean`.** Experiment 779's ablation ranked the daily
+temperature summaries by MAE, averaged over its four scopes: `T-mm` 1,566 MW, `T-max` 1,642 MW,
+`T-min` 1,648 MW, and `T-mean` 1,670 MW. `T-mm` ranked best, so the plan's clause "or with `T-mean`
+if `T-mm` ranked best" picks `T-mean`. The launcher refuses any other ablation arm.
+
+**This experiment has no 09:00 UTC twin.** Every arm is issued at 08:00 UTC. If `M` becomes the
+finalist, the sealed refit needs a 09:00 UTC arm, and the look-ahead test has to pass at 09:00 UTC
+first. Experiment 779's 09:00 UTC twin assumes that the 00:00 UTC ENS run is available at 09:00
+UTC, but the production service's ENS ingest commits that run at about 10:32 UTC, according to its
+Delta log from 21 November to 12 December 2026. The 08:00 UTC origin reads the run of two days
+before the target day, so this experiment is unaffected.
+
+**The code departs from the plan's method in 13 places:**
+
+- **Demand is standardised** by each series' mean and standard deviation, as experiment 779 does,
+  rather than divided by its training mean, so the network's demand inputs are scaled like K1's.
+- **A batch holds 256 samples**, experiment 713's batch size for this network, rather than
+  experiment 779's 16,384 rows, because one sample is a grid of 375 tokens.
+- **The two steps add no knot penalty**, because the axial-attention network has no monthly offset
+  knots for the penalty to act on.
+- **A placebo draws only from days with a complete row**, so that no drawn row is empty. Early in
+  the training data the pool is small, and `Q` draws 321,750 ages against 324,948 nominal.
+- **Arm `K` keeps experiment 713's transition layers** and removes only the attention, as experiment
+  713's arm `K` does.
+- **Row 1 reads the run of two days before the target day**, at leads 24 to 47 hours. The plan's
+  claim that every history row's own run is known at the origin is wrong for row 1, whose own run is
+  published at about 09:00 UTC. A missing run falls back to the newest older run that reaches the
+  hour.
+- **Arm `Q`'s random rows take the age embedding of the row position they fill**, not of their real
+  age, so the network cannot tell a drawn row's age from its embedding.
+- **The fine-tune always keeps at least one epoch**, because the first epoch always improves on the
+  starting loss; experiment 779's code behaves the same way, and experiment 779's audit found it.
+- **Attention weights are stored for every seed-0 chain's test month**, not only for the figure
+  days, so the figure days can be chosen after the fits.
+- **Bridge days get their own day-type prior** in the similar-day read-out: a bridge day attending
+  to another bridge day gets the same-type prior, and a bridge day attending to a Saturday gets the
+  weekday prior.
+- **History weather is held on the device as 16-bit floats** to fit the grid in GPU memory; the
+  tests allow an error of 2e-3 for the rounding.
+- **Arm `Q`'s contrast against K1 pairs seed s with K1's seed s**, as C1 does for `M`.
+- **The launcher and the scorer take a smoke-only `--limit-days` cap**, so that a CPU smoke run
+  stays small.
+
+**The Files list below names the real files**, and the chain runs experiment 779's two steps.
 
 ## Method (planned)
 
@@ -100,12 +173,15 @@ choosing similar days matters.
 - **Token inputs:** the target row reads experiment 779's inputs, the temperature-history columns
   included: the population-weighted ENS
   mean and member spread of the 8 variables from the 00:00 UTC run of two days before the target
-  day, and the date-time columns. Each history row reads the population-weighted ENS mean of the 8
-  variables from the first 24 hours of that day's own 00:00 UTC run, the date-time columns, and
-  the series' demand divided by its training mean. Every one of those runs is known at the origin,
-  so every history row can be built live, unlike experiment 713's history rows, which used weather
-  analyses published days later, and the target row and the history rows read one weather
-  product. Each region is rescaled to ENTSO-E's basis by experiment 778's trailing ratio.
+  day, and the date-time columns. Rows 2 to 14 read the population-weighted ENS mean of the 8
+  variables from the first 24 hours of that day's own 00:00 UTC run. Row 1, the day before the
+  target, reads the 00:00 UTC run of two days before the target at leads 24 to 47 hours, because
+  the run of the day before is published at about 09:00 UTC, after the 08:00 UTC origin. Every
+  history row also reads the date-time columns and the series' standardised demand. Every run a
+  row reads is known at the origin, so every history row can be built live, unlike experiment
+  713's history rows, which used weather analyses published days later, and the target row and
+  the history rows read one weather product. Each region is rescaled to ENTSO-E's basis by
+  experiment 778's trailing ratio.
 - **Network:** width 64, experiment 713's weather and date-time encoders, an embedding per series,
   a learned hour-of-day embedding, an age embedding per history row, two axial blocks (attention
   within each day, then across days at each hour, 4 heads each), and experiment 713's similar-day
@@ -127,9 +203,12 @@ choosing similar days matters.
   experiment 779's ablation ranked best among `T-max`, `T-min`, and `T-mean`, or with `T-mean` if
   `T-mm` ranked best, on the same six winter months with seeds 0, 1, and 2, and read the same
   way. The ablation is exploratory and sets no verdict.
-- **Compute:** about 60 GPU-process-hours (0.24 per chain, the time of one fit in experiment 713),
-  stop line 75, after one chain is measured. Every fitted
-  network and its loss history is saved.
+- **Compute:** about 60 GPU-process-hours for the 250 chains (0.24 per chain, the time of one fit
+  in experiment 713), of which about 1 is the calendar control's 4 chains, with a stop line of 75.
+  The launcher's `measure` phase fits one chain of `M` alone on the GPU before the screen; its
+  hours enter the time log, and its seconds per epoch project the hours of all 250 chains at the
+  measured epochs and at every step's epoch cap. Every fitted network and its loss history is
+  saved.
 
 ### Measurement
 
@@ -145,11 +224,19 @@ choosing similar days matters.
 
 ## Files (planned)
 
-- **`e00780_grid.py`:** builds the grid samples of the 13 series from experiment 778's table.
-- **`e00780_model.py`, `e00780_train.py`, and `e00780_fit.py`:** adapt experiment 713's network,
-  run the three steps, and write each fold's forecasts.
-- **`e00780_attention.py`:** extracts the attention weights for the figures.
-- **`e00780_score.py` and `e00780_report.py`:** score every arm and print every number the page
-  will quote.
+- **`e00780_settings.py`:** the arms, the grid's shape, and the chains of each phase.
+- **`e00780_world.py`:** builds the grid samples of the 13 series from experiment 778's tables.
+- **`e00780_model.py` and `e00780_train.py`:** adapt experiment 713's network and train one step.
+- **`e00780_chain.py`:** runs one chain's two steps, writes its forecasts, and stores the
+  attention weights of every seed-0 chain.
+- **`e00780_launch.py`:** runs a phase's chains, logs their hours, holds the stop line, and
+  measures one chain.
+- **`e00780_lookahead.py`:** checks that every input is known at the origin.
+- **`e00780_gate.py` and `e00780_paths.py`:** the review gate, the exit codes, and the import
+  paths.
+- **`e00780_score.py` and `e00780_report.py`:** score every arm, draw the figures, and print every
+  number the page will quote.
+- **`test_e00780_world.py` and `test_e00780_network.py`:** the tests of the grid, the network, and
+  the tooling.
 - **Read:** experiment 778's table, experiment 779's forecasts, and the France study's folder.
 - **Written:** `data/ml-experiments/00780-national-demand-france-part-3-msa-network/`.
