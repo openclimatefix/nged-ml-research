@@ -155,6 +155,12 @@ def upsample(
 ) -> tuple[pl.DataFrame, dict[str, np.ndarray]]:
     """Return production's half-hourly values of every member, leads 12 to 347.5 hours.
 
+    Args:
+        native: The farm's native-step ensemble table.
+        time_series_id: The farm's time series identifier.
+        latitude: The latitude of the farm's grid cell.
+        longitude: The longitude of the farm's grid cell.
+
     Returns:
         The keys (`init_time`, `time`, `hidx`) of the half-hours, and per short name of `NATIVE`
         an array of shape (half-hours, 51) whose row `hidx` holds the members' values; a variable

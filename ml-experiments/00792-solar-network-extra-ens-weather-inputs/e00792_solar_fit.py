@@ -131,6 +131,12 @@ def add_placebo(*, frame: pl.DataFrame) -> pl.DataFrame:
 def load_rows(*, sites: list[str]) -> pl.DataFrame:
     """Return the farms' daylight rows with lead below 348 h and every arm's columns.
 
+    Args:
+        sites: The farm identifiers to read.
+
+    Returns:
+        One row per farm, run, and half-hour, with every arm's columns.
+
     Raises:
         ValueError: If a row lacks a base input, or a presence flag is NaN.
     """
@@ -252,6 +258,14 @@ def split_rows(
     """Return the training rows, the target rows, the capacities, and the last training time.
 
     The target is the runs of the refit's own month (refit age 0).
+
+    Args:
+        frame: The farms' rows from `load_rows`.
+        refit: The first day of the refit month.
+        sites: The metadata table of the farms, with their capacities.
+
+    Returns:
+        The training rows, the target rows, the capacity of each farm, and the last training time.
 
     Raises:
         AssertionError: If a training half-hour is not before the refit minus one day, or a

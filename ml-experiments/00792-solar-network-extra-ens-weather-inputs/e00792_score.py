@@ -6,10 +6,11 @@ gap of origins 2026-06-17 to 2026-06-30. The development block is origin months 
 and the confirmatory block is origins 2026-11-01 to 2026-11-27; every arm is joined to the same rows
 and an arm that lacks a row raises. Each arm's quantiles are the mean over seeds 300 to 305, sorted.
 
-Per row, in points of the farm's effective capacity: the error of the median `100 * (q50 / capacity
-- observed / capacity)` (positive when too high), its absolute value (the metric), the pinball loss
-of each quantile level, the CRPS (twice the mean pinball loss over the 11 levels), the upper-tail
-loss (the mean of the q95 and q99 losses), and whether the observation lies above q99.
+Per row, in points of the farm's effective capacity: the error of the median
+`100 * (q50 / capacity) - 100 * (observed / capacity)` (positive when too high), its absolute value
+(the metric), the pinball loss of each quantile level, the CRPS (twice the mean pinball loss over
+the 11 levels), the upper-tail loss (the mean of the q95 and q99 losses), and whether the
+observation lies above q99.
 
 The statistics are experiment 788's: 7-day blocks of origins are resampled within each origin month
 with one set of draws for every column, so every contrast is paired. A month's statistic is its
@@ -78,6 +79,13 @@ def bar_of(*, arm: str) -> float:
 
 def served_arm(*, arm: str, refit: datetime) -> pl.DataFrame:
     """Return the seed-averaged, row-sorted quantiles and mixture mean of an arm for one month.
+
+    Args:
+        arm: The arm name, such as `C1`.
+        refit: The first day of the refit month.
+
+    Returns:
+        One row per scored half-hour with the arm's quantiles and mixture mean.
 
     Raises:
         ValueError: If a row is missing from some seed's table.
@@ -200,6 +208,10 @@ class Blocks:
 
     def __init__(self, *, rows: pl.DataFrame, columns: list[str]) -> None:
         """Sum each column and the row count over (month, block).
+
+        Args:
+            rows: The scored rows with `month_start` and `block` columns.
+            columns: The statistic columns to sum.
 
         Raises:
             ValueError: If a month has fewer than `MIN_BLOCKS_PER_MONTH` non-empty blocks.
@@ -358,6 +370,9 @@ def final_verdict(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> str
     Args:
         dev: `decide_dev`'s result.
         confirm: The best arm's `gains` on the confirmatory block, or None before it is scored.
+
+    Returns:
+        The verdict word.
     """
     if not dev["controls_ok"]:
         return "inconclusive"
