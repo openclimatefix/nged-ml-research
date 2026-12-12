@@ -15,6 +15,7 @@
 | [771](../../00771-gsp-network-pooled-across-many-gsps/result.md) | Does one neural network trained on many grid supply points forecast Walpole and Bicker Fen better than a network trained on those two alone? | High (NESO may want every GB GSP) | Nothing | Finished (inconclusive): pooling over 10 or 50 public GSPs left the CRPS at Walpole and Bicker Fen within about 0.5 points of the two-GSP control, and the public GSPs themselves forecast at 1.2 to 7.2 points of scoring capacity |
 | 780 | Does the axial-attention demand neural network, reading the last 14 days as a grid, beat K1 on French national demand? | High (NESO pitch preparation) | Experiment 779 | Planned |
 | 781 | Does a small neural network that reads the 12 regional forecasts beat K1's own forecast of French national demand? | High (NESO pitch preparation) | Experiment 779 | Planned |
+| 793 | Does a GAM with a Kalman filter, given only what is known at 09:00 UTC on the day before, forecast Great Britain's national demand within 1.25 times the error of NESO's day-ahead forecast? (GB part 1, which also builds the GB data) | High (NESO wants to see GB forecasts) | The review of the GB series plan | Planned |
 
 ## Planned experiments
 
