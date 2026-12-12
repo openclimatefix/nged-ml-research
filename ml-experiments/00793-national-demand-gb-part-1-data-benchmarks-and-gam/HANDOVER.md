@@ -108,6 +108,17 @@ ask at 11 CPU-hours.
 |---|---|---|---|
 | (none run yet) | 0 | 0 | 0 |
 
+**Real runs outside the GAM (CPU time, user plus system, from `/usr/bin/time -v`).** Logs are in
+the data folder's `logs/real_<phase>.log` and `logs/time_real_<phase>.txt`.
+
+| Phase (2026-12-12) | Limit | Wall | Peak RSS | CPU-hours | Running total |
+|---|---|---|---|---|---|
+| `tables --only national,calendar,ndf,regional` | 10G | 67 s | 6.27 GB | 0.05 | 0.05 |
+| `benchmarks` (every development month) | 12G | 173 s | 4.79 GB | 0.17 | 0.22 |
+
+The benchmarks wrote 29,925 national rows per origin (all scored at 09:00 and 12:00 UTC, 19,513 at
+08:00 UTC) and 418,978 regional rows per origin; every row passes the look-ahead rules.
+
 ## Order of work after the review
 
 1. Write `review/code_review.json` (the reviewer's verdict; body from `e00793_gate.py`).
