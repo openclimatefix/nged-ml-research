@@ -286,6 +286,13 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
   its two possible times, London local converted to UTC or the text read as UTC, so a forecaster
   never reads an issue before it was published. The sealed block's convention needs a check of its
   own before the sealed run.
+- **NESO's embedded solar capacity also steps down at the June 2026 archive change, by about
+  1.26 GW (about 5%).** An old-format issue states a capacity that rises by about 6.5 MW a day across
+  its 14 days, for example from 23,307 to 23,385 MW on 12 June 2026, and the reader takes the largest
+  value, the one projected about 13 days ahead. A new-format issue states one flat value: 22,126 MW
+  from 12 to 14 June 2026, then 23,301 MW in July. The second whole-folder code review found the
+  step. The step falls in the sealed block only, so no development forecast reads it; the sealed
+  block's convention check has to cover the capacity as well as the clock.
 - **ITSDO has 28 null half-hours from 9 to 12 January 2019.** The experiment reads INDO only, so
   the nulls touch no table.
 - **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17
@@ -297,17 +304,31 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
 The code review's remaining minor findings are left in place, each failing loudly or changing a
 forecast only slightly:
 
-- The four tables `regional_hourly` and `regional_last_week_<origin>` (one per origin) hold values
-  of the sealed months (June to November 2026) on disk, although no forecast reads them.
+- The tables `national_hourly` and `regional_hourly` hold values of the sealed months (June to
+  December 2026) on disk, because their builders filter only on the first day. The three
+  `regional_last_week_<origin>` tables do not: their target days end on the last development day.
+  No development forecast reads a sealed row: each GAM fold's training rows stop at its target
+  cutoff and its update rows at the fold's last day, the smoothers run forward in time, and each
+  benchmark filters to its fold month, with lags, debiasing, and climatology bounded by the origin
+  or the cutoff.
+- A smoke run reads three tables from the experiment's real `tables/` folder, read-only:
+  `population_h3.parquet`, `population_era5.parquet`, and `ens_commit_times.parquet`. Earlier steps
+  built them, and no smoke run writes outside its own folder.
+- At 08:00 UTC the scorer scores `last_week` and `climatology` on every row of the headline row set,
+  but the benchmark rules for `last_week_publish_time` and `climatology_train_end` run only on rows
+  with NESO's 08:00 UTC forecast. Both values are safe by construction on the other rows, which the
+  assertion does not cover.
+- The review gate hashes only this folder's `.py` files. An edit to an imported module of experiment
+  778 or under `studies/` would not void a marker.
 - The 925 hPa fetch must finish before the ENS step, because the hourly ENS table reads each run's
   925 hPa store and a run whose store is absent is written without `temperature_925hpa`.
 - An 08:00 UTC fold whose run fell back to the run 3 days before would need leads up to 95 hours,
   and the hourly ENS table holds leads 0 to 71 hours, so the fold would refuse with "test hours
   lack a feature". Two missing runs in a row at 09:00 or 12:00 UTC would do the same. No April to
   September day of the current data has such a gap.
-- The `debiased` benchmark cross-joins every local date and hour since 2016 with every NDF error of
-  the same local hour, about 110 million rows, before it filters. The smoke run measures the peak
-  memory of that step, and the full run's memory limit is set from that measurement.
+- The `debiased` benchmark cross-joins every local date and hour from NESO's first forecast with
+  every NDF error of the same local hour before it filters. With that restriction the benchmarks'
+  smoke run peaked at 4.88 GB, and the real run uses a 12 GB limit.
 - The weather smoothers and the daily minimum and maximum temperatures advance over the rows that
   have an INDO value, so a gap in INDO on a target day changes that day's weather features slightly.
   The longest gaps, of about 2 days, all fall in the training years from 2016 to 2021.
