@@ -25,7 +25,7 @@
 # in the time log).
 #
 # --smoke runs smoke (a one-epoch fit of every arm on one farm and one seed, on the refits
-# 2025-12-01 and 2026-01-01, then scoring on those origin months), with E00792_SMOKE=1 and the data
+# 2026-03-01 and 2026-04-01, then scoring on those origin months), with E00792_SMOKE=1 and the data
 # folder .claude/scratch/792-smoke; it reads validation-period rows only.
 
 set -Eeuo pipefail
@@ -155,7 +155,7 @@ if [[ $SMOKE == 1 ]]; then
     PHASE=smoke
     need code_review
     run_phase smoke_checks CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00792_checks.py"
-    run_phase smoke_fit GPU fit_all --refits 2025-12-01 2026-01-01 --epochs 1 --sites A
+    run_phase smoke_fit GPU fit_all --refits 2026-03-01 2026-04-01 --epochs 1 --sites A
     run_phase smoke_score CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00792_score.py" --part dev --sites A
     exit 0
 fi

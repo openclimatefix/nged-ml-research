@@ -2,7 +2,7 @@ r"""Score experiment 792: arms C0 to C4 and the placebo C1p, development and con
 
 Rows are the daylight half-hours (sun at least 5 degrees up) of the six farms whose valid time has
 observed power, from origins whose whole 348-hour horizon is observed, outside experiment 788's data
-gap of origins 2026-06-17 to 2026-06-30. The development block is origin months 2025-12 to 2026-10
+gap of origins 2026-06-17 to 2026-06-30. The development block is origin months 2026-03 to 2026-10
 and the confirmatory block is origins 2026-11-01 to 2026-11-27; every arm is joined to the same rows
 and an arm that lacks a row raises. Each arm's quantiles are the mean over seeds 300 to 305, sorted.
 
@@ -321,6 +321,8 @@ def gains(*, facts: dict[str, Any], arm: str, block: str) -> dict[str, Any]:
         and facts["arms"][arm][block]["above99"] >= GUARD_ABOVE99
     )
     return {
+        "includes_zero": bool(mae["interval"][0] <= 0.0 <= mae["interval"][1]),
+        "harm": bool(mae["interval"][0] > 0.0),
         "excludes_zero": bool(excludes_zero),
         "size_ok": bool(size_ok),
         "guard_ok": bool(guard),
@@ -364,6 +366,8 @@ def final_verdict(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> str
         both = dev["per_arm"][best]["autumn"]["gain"] and dev["per_arm"][best]["all"]["gain"]
         if confirm is not None and confirm["gain"] and both:
             return "supported"
+        if confirm is not None and confirm["harm"]:
+            return "not supported"
         return "partly supported"
     if dev["small_gain_arms"]:
         return "small gain"

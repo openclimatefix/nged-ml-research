@@ -30,7 +30,7 @@ to `failures/` and exits with code 3.
     PYTHONPATH=<the folders of experiments 666, 742, and 745> \
         OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 \
         taskset -c 16-23 .venv/bin/python ml-experiments/00792-*/e00792_solar_fit.py \
-        --worker 0 --workers 1 [--arms C0 C1] [--refits 2025-12-01] [--epochs 1] \
+        --worker 0 --workers 1 [--arms C0 C1] [--refits 2026-03-01] [--epochs 1] \
         [--sites A] [--budget-seconds 9000]
 """
 

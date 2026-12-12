@@ -129,7 +129,7 @@ presence flag, so the arms differ only in their columns. Refits and scored origi
 variable exists: refit months 2026-03 to 2026-11 (9 refits), so that arm C1 learns cloud cover from
 the 2025-11-21 runs on. A refit trains on runs at least a day before it, and the 61 days before
 that cut stop the fit, so the first refit whose fit rows hold cloud cover in volume is 2026-03
-(about 6% of its fit rows); the refits of 2025-12 to 2026-02 would train the cloud cover arms
+(about 3% of its fit rows, rising to about 6% at 2026-04); the refits of 2025-12 to 2026-02 would train the cloud cover arms
 on fewer than 1% of their rows and are not run. A column's mean and spread are taken over the fit
 rows that hold it, and a fit raises when fewer than 5,000 fit rows hold a column. This keeps production's own history, because production's ENS table has the same
 gap. The multi-year history of 2020 to 2024, which holds cloud cover, is not used (it would need
