@@ -192,6 +192,33 @@ forecast. Evidence: [experiment 775](00775-solar-effective-capacity-part-1/resul
 tables of 6 farms in 4 stored files. Confidence: medium, because one experiment shows it and an
 independent audit of that experiment found no fault.
 
+**Rebuild the wind idle mask at each refit from ERA5 that ends 5 days before the refit
+(provisional, medium confidence).** ERA5 reaches the workstation about 5 days after the hour it
+describes, so a mask fitted on the half-hours before a refit date must stop 5 days earlier, and the
+last 5 days before the refit have no flag. Experiment 210's rule fitted that way reproduces its stored
+mask exactly (48,054 of 48,054 rows), and agrees with the mask fitted on all data on 88.7% to 100%
+of M_final's flagged half-hours, rising with the data because the wind-speed threshold rises (3.1 to
+3.2, 3.6 to 3.7, and 4.2 to 4.6 m/s at the three farms). The mask file that production reads must be
+rebuilt before each refit, or it stops before the training window ends: experiment 210's mask stops on
+2026-09-13. Applies to experiments and to production. Evidence: [experiment
+784](00784-wind-idle-mask-monthly-refit-and-masked-training/result.md), 14 refits from 2025-11-01 to
+2026-12-01 at 3 wind farms, from `e00784_masks.py` and `e00784_h2.py`.
+
+**Rerun a stored fit under the library versions that made it, or expect a different forecast
+(provisional, medium confidence).** A same-day rerun of experiment 745's own wind fit script for refit
+2025-11-01 and seed 100 differs from its stored file by up to 2.3 MW, although today's training
+inputs give exactly the stored mean, standard deviation, and target constant and the stored network
+reproduces the stored forecast to 4.5e-5 MW. The lock moved from torch 2.14.1 to 2.15.0 and numpy
+2.5.4 to 2.5.5 in between, and the cause is not isolated between them. Applies to experiments that
+compare a new fit with a stored one. Evidence: [experiment
+784](00784-wind-idle-mask-monthly-refit-and-masked-training/result.md), from `e00784_drift_check.py`.
+
+**Do not rebuild a mask on the current power table and expect experiment 210's mask (provisional,
+high confidence).** A production cleaning rule now flags 4,320 half-hours per wind farm from
+2019-09-17 to 2019-12-16, so the stored power omits them and the rebuilt mask differs from
+experiment 210's by 1,855 and 27 rows. Applies to experiments. Evidence: [experiment
+784](00784-wind-idle-mask-monthly-refit-and-masked-training/result.md), from `e00784_masks.py`.
+
 **Extend each cached input to the end of the window before scoring on it (high confidence for the
 dates).** A cached input is a file built from the stored tables, which a candidate trains and scores
 on. The cached inputs stop at different dates, for example the ensemble summaries at the run of
@@ -1585,3 +1612,18 @@ of two labels correlated 0.97 to 0.98 with hourly CAMS at two grid points, with 
 about 6 W per square metre
 ([experiment 764](00764-gsp-area-irradiance-map-data-look/result.md)). The entry is provisional
 until the experiment has had its reviews.
+
+**Check the share of observed daylight half-hours per farm before scoring or training on the newest
+weeks (provisional; medium confidence).** *Applies to: experiments and production.* Between 42% and
+78% of each metered solar farm's daylight half-hours in November 2026 had a cleaned power reading,
+against close to 100% in earlier Novembers, and one farm had 32% in October 2026. A release scored
+on those weeks rests on far fewer observed rows than the nominal row count of the scoring table
+([the refit write-up, experiment 785](00785-solar-release-refit-2026-12/result.md)).
+
+**Do not reuse a stored `actual` column for rows whose power arrived after the table was built
+(provisional; high confidence).** *Applies to: experiments.* Experiment 745's stored solar inputs
+hold a null `actual` for 9 to 14 November 2026, and later readings filled those half-hours. A
+rebuild of the same runs gave 1,620 daylight training rows whose `actual` went from null to a finite
+value, with every input column equal to within 1e-6. A merge that keeps the stored `actual` leaves
+those rows without a target ([the refit write-up, experiment
+785](00785-solar-release-refit-2026-12/result.md)).
