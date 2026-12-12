@@ -94,15 +94,39 @@ def licence_areas(*, path: Path) -> dict[str, shapely.Geometry]:
     if set(areas) != set(GB_REGIONS):
         msg = f"the licence areas are {sorted(areas)}, not the 14 GSP groups"
         raise ValueError(msg)
+    check_extent(geometries=list(areas.values()))
+    return areas
+
+
+def check_extent(*, geometries: list[shapely.Geometry]) -> None:
+    """Refuse polygons whose vertices, reprojected to degrees, leave `GB_BOUNDS`.
+
+    The check reprojects every vertex, not the corners of the British National Grid bounding box:
+    the grid is rotated against the meridians, so the box's empty north-east corner, in the North
+    Sea, lies about 0.9 degrees east of any land.
+
+    Args:
+        geometries: Polygons in EPSG:27700.
+
+    Raises:
+        ValueError: If the vertices' extent lies outside `GB_BOUNDS`.
+    """
     transformer = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=True)
-    west, south, east, north = shapely.union_all(list(areas.values())).bounds
-    lon, lat = transformer.transform([west, east], [south, north])
+    vertices = shapely.get_coordinates(geometries)
+    lon, lat = transformer.transform(vertices[:, 0], vertices[:, 1])
+    lat_span = (float(np.min(lat)), float(np.max(lat)))
+    lon_span = (float(np.min(lon)), float(np.max(lon)))
     low_lat, high_lat = GB_BOUNDS["latitude"]
     low_lon, high_lon = GB_BOUNDS["longitude"]
-    if not (low_lat <= lat[0] < lat[1] <= high_lat and low_lon <= lon[0] < lon[1] <= high_lon):
-        msg = f"the licence areas span latitude {lat} and longitude {lon}, outside {GB_BOUNDS}"
+    if not (
+        low_lat <= lat_span[0] < lat_span[1] <= high_lat
+        and low_lon <= lon_span[0] < lon_span[1] <= high_lon
+    ):
+        msg = (
+            f"the licence areas span latitude {lat_span} and longitude {lon_span}, "
+            f"outside {GB_BOUNDS}"
+        )
         raise ValueError(msg)
-    return areas
 
 
 def assign_groups(*, areas: pl.DataFrame, polygons: dict[str, shapely.Geometry]) -> pl.DataFrame:

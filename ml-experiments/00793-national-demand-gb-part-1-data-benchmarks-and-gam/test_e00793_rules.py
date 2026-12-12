@@ -668,6 +668,16 @@ def test_population_weights_sum_to_one_per_series():
     assert np.isclose(gb["population"].sum(), 475.0)
 
 
+def test_the_licence_area_extent_is_checked_on_the_vertices_not_the_grid_box():
+    # A triangle from Land's End to Kent to Shetland. Its British National Grid box has an empty
+    # north-east corner at 2.68 degrees east, which a check of the box's corners refused.
+    triangle = shapely.Polygon([(100_000, 10_000), (655_000, 10_000), (300_000, 1_220_000)])
+    population.check_extent(geometries=[triangle])
+    beyond = shapely.box(500_000, 100_000, 700_000, 200_000)  # reaches about 2.3 degrees east
+    with pytest.raises(ValueError, match="outside"):
+        population.check_extent(geometries=[triangle, beyond])
+
+
 def test_licence_area_lookup_rejects_a_mismatched_name(tmp_path):
     feature = {
         "type": "Feature",
