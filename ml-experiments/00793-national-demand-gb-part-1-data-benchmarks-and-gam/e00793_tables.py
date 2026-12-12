@@ -546,7 +546,7 @@ def main() -> None:
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     wanted = set(args.only.split(","))
-    check_months(months=[args.last_day.strftime("%Y-%m")], sealed=False)
+    check_months(months=[args.last_day.strftime("%Y-%m")], sealed=False, smoke=args.smoke)
     root = gate_or_smoke(smoke=args.smoke, marker="code_review")
     out = root / "tables" if args.smoke else TABLES_DIR
     out.mkdir(parents=True, exist_ok=True)

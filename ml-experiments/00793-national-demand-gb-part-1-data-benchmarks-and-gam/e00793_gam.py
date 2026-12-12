@@ -75,7 +75,7 @@ from e00778_gam import (
 from e00778_gate import month_bounds
 from e00778_settings import FRANCE
 from e00793_gate import check_months, gate_or_smoke
-from e00793_settings import EXPERIMENT_DIR, GB, GB_793, GamTermType, GbOrigin
+from e00793_settings import GB, GB_793, GamTermType, GbOrigin
 from e00793_tables import measured_cutoff, origin_time
 
 WeatherType = Literal["ens", "era5"]
@@ -891,7 +891,7 @@ def main() -> None:
         run_p0(france_tables=ML_EXPERIMENTS_DATA_DIR / FRANCE_TABLES / "tables")
         return
     months = args.month or list(GB.dev_months)
-    check_months(months=months, sealed=args.sealed)
+    check_months(months=months, sealed=args.sealed, smoke=args.smoke)
     origin = GB_793.origin(name=args.origin)
     months = origin.fold_months(months=months)
     if args.weather == "era5":
@@ -901,7 +901,7 @@ def main() -> None:
         raise SystemExit(msg)
     out_dir = root / "fits"
     out_dir.mkdir(parents=True, exist_ok=True)
-    tables = EXPERIMENT_DIR / "tables"
+    tables = root / "tables"
     jobs = [(tables, GbFold(origin=origin, month=m, weather=args.weather), out_dir) for m in months]
     if args.workers <= 1:
         results = [_job(job) for job in jobs]

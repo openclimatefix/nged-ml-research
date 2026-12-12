@@ -12,8 +12,9 @@ National benchmarks, each hourly against INDO:
   the fold's training rows (from `gam_training_start` to the fold's target cutoff, lockdowns out).
 
 Regional benchmarks, per GSP group, hourly against the SF settlement run (and R3 where it exists):
-`last_week` from `regional_last_week_<origin>.parquet`, and `climatology` over the fold's training
-rows as the newest settlement run published by the fold's target cutoff had them.
+`last_week` (column `last_week_mw`) from `regional_last_week_<origin>.parquet`, and `climatology`
+over the fold's training rows as the newest settlement run published by the fold's target cutoff had
+them.
 
 Every row carries the provenance that `e00793_lookahead.benchmark_rules` and `regional_rules`
 check; both are asserted before anything is written.
@@ -82,12 +83,17 @@ def last_week(*, national: pl.DataFrame) -> pl.DataFrame:
 def debiased(*, forecasts: pl.DataFrame) -> pl.DataFrame:
     """Add `neso_debiased` and `debias_window_end` to NESO's forecasts.
 
+    Only days from NESO's first forecast onward are joined to the errors: an earlier day's window
+    holds no error, so its debiased forecast is null either way, and skipping those days keeps the
+    join small.
+
     Args:
         forecasts: Rows with `local_date`, `local_hour`, `time`, `target`, and `neso`.
 
     Returns:
         The rows with the debiased forecast (null where fewer than 14 errors exist).
     """
+    first_forecast = forecasts.filter(pl.col("neso").is_not_null())["local_date"].min()
     errors = forecasts.filter(pl.col("target").is_not_null() & pl.col("neso").is_not_null()).select(
         "local_hour",
         error_date="local_date",
@@ -95,7 +101,8 @@ def debiased(*, forecasts: pl.DataFrame) -> pl.DataFrame:
         error_end=pl.col("time") + pl.duration(hours=1),
     )
     windows = (
-        forecasts.select("local_date", "local_hour")
+        forecasts.filter(pl.col("local_date") >= first_forecast)
+        .select("local_date", "local_hour")
         .unique()
         .join(errors, on="local_hour", how="inner")
         .filter(
@@ -213,7 +220,7 @@ def regional_benchmarks(
 
     Returns:
         One row per group and target hour with an SF value: `sf_mw`, `r3_mw`,
-        `estimated_share`, `last_week`, `climatology`, and their provenance.
+        `estimated_share`, `last_week_mw`, `climatology`, and their provenance.
     """
     regional = pl.read_parquet(tables / "regional_hourly.parquet")
     lagged = pl.read_parquet(tables / f"regional_last_week_{origin.name}.parquet")
@@ -261,7 +268,7 @@ def main() -> None:
     args = parser.parse_args()
     root = gate_or_smoke(smoke=args.smoke, marker="code_review")
     months = args.month or list(GB.dev_months)
-    check_months(months=months, sealed=args.sealed)
+    check_months(months=months, sealed=args.sealed, smoke=args.smoke)
     tables = root / "tables" if args.smoke else TABLES
     out = root / "benchmarks"
     out.mkdir(parents=True, exist_ok=True)

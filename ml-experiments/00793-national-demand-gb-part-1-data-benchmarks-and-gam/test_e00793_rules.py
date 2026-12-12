@@ -927,7 +927,7 @@ def test_the_eight_o_clock_origin_scores_without_neso_and_keeps_a_summer_side_ta
     score = pytest.importorskip("e00793_score")
     root = _score_root(tmp_path)
     eight = GB_793.origin(name="08utc")
-    rows = score.scored_rows(root=root, origin=eight, tables=root / "tables")
+    rows = score.scored_rows(root=root, origin=eight)
     assert set(rows["fold_month"].unique()) == {"2025-07"}
     overall = score.metrics(rows=rows, arms=score.arms_of(origin=eight))
     assert "neso" not in overall["arm"].to_list()
@@ -942,13 +942,13 @@ def test_a_missing_gam_forecast_on_a_scored_row_stops_the_scorer(tmp_path):
     score = pytest.importorskip("e00793_score")
     root = _score_root(tmp_path, drop_gam_hour=True)
     with pytest.raises(ValueError, match="lack a forecast"):
-        score.scored_rows(root=root, origin=GB_793.origin(name="08utc"), tables=root / "tables")
+        score.scored_rows(root=root, origin=GB_793.origin(name="08utc"))
 
 
 def test_the_slices_cover_the_plan(tmp_path):
     score = pytest.importorskip("e00793_score")
     root = _score_root(tmp_path)
-    rows = score.scored_rows(root=root, origin=GB_793.origin(name="08utc"), tables=root / "tables")
+    rows = score.scored_rows(root=root, origin=GB_793.origin(name="08utc"))
     winter = pl.read_parquet(root / "benchmarks" / "national_09utc.parquet").join(
         score.slice_columns(tables=root / "tables"), on="local_date", how="left"
     )
@@ -1392,3 +1392,129 @@ def test_historic_demand_refuses_a_date_after_next_year(tmp_path):
     ).write_parquet(path)
     with pytest.raises(ValueError, match=f"parse after {sources.latest_neso_year()}"):
         sources.read_historic_demand(path=path)
+
+
+# ---------------------------------------------------------------------------------------------
+# Benchmarks
+# ---------------------------------------------------------------------------------------------
+
+
+def _toy_agv() -> pl.DataFrame:
+    """Return one group's AGV from January 2024 to January 2025 in `read_agv`'s layout.
+
+    Run II is published a day after each settlement date and run SF 14 days after; SF reads
+    100 MW more than II.
+    """
+    times = pl.datetime_range(
+        datetime(2024, 1, 1), datetime(2025, 1, 31, 23, 30), "30m", eager=True
+    ).alias("time")
+    base = pl.DataFrame({"time": times}).with_columns(
+        gsp_group=pl.lit("_A"),
+        net_mw=1_000.0 + pl.col("time").dt.hour().cast(pl.Float64) * 10.0,
+    )
+    runs = [
+        base.with_columns(
+            settlement_run=pl.lit(run),
+            cdca_run_number=pl.lit(number),
+            net_mw=pl.col("net_mw") + extra,
+            published_at=pl.col("time").dt.truncate("1d") + pl.duration(days=delay),
+        )
+        for run, number, extra, delay in (("II", 1, 0.0, 1), ("SF", 2, 100.0, 14))
+    ]
+    return pl.concat(runs)
+
+
+def test_the_regional_scores_read_the_columns_the_regional_benchmarks_write(tmp_path, monkeypatch):
+    import dataclasses
+
+    tables = pytest.importorskip("e00793_tables")
+    benchmarks = pytest.importorskip("e00793_benchmarks")
+    score = pytest.importorskip("e00793_score")
+    monkeypatch.setattr(
+        tables,
+        "GB_PATHS",
+        dataclasses.replace(tables.GB_PATHS, gsp_estimates=tmp_path / "no_estimates.parquet"),
+    )
+    agv = _toy_agv()
+    origin = GB_793.headline
+    (tmp_path / "tables").mkdir()
+    (tmp_path / "benchmarks").mkdir()
+    tables.build_regional(agv=agv).write_parquet(tmp_path / "tables" / "regional_hourly.parquet")
+    days = [date(2025, 1, day) for day in range(1, 32)]
+    tables.build_regional_last_week(agv=agv, origin=origin, days=days).write_parquet(
+        tmp_path / "tables" / f"regional_last_week_{origin.name}.parquet"
+    )
+    frame = benchmarks.regional_benchmarks(
+        origin=origin, months=["2025-01"], agv=agv, tables=tmp_path / "tables"
+    )
+    frame.write_parquet(tmp_path / "benchmarks" / f"regional_{origin.name}.parquet")
+    scores = score.regional_scores(root=tmp_path, origin=origin.name)
+    sf = scores.filter(pl.col("slice") == "sf")
+    assert set(sf["arm"].to_list()) == {"last_week", "climatology"}
+    assert sf["gsp_group"].unique().to_list() == ["_A"]
+    # At 09:00 UTC the day 7 days back is published only as II, 100 MW below SF.
+    assert sf.filter(pl.col("arm") == "last_week")["mae_mw"].item() == pytest.approx(100.0)
+
+
+def _toy_forecasts() -> pl.DataFrame:
+    """Return two years of hourly rows; NESO's forecast starts in the second year."""
+    times = pl.datetime_range(
+        datetime(2023, 1, 1), datetime(2024, 12, 31, 23), "1h", eager=True
+    ).alias("time")
+    return pl.DataFrame({"time": times}).with_columns(
+        local_date=pl.col("time").dt.date(),
+        local_hour=pl.col("time").dt.hour(),
+        target=30_000.0 + pl.col("time").dt.ordinal_day().cast(pl.Float64),
+        neso=pl.when(pl.col("time") >= datetime(2024, 1, 1)).then(
+            30_100.0 + (pl.col("time").dt.day() % 7).cast(pl.Float64) * 20.0
+        ),
+    )
+
+
+def _debiased_on_every_day(*, forecasts: pl.DataFrame) -> pl.DataFrame:
+    """Return `debiased` as written without the first-forecast restriction (the reference)."""
+    errors = forecasts.filter(pl.col("target").is_not_null() & pl.col("neso").is_not_null()).select(
+        "local_hour",
+        error_date="local_date",
+        error=pl.col("neso") - pl.col("target"),
+        error_end=pl.col("time") + pl.duration(hours=1),
+    )
+    windows = (
+        forecasts.select("local_date", "local_hour")
+        .unique()
+        .join(errors, on="local_hour", how="inner")
+        .filter(
+            pl.col("error_date").is_between(
+                pl.col("local_date")
+                - pl.duration(days=GB_793.debias_gap_days + GB_793.lookback_days - 1),
+                pl.col("local_date") - pl.duration(days=GB_793.debias_gap_days),
+            )
+        )
+    )
+    bias = windows.group_by("local_date", "local_hour").agg(
+        bias=pl.when(pl.len() >= GB_793.min_lookback_values).then(pl.col("error").mean()),
+        debias_window_end=pl.col("error_end").max(),
+    )
+    return forecasts.join(bias, on=["local_date", "local_hour"], how="left").with_columns(
+        neso_debiased=pl.col("neso") - pl.col("bias")
+    )
+
+
+def test_debiasing_from_the_first_forecast_changes_no_value():
+    benchmarks = pytest.importorskip("e00793_benchmarks")
+    forecasts = _toy_forecasts()
+    fast = benchmarks.debiased(forecasts=forecasts).sort("time")
+    reference = _debiased_on_every_day(forecasts=forecasts).sort("time")
+    assert fast.equals(reference)
+    assert fast.filter(pl.col("time") < datetime(2024, 1, 1))["neso_debiased"].null_count() == (
+        fast.filter(pl.col("time") < datetime(2024, 1, 1)).height
+    )
+    assert fast["neso_debiased"].is_not_null().sum() > 0
+
+
+def test_smoke_and_sealed_together_are_refused():
+    gate = pytest.importorskip("e00793_gate")
+    with pytest.raises(SystemExit) as refused:
+        gate.check_months(months=["2025-01"], sealed=True, smoke=True)
+    assert refused.value.code == gate.EXIT_GATE
+    gate.check_months(months=["2025-01"], sealed=False, smoke=True)

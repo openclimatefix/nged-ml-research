@@ -9,8 +9,9 @@ Three review markers gate the real (non-smoke) phases, each written only when it
 
 A JSON marker holds the body that `python e00793_gate.py hashes` prints: the sha256 of every
 Python file in this folder. A phase refuses (exit code 5) if its marker is missing or a hash
-differs from the file on disk. A `--smoke` run skips the gate and writes only under
-`.claude/scratch/e00793_smoke/`; it still reads the real tables.
+differs from the file on disk. A `--smoke` run skips the gate, reads the tables a smoke run of
+`e00793_tables.py` wrote, and writes only under `.claude/scratch/e00793_smoke/`. A run given both
+`--smoke` and `--sealed` is refused.
 
 ```bash
 .venv/bin/python ml-experiments/<this folder>/e00793_gate.py hashes
@@ -90,13 +91,19 @@ def gate_or_smoke(*, smoke: bool, marker: MarkerType) -> Path:
     return root
 
 
-def check_months(*, months: list[str], sealed: bool) -> None:
+def check_months(*, months: list[str], sealed: bool, smoke: bool) -> None:
     """Refuse a sealed month (June 2026 onwards) unless the run was given `--sealed`.
+
+    A smoke run never reads a sealed month, so `--smoke` with `--sealed` is refused too.
 
     Args:
         months: The test months, `YYYY-MM`.
         sealed: Whether `--sealed` was given.
+        smoke: Whether `--smoke` was given.
     """
+    if sealed and smoke:
+        print("Refused: --smoke and --sealed together.", file=sys.stderr, flush=True)
+        sys.exit(EXIT_GATE)
     refused = sorted(month for month in months if month >= GB.sealed_from_month)
     if refused and not sealed:
         print(f"Refused: {refused} are sealed.", file=sys.stderr, flush=True)

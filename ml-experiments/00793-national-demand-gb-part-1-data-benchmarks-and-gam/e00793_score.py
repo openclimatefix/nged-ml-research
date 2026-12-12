@@ -121,17 +121,13 @@ def slice_columns(*, tables: Path) -> pl.DataFrame:
     return daily.join(calendar, on="local_date", how="full", coalesce=True)
 
 
-def scored_rows(
-    *, root: Path, origin: GbOrigin, tables: Path = EXPERIMENT_DIR / "tables"
-) -> pl.DataFrame:
+def scored_rows(*, root: Path, origin: GbOrigin) -> pl.DataFrame:
     """Join the GAM's and the benchmarks' forecasts of one origin on the scored rows.
 
     Args:
-        root: The folder of the fits and the benchmarks: the experiment's data folder, or the
-            smoke folder.
+        root: The folder of the fits, the benchmarks, and the tables the slice columns come
+            from: the experiment's data folder, or the smoke folder.
         origin: The origin.
-        tables: The folder of the slice columns: the real `tables/`, which the GAM and the
-            benchmarks read in a smoke run too.
 
     Returns:
         One row per scored hour with every arm of `arms_of(origin)`, the benchmark frame's other
@@ -162,7 +158,9 @@ def scored_rows(
     if missing:
         msg = f"{origin.name}: scored rows lack a forecast, per arm: {missing}"
         raise ValueError(msg)
-    return rows.join(slice_columns(tables=tables), on="local_date", how="left").with_columns(
+    return rows.join(
+        slice_columns(tables=root / "tables"), on="local_date", how="left"
+    ).with_columns(
         month=pl.col("fold_month"),
         season=pl.col("local_date").dt.month().replace_strict(SEASONS, return_dtype=pl.String),
     )
@@ -460,8 +458,13 @@ def predictions(*, overall: pl.DataFrame) -> pl.DataFrame:
 
 
 def regional_scores(*, root: Path, origin: str) -> pl.DataFrame:
-    """Return the regional benchmarks' MAE per group on SF, R3, and low-estimate rows."""
-    frame = pl.read_parquet(root / "benchmarks" / f"regional_{origin}.parquet")
+    """Return the regional benchmarks' MAE per group on SF, R3, and low-estimate rows.
+
+    The benchmark file's `last_week_mw` is scored as the arm `last_week`, as nationally.
+    """
+    frame = pl.read_parquet(root / "benchmarks" / f"regional_{origin}.parquet").rename(
+        {"last_week_mw": "last_week"}
+    )
     slices = {
         "sf": (pl.col("sf_mw").is_not_null(), "sf_mw"),
         "r3": (pl.col("r3_mw").is_not_null(), "r3_mw"),
