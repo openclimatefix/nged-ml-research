@@ -1,0 +1,687 @@
+{
+  "block": "all",
+  "rows": 680326,
+  "control": {
+    "max_abs_gap_to_experiment_782_cells": 8.881784197001252e-16,
+    "gaps": {
+      "November, first year": 0.0,
+      "December, first year": 0.0,
+      "January, first year": 0.0,
+      "February, first year": 0.0,
+      "March, first year": 0.0,
+      "April, first year": 0.0,
+      "May, first year": 0.0,
+      "June, first year": 0.0,
+      "July, first year": 0.0,
+      "August, first year": 0.0,
+      "September, second year": 8.881784197001252e-16,
+      "October, second year": 0.0
+    },
+    "passes": true
+  },
+  "error_by_month": {
+    "September, first year": {
+      "E": -3.3690760900212444,
+      "interval": [
+        -5.385759590953776,
+        -2.0514561940795355
+      ],
+      "mean_forecast_points": 30.286429917357562,
+      "n": 49037
+    },
+    "October, first year": {
+      "E": -2.130023931640219,
+      "interval": [
+        -3.5007600707597577,
+        -1.071597940802858
+      ],
+      "mean_forecast_points": 20.835526383372937,
+      "n": 43648
+    },
+    "November, first year": {
+      "E": -3.4811061841177127,
+      "interval": [
+        -4.923436547219862,
+        -2.224872542558227
+      ],
+      "mean_forecast_points": 13.19517985229349,
+      "n": 33410
+    },
+    "December, first year": {
+      "E": -4.330361878363215,
+      "interval": [
+        -6.028703820492285,
+        -2.4926413114916652
+      ],
+      "mean_forecast_points": 10.280285741865473,
+      "n": 31045
+    },
+    "January, first year": {
+      "E": 2.934819290815674,
+      "interval": [
+        0.5509433759015391,
+        5.353496122790571
+      ],
+      "mean_forecast_points": 14.610608861735818,
+      "n": 35883
+    },
+    "February, first year": {
+      "E": 3.5674068934521475,
+      "interval": [
+        1.1143067079591396,
+        5.307320687824197
+      ],
+      "mean_forecast_points": 27.6863449994263,
+      "n": 42136
+    },
+    "March, first year": {
+      "E": 8.882801599642878,
+      "interval": [
+        5.7888813316558405,
+        12.488668024860164
+      ],
+      "mean_forecast_points": 44.88487285534165,
+      "n": 54626
+    },
+    "April, first year": {
+      "E": 0.8848722658137397,
+      "interval": [
+        -3.14474959858752,
+        4.616407496529789
+      ],
+      "mean_forecast_points": 48.99690611492958,
+      "n": 61781
+    },
+    "May, first year": {
+      "E": -1.0733484695973305,
+      "interval": [
+        -3.808466622114129,
+        1.0006741402245996
+      ],
+      "mean_forecast_points": 41.70674571178154,
+      "n": 71923
+    },
+    "June, first year": {
+      "E": -1.059434686631749,
+      "interval": [
+        -3.5425392078953655,
+        1.2380579211558467
+      ],
+      "mean_forecast_points": 40.625111380919606,
+      "n": 38814
+    },
+    "July, first year": {
+      "E": -1.8882288211999352,
+      "interval": [
+        -3.746008144410586,
+        0.9932141705993369
+      ],
+      "mean_forecast_points": 43.85556594125249,
+      "n": 64817
+    },
+    "August, first year": {
+      "E": -1.63866644641618,
+      "interval": [
+        -3.1180967226335037,
+        -0.6399612314645933
+      ],
+      "mean_forecast_points": 39.293222498939905,
+      "n": 64161
+    },
+    "September, second year": {
+      "E": -7.015972089994578,
+      "interval": [
+        -10.546082936229539,
+        -2.8086563195282106
+      ],
+      "mean_forecast_points": 33.434144440390355,
+      "n": 51502
+    },
+    "October, second year": {
+      "E": -9.955934202434609,
+      "interval": [
+        -11.741149770106837,
+        -6.999715964796598
+      ],
+      "mean_forecast_points": 19.420230348122164,
+      "n": 37543
+    }
+  },
+  "D": {
+    "point": -5.736403135383862,
+    "interval": [
+      -8.107951103061485,
+      -3.0207205625347946
+    ],
+    "per_month_second_minus_first": {
+      "September": -3.6468959999733332,
+      "October": -7.82591027079439
+    }
+  },
+  "R_trend_points_per_year": {
+    "point": -5.7364031353838625,
+    "interval": [
+      -8.107951103061483,
+      -3.020720562534796
+    ]
+  },
+  "autumn_second_year_mean_error": -8.485953146214593,
+  "arithmetic_degradation_points": {
+    "mean_daylight_observed_output_points": 34.91314025647714,
+    "half_percent_of_mean_output_points": 0.17456570128238572,
+    "half_percent_of_full_output_points": 0.5
+  },
+  "across_farms": {
+    "September, first year": {
+      "min": -6.362795832143553,
+      "max": 13.804554790788142,
+      "farms_with_negative_error": 5,
+      "farms": 6
+    },
+    "October, first year": {
+      "min": -4.378975693453832,
+      "max": 5.53209593672119,
+      "farms_with_negative_error": 5,
+      "farms": 6
+    },
+    "November, first year": {
+      "min": -4.94691587801082,
+      "max": -1.1249676743114279,
+      "farms_with_negative_error": 6,
+      "farms": 6
+    },
+    "December, first year": {
+      "min": -6.0621172008996025,
+      "max": -2.918298496997657,
+      "farms_with_negative_error": 6,
+      "farms": 6
+    },
+    "January, first year": {
+      "min": 1.4799042937216835,
+      "max": 4.012288499329782,
+      "farms_with_negative_error": 0,
+      "farms": 6
+    },
+    "February, first year": {
+      "min": 0.9686267037763798,
+      "max": 4.993322789842089,
+      "farms_with_negative_error": 0,
+      "farms": 6
+    },
+    "March, first year": {
+      "min": 4.510349961766205,
+      "max": 14.477794154860984,
+      "farms_with_negative_error": 0,
+      "farms": 6
+    },
+    "April, first year": {
+      "min": -1.8205689415049189,
+      "max": 9.245452951214501,
+      "farms_with_negative_error": 4,
+      "farms": 6
+    },
+    "May, first year": {
+      "min": -2.4375121924724747,
+      "max": 2.5088855032586546,
+      "farms_with_negative_error": 5,
+      "farms": 6
+    },
+    "June, first year": {
+      "min": -2.87229634950424,
+      "max": 0.1933320949412432,
+      "farms_with_negative_error": 4,
+      "farms": 6
+    },
+    "July, first year": {
+      "min": -4.309758209383522,
+      "max": 2.30321898813238,
+      "farms_with_negative_error": 5,
+      "farms": 6
+    },
+    "August, first year": {
+      "min": -4.675091290970344,
+      "max": -0.2752222582869367,
+      "farms_with_negative_error": 6,
+      "farms": 6
+    },
+    "September, second year": {
+      "min": -10.232210949042567,
+      "max": -3.5450109317355696,
+      "farms_with_negative_error": 6,
+      "farms": 6
+    },
+    "October, second year": {
+      "min": -16.074678102351218,
+      "max": -5.280873709290415,
+      "farms_with_negative_error": 6,
+      "farms": 6
+    }
+  },
+  "capacity_scale": {
+    "September, first year": {
+      "scale_over_stored_capacity": [
+        1.0519501610601565,
+        1.0647262676831069,
+        1.1160172016173924
+      ],
+      "scale_over_recent_peak": [
+        0.9943815391971264,
+        1.0108418336779708,
+        1.098612500469605
+      ]
+    },
+    "October, first year": {
+      "scale_over_stored_capacity": [
+        1.0519501610601565,
+        1.0646984400653072,
+        1.1160137759752375
+      ],
+      "scale_over_recent_peak": [
+        1.0209752464132498,
+        1.0367378754154204,
+        1.3346461287322964
+      ]
+    },
+    "November, first year": {
+      "scale_over_stored_capacity": [
+        1.0519606079487684,
+        1.0644434470377044,
+        1.1160161005181284
+      ],
+      "scale_over_recent_peak": [
+        1.0339264472952197,
+        1.0990026587739505,
+        1.3720383853527616
+      ]
+    },
+    "December, first year": {
+      "scale_over_stored_capacity": [
+        1.0519501610601565,
+        1.0644988393411294,
+        1.116018180372294
+      ],
+      "scale_over_recent_peak": [
+        1.165572225847778,
+        1.265072581904883,
+        1.4037064535025787
+      ]
+    },
+    "January, first year": {
+      "scale_over_stored_capacity": [
+        1.0519501610601565,
+        1.064424357642498,
+        1.1160163452068537
+      ],
+      "scale_over_recent_peak": [
+        1.4026394719482336,
+        1.6293054168664378,
+        1.9230793669174115
+      ]
+    },
+    "February, first year": {
+      "scale_over_stored_capacity": [
+        1.0519501610601565,
+        1.0644695129025217,
+        1.1160251540009665
+      ],
+      "scale_over_recent_peak": [
+        1.5855060950974993,
+        1.6671556509391863,
+        2.2239641833228183
+      ]
+    },
+    "March, first year": {
+      "scale_over_stored_capacity": [
+        1.0519501610601565,
+        1.0644758667992331,
+        1.1160214836700861
+      ],
+      "scale_over_recent_peak": [
+        1.1744424403378744,
+        1.3529952236720644,
+        1.38882501585174
+      ]
+    },
+    "April, first year": {
+      "scale_over_stored_capacity": [
+        1.0517737096821373,
+        1.0658793399893947,
+        1.1160356756161567
+      ],
+      "scale_over_recent_peak": [
+        0.988310242368729,
+        1.0734483414060683,
+        1.1631726175603643
+      ]
+    },
+    "May, first year": {
+      "scale_over_stored_capacity": [
+        1.053793281897047,
+        1.069962674551721,
+        1.1208745175044197
+      ],
+      "scale_over_recent_peak": [
+        0.9702516372981123,
+        0.9937163505448926,
+        1.1141184825230719
+      ]
+    },
+    "June, first year": {
+      "scale_over_stored_capacity": [
+        1.038757693052991,
+        1.0576816739591535,
+        1.1207970735228447
+      ],
+      "scale_over_recent_peak": [
+        0.9680577679162148,
+        0.994249982509293,
+        1.0150306628975325
+      ]
+    },
+    "July, first year": {
+      "scale_over_stored_capacity": [
+        1.0238623570089058,
+        1.0575635777214538,
+        1.1205439430364648
+      ],
+      "scale_over_recent_peak": [
+        0.9554597380137553,
+        0.9971191513546589,
+        1.0121914390489097
+      ]
+    },
+    "August, first year": {
+      "scale_over_stored_capacity": [
+        1.0220422883699776,
+        1.057817620481373,
+        1.1217038899390113
+      ],
+      "scale_over_recent_peak": [
+        0.9565827051640547,
+        1.0050347509905715,
+        1.0145265717723329
+      ]
+    },
+    "September, second year": {
+      "scale_over_stored_capacity": [
+        1.0243971673230017,
+        1.0580549475712449,
+        1.1218201170835551
+      ],
+      "scale_over_recent_peak": [
+        0.9966652461859313,
+        1.007297047089096,
+        1.0170533440265355
+      ]
+    },
+    "October, second year": {
+      "scale_over_stored_capacity": [
+        1.0245014229045188,
+        1.0587212532285268,
+        1.121872969848232
+      ],
+      "scale_over_recent_peak": [
+        1.010984941180152,
+        1.0278382072844896,
+        1.064314205508418
+      ]
+    },
+    "correlation_error_with_scale_over_stored": 0.4712668079419785,
+    "correlation_error_with_scale_over_recent_peak": 0.5658886588937385
+  },
+  "physics_estimate": {
+    "September, first year": {
+      "network_error_day_ahead": -0.8013391099265849,
+      "physics_error_day_ahead": -5.328868055689599,
+      "physics_interval": [
+        -6.21610488186878,
+        -4.473638120661909
+      ]
+    },
+    "October, first year": {
+      "network_error_day_ahead": -1.1845490379881571,
+      "physics_error_day_ahead": -3.6654794755903537,
+      "physics_interval": [
+        -6.151842820348281,
+        -0.8953309552765745
+      ]
+    },
+    "November, first year": {
+      "network_error_day_ahead": -3.4514744295110176,
+      "physics_error_day_ahead": -4.172435296363466,
+      "physics_interval": [
+        -6.635711177235414,
+        -2.2516484726267754
+      ]
+    },
+    "December, first year": {
+      "network_error_day_ahead": -0.33177493610963793,
+      "physics_error_day_ahead": -2.0476710612370694,
+      "physics_interval": [
+        -3.1103996378667453,
+        -1.38263974352604
+      ]
+    },
+    "January, first year": {
+      "network_error_day_ahead": -1.7329317617448752,
+      "physics_error_day_ahead": -2.4446443622885714,
+      "physics_interval": [
+        -5.489275133165828,
+        -0.2669180707377777
+      ]
+    },
+    "February, first year": {
+      "network_error_day_ahead": -1.2166705796749306,
+      "physics_error_day_ahead": -2.759692419302895,
+      "physics_interval": [
+        -5.298496900701372,
+        0.8539538068732165
+      ]
+    },
+    "March, first year": {
+      "network_error_day_ahead": 2.8632265050197705,
+      "physics_error_day_ahead": -4.505936690081622,
+      "physics_interval": [
+        -5.893013900997839,
+        -2.723814457286836
+      ]
+    },
+    "April, first year": {
+      "network_error_day_ahead": 0.8279624056381898,
+      "physics_error_day_ahead": -7.34725894886491,
+      "physics_interval": [
+        -8.097302378118032,
+        -6.50110845526461
+      ]
+    },
+    "May, first year": {
+      "network_error_day_ahead": -1.6125953835696087,
+      "physics_error_day_ahead": -2.0275498880855793,
+      "physics_interval": [
+        -4.018169438622237,
+        0.4286626840553639
+      ]
+    },
+    "June, first year": {
+      "network_error_day_ahead": -2.2550224892963002,
+      "physics_error_day_ahead": 2.4759069404078664,
+      "physics_interval": [
+        0.685049225651488,
+        4.452071455337773
+      ]
+    },
+    "July, first year": {
+      "network_error_day_ahead": 2.25752110773986,
+      "physics_error_day_ahead": -0.5816664158610215,
+      "physics_interval": [
+        -2.0539473140040365,
+        1.3501490511913614
+      ]
+    },
+    "August, first year": {
+      "network_error_day_ahead": -1.0880472522484794,
+      "physics_error_day_ahead": -4.657049451578672,
+      "physics_interval": [
+        -6.942038247060378,
+        -1.9269882812081727
+      ]
+    },
+    "September, second year": {
+      "network_error_day_ahead": -3.267631418091701,
+      "physics_error_day_ahead": -6.9583763344387854,
+      "physics_interval": [
+        -10.861365058487209,
+        -2.8765612756710426
+      ]
+    },
+    "October, second year": {
+      "network_error_day_ahead": -8.429834842163917,
+      "physics_error_day_ahead": -11.760896473939141,
+      "physics_interval": [
+        -15.442159316933934,
+        -8.122704152851375
+      ]
+    }
+  },
+  "clear_sky_index": {
+    "September, first year": {
+      "kens_minus_observed": 0.005570829230972668,
+      "anomaly_of_difference": -0.03880187142426579,
+      "forecast_index": 0.6726686817844776,
+      "observed_index": 0.667097852553505
+    },
+    "October, first year": {
+      "kens_minus_observed": 0.11121881632244834,
+      "anomaly_of_difference": 0.06684611566720988,
+      "forecast_index": 0.6206055926162283,
+      "observed_index": 0.5093867762937798
+    },
+    "November, first year": {
+      "kens_minus_observed": 0.08577964179463361,
+      "anomaly_of_difference": 0.04140694113939515,
+      "forecast_index": 0.5630203332033233,
+      "observed_index": 0.47724069140868974
+    },
+    "December, first year": {
+      "kens_minus_observed": 0.21178774646253495,
+      "anomaly_of_difference": 0.1674150458072965,
+      "forecast_index": 0.6552610151038035,
+      "observed_index": 0.44347326864126857
+    },
+    "January, first year": {
+      "kens_minus_observed": 0.11810946091925949,
+      "anomaly_of_difference": 0.07373676026402103,
+      "forecast_index": 0.5470721646426089,
+      "observed_index": 0.42896270372334944
+    },
+    "February, first year": {
+      "kens_minus_observed": 0.13233263273502274,
+      "anomaly_of_difference": 0.08795993207978428,
+      "forecast_index": 0.4794539340261379,
+      "observed_index": 0.3471213012911152
+    },
+    "March, first year": {
+      "kens_minus_observed": 0.12942238012541013,
+      "anomaly_of_difference": 0.08504967947017167,
+      "forecast_index": 0.6999559158762522,
+      "observed_index": 0.5705335357508419
+    },
+    "April, first year": {
+      "kens_minus_observed": 0.0051653070195978885,
+      "anomaly_of_difference": -0.039207393635640575,
+      "forecast_index": 0.7839232570465529,
+      "observed_index": 0.7787579500269551
+    },
+    "May, first year": {
+      "kens_minus_observed": -0.024979019923750057,
+      "anomaly_of_difference": -0.06935172057898852,
+      "forecast_index": 0.7123362348476908,
+      "observed_index": 0.7373152547714408
+    },
+    "June, first year": {
+      "kens_minus_observed": -0.029020400374662504,
+      "anomaly_of_difference": -0.07339310102990096,
+      "forecast_index": 0.60925085600881,
+      "observed_index": 0.6382712563834724
+    },
+    "July, first year": {
+      "kens_minus_observed": -0.03296632497015127,
+      "anomaly_of_difference": -0.07733902562538973,
+      "forecast_index": 0.7672495091230032,
+      "observed_index": 0.8002158340931542
+    },
+    "August, first year": {
+      "kens_minus_observed": -0.04523276107226842,
+      "anomaly_of_difference": -0.08960546172750689,
+      "forecast_index": 0.7355135513389629,
+      "observed_index": 0.7807463124112315
+    },
+    "September, second year": {
+      "kens_minus_observed": -0.021017016872971913,
+      "anomaly_of_difference": -0.06538971752821038,
+      "forecast_index": 0.6987990709846773,
+      "observed_index": 0.7198160878576494
+    },
+    "October, second year": {
+      "kens_minus_observed": -0.024953482222737244,
+      "anomaly_of_difference": -0.0693261828779757,
+      "forecast_index": 0.6320912795127,
+      "observed_index": 0.6570447617354374
+    },
+    "correlation_error_with_difference": 0.24613492524235467
+  },
+  "elevation_bins": {
+    "autumn_both_years": {
+      "5-10": {
+        "mean_error": -1.7911402682078712,
+        "share_of_rows": 0.12334782369449183
+      },
+      "10-20": {
+        "mean_error": -3.964412184449402,
+        "share_of_rows": 0.29875639685247346
+      },
+      "20-30": {
+        "mean_error": -7.760012550052447,
+        "share_of_rows": 0.35053100753865624
+      },
+      "30-40": {
+        "mean_error": -6.412783232574755,
+        "share_of_rows": 0.20360975072910362
+      },
+      "40-91": {
+        "mean_error": -1.4567397539671707,
+        "share_of_rows": 0.02375502118527486
+      }
+    },
+    "other_months": {
+      "5-10": {
+        "mean_error": -0.5685495883915848,
+        "share_of_rows": 0.12250599683912426
+      },
+      "10-20": {
+        "mean_error": -0.49194870712080435,
+        "share_of_rows": 0.29023497982334395
+      },
+      "20-30": {
+        "mean_error": 2.4468652871458145,
+        "share_of_rows": 0.17826657253568018
+      },
+      "30-40": {
+        "mean_error": 4.738607149522539,
+        "share_of_rows": 0.14932931672135355
+      },
+      "40-91": {
+        "mean_error": -2.0502571629146593,
+        "share_of_rows": 0.259663134080498
+      }
+    }
+  },
+  "decision": {
+    "s_both_negative": true,
+    "s_at_least_half_of_second_year": false,
+    "d_small": false,
+    "seasonal_reading_holds": false,
+    "trend_reading_holds": false,
+    "verdict": "partly supported"
+  }
+}
