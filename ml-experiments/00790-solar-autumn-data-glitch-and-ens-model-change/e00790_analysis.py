@@ -56,6 +56,8 @@ RNG_SEED: Final[int] = 790
 LEVEL: Final[float] = 95.0
 CLEAR_DAY_K: Final[float] = 0.8
 MIN_CLEAR_DAYS: Final[int] = 3
+DAYTIME_STAMP_HOURS: Final[tuple[int, int]] = (8, 15)
+DAYTIME_HALF_HOURS_PER_DAY: Final[int] = 16
 ERA5_LAST_DAY: Final[date] = date(2026, 9, 9)
 """The last day with all 24 hours in the ERA5 download, which is trimmed at 23:00 on 2026-09-10."""
 DROP_SHARE_CHANGE_FLAG: Final[float] = 0.10
@@ -123,7 +125,12 @@ def part1_errors(*, rows: pl.DataFrame) -> dict[str, Any]:
 
 
 def part1_cleaning() -> dict[str, Any]:
-    """Return the share of half-hours without a cleaned reading, by autumn, over the six farms."""
+    """Return the share of daytime half-hours without a cleaned reading, in each autumn.
+
+    Daytime half-hours are those stamped 08:00 to 15:30 UTC, 16 a day, which are above the horizon
+    in September and October; night rows are left out because the cleaned table holds almost none
+    from the second spring on.
+    """
     sites = pv_sites()
     ids = sites["time_series_id"].to_list()
     cleaned = (
@@ -135,7 +142,9 @@ def part1_cleaning() -> dict[str, Any]:
             year=pl.col("time").dt.year(),
         )
         .filter(
-            pl.col("month").is_in(AUTUMN_MONTHS) & pl.col("year").is_in([YEAR_FIRST, YEAR_SECOND])
+            pl.col("month").is_in(AUTUMN_MONTHS)
+            & pl.col("year").is_in([YEAR_FIRST, YEAR_SECOND])
+            & pl.col("time").dt.hour().is_between(*DAYTIME_STAMP_HOURS)
         )
         .group_by("time_series_id", "year")
         .agg(
@@ -144,20 +153,20 @@ def part1_cleaning() -> dict[str, Any]:
         )
         .collect()
     )
+    if cleaned.height != 2 * len(ids):
+        msg = "the cleaned table lacks a farm or an autumn"
+        raise ValueError(msg)
     days = {YEAR_FIRST: 61, YEAR_SECOND: 61}
     shares: dict[int, dict[int, float]] = {}
     flagged: dict[int, dict[int, float]] = {}
     for row in cleaned.iter_rows(named=True):
-        expected = days[row["year"]] * 48
+        expected = days[row["year"]] * DAYTIME_HALF_HOURS_PER_DAY
         shares.setdefault(row["time_series_id"], {})[row["year"]] = 1.0 - row["clean"] / expected
         flagged.setdefault(row["time_series_id"], {})[row["year"]] = row["flagged"] / expected
     change = np.array([s[YEAR_SECOND] - s[YEAR_FIRST] for s in shares.values()])
     first = np.array([s[YEAR_FIRST] for s in shares.values()])
     second = np.array([s[YEAR_SECOND] for s in shares.values()])
     flags = np.array([max(f.values()) for f in flagged.values()])
-    if len(shares) != len(ids) or any(len(v) != 2 for v in shares.values()):
-        msg = "the cleaned table lacks a farm or an autumn"
-        raise ValueError(msg)
     return {
         "share_without_cleaned_reading_first_autumn_min_max": [
             float(first.min()),
@@ -234,7 +243,7 @@ def ensemble_daily(*, sites: pl.DataFrame) -> pl.DataFrame:
 
 
 def era5_daily(*, sites: pl.DataFrame) -> pl.DataFrame:
-    """Return ERA5's daily mean irradiance at each farm's nearest cell, to 2026-09-10."""
+    """Return ERA5's daily mean irradiance at each farm's nearest cell, to 2026-09-09."""
     era5 = read_era5(source="open-meteo")
     cells = nearest_era5_cell(sites=sites, era5=era5)
     joined = era5.join(
@@ -334,14 +343,16 @@ def monthly_series(*, daily: pl.DataFrame, column: str) -> pl.DataFrame:
     )
 
 
-def change_point(*, series: pl.DataFrame) -> dict[str, Any]:
+def change_point(
+    *, series: pl.DataFrame, last_key: tuple[int, int], expected_months: int
+) -> dict[str, Any]:
     """Scan the seasonally differenced monthly series for its best single split."""
     table = {(r["year"], r["month"]): r["value"] for r in series.iter_rows(named=True)}
     keys = sorted(
-        k for k in table if (k[0] - 1, k[1]) in table and (YEAR_FIRST, 5) <= k <= (YEAR_SECOND, 10)
+        k for k in table if (k[0] - 1, k[1]) in table and (YEAR_FIRST, 5) <= k <= last_key
     )
-    if len(keys) != 18:
-        msg = f"the seasonally differenced series has {len(keys)} months, not 18"
+    if len(keys) != expected_months:
+        msg = f"the seasonally differenced series has {len(keys)} months, not {expected_months}"
         raise ValueError(msg)
     diffs = np.array([table[k] - table[(k[0] - 1, k[1])] for k in keys])
     best = None
@@ -371,7 +382,8 @@ def yield_index(*, sites: pl.DataFrame) -> dict[str, Any]:
 
     The index is the daily mean observed power over the stored capacity, per unit of CAMS's daily
     mean clear-sky irradiance in kW per square metre, medianed over days that CAMS calls near clear
-    (K_CAMS of 0.8 or more) and whose 48 half-hours are all observed.
+    (K_CAMS of 0.8 or more) and whose 16 daytime half-hours (08:00 to 15:30 UTC) are all
+    observed. Missing night half-hours count as zero power.
     """
     observed = e788.observed_power().rename({"valid_time": "time"})
     ids = {r["time_series_id"]: r["site"] for r in sites.iter_rows(named=True)}
@@ -386,8 +398,11 @@ def yield_index(*, sites: pl.DataFrame) -> dict[str, Any]:
             site=pl.col("time_series_id").replace_strict(ids, return_dtype=pl.String),
         )
         .group_by("site", "date")
-        .agg(power=pl.col("actual").sum() / 48.0, n=pl.len())
-        .filter(pl.col("n") == 48)
+        .agg(
+            power=pl.col("actual").sum() / 48.0,
+            n=pl.col("time").dt.hour().is_between(*DAYTIME_STAMP_HOURS).sum(),
+        )
+        .filter(pl.col("n") == DAYTIME_HALF_HOURS_PER_DAY)
         .join(cams, on=["site", "date"])
         .filter(pl.col("k") >= CLEAR_DAY_K)
         .with_columns(
@@ -407,6 +422,9 @@ def yield_index(*, sites: pl.DataFrame) -> dict[str, Any]:
         if len(sub) == 2 and min(r["days"] for r in sub.values()) >= MIN_CLEAR_DAYS:
             ratios.append(sub[YEAR_SECOND]["index"] / sub[YEAR_FIRST]["index"] - 1.0)
             days.append(min(r["days"] for r in sub.values()))
+    if not ratios:
+        msg = "no farm has enough near-clear days in both autumns"
+        raise ValueError(msg)
     return {
         "farms_compared": len(ratios),
         "relative_change_of_index_min_max": [float(min(ratios)), float(max(ratios))],
@@ -420,9 +438,9 @@ def part2() -> dict[str, Any]:
     sites = pv_sites()
     daily = build_daily(sites=sites)
     out: dict[str, Any] = {"cycles_from_ecmwf_change_log": {k: str(v) for k, v in CYCLES.items()}}
-    for name, column, last in (
-        ("against_CAMS", "bias_cams", None),
-        ("against_ERA5_to_10_September", "bias_era5", ERA5_LAST_DAY),
+    for name, column, last, last_key, expected_months in (
+        ("against_CAMS", "bias_cams", None, (YEAR_SECOND, 10), 18),
+        ("against_ERA5_to_9_September", "bias_era5", ERA5_LAST_DAY, (YEAR_SECOND, 8), 16),
     ):
         block: dict[str, Any] = {}
         block["S2_second_year_minus_first_year_window"] = step(
@@ -443,7 +461,9 @@ def part2() -> dict[str, Any]:
             months=AUTUMN_MONTHS,
         )
         block["monthly_change_point"] = change_point(
-            series=monthly_series(daily=daily, column=column)
+            series=monthly_series(daily=daily, column=column),
+            last_key=last_key,
+            expected_months=expected_months,
         )
         out[name] = block
     for column, label in (("k_ens", "K_ens"), ("k_cams", "K_CAMS"), ("k_era5", "K_ERA5")):
