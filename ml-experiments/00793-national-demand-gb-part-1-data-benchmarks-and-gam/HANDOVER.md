@@ -1,8 +1,9 @@
 # Experiment 793 handover
 
-**State: the code passed its re-review, then took the fixes that the two download reviews and the
-re-review's minor findings asked for, and waits for one more review of the batch; no bulk
-download, table build, or fit has run.** The scripts have changed since the re-review, so the
+**State: the code took the fixes of the whole-folder review (the embedded archive's June 2026
+change, the scorer's `last_week_mw`, and the nits) and waits for one more review of the batch; the
+non-weather fetches and the population table have run, the 925 hPa and ERA5 fetches are running,
+and no real table build or fit has run.** The scripts have changed since the re-review, so the
 review markers in `review/` no longer match them and must be rewritten after the next review. The
 plan is `docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/result.md`.
 
@@ -27,6 +28,16 @@ plan is `docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and
   `tables` found that `parse_dates` reads NESO's 2023 dates (`29-Oct-23`) as the year 23, so
   `national` and everything after it waits for a fix. The detail is in
   `.claude/scratch/e00793_smoke/smoke_summary.md`.
+- Second smoke rerun at head c47a8a4d4 (2026-12-12): `tables --smoke` for `national`, `calendar`,
+  `ndf`, `regional`, and `origins` (on the 3 smoke ENS runs), and `benchmarks --smoke --month
+  2025-01` (peak 4.88 GB) succeed. `gam --smoke` waits for `era5_national` (the ERA5 build), and
+  the real `score --smoke` waits for a GAM fit; a stand-in run of the scorer on placeholder fits
+  wrote every output for all three origins. The detail is in
+  `.claude/scratch/e00793_smoke/smoke_summary.md`, section "Second rerun".
+- NESO changed its embedded forecast archive in mid-June 2026 (issue minute, rows per issue, and
+  clock); the reader checks the clock on issues before 1 June 2026 only and gives a later issue the
+  later of its two possible times. The sealed run needs a convention check of its own for the
+  archive from June 2026.
 - Probes of a few rows: NRS's Scottish output-area CSV and centroid shapefile, and NESO's embedded
   archive (which showed that `Forecast_Datetime` is London local time).
 
@@ -86,8 +97,8 @@ measured for that phase, rounded up to a whole GB, and stop and ask before raisi
 
 - **`e00793_fetch.py neso` peaked at 11.2 GB resident** under an 8 GB scope, measured by
   `/usr/bin/time -v`; the scope did not kill it. Run it with `MemoryMax=16G`.
-- **The `debiased` benchmark builds about 110 million rows before it filters**, so the smoke run of
-  `e00793_benchmarks.py` must measure its peak before the full benchmarks run.
+- **`e00793_benchmarks.py` peaked at 4.88 GB on one month** (smoke, 2025-01) and 5.17 GB on four
+  months; most of it is `read_agv`. Measure the full run's peak; 12G is the safe limit.
 
 **Tally the GAM's CPU-hours as the folds run.** `run_fold` prints each fold's seconds; after each
 origin, add them to a running total in this file. The line is 13 CPU-hours, and the fits stop to
@@ -124,7 +135,8 @@ ask at 11 CPU-hours.
    `.partial` name), then run `e00793_dynamical.py fetch --workers 3` (1 to 3 runs at once). Each
    run is validated before it is written, a run missing from Dynamical's store is skipped and
    counted, and the fetch writes `lineage.json` and a README beside the stores. A fetch that is
-   running keeps going until the new head has its review markers; the restarted fetch skips every run already on disk.
+   running keeps going until the new head has its review markers; the restarted fetch skips every
+   run already on disk.
 6. The data-validation pass on every fetched source. Besides the skill's checks, confirm that INDO
    starts by April 2016: a later start shortens the GAM's training rows without an error. The
    fetched INDO starts on 1 March 2016.
