@@ -32,6 +32,7 @@ python e00779_launch.py smoke --smoke --workers 3 --gpu-share-gb 9
 """
 
 import argparse
+import ctypes
 import json
 import os
 import signal
@@ -74,6 +75,24 @@ CUDA_CONTEXT_GB: Final[float] = 0.5
 """GPU memory each worker's CUDA context takes outside its allocator cap."""
 TERMINATE_WAIT_SECONDS: Final[float] = 30.0
 """How long a terminated worker gets to exit before it is killed."""
+
+
+STOP_SIGNALS: Final[tuple[signal.Signals, ...]] = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+"""The signals that stop the launcher and its workers."""
+PR_SET_PDEATHSIG: Final[int] = 1
+"""Linux `prctl` option: the signal a process receives when its parent dies."""
+
+
+def worker_preexec() -> None:
+    """Prepare a worker between fork and exec: unblock the stop signals, and die with the launcher.
+
+    The launcher blocks the stop signals while it starts a worker, and a forked child inherits
+    the blocked set, so the child unblocks them. `PR_SET_PDEATHSIG` sends the worker SIGTERM when
+    the launcher dies, even by SIGKILL.
+    """
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, STOP_SIGNALS)
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
 
 
 class LauncherStopped(RuntimeError):
@@ -356,6 +375,8 @@ def run_phase(
     The workers stay in the launcher's process group, so a signal to the group reaches them too.
     A SIGTERM, SIGHUP, or SIGINT to the launcher alone, or any exception, terminates every running
     worker (and kills one that has not exited after `TERMINATE_WAIT_SECONDS`) and logs its time.
+    The cleanup ignores further stop signals, a stop signal is held while a worker is started and
+    tracked, and each worker gets SIGTERM if the launcher dies (`worker_preexec`).
     """
     log_path = root / "logs" / "time_log.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -371,7 +392,7 @@ def run_phase(
     running: list[Running] = []
     stopped = False
     started = datetime.now(tz=UTC)
-    for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+    for signum in STOP_SIGNALS:
         signal.signal(signum, _raise_stopped)
     try:
         stopped = _loop(
@@ -387,6 +408,8 @@ def run_phase(
     except (LauncherStopped, KeyboardInterrupt) as error:
         print(f"Launcher stopped ({error}); terminating {len(running)} workers.", flush=True)
     finally:
+        for signum in STOP_SIGNALS:
+            signal.signal(signum, signal.SIG_IGN)
         stop_workers(running=running, log_path=log_path, phase=phase, device=args.device)
     failed = failures_since(log_path=log_path, since=started)
     hours = logged_gpu_hours(log_path=log_path)
@@ -446,13 +469,24 @@ def _loop(
                 smoke_dir=args.smoke_dir,
                 sealed=args.sealed,
             )
-            with chain_log.open("a") as handle:
-                process = subprocess.Popen(
-                    command, stdout=handle, stderr=subprocess.STDOUT, env=env
+            # A stop signal waits until the worker is started and tracked, then is delivered.
+            signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+            try:
+                with chain_log.open("a") as handle:
+                    process = subprocess.Popen(
+                        command,
+                        stdout=handle,
+                        stderr=subprocess.STDOUT,
+                        env=env,
+                        preexec_fn=worker_preexec,  # noqa: PLW1509 - the launcher starts no threads
+                    )
+                running.append(
+                    Running(
+                        job=job, process=process, started=datetime.now(tz=UTC), log_path=chain_log
+                    )
                 )
-            running.append(
-                Running(job=job, process=process, started=datetime.now(tz=UTC), log_path=chain_log)
-            )
+            finally:
+                signal.pthread_sigmask(signal.SIG_UNBLOCK, STOP_SIGNALS)
         time.sleep(POLL_SECONDS if running else 0)
     return stopped
 

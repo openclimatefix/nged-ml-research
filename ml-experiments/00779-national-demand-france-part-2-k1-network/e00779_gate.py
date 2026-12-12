@@ -190,8 +190,22 @@ def failure_path(*, root: Path, arm: str, month: str, seed: int) -> Path:
     return chain_dir(root=root, arm=arm, month=month, seed=seed).with_name(f"s{seed}.failure.json")
 
 
+def pid_alive(*, pid: int) -> bool:
+    """Return whether a process with this id exists (`os.kill(pid, 0)` succeeds or is refused)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def remove_stale_staging(*, root: Path, arm: str, month: str, seed: int) -> int:
-    """Remove every staging folder an interrupted run of a chain left beside its folder.
+    """Remove every staging folder that an interrupted run of a chain left beside its folder.
+
+    A staging folder is `.s<seed>.<pid>.tmp`. Only a folder whose process no longer exists is
+    removed, so two processes running the same chain never delete each other's folder.
 
     Args:
         root: The output folder.
@@ -204,9 +218,14 @@ def remove_stale_staging(*, root: Path, arm: str, month: str, seed: int) -> int:
     """
     folder = chain_dir(root=root, arm=arm, month=month, seed=seed)
     stale = sorted(folder.parent.glob(f".{folder.name}.*.tmp")) if folder.parent.exists() else []
+    removed = 0
     for path in stale:
+        pid = path.name.removeprefix(f".{folder.name}.").removesuffix(".tmp")
+        if pid.isdigit() and pid_alive(pid=int(pid)):
+            continue
         shutil.rmtree(path, ignore_errors=True)
-    return len(stale)
+        removed += 1
+    return removed
 
 
 def write_atomic(*, path: Path, text: str) -> None:

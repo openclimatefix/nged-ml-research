@@ -235,6 +235,7 @@ def run_chain(
     ).to(device)
     staging = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
     remove_stale_staging(root=destination.parents[3], arm=arm.name, month=month, seed=seed)
+    shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     standardiser: Standardiser | None = None
     results: list[StepResult] = []

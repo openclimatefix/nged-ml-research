@@ -549,8 +549,10 @@ def station_frame(
         "time",
         *[pl.col(column).alias(f"station_{column}") for column in settings.station_columns],
     )
+    first_sealed = date.fromisoformat(f"{country.sealed_from_month}-01")
     scale = pl.read_parquet(tables / "regional_scale.parquet").filter(
-        pl.col("origin") == origin.name
+        (pl.col("origin") == origin.name)
+        & (pl.lit(value=sealed) | (pl.col("local_date") < first_sealed))
     )
     frame = (
         grid.filter(pl.col("local_date") >= settings.station_first_day)

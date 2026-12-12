@@ -163,9 +163,10 @@ The bullets describe K1 and then the differences of the 09:00 UTC twin and the f
   ENS step on, the weather encoder reads the ENS temperature and dew point on the station scale,
   and the mixer alone reads the other six ENS variables, the inversion column, and the
   temperature-history columns. Every step runs up to 60 epochs with patience 8, as in experiment
-  702. Global radiation is left out because the
-  backfill found only 2 of Auvergne-Rhône-Alpes's 20 stations measuring it on 90% of hours. The
-  control tests whether a longer measured history adds to 5.7 years of ENS.
+  702. The ENS step reads all ENS rows from 15 October 2020, as K1 does, rather than experiment
+  702's 730 days, so that the control differs from K1 only by the pre-training. Global radiation is
+  left out because the backfill found only 2 of Auvergne-Rhône-Alpes's 20 stations measuring it on
+  90% of hours. The control tests whether a longer measured history adds to 5.7 years of ENS.
 
 ### Training regime
 

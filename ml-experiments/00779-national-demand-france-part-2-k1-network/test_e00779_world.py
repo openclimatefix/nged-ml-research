@@ -543,3 +543,63 @@ def test_stopped_workers_are_terminated_logged_and_counted_as_failed(tmp_path: P
     assert process.poll() is not None
     assert not running
     assert failures_since(log_path=log_path, since=started) == 1
+
+
+def test_a_live_processs_staging_folder_is_kept(tmp_path: Path) -> None:
+    """A staging folder whose process is alive survives; a dead process's folder is removed."""
+    import os
+    import subprocess
+
+    from e00779_gate import chain_dir, remove_stale_staging
+
+    finished = subprocess.Popen(["true"])
+    finished.wait()
+    folder = chain_dir(root=tmp_path, arm="k1", month="2025-07", seed=0)
+    folder.parent.mkdir(parents=True)
+    (folder.parent / f".s0.{os.getpid()}.tmp").mkdir()
+    (folder.parent / f".s0.{finished.pid}.tmp").mkdir()
+    assert remove_stale_staging(root=tmp_path, arm="k1", month="2025-07", seed=0) == 1
+    assert [path.name for path in folder.parent.iterdir()] == [f".s0.{os.getpid()}.tmp"]
+
+
+def test_a_worker_dies_when_its_launcher_is_killed(tmp_path: Path) -> None:
+    """A worker started with `worker_preexec` ends when its launcher gets SIGKILL."""
+    import os
+    import signal
+    import subprocess
+    import time
+
+    pid_file = tmp_path / "worker.pid"
+    script = (
+        "import subprocess, sys, time\n"
+        "from e00779_launch import worker_preexec\n"
+        "p = subprocess.Popen(['sleep', '60'], preexec_fn=worker_preexec)\n"
+        f"open({str(pid_file)!r}, 'w').write(str(p.pid))\n"
+        "time.sleep(60)\n"
+    )
+    launcher = subprocess.Popen(
+        [sys.executable, "-c", script], env=os.environ | {"PYTHONPATH": ":".join(sys.path)}
+    )
+    deadline = time.monotonic() + 30
+    while not pid_file.exists() or not pid_file.read_text():
+        assert time.monotonic() < deadline
+        time.sleep(0.1)
+    worker = int(pid_file.read_text())
+    launcher.send_signal(signal.SIGKILL)
+    launcher.wait()
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        try:
+            os.kill(worker, 0)
+        except ProcessLookupError:
+            return
+        # The orphaned `sleep` is reparented; a zombie still answers `os.kill`, so check its state.
+        state = (
+            Path(f"/proc/{worker}/stat").read_text().split()[2]
+            if Path(f"/proc/{worker}/stat").exists()
+            else "X"
+        )
+        if state in ("Z", "X"):
+            return
+        time.sleep(0.1)
+    pytest.fail("the worker outlived its killed launcher")
