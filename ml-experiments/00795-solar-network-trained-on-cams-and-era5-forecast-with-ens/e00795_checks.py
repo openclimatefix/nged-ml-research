@@ -226,36 +226,64 @@ def same_keys() -> dict[str, Any]:
 
 
 def verdict_mapping() -> dict[str, bool]:
-    """Test the verdict rows of the pre-fit decision of 2026-12-13 on synthetic contrasts."""
+    """Test each verdict row of the pre-fit decision of 2026-12-13 on synthetic contrasts."""
     import e00795_score as score
 
-    def entry(point: float, half: float) -> dict[str, Any]:
+    def entry(point: float, half: float = 0.65) -> dict[str, Any]:
         return {"point": point, "interval": [point - half, point + half]}
 
-    def dev(*, bias: float, mae: float, mae_half: float = 0.65) -> dict[str, Any]:
-        contrast = {"bias": entry(bias, 2.28), "mae": entry(mae, mae_half)}
-        seeds = {str(i): {"bias": 1.0, "mae": mae} for i in range(10)}
+    def dev(**kw: Any) -> dict[str, Any]:
+        mae = kw.get("mae", 0.0)
+        seed_mae = kw.get("seed_mae", 1.0)
+        n_bad = kw.get("n_bad_seeds", 0)
+        seeds = {str(i): {"bias": -1.0 if i < n_bad else 1.0, "mae": seed_mae} for i in range(10)}
         return {
             "seeds_finished": 10,
             "sparse_blocks": False,
             "D": {
-                "A2_vs_E0": contrast,
-                "A2_vs_E0B": {"bias": entry(0.5, 2.0), "mae": entry(0.0, 0.5)},
+                "A2_vs_E0": {
+                    "bias": entry(kw.get("bias", 3.5), kw.get("bias_half", 2.28)),
+                    "mae": entry(mae, kw.get("mae_half", 0.65)),
+                },
+                "A2_vs_E0B": {
+                    "bias": entry(kw.get("control_bias", 0.5), 2.0),
+                    "mae": entry(kw.get("control_mae", 0.0), 0.5),
+                },
             },
-            "autumns": {y: {"bias_contrast": {"point": 3.0}} for y in ("year1", "year2")},
+            "autumns": {
+                "year1": {"bias_contrast": {"point": kw.get("year1", 3.0)}},
+                "year2": {"bias_contrast": {"point": 3.0}},
+            },
             "per_seed": seeds,
-            "harm_guard": {"a": {"interval": [-1.0, 1.0]}},
+            "harm_guard": {"a": {"interval": [kw.get("harm_low", -1.0), 1.0]}},
         }
 
-    def verdict(**kwargs: float) -> str:
-        return score.decide(dev=dev(**kwargs), confirm=None, checks_ok=True)["verdict"]
+    def k(*, bias: float, mae: float, half: float = 1.0) -> dict[str, Any]:
+        return {"K": {"A2_vs_E0": {"bias": entry(bias, half), "mae": entry(mae, half)}}}
+
+    def verdict(confirm: dict[str, Any] | None = None, **kw: Any) -> str:
+        return score.decide(dev=dev(**kw), confirm=confirm, checks_ok=True)["verdict"]
 
     out = {
-        "bias_gain_mae_tie_supported": verdict(bias=3.5, mae=0.0) == "supported",
-        "mae_worse_by_0_19_supported": verdict(bias=3.5, mae=-0.19) == "supported",
-        "mae_worse_by_0_21_not_supported": verdict(bias=3.5, mae=-0.21) == "partly supported",
-        "bias_not_gain_partly": verdict(bias=1.0, mae=0.0) != "supported",
-        "mae_loss_refuted": verdict(bias=3.5, mae=-1.0, mae_half=0.3) == "refuted",
+        "mae_tie_supported": verdict(mae=0.0) == "supported",
+        "mae_exactly_minus_0_20_supported": verdict(mae=-0.20, seed_mae=-0.20) == "supported",
+        "mae_minus_0_21_blocks_supported": verdict(mae=-0.21) != "supported",
+        "mae_bonus_reported": score.decide(dev=dev(mae=0.5), confirm=None, checks_ok=True)[
+            "reasons"
+        ]["mae_bonus_D"],
+        "bias_point_under_bar_small_gain": verdict(bias=0.9, bias_half=0.5) == "small gain",
+        "bias_no_gain_not_supported": verdict(bias=1.0, bias_half=2.28, mae=0.0) == "not supported",
+        "mae_loss_refuted": verdict(mae=-1.0, mae_half=0.3) == "refuted",
+        "control_mae_below_limit_blocks": verdict(control_mae=-0.21) == "partly supported",
+        "control_bias_loss_blocks": verdict(control_bias=-3.0) == "partly supported",
+        "seeds_below_80_percent_blocks": verdict(n_bad_seeds=3) == "partly supported",
+        "seed_mae_below_limit_blocks": verdict(seed_mae=-0.5) == "partly supported",
+        "negative_autumn_blocks": verdict(year1=-0.1) == "partly supported",
+        "harm_guard_blocks": verdict(harm_low=0.1) == "partly supported",
+        "k_ok_supported": verdict(confirm=k(bias=1.0, mae=-0.1)) == "supported",
+        "k_mae_below_limit_blocks": verdict(confirm=k(bias=1.0, mae=-0.5)) == "partly supported",
+        "k_loss_not_supported": verdict(confirm=k(bias=-3.0, mae=0.0, half=1.0), bias=3.5)
+        == "not supported",
     }
     assert all(out.values()), f"verdict mapping test failed: {out}"
     return out

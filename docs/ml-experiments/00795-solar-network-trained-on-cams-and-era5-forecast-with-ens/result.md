@@ -36,6 +36,10 @@ hypothesis: >-
   and a bias no larger than E0B's. The mechanism is that the network learns the map from irradiance
   to power
   without learning the bias of the ENS irradiance in its training years.
+  Pre-fit decision of 2026-12-13 (manager): the verdict `supported` decides the bias claim only. It
+  requires that A2 does no harm on the mean absolute error (a point estimate of at least -0.20
+  points against E0 and against E0B), and it does not test that A2 has a smaller mean absolute
+  error than either control.
 prediction: >-
   Written before any fit. M(arm, y) is the mean error of the median over September and October of
   autumn y, in points of capacity (positive when too high). (1) M(E0, year 1) is -2.4 (-4 to -1) and
@@ -63,6 +67,10 @@ prediction: >-
   most likely to fail is the harm guard, then the control. The ENS-to-CAMS ratio fell from 1.088
   (2024) to 1.040 (2025) to 1.009 (2026) in experiment 794, which would give A2 a positive
   error in year 1 and a negative one in year 2, as in experiment 791.
+  Pre-fit note of 2026-12-13: the predictions above stay as registered. Under the no-harm rule the
+  registered point predictions would map to `supported`, because E0B matching A2 on the mean
+  absolute error no longer blocks (d). The predicted `partly supported` therefore rests on the harm
+  guard and the interval widths alone.
 decision_rule: >-
   Written before any fit. See the verdict mapping below, which is part of the decision rule. Rows
   are

@@ -507,7 +507,7 @@ def decide(*, dev: dict[str, Any], confirm: dict[str, Any] | None, checks_ok: bo
         and sum(v["mae"] >= -paths.MAE_NO_HARM_POINTS for v in seeds.values()) >= need
     )
     control = dev["D"]["A2_vs_E0B"]
-    control_ok = not loss(control["mae"]) and not loss(control["bias"])
+    control_ok = control["mae"]["point"] >= -paths.MAE_NO_HARM_POINTS and not loss(control["bias"])
     harm = dev["harm_guard"]
     harm_ok = not any(v["interval"][0] > 0.0 for v in harm.values())
     k_ok = True
