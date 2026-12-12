@@ -46,7 +46,10 @@ plan is `docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and
 
 ## How every script runs
 
-Every script runs inside a memory-capped `systemd-run` scope on cores 0 to 7, with one BLAS thread:
+Every script runs inside a memory-capped `systemd-run` scope on cores 0 to 7, with one BLAS thread,
+on the worktree's `.venv/bin/python` directly. The snap-installed `uv` moves each `uv run` process
+into a cgroup of its own, so a `uv run` inside the scope escapes `MemoryMax`, `MemorySwapMax`, and
+`AllowedCPUs`, and `systemctl stop` does not stop its Python process. Run `uv sync` once first, then:
 
 ```bash
 E=ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam
@@ -54,13 +57,19 @@ F=ml-experiments/00778-national-demand-france-part-1-data-benchmarks-and-gam
 systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-7 \
   env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 POLARS_MAX_THREADS=4 \
   PYTHONPATH="$PWD/$E:$PWD/$F:$PWD/studies/market_downloads:$PWD/studies/weather_downloads" \
-  /usr/bin/time -v uv run --no-sync python "$E/<script>.py" <arguments>
+  /usr/bin/time -v "$PWD/.venv/bin/python" "$E/<script>.py" <arguments>
 ```
 
 `DATA_PATH_INTERNAL` and the three dummy `NGED_S3_BUCKET_*` variables are set as `CLAUDE.md`
-says. The ERA5 script runs with `uv run --no-sync --with cdsapi --with netCDF4` in place of
-`uv run --no-sync`. `e00793_dynamical.py` and `e00793_era5.py` import `lineage` from
+says. `e00793_dynamical.py` and `e00793_era5.py` import `lineage` from
 `studies/weather_downloads`, and `e00793_fetch.py` imports from `studies/market_downloads`.
+
+The ERA5 script also needs `cdsapi`, `ecmwf-datastores-client`, and `netCDF4`, which the
+project's dependencies do not include. Check with
+`.venv/bin/python -c "import cdsapi, netCDF4, ecmwf.datastores"`. If that fails, install them
+into the same environment with
+`uv pip install --python .venv/bin/python cdsapi ecmwf-datastores-client netCDF4`. A later
+`uv sync` removes them again, so repeat the check before each ERA5 run.
 
 **`MemoryMax=8G` holds until a phase's peak has been measured.** `/usr/bin/time -v` prints the
 peak as "Maximum resident set size". Set `MemoryMax` for each full phase to 1.5 times the peak

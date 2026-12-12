@@ -39,11 +39,14 @@ hour, with `t2m_k`, `ssrd_w_m2` (the hour's accumulation divided by 3,600 s), an
 ERA5 release of the hour's temperature: `0001` final, `0005` preliminary ERA5T), plus a README and
 a lineage note.
 
+The script needs `cdsapi`, `ecmwf-datastores-client`, and `netCDF4` in the repository's virtual
+environment (`uv pip install --python .venv/bin/python cdsapi ecmwf-datastores-client netCDF4`).
+It runs on `.venv/bin/python` directly, inside the memory-capped scope that `HANDOVER.md` gives:
+
 ```bash
 PYTHONPATH=studies/weather_downloads:ml-experiments/<this folder>:<experiment 778's folder> \
-  uv run --no-sync --with cdsapi --with netCDF4 python \
-  ml-experiments/<this folder>/e00793_era5.py {plan,fetch,build} [--max-requests 1|2] \
-  [--first-chunks N]
+  .venv/bin/python ml-experiments/<this folder>/e00793_era5.py {plan,fetch,build} \
+  [--max-requests 1|2] [--first-chunks N]
 ```
 """
 
@@ -356,7 +359,7 @@ def check_chunk(*, frame: pl.DataFrame, chunk: Chunk) -> dict[str, object]:
     }
 
 
-def cds_client() -> Any:  # the CDS client is imported only under `--with cdsapi`
+def cds_client() -> Any:  # cdsapi is installed into the venv only for the ERA5 fetch
     """Return an `ecmwf.datastores.Client` from `~/.cdsapirc`; the key is never logged."""
     url, key = _credentials()
     return importlib.import_module("ecmwf.datastores").Client(url=url, key=key, progress=False)
