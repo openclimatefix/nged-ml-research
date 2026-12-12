@@ -59,22 +59,32 @@ decision_rule: >-
   the point estimate has magnitude below F, in either direction. The gate uses the regime-adjusted
   ratio, and every bootstrap resample repeats the regime reweighting. The 5 clear-sky-index bins
   have fixed edges 0 to 0.2, 0.2 to 0.4, 0.4 to 0.6, 0.6 to 0.8, and 0.8 and above. First match
-  wins, in this order, after the gate. (d) `inconsistent with the ratio fall`: the interval of
-  D_ENS lies above zero, or the interval of D_CAMS lies below zero, or the point estimate of the
-  ratio fall (gate) is not within the interval of (D_CAMS minus D_ENS) as a percentage. (a) `ENS
-  changed`: the interval of D_ENS lies below zero, D_ENS is beyond the floor, and D_CAMS is within
-  the floor or its interval includes zero. (b) `CAMS changed`: the interval of D_CAMS lies above
-  zero, D_CAMS is beyond the floor, and D_ENS is within the floor or its interval includes zero.
-  (c) `both changed`: both intervals exclude zero on the needed side and both are beyond the
-  floor. (e) `cannot say`: everything else. SARAH-3 and ERA5 enter only the controls below, not
-  the verdicts. The verdict is also `cannot say` when removing any one station gives a different
-  verdict (leave-one-station-out), or when the raw and regime-adjusted verdicts differ. Station
-  drift check: a station is flagged when ERA5, SARAH-3, CAMS, and ENS all have D_p of the same
-  sign and magnitude above F at that station. The verdict is then the one from the rule rerun
-  with the flagged stations dropped, including a fresh leave-one-station-out on the remaining
-  stations, and the verdict with all stations is reported beside it. D_p minus D_ERA5 is reported
+  wins, in this order, after the gate. Estimator: within bin b and year y, the bias is the mean
+  over station-months of each station-month's bin mean, and a station-month with no rows in bin b
+  drops out of that bin. D_p = sum over bins of w_b times (bias in 2025 minus bias in 2024), where
+  w_b is the pooled 2024 and 2025 share of rows in bin b. The gate ratio is the ratio of the
+  bin-reweighted means of ENS and CAMS, and every bootstrap resample repeats all of this. The raw
+  D_p and the raw gate use the same estimator with one bin. (d1) `a product moved against the
+  hypothesised direction; cannot attribute (possible station drift)`: the interval of D_ENS lies
+  above zero, or the interval of D_CAMS lies below zero. (d2) `inconsistent with the ratio fall`:
+  the gate's fall (percent) lies outside the interval of the percentage change of (CAMS minus ENS).
+  Clause (d2) is an arithmetic check, and if it fires the code is debugged before any verdict is
+  reported. (a) `ENS changed`: the interval of D_ENS lies below zero, D_ENS is beyond the floor,
+  and the signed point estimate of D_CAMS is below F. (b) `CAMS changed`: the interval of D_CAMS
+  lies above zero, D_CAMS is beyond the floor, and the signed point estimate of D_ENS is above
+  minus F. (c) `both changed`: both intervals exclude zero on the needed side and both are beyond
+  the floor. (e) `cannot say`: everything else. SARAH-3 and ERA5 enter only the controls below,
+  not the verdicts. The two overrides apply to (a), (b), and (c) only, and a gate failure, (d1),
+  and (d2) are always reported as they stand: the verdict becomes `cannot say` when removing any
+  one station gives a different verdict (leave-one-station-out), or when the raw and
+  regime-adjusted verdicts differ. Station drift check: a station is flagged when ERA5, SARAH-3,
+  CAMS, and ENS all have a station-level regime-adjusted D_p of the same sign and magnitude above
+  the network-wide F. When 1 or 2 stations are flagged, the verdict is the one from the rule rerun
+  with those stations dropped, including a fresh leave-one-station-out, and the verdict with all
+  stations is reported beside it. When 3 or more are flagged, the verdict is `cannot say: possible
+  network-wide station drift`. D_p minus D_ERA5 is reported
   as a sensitivity. The 2026
-  part runs the same rule for 2026 against 2025 if a free ground truth is found. If none is, ERA5
+  part runs the same rule for 2026 against 2025 if a free ground truth is found. If none is, the 2026 part reports the changes of ENS and CAMS against SARAH-3 and ERA5 only, with verdicts limited to `consistent with an ENS change` or `consistent with a CAMS change or shared-sensor drift`, never `ENS changed`. ERA5
   and SARAH-3 are the 2026 references. SARAH-3 and CAMS share the Meteosat SEVIRI sensor, so a
   move of ENS against SARAH-3 is either an ENS change or a shared-sensor drift, and the verdict
   says so; SARAH-3 can detect only a CAMS-only algorithm change, as a move of CAMS against SARAH-3.
