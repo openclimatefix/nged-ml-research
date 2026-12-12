@@ -52,13 +52,13 @@ from e00779_gate import (
     failure_path,
     gate_or_smoke,
     input_tables,
+    remove_stale_staging,
     write_atomic,
 )
 from e00779_model import FranceK1, Widths
-from e00779_settings import QUANTILE_LEVELS, SETTINGS_BY_NAME, Arm, RunSettings, Step
+from e00779_settings import QUANTILE_LEVELS, SETTINGS_BY_NAME, Arm, RunSettings
 from e00779_train import StepResult, Tensors, forecast, train_step
 from e00779_world import (
-    STATION_WEATHER,
     Layout,
     Standardiser,
     TargetScale,
@@ -67,12 +67,12 @@ from e00779_world import (
     build_grid,
     ens_frame,
     expected_table,
-    fit_standardiser,
     fit_target_scale,
     knot_count,
     layout_for,
     select_rows,
     station_frame,
+    step_standardiser,
     test_rows,
 )
 
@@ -95,7 +95,7 @@ def _limit(*, rows: pl.DataFrame, limit_days: int | None) -> pl.DataFrame:
 
 
 def _frames(
-    *, settings: RunSettings, arm: Arm, month: str
+    *, settings: RunSettings, arm: Arm, month: str, sealed: bool
 ) -> tuple[pl.DataFrame, pl.DataFrame | None]:
     """Build the ENS rows of the arm's origin, and the station rows if the arm pre-trains.
 
@@ -103,6 +103,7 @@ def _frames(
         settings: The run settings.
         arm: The arm.
         month: The test month.
+        sealed: Whether `--sealed` was given; otherwise no sealed row is read.
 
     Returns:
         The ENS rows up to the end of the test month, and the station rows or None.
@@ -115,50 +116,17 @@ def _frames(
     first = datetime.combine(first_day - timedelta(days=GRID_MARGIN_DAYS), datetime.min.time())
     last = datetime.combine(last_day + timedelta(days=1), datetime.min.time())
     grid = build_grid(settings=settings, tables=tables, first=first, last=last)
-    ens = ens_frame(settings=settings, tables=tables, origin=origin, grid=grid).filter(
-        pl.col("local_date") <= last_day
-    )
+    ens = ens_frame(
+        settings=settings, tables=tables, origin=origin, grid=grid, sealed=sealed
+    ).filter(pl.col("local_date") <= last_day)
     assert_known_at_origin(settings=settings, origin=origin, frame=ens, ens=True)
     station = None
     if arm.station_pretraining:
-        station = station_frame(settings=settings, tables=tables, origin=origin, grid=grid).filter(
-            pl.col("local_date") <= last_day
-        )
+        station = station_frame(
+            settings=settings, tables=tables, origin=origin, grid=grid, sealed=sealed
+        ).filter(pl.col("local_date") <= last_day)
         assert_known_at_origin(settings=settings, origin=origin, frame=station, ens=False)
     return ens, station
-
-
-def _standardiser(
-    *,
-    arm: Arm,
-    step: Step,
-    layout: Layout,
-    train: pl.DataFrame,
-    previous: Standardiser | None,
-) -> Standardiser:
-    """Return the step's standardiser: fitted on the first step, reused after.
-
-    The station control's ENS steps fit the mixer columns on the ENS rows and read the two
-    weather-encoder columns with the station statistics, so the frozen encoder sees the same
-    scale in degrees Celsius.
-
-    Args:
-        arm: The arm.
-        step: The step.
-        layout: The step's layout.
-        train: The step's training rows.
-        previous: The previous step's standardiser, or None at the first step.
-
-    Returns:
-        The standardiser of every column of the layout.
-    """
-    if previous is not None and all(column in previous for column in layout.features):
-        return previous
-    fitted = fit_standardiser(frame=train, columns=layout.features)
-    if arm.station_pretraining and previous is not None and step.rows != "station":
-        for ens_column, station_column in STATION_WEATHER.items():
-            fitted[ens_column] = previous[station_column]
-    return fitted
 
 
 def _predict(
@@ -234,6 +202,7 @@ def run_chain(
     smoke: bool,
     max_epochs: int | None,
     limit_days: int | None,
+    sealed: bool = False,
 ) -> None:
     """Train one chain and write its folder.
 
@@ -247,10 +216,11 @@ def run_chain(
         smoke: Whether to forecast the held-out rows only.
         max_epochs: A cap on every step's epochs, or None.
         limit_days: Keep only the newest this-many training days per step, or None.
+        sealed: Whether `--sealed` was given.
     """
     started = time.monotonic()
     country = settings.country
-    ens, station = _frames(settings=settings, arm=arm, month=month)
+    ens, station = _frames(settings=settings, arm=arm, month=month, sealed=sealed)
     last_layout = layout_for(settings=settings, arm=arm, step=arm.steps[-1])
     ens_step = next(step for step in arm.steps if step.rows == "ens_all")
     scale_rows, _ = select_rows(
@@ -264,7 +234,7 @@ def run_chain(
         widths=Widths.of(layout=last_layout),
     ).to(device)
     staging = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
-    shutil.rmtree(staging, ignore_errors=True)
+    remove_stale_staging(root=destination.parents[3], arm=arm.name, month=month, seed=seed)
     staging.mkdir(parents=True)
     standardiser: Standardiser | None = None
     results: list[StepResult] = []
@@ -278,7 +248,7 @@ def run_chain(
         )
         train_rows = _limit(rows=train_rows, limit_days=limit_days)
         held_rows = _limit(rows=held_rows, limit_days=limit_days)
-        standardiser = _standardiser(
+        standardiser = step_standardiser(
             arm=arm, step=step, layout=layout, train=train_rows, previous=standardiser
         )
         table, table_start = expected_table(
@@ -421,6 +391,7 @@ def main() -> None:
             smoke=args.smoke,
             max_epochs=args.max_epochs,
             limit_days=args.limit_days,
+            sealed=args.sealed,
         )
     except Exception as error:  # noqa: BLE001 - every failure is recorded, then the chain exits
         write_atomic(

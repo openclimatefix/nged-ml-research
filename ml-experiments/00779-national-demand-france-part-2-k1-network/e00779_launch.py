@@ -34,6 +34,7 @@ python e00779_launch.py smoke --smoke --workers 3 --gpu-share-gb 9
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -52,6 +53,7 @@ from e00779_gate import (
     chain_dir,
     check_months,
     gate_or_smoke,
+    remove_stale_staging,
 )
 from e00779_paths import pythonpath
 from e00779_settings import SETTINGS_BY_NAME, Job, PhaseType, RunSettings, plan_jobs
@@ -68,6 +70,78 @@ SECONDS_PER_HOUR: Final[float] = 3600.0
 POLL_SECONDS: Final[float] = 5.0
 """How often the launcher checks its running chains."""
 SMOKE_MAX_EPOCHS: Final[int] = 1
+CUDA_CONTEXT_GB: Final[float] = 0.5
+"""GPU memory each worker's CUDA context takes outside its allocator cap."""
+TERMINATE_WAIT_SECONDS: Final[float] = 30.0
+"""How long a terminated worker gets to exit before it is killed."""
+
+
+class LauncherStopped(RuntimeError):
+    """The launcher received a signal and stops its workers."""
+
+
+def chain_memory_gb(*, gpu_share_gb: float, workers: int) -> float:
+    """Return each chain's allocator cap: its share of the GPU less its CUDA context.
+
+    Args:
+        gpu_share_gb: The slot's GPU memory.
+        workers: The number of workers.
+
+    Returns:
+        The cap in GB.
+    """
+    return gpu_share_gb / workers - CUDA_CONTEXT_GB
+
+
+def launcher_exit_code(*, failed: int, stopped: bool) -> int:
+    """Return the launcher's exit code: a failed chain wins over the stop line.
+
+    Args:
+        failed: The number of chains that failed or were killed.
+        stopped: Whether the stop line was reached.
+
+    Returns:
+        `EXIT_CHAIN_FAILED`, `EXIT_STOP_LINE`, or 0.
+    """
+    if failed:
+        return EXIT_CHAIN_FAILED
+    return EXIT_STOP_LINE if stopped else 0
+
+
+def _raise_stopped(signum: int, frame: object) -> None:
+    """Turn a termination signal into `LauncherStopped`, so the workers are stopped and logged."""
+    del frame
+    msg = f"signal {signum}"
+    raise LauncherStopped(msg)
+
+
+def stop_workers(
+    *, running: list[Running], log_path: Path, phase: LaunchPhaseType, device: str
+) -> int:
+    """Terminate every running worker, kill any that do not exit, and log each one's time.
+
+    Args:
+        running: The running workers.
+        log_path: The time log.
+        phase: The launcher phase.
+        device: The torch device.
+
+    Returns:
+        How many workers were stopped.
+    """
+    for chain in running:
+        if chain.process.poll() is None:
+            chain.process.terminate()
+    for chain in running:
+        try:
+            chain.process.wait(timeout=TERMINATE_WAIT_SECONDS)
+        except subprocess.TimeoutExpired:
+            chain.process.kill()
+            chain.process.wait()
+        append_log(log_path=log_path, running=chain, phase=phase, device=device)
+    stopped = len(running)
+    running.clear()
+    return stopped
 
 
 @dataclass
@@ -131,6 +205,26 @@ def logged_gpu_hours(*, log_path: Path) -> float:
             if str(entry["device"]).startswith("cuda"):
                 seconds += float(entry["seconds"])
     return seconds / SECONDS_PER_HOUR
+
+
+def failures_since(*, log_path: Path, since: datetime) -> int:
+    """Return how many chains in the time log started at or after `since` and exited non-zero.
+
+    Args:
+        log_path: The `time_log.jsonl` file.
+        since: The launcher's start time (UTC).
+
+    Returns:
+        The count; a worker killed by a signal has a negative exit code and counts.
+    """
+    if not log_path.exists():
+        return 0
+    entries = [json.loads(line) for line in log_path.read_text().splitlines() if line.strip()]
+    return sum(
+        1
+        for entry in entries
+        if datetime.fromisoformat(entry["start"]) >= since and entry["exit_code"] != 0
+    )
 
 
 def phase_jobs(*, settings: RunSettings, phase: LaunchPhaseType) -> list[Job]:
@@ -256,12 +350,16 @@ def run_phase(
         args: The parsed arguments.
 
     Returns:
-        0, `EXIT_CHAIN_FAILED`, or `EXIT_STOP_LINE`.
+        `launcher_exit_code` of the failed chains and the stop line. A worker killed by a signal
+        to the launcher counts as failed.
+
+    The workers stay in the launcher's process group, so a signal to the group reaches them too.
+    A SIGTERM, SIGHUP, or SIGINT to the launcher alone, or any exception, terminates every running
+    worker (and kills one that has not exited after `TERMINATE_WAIT_SECONDS`) and logs its time.
     """
     log_path = root / "logs" / "time_log.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    memory_gb = args.gpu_share_gb / args.workers
-    on_gpu = args.device.startswith("cuda")
+    memory_gb = chain_memory_gb(gpu_share_gb=args.gpu_share_gb, workers=args.workers)
     queue = [
         job
         for job in jobs
@@ -270,15 +368,65 @@ def run_phase(
         ).exists()
     ]
     print(f"Phase {phase}: {len(jobs)} chains, {len(queue)} unfinished, {args.workers} workers.")
-    env = os.environ | {"PYTHONPATH": pythonpath()}
     running: list[Running] = []
-    failed = 0
+    stopped = False
+    started = datetime.now(tz=UTC)
+    for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(signum, _raise_stopped)
+    try:
+        stopped = _loop(
+            settings=settings,
+            root=root,
+            phase=phase,
+            queue=queue,
+            running=running,
+            args=args,
+            memory_gb=memory_gb,
+            log_path=log_path,
+        )
+    except (LauncherStopped, KeyboardInterrupt) as error:
+        print(f"Launcher stopped ({error}); terminating {len(running)} workers.", flush=True)
+    finally:
+        stop_workers(running=running, log_path=log_path, phase=phase, device=args.device)
+    failed = failures_since(log_path=log_path, since=started)
+    hours = logged_gpu_hours(log_path=log_path)
+    print(f"Phase {phase} ended: {failed} failed chains; {hours:.2f} GPU-process-hours logged.")
+    return launcher_exit_code(failed=failed, stopped=stopped)
+
+
+def _loop(
+    *,
+    settings: RunSettings,
+    root: Path,
+    phase: LaunchPhaseType,
+    queue: list[Job],
+    running: list[Running],
+    args: argparse.Namespace,
+    memory_gb: float,
+    log_path: Path,
+) -> bool:
+    """Start and reap the workers until the queue is empty; return whether the stop line was hit.
+
+    Args:
+        settings: The run settings.
+        root: The output folder.
+        phase: The phase.
+        queue: The unfinished chains, consumed in order.
+        running: The running workers, updated in place so the caller can stop them.
+        args: The parsed arguments.
+        memory_gb: Each chain's allocator cap.
+        log_path: The time log.
+
+    Returns:
+        Whether the stop line was reached.
+    """
+    on_gpu = args.device.startswith("cuda")
+    env = os.environ | {"PYTHONPATH": pythonpath()}
     stopped = False
     while queue or running:
         for chain in [chain for chain in running if chain.process.poll() is not None]:
             running.remove(chain)
-            if append_log(log_path=log_path, running=chain, phase=phase, device=args.device):
-                failed += 1
+            append_log(log_path=log_path, running=chain, phase=phase, device=args.device)
         elapsed = sum((datetime.now(tz=UTC) - chain.started).total_seconds() for chain in running)
         used = logged_gpu_hours(log_path=log_path) + (elapsed / SECONDS_PER_HOUR if on_gpu else 0)
         if on_gpu and used >= settings.stop_line_gpu_hours and queue:
@@ -287,6 +435,7 @@ def run_phase(
             stopped = True
         while queue and len(running) < args.workers:
             job = queue.pop(0)
+            remove_stale_staging(root=root, arm=job.arm, month=job.month, seed=job.seed)
             chain_log = root / "logs" / "chains" / f"{job.arm}_{job.month}_s{job.seed}.log"
             chain_log.parent.mkdir(parents=True, exist_ok=True)
             command = chain_command(
@@ -305,11 +454,7 @@ def run_phase(
                 Running(job=job, process=process, started=datetime.now(tz=UTC), log_path=chain_log)
             )
         time.sleep(POLL_SECONDS if running else 0)
-    hours = logged_gpu_hours(log_path=log_path)
-    print(f"Phase {phase} ended: {failed} failed chains; {hours:.2f} GPU-process-hours logged.")
-    if stopped:
-        return EXIT_STOP_LINE
-    return EXIT_CHAIN_FAILED if failed else 0
+    return stopped
 
 
 def main() -> None:
@@ -328,10 +473,14 @@ def main() -> None:
     root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
     jobs = phase_jobs(settings=settings, phase=args.phase)
     check_months(settings=settings, months=sorted({job.month for job in jobs}), sealed=args.sealed)
-    if args.gpu_share_gb / args.workers < settings.chain_gpu_gb:
+    if (
+        chain_memory_gb(gpu_share_gb=args.gpu_share_gb, workers=args.workers)
+        < settings.chain_gpu_gb
+    ):
         print(
             f"Refused: {args.workers} workers in {args.gpu_share_gb} GB leave under "
-            f"{settings.chain_gpu_gb} GB per chain.",
+            f"{settings.chain_gpu_gb} GB per chain after {CUDA_CONTEXT_GB} GB of CUDA context "
+            "each.",
             file=sys.stderr,
         )
         sys.exit(EXIT_PHASE_REFUSED)

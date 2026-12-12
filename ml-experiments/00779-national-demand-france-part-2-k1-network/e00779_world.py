@@ -26,9 +26,10 @@ chain runs on every frame it builds; `e00779_lookahead.py` runs experiment 778's
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Final
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import polars as pl
@@ -283,19 +284,57 @@ def build_grid(
     ).sort("series_id", "time")
 
 
-def read_weather(*, tables: Path, origin: Origin, columns: list[str] | None) -> pl.DataFrame:
-    """Read experiment 778's `weather_<origin>` table, every year.
+def sealed_start(*, country: CountrySettings) -> datetime:
+    """Return the first sealed instant: local midnight starting `sealed_from_month`, as naive UTC.
+
+    Args:
+        country: The country settings.
+
+    Returns:
+        The instant; no row at or after it is read unless a script is given `--sealed`.
+    """
+    year, month = (int(part) for part in country.sealed_from_month.split("-"))
+    local = datetime(year, month, 1, tzinfo=ZoneInfo(country.time_zone))
+    return local.astimezone(UTC).replace(tzinfo=None)
+
+
+def before_sealed(*, country: CountrySettings, sealed: bool) -> pl.Expr:
+    """Return the filter that keeps only valid times before the sealed months, unless `sealed`.
+
+    Args:
+        country: The country settings.
+        sealed: Whether `--sealed` was given, which keeps every row.
+
+    Returns:
+        A Boolean expression on the naive UTC `time` column.
+    """
+    if sealed:
+        return pl.lit(value=True)
+    return pl.col("time") < sealed_start(country=country)
+
+
+def read_weather(
+    *,
+    tables: Path,
+    origin: Origin,
+    columns: list[str] | None,
+    country: CountrySettings,
+    sealed: bool = False,
+) -> pl.DataFrame:
+    """Read experiment 778's `weather_<origin>` table, every year, before the sealed months.
 
     Args:
         tables: Experiment 778's tables folder.
         origin: The origin.
         columns: The columns to read, or None for every column.
+        country: The country settings.
+        sealed: Whether to read the sealed months too.
 
     Returns:
         The rows.
     """
     paths = sorted((tables / f"weather_{origin.name}").glob("*.parquet"))
-    frame = pl.scan_parquet(paths)
+    frame = pl.scan_parquet(paths).filter(before_sealed(country=country, sealed=sealed))
     if columns is not None:
         frame = frame.select(columns)
     return frame.collect()
@@ -341,10 +380,20 @@ def ens_mean_columns(*, country: CountrySettings) -> list[str]:
     return [*[f"{variable}_mean" for variable in country.ens_variables], "t925_minus_t2m_mean"]
 
 
-def _values(*, tables: Path, country: CountrySettings) -> pl.DataFrame:
-    """Return experiment 778's raw hourly value of every series (null where filled)."""
-    national = pl.read_parquet(tables / "national_hourly.parquet")
-    regional = pl.read_parquet(tables / "regional_hourly.parquet")
+def hourly_values(*, tables: Path, country: CountrySettings, sealed: bool = False) -> pl.DataFrame:
+    """Return experiment 778's raw hourly value of every series (null where filled).
+
+    Args:
+        tables: Experiment 778's tables folder.
+        country: The country settings.
+        sealed: Whether to read the sealed months too.
+
+    Returns:
+        Columns `series_id`, `time`, and `value_mw`, before the sealed months unless `sealed`.
+    """
+    keep = before_sealed(country=country, sealed=sealed)
+    national = pl.scan_parquet(tables / "national_hourly.parquet").filter(keep).collect()
+    regional = pl.scan_parquet(tables / "regional_hourly.parquet").filter(keep).collect()
     return series_values(settings=country, national=national, regional=regional)
 
 
@@ -426,6 +475,7 @@ def ens_frame(
     origin: Origin,
     grid: pl.DataFrame,
     all_columns: bool = False,
+    sealed: bool = False,
 ) -> pl.DataFrame:
     """Return every ENS target row of one origin, with 779's lags, history, and date-time columns.
 
@@ -435,6 +485,7 @@ def ens_frame(
         origin: The origin.
         grid: The output of `build_grid`, covering every target hour and every lag hour.
         all_columns: Whether to keep every weather-table column (for the look-ahead test).
+        sealed: Whether to read the sealed months too.
 
     Returns:
         One row per series and target hour with an ENS run; the grid's columns, the weather
@@ -443,7 +494,9 @@ def ens_frame(
     """
     country = settings.country
     columns = None if all_columns else chain_weather_columns(settings=settings)
-    weather = read_weather(tables=tables, origin=origin, columns=columns)
+    weather = read_weather(
+        tables=tables, origin=origin, columns=columns, country=country, sealed=sealed
+    )
     weather = weather.drop(
         [
             column
@@ -452,7 +505,9 @@ def ens_frame(
         ]
     )
     frame = grid.join(weather, on=["series_id", "time"], how="inner")
-    frame = add_day_lag(frame=frame, values=_values(tables=tables, country=country))
+    frame = add_day_lag(
+        frame=frame, values=hourly_values(tables=tables, country=country, sealed=sealed)
+    )
     frame = add_day_mean_temperature(frame=frame, country=country).with_columns(
         week_lag_time=pl.col("week_lag_end") - pl.duration(hours=1),
         lead_scaled=pl.col("ens_lead_hours").cast(pl.Float64) / LEAD_SCALE_HOURS,
@@ -468,7 +523,7 @@ def ens_frame(
 
 
 def station_frame(
-    *, settings: RunSettings, tables: Path, origin: Origin, grid: pl.DataFrame
+    *, settings: RunSettings, tables: Path, origin: Origin, grid: pl.DataFrame, sealed: bool = False
 ) -> pl.DataFrame:
     """Return the station pre-training rows: measured weather at the target hour, and the lags.
 
@@ -477,14 +532,19 @@ def station_frame(
         tables: Experiment 778's tables folder.
         origin: The origin whose cutoff the lags respect.
         grid: The output of `build_grid` from before `station_first_day` minus a week.
+        sealed: Whether to read the sealed months too.
 
     Returns:
         One row per series and hour from `station_first_day`, with `station_temperature_c`,
         `station_dew_point_c`, `target_mw`, the lag columns, and `measured_cutoff`.
     """
     country = settings.country
-    values = _values(tables=tables, country=country)
-    stations = pl.read_parquet(tables / "stations_hourly.parquet").select(
+    values = hourly_values(tables=tables, country=country, sealed=sealed)
+    stations = (
+        pl.scan_parquet(tables / "stations_hourly.parquet")
+        .filter(before_sealed(country=country, sealed=sealed))
+        .collect()
+    ).select(
         "series_id",
         "time",
         *[pl.col(column).alias(f"station_{column}") for column in settings.station_columns],
@@ -690,6 +750,41 @@ def fit_standardiser(*, frame: pl.DataFrame, columns: tuple[str, ...]) -> Standa
         )
         for column in columns
     }
+
+
+def step_standardiser(
+    *,
+    arm: Arm,
+    step: Step,
+    layout: Layout,
+    train: pl.DataFrame,
+    previous: Standardiser | None,
+) -> Standardiser:
+    """Return a step's standardiser: every column already scaled keeps its earlier statistics.
+
+    A column first met at this step is fitted on the step's training rows. Every column that an
+    earlier step already standardised keeps that step's mean and standard deviation, so a frozen
+    encoder sees its inputs on the scale it was trained on. The station control's ENS steps also
+    read the two weather-encoder columns (the ENS temperature and dew point) with the station
+    statistics of pre-training.
+
+    Args:
+        arm: The arm.
+        step: The step.
+        layout: The step's layout.
+        train: The step's training rows.
+        previous: The previous step's standardiser, or None at the first step.
+
+    Returns:
+        The standardiser of every column of the layout and of every earlier step.
+    """
+    earlier = dict(previous or {})
+    new = tuple(column for column in layout.features if column not in earlier)
+    fitted = fit_standardiser(frame=train, columns=new) if new else {}
+    if arm.station_pretraining and previous is not None and step.rows != "station":
+        for ens_column, station_column in STATION_WEATHER.items():
+            fitted[ens_column] = previous[station_column]
+    return earlier | fitted
 
 
 def fit_target_scale(*, frame: pl.DataFrame, country: CountrySettings) -> TargetScale:

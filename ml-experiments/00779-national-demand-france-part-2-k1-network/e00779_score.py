@@ -7,18 +7,20 @@ its memory grows with the row count and not with the chains' files. Every system
 every scored row of the months it is scored on: a missing chain or a missing row stops the scorer.
 
 Each row's losses: the absolute error of the median (`ae`, MW), the absolute percentage error, the
-error (actual minus median), and, for the network's 11 quantiles, the CRPS approximated by twice
-the mean pinball loss over the levels, and the pinball loss and coverage at the levels 0.01, 0.05,
-0.95, and 0.99. Experiment 778's benchmarks (`gk`, `g`, `rte`, `rte_debiased`, `last_week`,
-`climatology`) are medians only, read through `studies.experiment_store.read_predictions`.
+error (actual minus median), and, for the network's 11 quantiles, the CRPS approximated from the
+11 quantiles (twice the mean pinball loss over the levels, `crps_11q`), and the pinball loss and
+coverage at the levels 0.01, 0.05, 0.95, and 0.99. Experiment 778's benchmarks (`gk`, `g`, `rte`,
+`rte_debiased`, `last_week`, `climatology`) are medians only, read through
+`studies.experiment_store.read_predictions`.
 
 Modes (`--mode`):
 
 - `screen`: the four screen months, interim. K1 advances to the main phase unless its MAE is
   more than `screen_ratio_limit` (1.20) times `gk`'s. Writes `scores/screen.json`.
 - `controls`: each control (seed 0) against K1 (seed 0) on the screen months, interim, with 95%
-  intervals resampling ISO weeks. Audit triggers: the calendar control's MAE differs from K1's by
-  more than 5% either way, or the temperature-history control's MAE is more than 5% below K1's.
+  intervals resampling ISO weeks, on all rows; the temperature-history control also on the coldest
+  tenth of days. Audit triggers: the calendar control's MAE differs from K1's by more than 5% either
+  way, or the temperature-history control's MAE is more than 5% below K1's.
 - `final`: every development month. The planned contrasts at 98.75% (Bonferroni across four), from
   20,000 resamples of whole target months (`studies.bootstrap.bootstrap_difference_at_level`), each
   with a t interval at the same level over the 24 monthly mean differences:
@@ -27,13 +29,15 @@ Modes (`--mode`):
     - C4: the 09:00 UTC twin against `rte`, 09:00 UTC origin;
     - the plain contrast, K1 against `gk` (threshold 1.0), beside C1's threshold row (0.98).
 
-  The verdict: `supported` if C1's bootstrap and t upper bounds are both below zero; `refuted` if
-  the plain contrast's bootstrap lower bound is above zero; `small gain` if C1 is not supported
-  but the plain contrast's bootstrap and t upper bounds are both below zero; otherwise
-  `inconclusive`. Writes `scores/final.json`, `scores/verdict.json`, the slice and decile tables,
-  and `scores/rows.parquet`.
+  The verdict, with the t interval agreeing in every branch: `supported` if C1's bootstrap and t
+  upper bounds are both below zero; `refuted` if the plain contrast's bootstrap and t lower bounds
+  are both above zero; `small gain` if C1 is not supported but the plain contrast's bootstrap and
+  t upper bounds are both below zero; otherwise `inconclusive`. Writes `scores/final.json`,
+  `scores/verdict.json`, the slice and decile tables, and `scores/rows.parquet`.
 - `ablation`: `T-mm` (K1), `T-max`, and `T-min` against `T-mean` on the ablation months, every
-  seed, with 95% intervals resampling ISO weeks, at all hours and at midday (10:00 to 14:00 UTC).
+  seed, with 95% intervals resampling ISO weeks, on two slices: the ordinary winter weekdays, and
+  the coldest tenth of days within the ablation months. Each slice is scored at all hours and at
+  midday (the hours starting 10:00 to 13:00 UTC).
 - `export`: write K1's and the twin's quantiles as prediction sets of this experiment.
 
 Slices: all hours, each season, the coldest tenth of target days and the days below
@@ -73,6 +77,7 @@ from e00779_settings import (
     TAIL_LEVELS,
     RunSettings,
 )
+from e00779_world import before_sealed
 from scipy import stats
 from studies.bootstrap import bootstrap_difference_at_level
 from studies.experiment_store import read_predictions, write_predictions
@@ -109,11 +114,12 @@ def row_set_id(*, origin: str) -> str:
     return f"france_national_d1_{origin}_hourly_2024_07_to_2026_06"
 
 
-def national_rows(*, settings: RunSettings) -> pl.DataFrame:
+def national_rows(*, settings: RunSettings, sealed: bool = False) -> pl.DataFrame:
     """Return every national hour with its actual load and the columns the slices need.
 
     Args:
         settings: The run settings.
+        sealed: Whether to read the sealed months too.
 
     Returns:
         Columns `time` (naive UTC), `local_date`, `local_hour`, `utc_hour`, `scored`, `actual_mw`,
@@ -121,7 +127,8 @@ def national_rows(*, settings: RunSettings) -> pl.DataFrame:
     """
     country = settings.country
     tables = input_tables(settings=settings)
-    national = pl.read_parquet(tables / "national_hourly.parquet")
+    keep = before_sealed(country=country, sealed=sealed)
+    national = pl.scan_parquet(tables / "national_hourly.parquet").filter(keep).collect()
     calendar = pl.read_parquet(tables / "calendar_daily.parquet").filter(
         pl.col("series_id") == country.national_series_id
     )
@@ -131,7 +138,7 @@ def national_rows(*, settings: RunSettings) -> pl.DataFrame:
     first_origin = country.origins[0].name
     short_wave = (
         pl.scan_parquet(sorted((tables / f"weather_{first_origin}").glob("*.parquet")))
-        .filter(pl.col("series_id") == country.national_series_id)
+        .filter(keep & (pl.col("series_id") == country.national_series_id))
         .group_by("local_date")
         .agg(daily_short_wave=pl.col(SHORT_WAVE).mean())
         .collect()
@@ -156,7 +163,7 @@ def quantile_losses(*, frame: pl.DataFrame) -> pl.DataFrame:
         frame: Rows with `actual_mw` and `QUANTILE_COLUMNS`.
 
     Returns:
-        The frame with `ae`, `ape`, `error`, `crps`, and `pinball_<q>` and `cover_<q>` per tail.
+        The frame with `ae`, `ape`, `error`, `crps_11q`, and `pinball_<q>` and `cover_<q>` per tail.
     """
     y = pl.col("actual_mw")
     pinballs = {
@@ -165,7 +172,7 @@ def quantile_losses(*, frame: pl.DataFrame) -> pl.DataFrame:
     }
     tails = {level: QUANTILE_COLUMNS[QUANTILE_LEVELS.index(level)] for level in TAIL_LEVELS}
     return frame.with_columns(
-        crps=2 * pl.mean_horizontal(*pinballs.values()),
+        crps_11q=2 * pl.mean_horizontal(*pinballs.values()),
         **{f"pinball_{column}": pinballs[column] for column in tails.values()},
         **{f"cover_{column}": (y <= pl.col(column)).cast(pl.Float64) for column in tails.values()},
     ).with_columns(**median_losses(median=pl.col(MEDIAN_COLUMN)))
@@ -493,7 +500,7 @@ def verdict(*, c1: dict, plain: dict) -> str:
     """
     if c1["bootstrap_upper"] < 0 and c1["t_upper"] < 0:
         return "supported"
-    if plain["bootstrap_lower"] > 0:
+    if plain["bootstrap_lower"] > 0 and plain["t_lower"] > 0:
         return "refuted"
     if plain["bootstrap_upper"] < 0 and plain["t_upper"] < 0:
         return "small gain"
@@ -536,9 +543,36 @@ def slice_masks(*, settings: RunSettings, rows: pl.DataFrame) -> dict[str, pl.Ex
         "public_holidays": pl.col("public_holiday"),
         "bridge_days": pl.col("bridge_day"),
         "evening_peak": pl.col("local_hour") == country.evening_peak_local_hour,
-        "midday": pl.col("utc_hour").is_between(*settings.midday_hours_utc),
+        "midday": midday_mask(settings=settings),
     }
     return masks
+
+
+def midday_mask(*, settings: RunSettings) -> pl.Expr:
+    """Return the midday filter: UTC hours from the first of `midday_hours_utc` up to the second."""
+    first, end = settings.midday_hours_utc
+    return (pl.col("utc_hour") >= first) & (pl.col("utc_hour") < end)
+
+
+def ablation_scopes(*, settings: RunSettings, losses: pl.DataFrame) -> dict[str, pl.Expr]:
+    """Return the ablation's four scopes: two slices, each at all hours and at midday.
+
+    The coldest tenth of days is computed from the rows given, so within the ablation months.
+
+    Args:
+        settings: The run settings.
+        losses: The ablation's per-row losses, with `national_rows`' slice columns.
+
+    Returns:
+        Scope name mapped to a row filter.
+    """
+    masks = slice_masks(settings=settings, rows=losses)
+    midday = midday_mask(settings=settings)
+    return {
+        f"{name}_{hours}": masks[name] & hour_mask
+        for name in ("ordinary_winter_weekdays", "coldest_tenth_of_days")
+        for hours, hour_mask in (("all_hours", pl.lit(value=True)), ("midday", midday))
+    }
 
 
 def metrics(*, rows: pl.DataFrame) -> pl.DataFrame:
@@ -553,7 +587,7 @@ def metrics(*, rows: pl.DataFrame) -> pl.DataFrame:
             mape_pct=pl.col("ape").mean(),
             nmae_pct=pl.col("ae").mean() / pl.col("actual_mw").mean() * 100,
             mean_error_mw=pl.col("error").mean(),
-            crps_mw=pl.col("crps").mean(),
+            crps_11q_mw=pl.col("crps_11q").mean(),
             **{f"pinball_{column}_mw": pl.col(f"pinball_{column}").mean() for column in tails},
             **{f"coverage_{column}": pl.col(f"cover_{column}").mean() for column in tails},
         )
@@ -659,17 +693,32 @@ def score_controls(*, settings: RunSettings, root: Path, national: pl.DataFrame)
     """Score each control against K1 on the screen months (interim), with the audit triggers."""
     controls = [arm.name for arm in settings.arms if arm.kind == "control"]
     seeds = settings.control_seeds
-    losses = gather(
-        settings=settings,
-        root=root,
-        arms_seeds={"k1": seeds} | dict.fromkeys(controls, seeds),
-        months=list(settings.country.screen_months),
+    losses = with_slices(
+        losses=gather(
+            settings=settings,
+            root=root,
+            arms_seeds={"k1": seeds} | dict.fromkeys(controls, seeds),
+            months=list(settings.country.screen_months),
+            national=national,
+            benchmarks=False,
+        ),
         national=national,
-        benchmarks=False,
     )
     origin = settings.arm(name="k1").origin
+    coldest = slice_masks(settings=settings, rows=losses)["coldest_tenth_of_days"]
     results = {}
     for control in controls:
+        if control == NO_HISTORY_ARM:
+            result = contrast(
+                losses=losses.filter(coldest),
+                origin=origin,
+                treatment=control,
+                reference="k1",
+                level=SECONDARY_LEVEL,
+                block="iso_week",
+            )
+            results[f"{control}_coldest_tenth_of_days"] = result
+            print_contrast(name=f"control {control} coldest tenth of days", result=result)
         result = contrast(
             losses=losses,
             origin=origin,
@@ -694,7 +743,7 @@ def score_controls(*, settings: RunSettings, root: Path, national: pl.DataFrame)
 
 
 def score_ablation(*, settings: RunSettings, root: Path, national: pl.DataFrame) -> None:
-    """Score `T-mm`, `T-max`, and `T-min` against `T-mean` at all hours and at midday."""
+    """Score `T-mm`, `T-max`, and `T-min` against `T-mean` on the two slices and both hour sets."""
     arms = [*ABLATION_ARMS.values(), ABLATION_REFERENCE]
     losses = with_slices(
         losses=gather(
@@ -708,9 +757,8 @@ def score_ablation(*, settings: RunSettings, root: Path, national: pl.DataFrame)
         national=national,
     )
     origin = settings.arm(name="k1").origin
-    midday = pl.col("utc_hour").is_between(*settings.midday_hours_utc)
     results: dict[str, dict] = {}
-    for scope, mask in (("all_hours", pl.lit(value=True)), ("midday", midday)):
+    for scope, mask in ablation_scopes(settings=settings, losses=losses).items():
         part = losses.filter(mask)
         for label, arm in ABLATION_ARMS.items():
             result = contrast(
@@ -904,7 +952,7 @@ def main() -> None:
     settings = SETTINGS_BY_NAME[args.country]
     root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
     (root / "scores").mkdir(parents=True, exist_ok=True)
-    national = national_rows(settings=settings)
+    national = national_rows(settings=settings, sealed=args.sealed)
     if args.smoke:
         score_validation(settings=settings, root=root, national=national)
         return

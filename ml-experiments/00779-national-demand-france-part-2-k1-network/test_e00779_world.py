@@ -8,7 +8,7 @@ where torch is missing, as in CI.
 import ast
 import importlib
 import sys
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -376,3 +376,170 @@ def test_one_training_step_runs_on_cpu() -> None:
     )
     assert result.epochs == 1
     assert np.isfinite(result.best_val)
+
+
+def test_station_control_follows_k1s_three_step_recipe() -> None:
+    """Every station step runs up to 60 epochs with patience 8; K1's own `FTh90d` is unchanged."""
+    from e00779_settings import STEP_STATION_ENS, STEP_STATION_FINETUNE, STEP_STATION_PRETRAIN
+
+    station = FRANCE_779.arm(name="station").steps
+    assert station == (STEP_STATION_PRETRAIN, STEP_STATION_ENS, STEP_STATION_FINETUNE)
+    assert [(step.max_epochs, step.patience) for step in station] == [(60, 8)] * 3
+    assert STEP_STATION_FINETUNE.half_life_days == 90.0
+    assert (STEP_ENS.max_epochs, STEP_ENS.patience) == (60, 6)
+    assert (STEP_FINETUNE.max_epochs, STEP_FINETUNE.patience) == (40, 6)
+
+
+def test_a_later_step_keeps_every_earlier_columns_scaling() -> None:
+    """Columns standardised in pre-training keep their statistics; new columns are fitted."""
+    from e00779_settings import STEP_STATION_ENS, STEP_STATION_PRETRAIN
+    from e00779_world import step_standardiser
+
+    arm = FRANCE_779.arm(name="station")
+    pre = layout_for(settings=FRANCE_779, arm=arm, step=STEP_STATION_PRETRAIN)
+    ens = layout_for(settings=FRANCE_779, arm=arm, step=STEP_STATION_ENS)
+    generator = np.random.default_rng(0)
+    columns = sorted(set(pre.features) | set(ens.features))
+    train = pl.DataFrame({column: generator.normal(5.0, 2.0, 200) for column in columns})
+    previous = {column: (float(index), 1.0 + index) for index, column in enumerate(pre.features)}
+    out = step_standardiser(
+        arm=arm, step=STEP_STATION_ENS, layout=ens, train=train, previous=previous
+    )
+    for column in pre.features:
+        assert out[column] == previous[column]
+    assert out["temperature_2m_mean"] == previous["station_temperature_c"]
+    assert out["dew_point_temperature_2m_mean"] == previous["station_dew_point_c"]
+    fitted = list(ens.mixer)
+    assert all(out[column][0] == pytest.approx(5.0, abs=0.5) for column in fitted)
+
+
+def _contrast(*, lower: float, upper: float, t_lower: float, t_upper: float) -> dict:
+    return {
+        "bootstrap_lower": lower,
+        "bootstrap_upper": upper,
+        "t_lower": t_lower,
+        "t_upper": t_upper,
+    }
+
+
+@pytest.mark.parametrize(
+    ("c1", "plain", "expected"),
+    [
+        ((-3, -1, -3, -1), (-5, -2, -5, -2), "supported"),
+        ((-3, -1, -3, 1), (-5, -2, -5, -2), "small gain"),
+        ((-3, 1, -3, 1), (-5, -2, -5, 1), "inconclusive"),
+        ((1, 3, 1, 3), (1, 3, 1, 3), "refuted"),
+        ((1, 3, 1, 3), (1, 3, -1, 3), "inconclusive"),
+    ],
+)
+def test_the_verdict_needs_the_t_interval_in_every_branch(
+    c1: tuple[float, ...], plain: tuple[float, ...], expected: str
+) -> None:
+    """Each verdict holds only when the t interval agrees with the bootstrap interval."""
+    from e00779_score import verdict
+
+    keys = ("lower", "upper", "t_lower", "t_upper")
+    result = verdict(
+        c1=_contrast(**dict(zip(keys, c1, strict=True))),
+        plain=_contrast(**dict(zip(keys, plain, strict=True))),
+    )
+    assert result == expected
+
+
+def _ablation_rows() -> pl.DataFrame:
+    """Return 40 winter days of hourly rows with falling temperatures."""
+    rows = []
+    for day in range(40):
+        local_date = date(2025, 1, 6) + timedelta(days=day)
+        rows += [
+            {
+                "local_date": local_date,
+                "utc_hour": hour,
+                "local_hour": (hour + 1) % 24,
+                "daily_temperature_c": 10.0 - day * 0.5,
+                "daily_short_wave": 50.0,
+                "public_holiday": False,
+                "bridge_day": False,
+            }
+            for hour in range(24)
+        ]
+    return pl.DataFrame(rows)
+
+
+def test_midday_is_the_four_hours_from_10_to_14_utc() -> None:
+    """Midday keeps the hours starting 10:00, 11:00, 12:00, and 13:00 UTC."""
+    from e00779_score import midday_mask
+
+    hours = pl.DataFrame({"utc_hour": list(range(24))})
+    kept = hours.filter(midday_mask(settings=FRANCE_779))["utc_hour"].to_list()
+    assert kept == [10, 11, 12, 13]
+
+
+def test_the_ablation_scores_two_slices_at_all_hours_and_midday() -> None:
+    """The ablation scopes are the ordinary winter weekdays and the coldest tenth of its days."""
+    from e00779_score import ablation_scopes
+
+    rows = _ablation_rows()
+    scopes = ablation_scopes(settings=FRANCE_779, losses=rows)
+    assert set(scopes) == {
+        "ordinary_winter_weekdays_all_hours",
+        "ordinary_winter_weekdays_midday",
+        "coldest_tenth_of_days_all_hours",
+        "coldest_tenth_of_days_midday",
+    }
+    coldest = rows.filter(scopes["coldest_tenth_of_days_all_hours"])
+    assert coldest["local_date"].n_unique() in (4, 5)
+    assert coldest["daily_temperature_c"].to_numpy().max() <= np.quantile(
+        rows["daily_temperature_c"].to_numpy(), 0.15
+    )
+    midday = rows.filter(scopes["ordinary_winter_weekdays_midday"])
+    assert sorted(midday["utc_hour"].unique().to_list()) == [10, 11, 12, 13]
+    assert (midday["local_date"].dt.weekday() <= 5).all()
+
+
+def test_the_launcher_reports_a_failure_before_the_stop_line_and_counts_cuda_context() -> None:
+    """A failed chain sets the exit code even at the stop line; each worker loses 0.5 GB."""
+    from e00779_gate import EXIT_CHAIN_FAILED, EXIT_STOP_LINE
+    from e00779_launch import chain_memory_gb, launcher_exit_code
+
+    assert launcher_exit_code(failed=1, stopped=True) == EXIT_CHAIN_FAILED
+    assert launcher_exit_code(failed=0, stopped=True) == EXIT_STOP_LINE
+    assert launcher_exit_code(failed=0, stopped=False) == 0
+    assert chain_memory_gb(gpu_share_gb=12.0, workers=4) == pytest.approx(2.5)
+
+
+def test_stale_staging_folders_are_removed(tmp_path: Path) -> None:
+    """Every staging folder an interrupted chain left is removed before the chain restarts."""
+    from e00779_gate import chain_dir, remove_stale_staging
+
+    folder = chain_dir(root=tmp_path, arm="k1", month="2025-07", seed=0)
+    folder.parent.mkdir(parents=True)
+    for pid in (11, 12):
+        (folder.parent / f".s0.{pid}.tmp").mkdir()
+    (folder.parent / ".s1.13.tmp").mkdir()
+    assert remove_stale_staging(root=tmp_path, arm="k1", month="2025-07", seed=0) == 2
+    assert [path.name for path in folder.parent.iterdir()] == [".s1.13.tmp"]
+
+
+def test_stopped_workers_are_terminated_logged_and_counted_as_failed(tmp_path: Path) -> None:
+    """A worker running when the launcher stops is terminated, and its time is logged."""
+    import subprocess
+
+    from e00779_launch import Running, failures_since, stop_workers
+    from e00779_settings import Job
+
+    log_path = tmp_path / "time_log.jsonl"
+    started = datetime.now(tz=UTC)
+    process = subprocess.Popen(["sleep", "60"])
+    running = [
+        Running(
+            job=Job(phase="screen", arm="k1", month="2025-07", seed=0),
+            process=process,
+            started=started,
+            log_path=tmp_path / "chain.log",
+        )
+    ]
+    assert stop_workers(running=running, log_path=log_path, phase="screen", device="cpu") == 1
+    assert process.poll() is not None
+    assert not running
+    assert failures_since(log_path=log_path, since=started) == 1

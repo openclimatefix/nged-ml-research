@@ -4,7 +4,8 @@ The report reads only what `e00779_score.py` and the chains wrote: `scores/*.jso
 decile tables, `scores/rows.parquet`, and the chains' `losses.json`. It prints the screen, the
 controls, the planned contrasts and the verdict, the ablation, each slice's metrics with the tails
 (coverage and pinball loss at 0.01, 0.05, 0.95, and 0.99), and the error by temperature decile,
-whichever of those exist. It draws, under `figures/`:
+whichever of those exist, labelling the CRPS as approximated from the 11 quantiles. It also prints
+each region's monthly ratio to ENTSO-E's national load. It draws, under `figures/`:
 
 - `losses.svg`: each arm's training and held-out loss against the epoch, one panel per step, for
   the first screen month and seed 0, with the kept epoch marked;
@@ -27,8 +28,9 @@ from typing import Any, Final
 
 import altair as alt
 import polars as pl
-from e00779_gate import add_common_arguments, chain_dir, gate_or_smoke
+from e00779_gate import add_common_arguments, chain_dir, gate_or_smoke, input_tables
 from e00779_settings import SETTINGS_BY_NAME, RunSettings
+from e00779_world import hourly_values
 from plotting.ocf_theme import (
     BLACK_1,
     BRAND_ORANGE,
@@ -72,6 +74,9 @@ SLICE_NAMES: Final[dict[str, str]] = {
     "cold_dull_days": "Cold dull days",
     "ordinary_winter_weekdays": "Ordinary winter weekdays",
 }
+CRPS_LABEL: Final[str] = (
+    "crps_11q_mw: the CRPS approximated from 11 quantiles (twice the mean pinball loss), in MW."
+)
 HOUR_TICKS: Final[list[int]] = [0, 6, 12, 18]
 WEEK_DAYS: Final[int] = 7
 PANEL_HEIGHT_PX: Final[int] = 180
@@ -92,6 +97,35 @@ def print_json(*, path: Path, title: str) -> dict | None:
     return payload
 
 
+def regional_ratios(*, settings: RunSettings, sealed: bool) -> pl.DataFrame:
+    """Return each region's monthly mean ratio of its load to ENTSO-E's national load.
+
+    Args:
+        settings: The run settings.
+        sealed: Whether to read the sealed months too.
+
+    Returns:
+        One row per month, one column per region: the mean over the month's hours of the region's
+        raw hourly load over the national load of the same hour.
+    """
+    country = settings.country
+    values = hourly_values(
+        tables=input_tables(settings=settings), country=country, sealed=sealed
+    ).drop_nulls("value_mw")
+    national = values.filter(pl.col("series_id") == country.national_series_id).select(
+        "time", national_mw="value_mw"
+    )
+    return (
+        values.filter(pl.col("series_id") != country.national_series_id)
+        .join(national, on="time", how="inner")
+        .group_by(month=pl.col("time").dt.strftime("%Y-%m"), series_id="series_id")
+        .agg(ratio=(pl.col("value_mw") / pl.col("national_mw")).mean())
+        .sort("series_id")
+        .pivot(on="series_id", index="month", values="ratio")
+        .sort("month")
+    )
+
+
 def print_tables(*, scores: Path) -> None:
     """Print the slice metrics and the temperature deciles."""
     with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_width_chars=200, float_precision=2):
@@ -99,6 +133,8 @@ def print_tables(*, scores: Path) -> None:
             path = scores / f"{name}.parquet"
             if path.exists():
                 print(f"\n== {name} ==")
+                if name == "slices":
+                    print(CRPS_LABEL)
                 print(pl.read_parquet(path))
 
 
@@ -355,6 +391,9 @@ def main() -> None:
     ):
         print_json(path=scores / f"{name}.json", title=title)
     print_tables(scores=scores)
+    with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_width_chars=250, float_precision=3):
+        print("\n== Each region's load over ENTSO-E's national load, monthly mean of hours ==")
+        print(regional_ratios(settings=settings, sealed=args.sealed))
     figures = root / "figures"
     figures.mkdir(parents=True, exist_ok=True)
     written = []

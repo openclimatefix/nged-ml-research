@@ -29,6 +29,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Final, Literal
@@ -187,6 +188,25 @@ def chain_dir(*, root: Path, arm: str, month: str, seed: int) -> Path:
 def failure_path(*, root: Path, arm: str, month: str, seed: int) -> Path:
     """Return the failure record of a chain, beside its folder."""
     return chain_dir(root=root, arm=arm, month=month, seed=seed).with_name(f"s{seed}.failure.json")
+
+
+def remove_stale_staging(*, root: Path, arm: str, month: str, seed: int) -> int:
+    """Remove every staging folder an interrupted run of a chain left beside its folder.
+
+    Args:
+        root: The output folder.
+        arm: The arm.
+        month: The fold's test month.
+        seed: The seed.
+
+    Returns:
+        How many staging folders were removed.
+    """
+    folder = chain_dir(root=root, arm=arm, month=month, seed=seed)
+    stale = sorted(folder.parent.glob(f".{folder.name}.*.tmp")) if folder.parent.exists() else []
+    for path in stale:
+        shutil.rmtree(path, ignore_errors=True)
+    return len(stale)
 
 
 def write_atomic(*, path: Path, text: str) -> None:

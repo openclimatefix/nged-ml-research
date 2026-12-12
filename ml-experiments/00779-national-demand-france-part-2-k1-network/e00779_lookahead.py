@@ -50,7 +50,7 @@ def _grid(*, settings: RunSettings, tables: Path, first_day: datetime) -> pl.Dat
 
 
 def check_origin(
-    *, settings: RunSettings, tables: Path, origin: Origin, year: int | None
+    *, settings: RunSettings, tables: Path, origin: Origin, year: int | None, sealed: bool = False
 ) -> dict[str, int]:
     """Check one origin's ENS rows (and the station rows at the first origin).
 
@@ -59,6 +59,7 @@ def check_origin(
         tables: Experiment 778's tables folder.
         origin: The origin.
         year: Check only this year's target days, or None for every day.
+        sealed: Whether `--sealed` was given.
 
     Returns:
         The row count of each checked frame.
@@ -68,7 +69,7 @@ def check_origin(
     first = datetime.combine(settings.ens_first_day, datetime.min.time())
     grid = _grid(settings=settings, tables=tables, first_day=first)
     frame = ens_frame(
-        settings=settings, tables=tables, origin=origin, grid=grid, all_columns=True
+        settings=settings, tables=tables, origin=origin, grid=grid, all_columns=True, sealed=sealed
     ).filter(pl.col("local_date") <= last_day)
     if year is not None:
         frame = frame.filter(pl.col("local_date").dt.year() == year)
@@ -82,7 +83,7 @@ def check_origin(
         station_first = datetime.combine(settings.station_first_day, datetime.min.time())
         station_grid = _grid(settings=settings, tables=tables, first_day=station_first)
         station = station_frame(
-            settings=settings, tables=tables, origin=origin, grid=station_grid
+            settings=settings, tables=tables, origin=origin, grid=station_grid, sealed=sealed
         ).filter(pl.col("local_date") <= last_day)
         if year is not None:
             station = station.filter(pl.col("local_date").dt.year() == year)
@@ -102,7 +103,9 @@ def main() -> None:
     root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
     tables = input_tables(settings=settings)
     for origin in settings.country.origins:
-        counts = check_origin(settings=settings, tables=tables, origin=origin, year=args.year)
+        counts = check_origin(
+            settings=settings, tables=tables, origin=origin, year=args.year, sealed=args.sealed
+        )
         write_atomic(
             path=root / "lookahead" / f"{origin.name}.json",
             text=json.dumps({"origin": origin.name, "year": args.year, **counts}, indent=1),

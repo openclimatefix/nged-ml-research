@@ -120,24 +120,25 @@ STEP_STATION_ENS: Final[Step] = Step(
     fresh_mixer_lr=BASE_LR,
     frozen_encoders=True,
     max_epochs=60,
-    patience=6,
+    patience=8,
 )
 """K1's step 2: a fresh mixer at 0.0005, frozen weather and date-time encoders, the rest at
-0.0002."""
+0.0002, up to 60 epochs with patience 8 (`e00510_common.MAX_EPOCHS` and `PATIENCE`)."""
 STEP_STATION_FINETUNE: Final[Step] = Step(
     name="finetune",
     rows="ens_recent",
     lr=FINE_TUNE_LR,
     frozen_encoders=True,
-    max_epochs=40,
-    patience=6,
+    max_epochs=60,
+    patience=8,
     half_life_days=90.0,
     embargo_days=7,
     down_weight_days=7,
     down_weight=0.5,
     window_days=RECENT_DAYS,
 )
-"""K1's step 3, with the encoders still frozen."""
+"""K1's step 3, with the encoders still frozen: up to 60 epochs with patience 8, the 90-day
+half-life, and the 730-day window of `e00510_common.select_rows` (`WINDOW_DAYS`)."""
 
 
 @dataclass(frozen=True)
@@ -194,7 +195,8 @@ class RunSettings:
         stop_line_gpu_hours: The plan's stop line, in GPU-process-hours.
         screen_ratio_limit: K1 advances unless its screen MAE exceeds this times `GK`'s.
         chain_gpu_gb: The default GPU memory cap of one chain, in GB.
-        midday_hours_utc: The first and last UTC hour of the midday slice.
+        midday_hours_utc: The midday slice holds the UTC hours from the first, inclusive, to the
+            second, exclusive: 10:00, 11:00, 12:00, and 13:00.
         festive_days: The first and last (month, day) of the festive period excluded from the
             ordinary winter weekdays.
         arms: Every arm of the experiment.
