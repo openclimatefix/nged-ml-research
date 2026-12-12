@@ -80,6 +80,32 @@ trains on France and its 12 regions together, and the national forecast is K1's 
 France series. The comparison is of two systems, not of two kinds of model: K1 reads more weather
 variables and more hours of past demand than the GAM, which follows the paper's inputs.
 
+## Smoke test
+
+**The smoke test on 12 December 2026 ran every stage of the experiment on the real GPU and the real
+input files, and every stage finished without an error.** The smoke test trains each of the nine
+arms for one epoch per step, on the test month 2025-07 with seed 0, and writes everything to a
+scratch folder rather than the experiment's data folder. No number from the smoke test is a result:
+a network trained for one epoch forecasts a nearly flat line.
+
+- **Fits:** all 9 chains exited with code 0 and wrote their forecasts, both fitted networks, and
+  their loss histories. Each chain took 15 to 20 seconds, and the run logged 0.04
+  GPU-process-hours in total, against the slot's limit of 0.5.
+- **GPU memory:** the largest chain, the station arm, peaked at 0.39 GB, and K1 at 0.34 GB.
+  The launcher reserves 3 GB per chain, so it refused 3 workers in the slot's 9 GB share and ran
+  with 2 workers.
+- **Rows:** each chain forecast 19,656 rows, the held-out weeks of 13 series between July 2023
+  and May 2025, and no row of the test month. The scorer, the report, and the figures read only
+  those validation rows.
+- **Look-ahead check:** every ENS row at both origins (649,896 rows at 08:00 UTC and 650,208 at
+  09:00 UTC) and every station row passed every rule that keeps an input inside what was known at
+  the forecast origin.
+- **Benchmarks:** the scorer read all 12 sets of benchmark forecasts from experiment 778 (national
+  demand France part 1: data, benchmarks, and a GAM with a Kalman filter), 17,514 rows each,
+  without scoring them.
+- **Figure fix needed:** the legend of the loss figure lists 6 of the 9 arms and leaves out
+  `t-max`, `t-min`, and `t-mean`; the report needs that fix before the real run.
+
 ## Method (planned)
 
 The bullets describe K1 and then the differences of the 09:00 UTC twin and the four controls.
