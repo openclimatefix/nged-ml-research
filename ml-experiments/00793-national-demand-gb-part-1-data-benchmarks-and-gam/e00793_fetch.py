@@ -13,8 +13,8 @@ Each source is one sub-command, and each writes its product folder under the exp
   archive (2019 onwards), one cached file per year, the current year fetched again.
 - `geography`: NESO's GeoJSON of the 14 distribution licence areas, England and Wales's Census
   2021 output areas (population from Nomis, population-weighted centroids from the Office for
-  National Statistics), and Scotland's Census 2022 output areas (centroids computed from National
-  Records of Scotland's polygons), one cached page per request.
+  National Statistics), and Scotland's Census 2022 output areas (usual residents and
+  population-weighted centroids from National Records of Scotland), one cached file per request.
 - `calendar`: GOV.UK's bank-holiday file.
 - `measure`: fetch one chunk of each source into a scratch folder and print its size, for the
   download plan.
@@ -30,6 +30,8 @@ PYTHONPATH=studies/market_downloads:ml-experiments/<this folder> \
 import argparse
 import io
 import json
+import struct
+import zipfile
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -83,15 +85,24 @@ OA_CENTROID_URL: Final[str] = (
 )
 OA_CENTROID_PAGE: Final[int] = 1000
 EXPECTED_OA_ENGLAND_WALES: Final[int] = 188_880
-SCOTLAND_OA_URL: Final[str] = (
-    "https://services1.arcgis.com/etUJqgud3DEym3ls/arcgis/rest/services/OutputAreas2022_MHW/"
-    "FeatureServer/1/query"
+NRS_PAGE: Final[str] = "https://www.nrscotland.gov.uk/publications/2022-census-geography-products"
+SCOTLAND_POPULATION_URL: Final[str] = (
+    "https://www.nrscotland.gov.uk/media/owpknvgk/outputarea2022_usualresidentpopulation.csv"
 )
-SCOTLAND_OA_PAGE: Final[int] = 2000
+"""Columns `OutputArea2022` and `UsualResidentPopulation`, one row per output area."""
+SCOTLAND_CENTROID_URL: Final[str] = (
+    "https://www.nrscotland.gov.uk/media/gm4dvdsv/output-area-2022-pwc.zip"
+)
+"""A shapefile whose table has `code`, `Popcount`, `easting`, and `northing` (EPSG:27700)."""
+SCOTLAND_CENTROID_DBF: Final[str] = "OutputArea2022_PWC/OutputArea2022_PWC.dbf"
 EXPECTED_OA_SCOTLAND: Final[int] = 46_363
-SCOTLAND_POPULATION_2022: Final[int] = 5_436_600
-"""Scotland's population on Census Day 2022, from National Records of Scotland's first results."""
+SCOTLAND_POPULATION_RANGE: Final[tuple[int, int]] = (5_400_000, 5_480_000)
+"""Scotland's usual residents on Census Day 2022 were about 5.44 million."""
 OGL: Final[str] = "Open Government Licence v3.0; contains public sector information."
+NRS_LICENCE: Final[str] = (
+    f"Open Government Licence v3.0, National Records of Scotland ({NRS_PAGE}); contains National "
+    "Records of Scotland data © Crown copyright and database right 2024."
+)
 BANK_HOLIDAYS_URL: Final[str] = "https://www.gov.uk/bank-holidays.json"
 SCRATCH_DIR: Final[Path] = Path(__file__).resolve().parents[2] / ".claude" / "scratch" / "e00793"
 
@@ -393,14 +404,25 @@ def fetch_neso(*, today: date) -> None:
         source_page="https://www.neso.energy/data-portal/embedded-wind-and-solar-forecasts",
         licence=NESO_LICENCE,
         timestamp_convention=(
-            "`Forecast_Datetime` is the issue time in UTC; `SETTLEMENT_DATE` and "
+            "`Forecast_Datetime` is the issue time in London local time (not UTC); `DATE_GMT` "
+            "and `TIME_GMT` give each half-hour's end in UTC; `SETTLEMENT_DATE` and "
             "`SETTLEMENT_PERIOD` name the local half-hour forecast."
         ),
         descriptions={
-            "Forecast_Datetime": "The issue time, UTC.",
+            "Forecast_Datetime": "The issue time, London local time.",
+            "DATE_GMT": "The UTC date of the half-hour's end.",
+            "TIME_GMT": "The UTC time of the half-hour's end.",
             "EMBEDDED_SOLAR_CAPACITY": "Embedded solar capacity the issue assumes, MW.",
         },
-        gotchas=["Every column is a string; `e00793_sources.read_embedded_capacity` types them."],
+        gotchas=[
+            "Every column is a string; `e00793_sources.read_embedded_capacity` types them.",
+            (
+                "`Forecast_Datetime` is local time although the other time columns are UTC: in "
+                "2025 the 12:12 issue's first half-hour ended at 11:30 UTC in July and 12:30 UTC "
+                "in January, and 30 March 2025 had no 01:12 issue. "
+                "`e00793_sources.check_issue_clock` re-checks this on every read."
+            ),
+        ],
         cache_hint="_year_cache/",
     )
     print(f"neso: {historic.height} historic demand rows, {embedded.height} embedded rows")
@@ -510,12 +532,101 @@ def _paged(
     return pl.concat([pl.read_parquet(cache_dir / f"{key}.parquet") for key in keys])
 
 
-def fetch_output_areas(*, england_wales_total: int, scotland_total: int) -> None:
+def read_dbf(*, content: bytes) -> pl.DataFrame:
+    """Read a dBase III table (a shapefile's attribute table) into strings.
+
+    Args:
+        content: The `.dbf` file's bytes.
+
+    Returns:
+        One string column per field, stripped of padding; deleted records are dropped.
+
+    Raises:
+        ValueError: If the header's record count does not match the file's length.
+    """
+    records, header_bytes, record_bytes = struct.unpack("<IHH", content[4:12])
+    fields: list[tuple[str, int]] = []
+    offset = 32
+    while content[offset] != 0x0D:
+        descriptor = content[offset : offset + 32]
+        fields.append((descriptor[:11].split(b"\0")[0].decode("ascii"), descriptor[16]))
+        offset += 32
+    if header_bytes + records * record_bytes > len(content):
+        msg = f"the table claims {records} records of {record_bytes} bytes, more than it holds"
+        raise ValueError(msg)
+    columns: dict[str, list[str]] = {name: [] for name, _ in fields}
+    for index in range(records):
+        start = header_bytes + index * record_bytes
+        record = content[start : start + record_bytes]
+        if record[:1] == b"*":
+            continue
+        position = 1
+        for name, width in fields:
+            columns[name].append(record[position : position + width].decode("latin-1").strip())
+            position += width
+    return pl.DataFrame(columns)
+
+
+def _download(*, url: str, path: Path) -> bytes:
+    """Return a file's bytes from its cache, downloading it once."""
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial_path = path.with_name(path.name + ".partial")
+        partial_path.write_bytes(get_response(url=url).content)
+        partial_path.rename(path)
+    return path.read_bytes()
+
+
+def scotland_output_areas(*, population_csv: bytes, centroid_zip: bytes) -> pl.DataFrame:
+    """Join NRS's usual residents to its population-weighted centroids, per output area.
+
+    Args:
+        population_csv: NRS's output-area population CSV.
+        centroid_zip: NRS's zipped centroid shapefile.
+
+    Returns:
+        Columns `code`, `population`, `easting`, `northing`, and `shapefile_population` (the
+        centroid table's own count, kept as a cross-check).
+
+    Raises:
+        RuntimeError: If a code repeats or is unmatched, the count of output areas is not
+            `EXPECTED_OA_SCOTLAND`, or the total population is outside `SCOTLAND_POPULATION_RANGE`.
+    """
+    population = pl.read_csv(io.BytesIO(population_csv), infer_schema=False).select(
+        code=pl.col("OutputArea2022").str.strip_chars(),
+        population=pl.col("UsualResidentPopulation").cast(pl.Float64),
+    )
+    with zipfile.ZipFile(io.BytesIO(centroid_zip)) as archive:
+        table = read_dbf(content=archive.read(SCOTLAND_CENTROID_DBF))
+    centroids = table.select(
+        code="code",
+        easting=pl.col("easting").cast(pl.Float64),
+        northing=pl.col("northing").cast(pl.Float64),
+        shapefile_population=pl.col("Popcount").cast(pl.Float64),
+    )
+    frame = population.join(centroids, on="code", how="full", coalesce=True)
+    unmatched = frame.filter(pl.any_horizontal(pl.all().is_null())).height
+    total = float(frame["population"].sum())
+    low, high = SCOTLAND_POPULATION_RANGE
+    if (
+        frame["code"].is_duplicated().any()
+        or unmatched
+        or frame.height != EXPECTED_OA_SCOTLAND
+        or not low <= total <= high
+    ):
+        msg = (
+            f"Scottish output areas: {frame.height} rows (expected {EXPECTED_OA_SCOTLAND}), "
+            f"{unmatched} unmatched, total population {total:,.0f}"
+        )
+        raise RuntimeError(msg)
+    return frame.select("code", "population", "easting", "northing", "shapefile_population")
+
+
+def fetch_output_areas(*, england_wales_total: int) -> None:
     """Download the output areas of England and Wales and of Scotland.
 
     Args:
         england_wales_total: The number of output areas to request in England and Wales.
-        scotland_total: The number of output areas to request in Scotland.
 
     Raises:
         RuntimeError: If a code repeats, or the two England and Wales tables do not match.
@@ -543,29 +654,33 @@ def fetch_output_areas(*, england_wales_total: int, scotland_total: int) -> None
         msg = f"England and Wales output areas: {unmatched} unmatched codes or a repeated code"
         raise RuntimeError(msg)
     write_parquet_atomic(frame=england_wales, path=GB_PATHS.oa_england_wales)
-    scotland = _paged(
-        cache_dir=folder / "_scotland_oa_cache",
-        total=scotland_total,
-        page=SCOTLAND_OA_PAGE,
-        fetch=partial(_arcgis_page, url=SCOTLAND_OA_URL, page=SCOTLAND_OA_PAGE, centroid=True),
-        label="scotland output areas",
+    cache = folder / "_scotland_cache"
+    scotland = scotland_output_areas(
+        population_csv=_download(
+            url=SCOTLAND_POPULATION_URL, path=cache / "outputarea2022_usualresidentpopulation.csv"
+        ),
+        centroid_zip=_download(url=SCOTLAND_CENTROID_URL, path=cache / "output-area-2022-pwc.zip"),
     )
-    if scotland["code"].is_duplicated().any():
-        msg = "a Scottish output-area code repeats"
-        raise RuntimeError(msg)
-    scotland = scotland.with_columns(population=pl.lit(SCOTLAND_POPULATION_2022 / scotland.height))
     write_parquet_atomic(frame=scotland, path=GB_PATHS.oa_scotland)
+    differing = scotland.filter(pl.col("population") != pl.col("shapefile_population")).height
     write_lineage(
         product_dir=folder,
         note={
-            "source_address": [NOMIS_URL, OA_CENTROID_URL, SCOTLAND_OA_URL],
+            "source_address": [
+                NOMIS_URL,
+                OA_CENTROID_URL,
+                SCOTLAND_POPULATION_URL,
+                SCOTLAND_CENTROID_URL,
+            ],
+            "source_pages": ["https://www.nomisweb.co.uk/sources/census_2021", NRS_PAGE],
             "script": SCRIPT_PATH,
             "rows": {"england_wales": england_wales.height, "scotland": scotland.height},
             "population": {
                 "england_wales": float(england_wales["population"].sum()),
                 "scotland": float(scotland["population"].sum()),
             },
-            "licence": OGL,
+            "scotland_population_differing_from_shapefile_count": differing,
+            "licence": {"england_wales": OGL, "scotland": NRS_LICENCE},
         },
     )
     _readme(
@@ -573,23 +688,27 @@ def fetch_output_areas(*, england_wales_total: int, scotland_total: int) -> None
         frame=pl.concat([england_wales, scotland.select(england_wales.columns)]),
         title="Census output areas of Great Britain, with population and centroid",
         source_page="https://www.nomisweb.co.uk/sources/census_2021",
-        licence=f"{OGL} {NESO_LICENCE} for the licence areas.",
+        licence=(f"England and Wales: {OGL} Scotland: {NRS_LICENCE} Licence areas: {NESO_LICENCE}"),
         timestamp_convention="No time columns.",
         descriptions={
             "code": "The output-area code.",
             "population": (
-                "Usual residents, Census 2021, in England and Wales; an equal share of Scotland's "
-                "Census 2022 population in Scotland."
+                "Usual residents: Census 2021 in England and Wales, Census 2022 in Scotland."
             ),
             "easting": "Centroid easting, EPSG:27700, metres.",
             "northing": "Centroid northing, EPSG:27700, metres.",
         },
         gotchas=[
+            "Both nations' centroids are population-weighted.",
             (
-                "England and Wales's centroids are population-weighted; Scotland's are the "
-                "polygons' geometric centroids."
+                "Scotland's `shapefile_population` is the centroid file's own count and differs "
+                "from the CSV's usual residents on some output areas (the lineage counts them); "
+                "`population` is the CSV's."
             ),
-            "Scotland's output-area populations are equal shares, not counts.",
+            (
+                "England and Wales count residents on Census Day 2021 (21 March 2021); Scotland "
+                "on Census Day 2022 (20 March 2022)."
+            ),
         ],
         cache_hint="the `_*_cache/` folders",
     )
@@ -632,9 +751,6 @@ def measure(*, scratch: Path) -> dict[str, Any]:
         "oa_centroid_page_0": partial(
             _arcgis_page, "0", url=OA_CENTROID_URL, page=OA_CENTROID_PAGE, centroid=False
         ),
-        "scotland_oa_page_0": partial(
-            _arcgis_page, "0", url=SCOTLAND_OA_URL, page=SCOTLAND_OA_PAGE, centroid=True
-        ),
     }
     for name, fetch in chunks.items():
         frame = fetch()
@@ -668,9 +784,7 @@ def main() -> None:
         fetch_neso(today=today)
     if args.source in {"geography", "all"}:
         fetch_licence_areas()
-        fetch_output_areas(
-            england_wales_total=EXPECTED_OA_ENGLAND_WALES, scotland_total=EXPECTED_OA_SCOTLAND
-        )
+        fetch_output_areas(england_wales_total=EXPECTED_OA_ENGLAND_WALES)
     if args.source in {"calendar", "all"}:
         fetch_calendar()
 

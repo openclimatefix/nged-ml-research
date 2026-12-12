@@ -225,15 +225,21 @@ def test_every_run_expanded_before_one_completion_gets_that_completion():
     backfill = [datetime(2026, 9, day) for day in range(1, 11)]
     events.append(("Expand dataset", datetime(2026, 11, 18, 8, 5), [*backfill, *inits]))
     events.append(("Update at 2026-11-18", datetime(2026, 11, 18, 8, 30), None))
+    # After an outage, one expansion adds several new runs at once.
+    catch_up = [datetime(2026, 11, day) for day in range(17, 21)]
+    events.append(("Expand dataset", datetime(2026, 11, 20, 13, 0), [*backfill, *inits, *catch_up]))
+    events.append(("Update at 2026-11-20", datetime(2026, 11, 20, 15, 8), None))
     commits = dynamical.commit_times_from_history(events=events)
     by_run = dict(commits.iter_rows())
     assert by_run[datetime(2026, 11, 1)] == datetime(2026, 11, 1, 8, 25)
     for day in range(3, 17):
         assert by_run[datetime(2026, 11, day)] == datetime(2026, 11, 17, 8, 30)
-    # The runs in the store before the walk, and a backfill, get no commit time.
+    for day in range(17, 21):
+        assert by_run[datetime(2026, 11, day)] == datetime(2026, 11, 20, 15, 8)
+    # The runs in the store before the walk, and a backfill behind the newest run, get none.
     assert datetime(2026, 10, 15) not in by_run
     assert datetime(2026, 9, 5) not in by_run
-    assert commits.height == 15
+    assert commits.height == 19
 
 
 def test_the_transfer_counts_the_inner_chunks_the_box_touches():
@@ -342,6 +348,42 @@ def test_ndf_as_of_takes_a_rolling_issue_published_between_08_45_and_09_00_utc()
     assert chosen.filter(pl.col("time") > datetime(2026, 1, 11, 6, 30))[
         "demand_mw"
     ].unique().to_list() == [1.0]
+
+
+def _embedded_archive(path: Path, *, issue_clock: str) -> Path:
+    """Write two embedded issues at 12:12, one in January and one in July 2025.
+
+    `issue_clock` is `local` (NESO's convention: July's first half-hour ends at 11:30 UTC) or `utc`
+    (a changed convention: July's first half-hour would end at 12:30 UTC).
+    """
+    july_end = "11:30:00" if issue_clock == "local" else "12:30:00"
+    pl.DataFrame(
+        {
+            "Forecast_Datetime": ["2025-01-10T12:12:00"] * 2 + ["2025-07-10T12:12:13"] * 2,
+            "DATE_GMT": ["2025-01-10T00:00:00"] * 2 + ["2025-07-10T00:00:00"] * 2,
+            "TIME_GMT": ["12:30:00", "13:00:00", july_end, "13:30:00"],
+            "EMBEDDED_SOLAR_CAPACITY": ["17000", "17000", "18000", "18000"],
+        }
+    ).write_parquet(path)
+    return path
+
+
+def test_embedded_issue_times_are_read_as_local_time_and_converted_to_utc(tmp_path):
+    issues = sources.read_embedded_capacity(
+        path=_embedded_archive(tmp_path / "embedded.parquet", issue_clock="local")
+    )
+    assert issues["issue_time"].to_list() == [
+        datetime(2025, 1, 10, 12, 12),
+        datetime(2025, 7, 10, 11, 12, 13),
+    ]
+    assert issues["embedded_solar_capacity_mw"].to_list() == [17000.0, 18000.0]
+
+
+def test_embedded_clock_check_refuses_issue_times_that_are_not_local(tmp_path):
+    with pytest.raises(ValueError, match="London local time"):
+        sources.read_embedded_capacity(
+            path=_embedded_archive(tmp_path / "embedded.parquet", issue_clock="utc")
+        )
 
 
 def test_capacity_reads_the_newest_issue_and_the_declared_exception_before_the_archive():
@@ -640,6 +682,50 @@ def test_licence_area_lookup_rejects_a_mismatched_name(tmp_path):
     )
     with pytest.raises(ValueError, match="named _N, not _P"):
         population.licence_areas(path=path)
+
+
+def _dbf(*, fields: list[tuple[str, int]], rows: list[tuple[str, ...]]) -> bytes:
+    """Build a minimal dBase III table of character fields."""
+    import struct
+
+    header_bytes = 32 + 32 * len(fields) + 1
+    record_bytes = 1 + sum(width for _, width in fields)
+    out = bytearray(
+        struct.pack("<BBBBIHH20x", 3, 124, 5, 19, len(rows), header_bytes, record_bytes)
+    )
+    for name, width in fields:
+        out += struct.pack("<11sc4xB15x", name.encode(), b"C", width)
+    out += b"\r"
+    for row in rows:
+        out += b" " + b"".join(
+            value.rjust(width).encode() for value, (_, width) in zip(row, fields, strict=True)
+        )
+    return bytes(out + b"\x1a")
+
+
+def test_scottish_output_areas_join_counts_to_population_weighted_centroids(monkeypatch):
+    import io
+    import zipfile
+
+    fetch = pytest.importorskip("e00793_fetch")
+    monkeypatch.setattr(fetch, "EXPECTED_OA_SCOTLAND", 2)
+    monkeypatch.setattr(fetch, "SCOTLAND_POPULATION_RANGE", (200, 300))
+    fields = [("code", 9), ("Popcount", 10), ("easting", 6), ("northing", 7)]
+    table = _dbf(
+        fields=fields,
+        rows=[("S00000001", "120", "393865", "806312"), ("S00000002", "131", "325000", "674000")],
+    )
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as handle:
+        handle.writestr(fetch.SCOTLAND_CENTROID_DBF, table)
+    csv = b"OutputArea2022,UsualResidentPopulation\nS00000001,120\nS00000002,130\n"
+    frame = fetch.scotland_output_areas(population_csv=csv, centroid_zip=archive.getvalue())
+    assert frame.sort("code")["population"].to_list() == [120.0, 130.0]
+    assert frame.sort("code")["easting"].to_list() == [393865.0, 325000.0]
+    assert frame.filter(pl.col("population") != pl.col("shapefile_population")).height == 1
+    bad_csv = csv + b"S00000003,10\n"
+    with pytest.raises(RuntimeError, match="unmatched"):
+        fetch.scotland_output_areas(population_csv=bad_csv, centroid_zip=archive.getvalue())
 
 
 def test_licence_area_letters_cover_the_fourteen_groups():

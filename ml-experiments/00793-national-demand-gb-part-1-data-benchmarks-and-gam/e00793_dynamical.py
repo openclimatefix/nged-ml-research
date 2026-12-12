@@ -70,9 +70,6 @@ PREFIX: Final[str] = "ecmwf-ifs-ens-forecast-15-day-0-25-degree/v0.1.0.icechunk"
 REGION: Final[str] = "us-west-2"
 EXPAND_PREFIX: Final[str] = "Expand dataset"
 COMPLETE_PREFIX: Final[str] = "Update at"
-BACKFILL_RUNS: Final[int] = 3
-"""An expansion adding more than this many runs at once is a backfill, not a live daily update, so
-its runs' commit times say nothing about when the runs were published."""
 GB_BOX: Final[dict[str, tuple[float, float]]] = {
     "latitude": (49.5, 61.5),
     "longitude": (-8.75, 2.25),
@@ -107,9 +104,12 @@ def commit_times_from_history(*, events: Iterable[HistoryEvent]) -> pl.DataFrame
     Each daily update appends a run with an "Expand dataset" commit, writes it in "Update worker"
     commits, and completes it with an "Update at" commit. Every run added by an expansion waits
     for the next completion; several expansions can come before one completion, and every run
-    they added gets that completion's time. The runs already in the store at the first expansion
-    are the store's history before the walk and get no commit time. A run added by an expansion
-    that adds more than `BACKFILL_RUNS` runs is a backfill and gets no commit time either.
+    they added gets that completion's time. One expansion can also add several runs at once after
+    an outage (on 17 November 2026 one expansion added the runs of 3 to 17 November), and each
+    gets the completion that followed. The runs already in the store at the first expansion are
+    the store's history before the walk and get no commit time. A run added behind the newest run
+    already in the store is a backfill (on 2 November 2026 the store re-added its whole archive)
+    and gets no commit time either.
 
     Args:
         events: The snapshots in write order.
@@ -124,10 +124,10 @@ def commit_times_from_history(*, events: Iterable[HistoryEvent]) -> pl.DataFrame
         if message.startswith(EXPAND_PREFIX) and inits is not None:
             if known is None:
                 known = set(inits[:-1])
+            newest = max(known, default=None)
             added = [init for init in inits if init not in known]
             known.update(added)
-            if len(added) <= BACKFILL_RUNS:
-                pending.extend(added)
+            pending.extend(init for init in added if newest is None or init > newest)
         elif message.startswith(COMPLETE_PREFIX):
             for init in pending:
                 seen.setdefault(init, written_at)

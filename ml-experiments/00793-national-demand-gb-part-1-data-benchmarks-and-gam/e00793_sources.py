@@ -448,33 +448,98 @@ def read_historic_demand(*, path: Path) -> pl.DataFrame:
     return frame
 
 
+CLOCK_TOLERANCE: Final[timedelta] = timedelta(minutes=15)
+
+
+def check_issue_clock(*, issues: pl.DataFrame) -> timedelta:
+    """Check that converting `Forecast_Datetime` from London local time to UTC is right.
+
+    NESO writes `Forecast_Datetime` in London local time but `DATE_GMT` and `TIME_GMT` (each
+    half-hour's end) in UTC. In a sample of 2025, the 12:12 issue's first half-hour ended at 11:30
+    UTC in July and at 12:30 UTC in January, and 30 March 2025 had no 01:12 issue. Once the issue
+    times are converted to UTC, the gap from an issue to the end of its first half-hour must be
+    the same in summer time and in winter; if NESO's convention changed, the two gaps differ by an
+    hour.
+
+    Args:
+        issues: Columns `issue_time` (UTC), `summer_time` (of the issue), and `first_end` (the end
+            of the issue's first half-hour, UTC), one row per issue.
+
+    Returns:
+        The median gap over every issue.
+
+    Raises:
+        ValueError: If the median gaps of summer-time and winter issues differ by more than
+            `CLOCK_TOLERANCE`, or either season has no issue.
+    """
+    gaps = issues.with_columns(
+        gap_minutes=(pl.col("first_end") - pl.col("issue_time")).dt.total_seconds() / 60.0
+    )
+    by_season = dict(gaps.group_by("summer_time").agg(pl.col("gap_minutes").median()).iter_rows())
+    if set(by_season) != {True, False}:
+        msg = "the embedded archive needs issues in both summer time and winter to check its clock"
+        raise ValueError(msg)
+    summer = timedelta(minutes=by_season[True])
+    winter = timedelta(minutes=by_season[False])
+    if abs(summer - winter) > CLOCK_TOLERANCE:
+        msg = (
+            f"Forecast_Datetime does not read as London local time: the median gap to the first "
+            f"half-hour is {summer} in summer time and {winter} in winter"
+        )
+        raise ValueError(msg)
+    return timedelta(minutes=gaps.select(pl.col("gap_minutes").median()).item())
+
+
 def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
     """Read the embedded solar capacity that each issue of NESO's embedded forecast states.
+
+    `Forecast_Datetime` is London local time (`check_issue_clock`) and is converted to UTC here.
+    On the October clock-change day the repeated hour is read as its later, summer-time-free
+    instance, so an ambiguous issue counts as published at the later of its two possible times.
 
     Args:
         path: The parquet of the archive written by `e00793_fetch.py neso`.
 
     Returns:
-        Columns `issue_time` (the issue's `Forecast_Datetime`, UTC) and
+        Columns `issue_time` (the issue's `Forecast_Datetime`, converted to naive UTC) and
         `embedded_solar_capacity_mw` (the largest capacity the issue states), one row per issue.
 
     Raises:
-        ValueError: If an issue time fails to parse.
+        ValueError: If an issue time fails to parse, or the clock check fails.
     """
     text = pl.col("Forecast_Datetime").str.strip_chars().str.replace(r"Z$", "")
+    local = pl.coalesce(
+        text.str.to_datetime(format="%Y-%m-%dT%H:%M:%S", strict=False, time_unit="us"),
+        text.str.to_datetime(format="%Y-%m-%d %H:%M:%S", strict=False, time_unit="us"),
+        text.str.to_datetime(format="%Y-%m-%dT%H:%M", strict=False, time_unit="us"),
+    )
     frame = pl.read_parquet(
-        path, columns=["Forecast_Datetime", "EMBEDDED_SOLAR_CAPACITY"]
-    ).with_columns(
-        issue_time=pl.coalesce(
-            text.str.to_datetime(format="%Y-%m-%dT%H:%M:%S", strict=False, time_unit="us"),
-            text.str.to_datetime(format="%Y-%m-%d %H:%M:%S", strict=False, time_unit="us"),
-            text.str.to_datetime(format="%Y-%m-%dT%H:%M", strict=False, time_unit="us"),
+        path, columns=["Forecast_Datetime", "DATE_GMT", "TIME_GMT", "EMBEDDED_SOLAR_CAPACITY"]
+    ).with_columns(issue_local=local)
+    if frame["issue_local"].null_count():
+        bad = frame.filter(pl.col("issue_local").is_null())["Forecast_Datetime"].head(5).to_list()
+        msg = f"{frame['issue_local'].null_count()} unparsed Forecast_Datetime values, e.g. {bad}"
+        raise ValueError(msg)
+    frame = frame.with_columns(
+        issue_time=pl.col("issue_local")
+        .dt.replace_time_zone(LONDON, ambiguous="latest")
+        .dt.convert_time_zone("UTC")
+        .dt.replace_time_zone(None),
+        summer_time=pl.col("issue_local")
+        .dt.replace_time_zone(LONDON, ambiguous="latest")
+        .dt.dst_offset()
+        != pl.duration(hours=0),
+        period_end=pl.col("DATE_GMT")
+        .str.slice(0, 10)
+        .str.to_date(format="%Y-%m-%d")
+        .cast(pl.Datetime("us"))
+        + pl.col("TIME_GMT").str.slice(0, 5).str.to_time(format="%H:%M").cast(pl.Duration("us")),
+    )
+    check_issue_clock(
+        issues=frame.group_by("issue_time").agg(
+            pl.col("summer_time").first(), first_end=pl.col("period_end").min()
         )
     )
-    if frame["issue_time"].null_count():
-        bad = frame.filter(pl.col("issue_time").is_null())["Forecast_Datetime"].head(5).to_list()
-        msg = f"{frame['issue_time'].null_count()} unparsed Forecast_Datetime values, e.g. {bad}"
-        raise ValueError(msg)
     return (
         frame.group_by("issue_time")
         .agg(embedded_solar_capacity_mw=pl.col("EMBEDDED_SOLAR_CAPACITY").cast(pl.Float64).max())
@@ -542,10 +607,9 @@ def capacity_as_of(
 def read_output_areas(*, england_wales: Path, scotland: Path) -> pl.DataFrame:
     """Read the output areas of Great Britain: code, population, and centroid in EPSG:27700.
 
-    England and Wales's output areas carry their Census 2021 population and population-weighted
-    centroid. Scotland's carry their geometric centroid and an equal share of Scotland's Census 2022
-    population, because no output-area population table was found (a departure recorded in the
-    write-up).
+    England and Wales's output areas carry their Census 2021 usual residents and
+    population-weighted centroid; Scotland's carry their Census 2022 usual residents and
+    population-weighted centroid from National Records of Scotland.
 
     Args:
         england_wales: The parquet with `code`, `population`, `easting`, and `northing`.
