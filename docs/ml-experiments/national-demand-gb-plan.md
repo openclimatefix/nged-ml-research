@@ -928,8 +928,13 @@ history grid and from the attention. The prediction is copied from the result of
 **GB part 4 asks whether a small network that reads the 14 GSP-group forecasts gives a better
 national forecast than K1's own.** GB part 4 runs if and only if contrast C2 of experiment 781
 (France: summation network), N minus F ("the regions carry information"), has an upper bound below
-zero. The design is that of experiment 781 (France: summation network), trained on GB part 2's
-stored forecasts from the 2022 folds onwards. The arms:
+zero. **Experiment 781 (France: summation network) gave C2 an upper bound of +116.4 MW, so GB part 4
+does not run under this gate.** The design below is kept for the record. The audit of experiment
+781 (France: summation network) found, post hoc, that a variant reading only the 12 regional
+medians tied `F` and K1, and that early stopping on weeks interleaved with the training months
+ranked `N` above `F` while the test months ranked it below. The design is that of experiment 781
+(France: summation network), trained on GB part 2's stored forecasts from the 2022 folds onwards.
+The arms:
 
 - **`N`:** the summation network, reading K1's 14 regional forecasts and K1's national forecast.
 - **`F`:** the national-only twin, the same network reading K1's national forecast alone.
@@ -1005,7 +1010,7 @@ the K1 network](#gb-part-2-the-k1-network).
 | 210 of 214 first-step chains ran all 60 epochs (experiment 779, France: K1 network) | Check failed | GB part 2 raises the first step's cap to 100 epochs, and reports the kept epochs |
 | The 09:00 UTC twin, which reads the fresher weather run, scored 18 to 24 MW below the 08:00 UTC forecasts (experiments 778, France: data, benchmarks, GAM, and 779, France: K1 network) | Measured | GB's headline origin is 09:00 UTC, built around NESO's 08:45 local issue; the 12:00 UTC origin uses NESO's 11:47 local issue |
 | The axial-attention network ([experiment 780 (France: axial-attention network)](00780-national-demand-france-part-3-msa-network/result.md)) | Planned, not yet run | GB part 3 runs if and only if the verdict of experiment 780 (France: axial-attention network) is supported or a small gain |
-| The regional summation network ([experiment 781 (France: summation network)](00781-national-demand-france-part-4-summation-network/result.md)) | Planned, not yet run | GB part 4 runs if and only if contrast C2 of experiment 781 (France: summation network), N minus F ("the regions carry information"), has an upper bound below zero |
+| The summation network `N`, which read France's forecast and the 12 regional forecasts, scored 896 MW against 860 MW for the national-only twin `F` and 854 MW for K1; C2 (`N` minus `F`) was +36.1 MW, interval -35.6 to +116.4 MW ([experiment 781 (France: summation network)](00781-national-demand-france-part-4-summation-network/result.md)) | Inconclusive; audit: a post hoc variant reading only the 12 regional medians tied `F` and K1, and `N`'s held-out weeks ranked the arms wrongly | GB part 4 does not run under its gate, because C2's upper bound is above zero; if the maintainer revisits it, the French evidence points to regional medians only as inputs, and early stopping on the months after the training window |
 | Two ENS runs held missing values, and one fold had 39 target hours with a missing input (experiments 778, France: data, benchmarks, GAM, and 779, France: K1 network) | Data bug, filled with the training mean | GB part 1 counts missing values in every production-table run, and drops a member with a missing value, as `studies.dp_ens_weather` does |
 | ENTSO-E's French load was stamped one hour late in two windows (experiment 778, France: data, benchmarks, GAM) | Data bug, corrected | GB part 1 runs the same month-by-month lag survey of INDO against NESO's settlement-based ND |
 
