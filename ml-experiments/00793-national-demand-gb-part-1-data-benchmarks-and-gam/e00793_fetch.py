@@ -43,7 +43,6 @@ from e00793_settings import EXPERIMENT_DIR, GB_PATHS, INPUTS_DIR
 from fetch_agv import CSV_COLUMNS, read_year_zip
 from fetch_system_series import SERIES, add_period_time, run_series
 from market_common import (
-    ELEXON_LICENCE,
     fetch_missing_chunks,
     get_json,
     get_response,
@@ -68,6 +67,24 @@ AGV_FIRST_YEAR: Final[int] = 2020
 AGV_ZIP_URL: Final[str] = "https://www.elexon.co.uk/open-data/AGV_{year}.zip"
 AGV_FIRST_SETTLEMENT_DATE: Final[date] = date(2019, 1, 1)
 NESO_API: Final[str] = "https://api.neso.energy/api/3/action"
+BMRS_LICENCE_URL: Final[str] = (
+    "https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/"
+)
+BMRS_LICENCE: Final[str] = (
+    "Elexon's BMRS data licence (" + BMRS_LICENCE_URL + "), checked on 12 December 2026: Elexon "
+    'grants a "worldwide, royalty-free, perpetual, non-exclusive licence to Use the BMRS Data" '
+    "to anyone who is not a BSC Party, on condition that the user acknowledges the source with "
+    'the attribution "Contains BMRS data © Elexon Limited copyright and database right [year].", '
+    "links to the licence where possible, and does not suggest official status or endorsement."
+)
+"""The licence of INDO and NDF, quoted from Elexon's own licence page."""
+AGV_TERMS: Final[str] = (
+    "Elexon's open settlement data page (https://elexon.co.uk/data/open-settlement-data), checked "
+    'on 12 December 2026, states no licence; it says only "We have provided this data for you '
+    'to download and use as part of ad hoc analysis." Publication outside the project needs '
+    "Elexon's terms confirmed first."
+)
+"""The terms of the AGV files, quoted from the page that publishes them."""
 NESO_LICENCE: Final[str] = (
     "NESO Open Data Licence v1.0 (https://www.neso.energy/data-portal/neso-open-licence); "
     "attribution: 'Supported by National Energy System Operator Open Data'."
@@ -173,6 +190,9 @@ def fetch_elexon(*, root: Path, end: date, threads: int) -> None:
         spec=SERIES["elexon_demand_outturn"], root=root, start=INDO_START, end=end, threads=threads
     )
     run_series(spec=SERIES["elexon_ndf"], root=root, start=NDF_START, end=end, threads=threads)
+    # The shared readers' README carries an unchecked licence line; this note quotes Elexon's page.
+    for name in ("elexon_demand_outturn", "elexon_ndf"):
+        (root / SERIES[name].name / "LICENCE.md").write_text(f"# Licence\n\n{BMRS_LICENCE}\n")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -237,6 +257,7 @@ def fetch_agv(*, today: date) -> None:
             "rows": frame.height,
             "rows_per_run": dict(runs),
             "chunks_not_published": outcome["not_published"],
+            "licence": AGV_TERMS,
         },
     )
     _readme(
@@ -244,7 +265,7 @@ def fetch_agv(*, today: date) -> None:
         frame=frame,
         title="Elexon Aggregated GSP Group Take (AGV), every settlement run",
         source_page="https://elexon.co.uk/data/open-settlement-data",
-        licence=ELEXON_LICENCE,
+        licence=AGV_TERMS,
         timestamp_convention=(
             "`time` is the naive UTC start of the settlement period; `settlement_date` is the "
             "local settlement day; `flow_run_date` is the day the run was produced."
