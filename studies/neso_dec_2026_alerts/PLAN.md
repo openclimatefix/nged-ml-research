@@ -38,7 +38,8 @@ notice. It can explain why a shortfall shrank or a notice was cancelled.
 ## Data (all public; URL and licence recorded in a table on the page)
 
 - Elexon BMRS Insights API, `https://data.elexon.co.uk/bmrs/api/v1`: `SYSWARN`; `NDF` and `TSDF`
-  (filtered to boundary `N`, with the row count per `publishTime` asserted; day-ahead national and transmission demand forecasts) with `INDO` and `ITSDO` (initial outturn);
+  (filtered to boundary `N`, with the row count per `publishTime` asserted; day-ahead national and
+  transmission demand forecasts) with `INDO` and `ITSDO` (initial outturn);
   `WINDFOR` (hourly) paired with `AGWS` onshore plus offshore, because validation found `WINDFOR`
   within 2% of `AGWS` but 12% above `FUELHH` `WIND`; the hourly label of `WINDFOR` matches the 30 to
   60 minutes before it, so the study scans the label offset and reports the one it uses;
@@ -61,13 +62,15 @@ notice. It can explain why a shortfall shrank or a notice was cancelled.
 Time convention: `startTime` is UTC, `settlementDate` and settlement periods are UK local time (equal
 to UTC in the event window; no clock change falls in November to February). Notice text times are UK
 local time; the script records both `publishTime` and the time stated in the text (they differ by up
-to 37 minutes) and uses the earlier of the two as the cutoff. Each series is checked for a half-hour label shift against a
+to 37 minutes) and uses the earlier of the two as the cutoff. Each series is checked for a half-hour
+label shift against a
 sibling series (France study lesson) and the check is printed in the report.
 
 ## Forecast issue times (no leakage of later information)
 
 Each forecast is read at two issue times, by `publishTime <= cutoff`, taking the latest issue for
-each `startTime`: (i) the last issue at or before 12:00 UTC on D-1 for `WINDFOR`, `NDF`, `TSDF`, and `MELNGC`. The
+each `startTime`: (i) the last issue at or before 12:00 UTC on D-1 for `WINDFOR`, `NDF`, `TSDF`, and
+`MELNGC`. The
 validation of the raw data found that each `NDF` issue stops at 04:30 UTC on D or D+1, and the first
 issue that holds all of day D appears at about 11:47 UTC on D-1 (median 11.78 hours after 00:00 on
 D-1), so an earlier cutoff returns a median of only 10 of 48 half-hours of day D;
@@ -85,13 +88,15 @@ published. `INDO` is an initial outturn and the page says so.
 **Forecast errors (Part B, Part C):** every weekday from November to February in winters 2023/24,
 2024/25, and 2025/26, plus 1 November to 4 December 2026. Excluded: public holidays in England and
 Wales and in Scotland (including St Andrew's Day, 30 November 2026), 24 December to 1 January, and
-every day with an Electricity Margin Notice. Temperature enters as nearness: the 40 comparison days nearest in daily mean GB temperature (ERA5
+every day with an Electricity Margin Notice. Temperature enters as nearness: the 40 comparison days
+nearest in daily mean GB temperature (ERA5
 for outturn bands; for Part B and error bands, the Open-Meteo `_previous_day2` forecast, with days
 lacking it dropped and printed). The page prints the largest temperature gap in each set, checks that
 ERA5 covers 7 and 8 December in its final rather than preliminary form, states each band's day count,
 and reports the day's rank ("larger error than 37 of 40 days"), not a percentile.
 
-**Levels (wind, demand, interconnector MW):** weekdays, November 2025 to February 2026 plus 1 November to 4 December
+**Levels (wind, demand, interconnector MW):** weekdays, November 2025 to February 2026 plus 1
+November to 4 December
 2026, same exclusions (fleet growth and new interconnectors make older winters unlike).
 
 Because a band of notice-free days is a set of comfortable-margin days, every driver is also compared
@@ -165,9 +170,11 @@ Page: `docs/studies/neso-supply-alerts-dec-2026.md`.
 
 ## Review triage
 
-Second review: all of M1 to M4 and S1 to S8 accepted (temperature nearness, contrast (f), no outturn flows
+Second review: all of M1 to M4 and S1 to S8 accepted (temperature nearness, contrast (f), no outturn
+flows
 at issue time, grouped interconnector rule, boundary filter, cutoffs, earlier-of-two time, `_previous_day1`
-gaps, wind pair, question 5, levels band, `FOU2T14D` lag). First review: accepted: 1 (framing), 2 and 5 (band and notice-day contrast), 3 (issue times), 4 (no shortfall
+gaps, wind pair, question 5, levels band, `FOU2T14D` lag). First review: accepted: 1 (framing), 2
+and 5 (band and notice-day contrast), 3 (issue times), 4 (no shortfall
 reconstruction), 6 (corrected scoping facts), 7 (like-for-like demand), 8 (drop `NONBM`), 9 (Elexon
 interconnector data, no causal France claim), 10 (temperature covariate), 11 and 13 (kept), 14 (tone).
 Rejected: none.

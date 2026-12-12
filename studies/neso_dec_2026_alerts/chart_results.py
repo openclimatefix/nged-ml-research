@@ -39,7 +39,7 @@ import polars as pl
 from studies.charts import CONTENT_WIDTH_PX, wrapped
 from studies.sources import STUDIES_DATA_DIR
 
-RESULTS_DIR: Final[Path] = STUDIES_DATA_DIR / "neso_dec_2026_alerts" / "results"
+RESULTS_DIR: Final[Path] = STUDIES_DATA_DIR.joinpath("neso_dec_2026_alerts", "results")
 SVGO: Final[tuple[str, ...]] = (
     "npx",
     "svgo@4",

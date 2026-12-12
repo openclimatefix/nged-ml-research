@@ -40,7 +40,7 @@ from validate_raw import (
     parse_warnings,
 )
 
-RESULTS_DIR: Final[Path] = STUDIES_DATA_DIR / "neso_dec_2026_alerts" / "results"
+RESULTS_DIR: Final[Path] = STUDIES_DATA_DIR.joinpath("neso_dec_2026_alerts", "results")
 REPORT_PATH: Final[Path] = RESULTS_DIR / "report.md"
 TEMPERATURE_PATH: Final[Path] = (
     STUDIES_DATA_DIR

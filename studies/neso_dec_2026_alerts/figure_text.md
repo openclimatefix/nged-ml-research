@@ -51,7 +51,8 @@ tables before `chart_results.py` can be written (no number would be typed by han
    `hourly_d1` already builds the wind and demand series; the script only has to write
    them.
 2. `ndf_issue_coverage.parquet` for figure 2: for each `NDF` issue in 5 to 8 December, `publish_time`,
-   first and last `start_time`, and the number of half-hours of day D the issue holds, per day D, and the same for each comparison day's issues at 11:00 on D-1 (column
+   first and last `start_time`, and the number of half-hours of day D the issue holds, per day D,
+   and the same for each comparison day's issues at 11:00 on D-1 (column
    `scope="comparison day at 11:00"`).
 3. `vintage_changes.parquet` for figure 3: for 7 and 8 December and for every comparison day, the value
    of each input read at 12:00 on D-1 and read at the notice cutoff (for comparison days, the
@@ -63,9 +64,11 @@ tables before `chart_results.py` can be written (no number would be typed by han
 
 ## Figure 1 (headline): the timeline
 
-**What it plots.** Three stacked panels with a shared time axis from 00:00 on 6 December to 24:00 on 9
+**What it plots.** Three stacked panels with a shared time axis from 00:00 on 6 December to 24:00 on
+9
 December. Panel A: horizontal bars, one per notice period, in rows (7 December 07:00 to 12:00; 8
-December 07:00 to 12:00; 8 December 12:00 to 21:00, then 18:00 to 21:00), with each bar running from the
+December 07:00 to 12:00; 8 December 12:00 to 21:00, then 18:00 to 21:00), with each bar running from
+the
 issue time to the cancellation time, the stated shortfall inside its left end, and the cancellation
 time at its right end, and with later re-issues as thinner bars. Panel B: GB wind, the day-ahead
 forecast and the outturn, hourly. Panel C: national demand, the day-ahead forecast and the initial
@@ -78,9 +81,9 @@ error was within its usual range
 
 - Great Britain, 6 to 9 December 2026, times in UTC. The day-ahead forecasts are the versions
   published by 12:00 on the day before each day.
-- Panels B and C: the <span in green>day-ahead forecast</span> and the <span in purple>measured
-  outturn</span>. Wind error is outturn minus forecast, so a negative number means less wind than
-  forecast.
+- Panels B and C: the `<span in green>day-ahead forecast</span>` and the
+  `<span in purple>measured outturn</span>`. Wind error is outturn minus forecast, so a negative
+  number means less wind than forecast.
 - From 07:00 to 12:00 on 7 and 8 December, wind was on average [1,232] and [1,179] megawatts below
   its forecast. The wind shortfall was larger than on [36] of the 40 days nearest in temperature to
   7 December and on [31] of the 40 nearest to 8 December. Demand came in [575] megawatts above its
@@ -97,12 +100,14 @@ error was within its usual range
 **Axis titles.** x: "Time (UTC), 6 to 9 December 2026" with ticks at 00:00 each day and 12:00,
 labelled "Sun 6 Dec", "Mon 7 Dec", "Tue 8 Dec", "Wed 9 Dec". y, panel A: none (the row labels name
 each notice period); bar length is time, the stated shortfall prints inside the left end of each bar
-(for example "1,700 MW short"), and the cancellation time prints at the right end. y, panel B: "Wind generation (MW)". y, panel C: "National demand (MW)".
+(for example "1,700 MW short"), and the cancellation time prints at the right end. y, panel B: "Wind
+generation (MW)". y, panel C: "National demand (MW)".
 
 **Legend entries (key above the plot; each glyph matches its mark).**
 
 - Thick bar: "Notice period, with the shortfall stated at first issue"
-- Thin bar: "Later re-issue of the same notice, with its new shortfall (the 8 December 12:00 to 21:00 notice narrowed on re-issue to 18:00 to 21:00)"
+- Thin bar: "Later re-issue of the same notice, with its new shortfall (the 8 December 12:00 to
+  21:00 notice narrowed on re-issue to 18:00 to 21:00)"
 - Solid green line: "Day-ahead forecast, as published by 12:00 on the day before"
 - Solid purple line: "Measured outturn"
 - Light grey vertical band across panels B and C: "Notice period" (a swatch of the same grey, the
@@ -146,7 +151,8 @@ forecasts". y: "Half-hours of the forecast day that the issue holds (out of 48)"
 - Dashed vertical line: "12:00 cutoff for the day-ahead error comparisons (Figures 1 and 4)"
 
 **Annotations.** Beside the first full-coverage dot: "first issue that holds all 48 half-hours:
-[11:47] on the day before". The median coverage at 11:00 across comparison days ([10] of 48, from the rows of
+[11:47] on the day before". The median coverage at 11:00 across comparison days ([10] of 48, from
+the rows of
 `ndf_issue_coverage` with `scope="comparison day at 11:00"`) is
 printed under the cutoff line as "an 11:00 cutoff would have read a median of [10] of 48".
 
@@ -162,7 +168,8 @@ distribution (dots stacked in a strip, with a band marking the middle 95%) and m
 December as large dots. The panel uses the 40 nearest-temperature days for the band.
 
 **Title.** On both notice mornings wind came in further below its forecast than on most of the 40
-comparison days nearest in temperature ([n_above_near] and [n_above_near] of 40, one count per day), while the demand error was within the
+comparison days nearest in temperature ([n_above_near] and [n_above_near] of 40, one count per day),
+while the demand error was within the
 usual range
 
 (Numbers filled from `n_above_near` and `M_near` for 7 and 8 December; the script tests the claim.)
@@ -170,7 +177,8 @@ usual range
 **Subtitle.**
 
 - Mean from 07:00 to 12:00 UTC on 7 and 8 December 2026, against the 40 comparison days nearest in
-  daily mean temperature to each notice day (two sets of 40). Forecast error is outturn minus the forecast read at 12:00 on the day before,
+  daily mean temperature to each notice day (two sets of 40). Forecast error is outturn minus the
+  forecast read at 12:00 on the day before,
   so a negative wind error means less wind than forecast.
 - Wind outturn here is what the wind farms delivered, after any instruction to reduce output. The
   study cannot separate wind that was not blowing from wind that was held back, so a low outturn
@@ -193,7 +201,9 @@ usual range
 - Large blue dot: "8 December 2026"
 - Dashed vertical line: "Median of the 40 nearest-temperature days"
 
-**Annotations.** Each large dot carries its rank in words: "a larger shortfall than on [n_above_near] of 40 days" for the wind error panel, and "larger than [N] of 40 days" or "smaller than [N] of 40 days" for the others.
+**Annotations.** Each large dot carries its rank in words: "a larger shortfall than on
+[n_above_near] of 40 days" for the wind error panel, and "larger than [N] of 40 days" or "smaller
+than [N] of 40 days" for the others.
 
 **Planned or exploratory.** All three panels planned. The tag "planned contrasts (a), (b), and (c)" sits
 under the subtitle.
@@ -209,7 +219,8 @@ non-wind plant (`FOU2T14D`). x: the day's rank among the comparison days, as the
 nearest-temperature days that it is larger than, from 0 to 100 percent. A dot for each notice day
 and a grey band for the middle of the range (10 to 90 percent, marked as the unremarkable zone).
 
-**Title.** At the notice cutoffs the de-rated margin was lower than on all but [n_above_near] of the 40
+**Title.** At the notice cutoffs the de-rated margin was lower than on all but [n_above_near] of the
+40
 comparison days nearest in temperature to each notice day, and the wind forecast lower than on all but
 [n_above_near]; the demand forecast was near the middle
 
@@ -219,11 +230,13 @@ percent "unremarkable" band from the plot and legend.)
 
 **Subtitle.**
 
-- Each input is the latest value published on Elexon's data portal by the notice cutoff, averaged over the notice period
+- Each input is the latest value published on Elexon's data portal by the notice cutoff, averaged
+  over the notice period
   (for the margins, the lowest value in the period), for 7 December (notice cutoff 23:20 on 6
   December) and 8 December (cutoff 21:15 on 7 December). The dot shows the share of the 40 comparison
   days nearest in temperature to that notice day (two sets of 40) that had a smaller value.
-- A position near 0 percent means smaller than almost every comparison day. For the margins, smaller means less spare capacity, so a low position means a tighter margin.
+- A position near 0 percent means smaller than almost every comparison day. For the margins, smaller
+  means less spare capacity, so a low position means a tighter margin.
   Planned: contrast (f).
 
 **Axis titles.** x: "Share of the 40 nearest-temperature comparison days that the value exceeds
@@ -239,7 +252,8 @@ half-hour)"; "De-rated margin (lowest half-hour)"; "Declared availability of non
 - Grey band: "Middle 80% of the comparison days' ranks (10 to 90 percent)"
 - Dashed vertical line: "Median (50 percent)"
 
-**Annotations.** The margin rows carry a right-hand note: "lower is a tighter margin". The wind row: "lower is a tighter margin".
+**Annotations.** The margin rows carry a right-hand note: "lower is a tighter margin". The wind row:
+"lower is a tighter margin".
 The demand row: "higher is a tighter margin". The availability row: "lower is a tighter margin".
 
 **Planned or exploratory.** Planned (contrast f). The tag "planned contrast (f)".
@@ -259,7 +273,8 @@ and margins (the de-rated margin and transmission demand included) each changed 
 of the comparison days
 
 (The script tests this on the absolute change against each notice day's 40 nearest-temperature
-days, fills [N] from the table, and if the table does not support it, the script uses a plain descriptive title: "How much each input changed between 12:00 on the day before and the
+days, fills [N] from the table, and if the table does not support it, the script uses a plain
+descriptive title: "How much each input changed between 12:00 on the day before and the
 notice, against comparison days".)
 
 **Subtitle.**
@@ -303,24 +318,35 @@ rank, for example "a larger change, up or down, than on [n_above] of [n_band] co
 
 **Tag.** Post hoc and descriptive: drawn after the main contrasts; no contrast was planned.
 
-**Title (tested against `issue_timeline`).** In the issues where the transmission demand forecast stepped up by more than 1,000 MW, the indicated margin stepped down by about the same amount in [k] of [n] cases. Fallback: "The forecasts and margins at each issue between 12:00 on the day before and the notice".
+**Title (tested against `issue_timeline`).** In the issues where the transmission demand forecast
+stepped up by more than 1,000 MW, the indicated margin stepped down by about the same amount in [k]
+of [n] cases. Fallback: "The forecasts and margins at each issue between 12:00 on the day before and
+the notice".
 
-**Panels.** A: 7 December (N14). B: 8 December (N16). Step lines of the window means of the demand forecast, the transmission demand forecast, the indicated margin, and the de-rated margin at every issue; dotted rules at the large steps (13:18 and 13:48), dashed rule at the notice cutoff. Panel titles give each step's size from the table.
+**Panels.** A: 7 December (N14). B: 8 December (N16). Step lines of the window means of the demand
+forecast, the transmission demand forecast, the indicated margin, and the de-rated margin at every
+issue; dotted rules at the large steps (13:18 and 13:48), dashed rule at the notice cutoff. Panel
+titles give each step's size from the table.
 
-**Subtitle.** States that a step up in the transmission demand forecast with the opposite step in the margin in the same issue is what scheduled exports would produce, and that the published data cannot show whether declared generation also changed. Contains BMRS data (c) Elexon Limited copyright and database right 2026.
+**Subtitle.** States that a step up in the transmission demand forecast with the opposite step in
+the margin in the same issue is what scheduled exports would produce, and that the published data
+cannot show whether declared generation also changed. Contains BMRS data (c) Elexon Limited
+copyright and database right 2026.
 
 ## Figure 7: the November notice days against 7 and 8 December (Part E)
 
 **What it plots.** For five inputs (national demand forecast, wind forecast, de-rated margin, indicated
 margin, and wind forecast error), seven dots per row: the five notice days of November (9, 24, 25, 26,
 27) in grey with their dates, and 7 and 8 December in orange and blue. The dots are drawn on the
-same percent-rank axis as figure 5, against the comparison days (levels band) and the other November notice days.
+same percent-rank axis as figure 5, against the comparison days (levels band) and the other November
+notice days.
 
 **Title.** The two December notice days differed from the five November notice days: a low wind forecast
 accompanied one November notice day only, while both December mornings combined a low wind forecast
 with a low de-rated margin
 
-(The title is conditional on the table. The script checks it against `part_e.parquet` and falls back to
+(The title is conditional on the table. The script checks it against `part_e.parquet` and falls back
+to
 "Where 7 and 8 December sit among the six other notice days" if a clause does not hold. The
 numbers in the table currently show 9 November with a very low wind forecast, and 24 November with a
 high wind forecast.)
@@ -328,7 +354,8 @@ high wind forecast.)
 **Subtitle.**
 
 - Each dot is the mean over that day's notice window, ranked against all [n_band] comparison days since
-  November 2025 (read from `part_e`) plus the November notice days other than the one ranked. The number of comparison days differs a little
+  November 2025 (read from `part_e`) plus the November notice days other than the one ranked. The
+  number of comparison days differs a little
   between inputs, because a day without a value is dropped from that input's band.
 - Smaller means less (less wind, less margin, less demand). Exploratory, and with only five November
   notice days and two December notice days, a pattern here is a description and not a test.
@@ -346,7 +373,8 @@ high wind forecast.)
 "lower is tighter" or "higher is tighter" as in figure 5. For the wind-forecast-error row: "more
 negative (wind below forecast) is tighter".
 
-**Planned or exploratory.** Tag: "planned contrast (e) for the comparison with November; the wind-forecast-error row is
+**Planned or exploratory.** Tag: "planned contrast (e) for the comparison with November; the
+wind-forecast-error row is
 exploratory".
 
 ---
@@ -361,7 +389,8 @@ each row, a grey interval shows the middle 95% of the same change in the same cl
 comparison days, and a dot shows 7 December. A vertical reference band marks the 500 MW cut in net
 import that the two requests describe (a leftward step of 400 to 600 MW).
 
-**Title.** No single neighbouring system operator's flow dropped by about 500 MW in both windows, so the
+**Title.** No single neighbouring system operator's flow dropped by about 500 MW in both windows, so
+the
 public flow data do not identify who asked
 
 (Conditional. Table: only Elia's flow in 17:00 to 18:00, at [-510] megawatts, matches in size, and
@@ -376,8 +405,10 @@ it ranks below [5] of [250] days; none matches in the other window; `satisfies_r
   the far end of each. A positive change means more power flowing into GB. A drop of 500 MW
   is the size of the two emergency-assistance requests that NESO published.
 - Flows are the settled outturn for each interconnector and say what flowed, not why. Many flows
-  change by hundreds of megawatts in an hour for ordinary market reasons, and some operators connect to GB through two
-  or more interconnectors (RTE: IFA, IFA2, and ElecLink). The figure does not say which operator made either request. Each
+  change by hundreds of megawatts in an hour for ordinary market reasons, and some operators connect
+  to GB through two
+  or more interconnectors (RTE: IFA, IFA2, and ElecLink). The figure does not say which operator
+  made either request. Each
   dot is ranked against that window's 40 comparison days nearest in temperature to 7 December.
 
 **Axis titles.** x: "Change in net flow into GB over the window (MW; negative means less import)". y:
@@ -390,17 +421,20 @@ none (the row labels name each operator).
 - Pale band: "Drop of 400 to 600 MW, the size of the published request"
 - Dashed vertical line: "No change"
 
-**Annotations.** Each dot carries its rank in words: "a larger drop than on [245] of [250] comparison days".
+**Annotations.** Each dot carries its rank in words: "a larger drop than on [245] of [250]
+comparison days".
 
 **Planned or exploratory.** Contrast (d) is planned, but its test (the grouped rule) is reported in the
-text; the figure draws the data behind it. Tag: "planned contrast (d); the test result is reported in the text".
+text; the figure draws the data behind it. Tag: "planned contrast (d); the test result is reported
+in the text".
 
 ---
 
 ## Figure 9: how the comparison days were chosen, by temperature
 
 **What it plots.** One strip of dots, one per comparison day, x: the daily mean GB temperature
-(degrees Celsius). The 40 days nearest 7 December are drawn in a darker shade with an orange outline, and the 40
+(degrees Celsius). The 40 days nearest 7 December are drawn in a darker shade with an orange
+outline, and the 40
 nearest 8 December in a darker shade with a blue outline; a day in both sets carries both outlines.
 The seven notice days are marked as large dots (the five in November in grey, 7 December in orange,
 8 December in blue). A second panel below plots the same days against date (x: date, y: mean
@@ -415,11 +449,13 @@ of them, so the comparison is between days of similar temperature
 **Subtitle.**
 
 - Daily mean temperature in Great Britain, population-weighted over one point per region (approximate
-  weights from Office for National Statistics mid-2022 estimates), for the weekdays from November to February in the winters
+  weights from Office for National Statistics mid-2022 estimates), for the weekdays from November to
+  February in the winters
   2023/24 to 2025/26 and 1 to 4 December 2026, without holidays, 24 December to 1 January, or any
   notice day.
 - The two December notice days use the temperature forecast issued two days earlier, because the observed
-  temperature (ERA5, the European Centre for Medium-Range Weather Forecasts' reconstruction of past weather) was not yet published. The forecast differs from ERA5 by [0.69] degrees (root
+  temperature (ERA5, the European Centre for Medium-Range Weather Forecasts' reconstruction of past
+  weather) was not yet published. The forecast differs from ERA5 by [0.69] degrees (root
   mean square) on days with both. The other notice days use ERA5.
 
 **Axis titles.** x (top panel): "Daily mean GB temperature (degrees Celsius)". x (bottom panel): "Date".
@@ -435,8 +471,10 @@ y (bottom panel): "Daily mean GB temperature (degrees Celsius)". y (top panel): 
 - Large orange dot: "7 December 2026"
 - Large blue dot: "8 December 2026"
 
-**Annotations.** The nearest-days range is bracketed on the strip: "40 nearest to 7 December: [t_min_c] to [t_max_c]
-degrees", and the same for 8 December from its own set. The two December notice days carry the label "forecast, not observed".
+**Annotations.** The nearest-days range is bracketed on the strip: "40 nearest to 7 December:
+[t_min_c] to [t_max_c]
+degrees", and the same for 8 December from its own set. The two December notice days carry the label
+"forecast, not observed".
 
 **Planned or exploratory.** Descriptive. Tag: "method check, no contrast".
 
@@ -444,9 +482,14 @@ degrees", and the same for 8 December from its own set. The two December notice 
 
 ## Differences between this text and the drawn figures
 
-Round 3: Figure 5 panel E is now the indicated margin plus the transmission demand forecast with signed ranks, and its title names only the de-rated margin and the transmission demand forecast; Figure 6 is new; the later figures are 7, 8, and 9.
+Round 3: Figure 5 panel E is now the indicated margin plus the transmission demand forecast with
+signed ranks, and its title names only the de-rated margin and the transmission demand forecast;
+Figure 6 is new; the later figures are 7, 8, and 9.
 
-Figures were renumbered: the errors figure is Figure 3, the inputs at the cutoff is Figure 4, and the forecast vintage is Figure 5 (now with a fifth panel, the implied sum of maximum export limits, exploratory and approximate). Cross-references inside the planned text above may still use the old numbers; the drawn text in `figtext_drawn.md` is authoritative.
+Figures were renumbered: the errors figure is Figure 3, the inputs at the cutoff is Figure 4, and
+the forecast vintage is Figure 5 (now with a fifth panel, the implied sum of maximum export limits,
+exploratory and approximate). Cross-references inside the planned text above may still use the old
+numbers; the drawn text in `figtext_drawn.md` is authoritative.
 
 `chart_results.py --figtext-path` writes the filled-in titles and subtitles of the drawn figures
 (`figtext_drawn.md`). Where the two differ, the drawn text is the one the tables support.
