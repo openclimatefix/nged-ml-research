@@ -243,6 +243,26 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
   forecasts for 5 and 6 January 2024. `ens_day_ahead` now reads the run two UTC days before for an
   hour with no run one day before (leads 48 to 71 hours), flags the hour `day_ahead_fallback`, and
   prints the hours that read the fallback when the table is built.
+- **Elexon's INDO lacks 990 of its 188,976 half-hours from 1 March 2016 to 10 December 2026**,
+  spread over 42 local days. The fetched file has no row for those half-hours, and no row holds a
+  null INDO value. Most gaps are one day or part of a day: 17 June 2016 (47 half-hours), 25 and 26
+  September 2016, 1 and 2 June 2017, 9 and 10 November 2018, 16 and 17 February 2021, and 10 and
+  11 March 2021, among others. From 9 to 12 January 2019 about half the half-hours of each day are
+  missing, scattered through the day. Only two gaps fall in the development window, one half-hour
+  each, on 17 July 2023 and 29 December 2023. The data-validation pass found the gaps. The code
+  handles them as follows:
+    - An hour enters the national table only when both of its half-hours have INDO, so a missing
+      half-hour removes its hour.
+    - An hour with no INDO has no training row and no scored row, so no forecast is scored against
+      a missing target.
+    - The day lag falls back to an earlier hour, up to 6 hours before the cutoff, and flags the
+      fallback. The week lag, in the GAM and in the last-week benchmark, falls back from 7 days to
+      14 and flags it.
+    - A training row whose lag is still missing is dropped. A test hour whose lag is still missing
+      stops its fold with "test hours lack a feature". No fold in the development window meets
+      that case.
+- **ITSDO has 28 null half-hours from 9 to 12 January 2019.** The experiment reads INDO only, so
+  the nulls touch no table.
 - **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17
   November were committed together at 15:08 UTC on 17 November. The commit-time table records the
   late commits, so the origins on those days read the previous run that was committed in time.
@@ -261,8 +281,10 @@ forecast only slightly:
   memory of that step, and the full run's memory limit is set from that measurement.
 - The weather smoothers and the daily minimum and maximum temperatures advance over the rows that
   have an INDO value, so a gap in INDO on a target day changes that day's weather features slightly.
-- Nothing in the code asserts that INDO starts by April 2016. The data-validation pass after the
-  fetch checks it, because a later start would shorten the GAM's training rows without an error.
+  The longest gaps, of about 2 days, all fall in the training years from 2016 to 2021.
+- Nothing in the code asserts that INDO starts by April 2016, because a later start would shorten
+  the GAM's training rows without an error. The data-validation pass checks it instead: the
+  fetched INDO starts on 1 March 2016.
 
 ### Decisions and working decisions
 

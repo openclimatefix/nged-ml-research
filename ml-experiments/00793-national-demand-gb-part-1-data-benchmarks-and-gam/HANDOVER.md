@@ -62,11 +62,15 @@ says. The ERA5 script runs with `uv run --no-sync --with cdsapi --with netCDF4` 
 `uv run --no-sync`. `e00793_dynamical.py` and `e00793_era5.py` import `lineage` from
 `studies/weather_downloads`, and `e00793_fetch.py` imports from `studies/market_downloads`.
 
-**`MemoryMax=8G` holds until the smoke run has measured each phase's peak.** The `debiased`
-benchmark builds about 110 million rows before it filters, so the smoke run of
-`e00793_benchmarks.py` must report its peak: `/usr/bin/time -v` prints it as "Maximum resident set
-size". Set `MemoryMax` for each full phase to 1.5 times the peak the smoke run measured for that
-phase, rounded up to a whole GB. If the peak is above 8 GB, stop and ask before raising the limit.
+**`MemoryMax=8G` holds until a phase's peak has been measured.** `/usr/bin/time -v` prints the
+peak as "Maximum resident set size". Set `MemoryMax` for each full phase to 1.5 times the peak
+measured for that phase, rounded up to a whole GB, and stop and ask before raising any limit above
+16 GB. Two phases are known to need more than the default:
+
+- **`e00793_fetch.py neso` peaked at 11.2 GB resident** under an 8 GB scope, measured by
+  `/usr/bin/time -v`; the scope did not kill it. Run it with `MemoryMax=16G`.
+- **The `debiased` benchmark builds about 110 million rows before it filters**, so the smoke run of
+  `e00793_benchmarks.py` must measure its peak before the full benchmarks run.
 
 **Tally the GAM's CPU-hours as the folds run.** `run_fold` prints each fold's seconds; after each
 origin, add them to a running total in this file. The line is 13 CPU-hours, and the fits stop to
@@ -99,11 +103,13 @@ ask at 11 CPU-hours.
        the `data-validation` skill on that table and write its results to `validation.json` beside
        it.
 5. The 925 hPa fetch, once `review/t925_download_review.md` ends in `PASS`: run
-   `e00793_dynamical.py fetch`. Each run is validated before it is written, a run missing from
-   Dynamical's store is skipped and counted, and the fetch writes `lineage.json` and a README
-   beside the stores.
+   `e00793_dynamical.py fetch --workers 3` (1 to 3 runs at once). Each run is validated before it
+   is written, a run missing from Dynamical's store is skipped and counted, and the fetch writes
+   `lineage.json` and a README beside the stores. A fetch that is running keeps going until the
+   new head has its review markers; the restarted fetch skips every run already on disk.
 6. The data-validation pass on every fetched source. Besides the skill's checks, confirm that INDO
-   starts by April 2016: a later start shortens the GAM's training rows without an error.
+   starts by April 2016: a later start shortens the GAM's training rows without an error. The
+   fetched INDO starts on 1 March 2016.
 7. The smoke run of every phase with `--smoke`, measuring each phase's peak memory as above.
 8. `e00793_ens.py --workers 6`, `e00793_tables.py`, `e00793_gam.py --p0`, the folds of each origin
    (`--origin 09utc|12utc|08utc`, and `--weather era5` at 09utc), `e00793_benchmarks.py`, and, after
