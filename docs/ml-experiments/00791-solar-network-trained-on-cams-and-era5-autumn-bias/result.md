@@ -188,7 +188,8 @@ The text below defines each arm and each contrast where it first appears.
 - **Physics-lite on analysis weather (no network).** The physics-lite power (a closed-form PV model)
   computed from CAMS and ERA5 under-forecasts the observed power in September and October by 4.1
   and 4.7 points in the first year shown (year 0), 6.0 and 4.9 in year 1, and 7.5 and 10.9 in year
-  2. The two autumns of the test period are years 1 and 2 here, which are calendar autumns 2025 and 2026 and match the first and second autumn of the other figures. The autumn mean falls from -5.4 to -9.2
+  2. The two autumns of the test period are years 1 and 2 of this check, which are the first and
+  second autumn of the other figures. The autumn mean falls from -5.4 to -9.2
   points, so the farms' observed output fell about 3.8 points relative to irradiance before any
   network was fitted. The rows differ from those of the networks' scores (all valid times against
   origin months and leads), so the physics-lite error and A1's -1.83 are not a contrast.
