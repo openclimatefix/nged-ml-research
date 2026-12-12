@@ -235,7 +235,8 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
 - **NESO's embedded forecast archive writes `Forecast_Datetime` in London local time**, while its
   other time columns are UTC. A probe of 2025 found it: the 12:12 issue's first half-hour ended at
   11:30 UTC in July and at 12:30 UTC in January, and 30 March 2025 had no 01:12 issue. The reader
-  converts the issue times to UTC and checks the convention in every calendar year on every read.
+  converts the issue times to UTC and, on every read, checks the convention in every calendar year
+  up to May 2026 (the archive changed in June 2026; see below).
   A local time in the hour that the March clock change skips is read as one hour later.
 - **The production ENS table has no run for 3 January 2024.** The code review found it as a 2-day
   step in `ens_commit_times.parquet`. Before the fix, the 24 hours of 4 January 2024 had no
@@ -269,7 +270,22 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
   demand", because the misdated 29 and 30 October share a clock time at the autumn clock change.
   Without that coincidence, 2023 would have dropped out of the table silently. The reader now
   tries each two-digit-year format before its four-digit form, and both NESO readers refuse any
-  date before 2001.
+  date before 2001 or after the year after the current year.
+- **NESO changed its embedded forecast archive in mid-June 2026, inside the sealed block.** From
+  2019 to 12 June 2026, each issue came out at about 12 minutes past the hour and carried 624
+  half-hours, and with `Forecast_Datetime` read as London local time the first half-hour ended 17
+  minutes after the issue. From 13 June 2026 the issues come out at about 55 minutes past the hour
+  and carry about 646 half-hours, and read the same way, the first half-hour ends 95 minutes after
+  the issue from June to October 2026 and 30 minutes after it from November 2026. The 95-minute
+  gap would be 35 minutes if `Forecast_Datetime` were now UTC, so the archive's clock convention is
+  uncertain from the change. The whole-folder code review found the change by running the reader on
+  the real archive: the clock check, which compares summer and winter gaps per year, failed on
+  2026. The reader now runs the clock check only on issues before 1 June 2026, the start of the
+  sealed block; every decision time of the development window falls before then. The 60,169
+  issues before 1 June 2026 read exactly as before. An issue from 1 June 2026 on takes the later of
+  its two possible times, London local converted to UTC or the text read as UTC, so a forecaster
+  never reads an issue before it was published. The sealed block's convention needs a check of its
+  own before the sealed run.
 - **ITSDO has 28 null half-hours from 9 to 12 January 2019.** The experiment reads INDO only, so
   the nulls touch no table.
 - **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17

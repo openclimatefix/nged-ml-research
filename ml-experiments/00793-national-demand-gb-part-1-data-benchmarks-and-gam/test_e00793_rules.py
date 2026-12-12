@@ -390,6 +390,59 @@ def test_embedded_clock_check_refuses_issue_times_that_are_not_local(tmp_path):
         )
 
 
+def _changed_archive(path: Path) -> Path:
+    """Write the two 2025 issues, a January 2026 issue, and two issues in NESO's changed format.
+
+    The January 2026 issue follows the old convention. The July and November 2026 issues follow the
+    archive's convention from mid-June 2026: issued at 12:54 local time, with the first half-hour
+    ending 95 minutes later in July (read as London local time) and 30 minutes later in November.
+    Without the cut-off, 2026's summer and winter gaps differ by 77 minutes and the clock check
+    fails.
+    """
+    _embedded_archive(path, issue_clock="local")
+    old = pl.read_parquet(path)
+    changed = pl.DataFrame(
+        {
+            "Forecast_Datetime": [
+                "2026-01-10T12:12:00",
+                "2026-07-10T12:54:30",
+                "2026-11-10T12:54:30",
+            ],
+            "DATE_GMT": ["2026-01-10T00:00:00", "2026-07-10T00:00:00", "2026-11-10T00:00:00"],
+            "TIME_GMT": ["12:30:00", "13:30:00", "13:30:00"],
+            "EMBEDDED_SOLAR_CAPACITY": ["21000", "22000", "23000"],
+        }
+    )
+    pl.concat([old, changed]).write_parquet(path)
+    return path
+
+
+def test_embedded_clock_check_ignores_issues_from_the_archive_change(tmp_path):
+    issues = sources.read_embedded_capacity(path=_changed_archive(tmp_path / "embedded.parquet"))
+    assert issues.height == 5
+    pre = issues.filter(pl.col("issue_time") < sources.ARCHIVE_CHANGE_FROM)
+    assert pre["issue_time"].to_list() == [
+        datetime(2025, 1, 10, 12, 12),
+        datetime(2025, 7, 10, 11, 12, 13),
+        datetime(2026, 1, 10, 12, 12),
+    ]
+
+
+def test_an_issue_from_the_archive_change_reads_the_later_of_its_two_times(tmp_path):
+    issues = sources.read_embedded_capacity(path=_changed_archive(tmp_path / "embedded.parquet"))
+    post = issues.filter(pl.col("issue_time") >= sources.ARCHIVE_CHANGE_FROM)
+    # July: 12:54:30 as UTC is an hour later than 12:54:30 BST (11:54:30 UTC); November: equal.
+    assert post["issue_time"].to_list() == [
+        datetime(2026, 7, 10, 12, 54, 30),
+        datetime(2026, 11, 10, 12, 54, 30),
+    ]
+    assert post["embedded_solar_capacity_mw"].to_list() == [22000.0, 23000.0]
+
+
+def test_the_archive_change_cut_off_is_the_start_of_the_sealed_block():
+    assert sources.ARCHIVE_CHANGE_FROM.strftime("%Y-%m") == settings.GB.sealed_from_month
+
+
 def test_capacity_reads_the_newest_issue_and_the_declared_exception_before_the_archive():
     issues = pl.DataFrame(
         {
@@ -1321,4 +1374,21 @@ def test_historic_demand_refuses_a_date_before_the_earliest_year(tmp_path):
         }
     ).write_parquet(path)
     with pytest.raises(ValueError, match="parse before 2001"):
+        sources.read_historic_demand(path=path)
+
+
+def test_historic_demand_refuses_a_date_after_next_year(tmp_path):
+    path = tmp_path / "historic.parquet"
+    late = f"{sources.latest_neso_year() + 1}-01-01"
+    pl.DataFrame(
+        {
+            "SETTLEMENT_DATE": [late],
+            "SETTLEMENT_PERIOD": ["1"],
+            "ND": ["1"],
+            "TSD": ["1"],
+            "EMBEDDED_SOLAR_GENERATION": ["0"],
+            "EMBEDDED_SOLAR_CAPACITY": ["0"],
+        }
+    ).write_parquet(path)
+    with pytest.raises(ValueError, match=f"parse after {sources.latest_neso_year()}"):
         sources.read_historic_demand(path=path)

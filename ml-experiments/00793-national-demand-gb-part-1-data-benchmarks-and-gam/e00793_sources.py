@@ -12,7 +12,7 @@ half-hour's net take in MWh.
 """
 
 import json
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Final, Literal
 
@@ -413,6 +413,39 @@ EARLIEST_NESO_YEAR: Final[int] = 2001
 """The earliest year a NESO date may parse to; an earlier year means a format was misread."""
 
 
+def latest_neso_year() -> int:
+    """Return the latest year a NESO date may parse to: the year after the current year.
+
+    A later year means a format was misread (a day read as a year, for example).
+    """
+    return datetime.now(tz=UTC).year + 1
+
+
+def check_years(*, frame: pl.DataFrame, parsed: str, raw: str) -> None:
+    """Refuse a parsed date or time whose year falls outside the plausible NESO years.
+
+    Args:
+        frame: The frame holding both columns.
+        parsed: The parsed `Date` or `Datetime` column.
+        raw: The text column it was parsed from, quoted in the error.
+
+    Raises:
+        ValueError: If a year is before `EARLIEST_NESO_YEAR` or after `latest_neso_year()`.
+    """
+    latest = latest_neso_year()
+    year = pl.col(parsed).dt.year()
+    early = frame.filter(year < EARLIEST_NESO_YEAR)
+    if early.height:
+        bad = early[raw].head(5).to_list()
+        msg = f"{early.height} {raw} values parse before {EARLIEST_NESO_YEAR}, e.g. {bad}"
+        raise ValueError(msg)
+    late = frame.filter(year > latest)
+    if late.height:
+        bad = late[raw].head(5).to_list()
+        msg = f"{late.height} {raw} values parse after {latest}, e.g. {bad}"
+        raise ValueError(msg)
+
+
 def parse_dates(*, column: str) -> pl.Expr:
     """Parse a date column written in any of the formats NESO's yearly files use.
 
@@ -439,8 +472,8 @@ def read_historic_demand(*, path: Path) -> pl.DataFrame:
         Columns `time`, `nd_mw`, `tsd_mw`, `embedded_solar_mw`, and `embedded_solar_capacity_mw`.
 
     Raises:
-        ValueError: If a date fails to parse, parses before `EARLIEST_NESO_YEAR`, or a half-hour
-            repeats.
+        ValueError: If a date fails to parse, parses outside the plausible years (`check_years`),
+            or a half-hour repeats.
     """
     raw = pl.read_parquet(path)
     frame = raw.with_columns(local_date=parse_dates(column="SETTLEMENT_DATE"))
@@ -448,11 +481,7 @@ def read_historic_demand(*, path: Path) -> pl.DataFrame:
         bad = frame.filter(pl.col("local_date").is_null())["SETTLEMENT_DATE"].head(5).to_list()
         msg = f"{frame['local_date'].null_count()} unparsed SETTLEMENT_DATE values, e.g. {bad}"
         raise ValueError(msg)
-    early = frame.filter(pl.col("local_date").dt.year() < EARLIEST_NESO_YEAR)
-    if early.height:
-        bad = early["SETTLEMENT_DATE"].head(5).to_list()
-        msg = f"{early.height} SETTLEMENT_DATE values parse before {EARLIEST_NESO_YEAR}, e.g. {bad}"
-        raise ValueError(msg)
+    check_years(frame=frame, parsed="local_date", raw="SETTLEMENT_DATE")
     frame = frame.select(
         time=settlement_period_start(
             settlement_date=pl.col("local_date"),
@@ -470,6 +499,17 @@ def read_historic_demand(*, path: Path) -> pl.DataFrame:
 
 
 CLOCK_TOLERANCE: Final[timedelta] = timedelta(minutes=15)
+
+ARCHIVE_CHANGE_FROM: Final[datetime] = datetime(2026, 6, 1, tzinfo=UTC).replace(tzinfo=None)
+"""The UTC start of the sealed block, from which the embedded archive's clock is not checked.
+
+In mid-June 2026 NESO changed the embedded forecast archive. Issues moved from about 12 minutes
+past the hour to about 55 minutes past, each issue carries about 646 half-hours instead of 624, and
+the gap from an issue (read as London local time) to the end of its first half-hour became 95
+minutes from June to October 2026 and 30 minutes from November 2026, against a steady 17 minutes
+from 2019 to May 2026. The development window's decision times end on 31 May 2026, so its issues
+all precede the change; the sealed block's convention needs a check of its own.
+"""
 
 
 def check_issue_clock(*, issues: pl.DataFrame) -> timedelta:
@@ -544,10 +584,16 @@ def london_time(*, local: pl.Expr) -> pl.Expr:
 def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
     """Read the embedded solar capacity that each issue of NESO's embedded forecast states.
 
-    `Forecast_Datetime` is London local time (`check_issue_clock`) and is converted to UTC here.
-    On the October clock-change day the repeated hour is read as its later, summer-time-free
-    instance, so an ambiguous issue counts as published at the later of its two possible times. A
-    time in the hour that the March clock change skips is read as one hour later (`london_time`).
+    Before `ARCHIVE_CHANGE_FROM`, `Forecast_Datetime` is London local time (`check_issue_clock`)
+    and is converted to UTC here. On the October clock-change day the repeated hour is read as its
+    later, summer-time-free instance, so an ambiguous issue counts as published at the later of its
+    two possible times. A time in the hour that the March clock change skips is read as one hour
+    later (`london_time`).
+
+    From `ARCHIVE_CHANGE_FROM` onward the clock check does not run, and an issue's time is the
+    later of two readings of `Forecast_Datetime`: London local time converted to UTC, and the text
+    read as UTC. Whichever convention NESO uses, that issue time is never earlier than the true
+    one, so no forecaster reads an issue before its publication.
 
     Args:
         path: The parquet of the archive written by `e00793_fetch.py neso`.
@@ -557,8 +603,8 @@ def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
         `embedded_solar_capacity_mw` (the largest capacity the issue states), one row per issue.
 
     Raises:
-        ValueError: If an issue time fails to parse, parses before `EARLIEST_NESO_YEAR`, or the
-            clock check fails.
+        ValueError: If an issue time fails to parse, parses outside the plausible years
+            (`check_years`), or the clock check fails on the issues before `ARCHIVE_CHANGE_FROM`.
     """
     text = pl.col("Forecast_Datetime").str.strip_chars().str.replace(r"Z$", "")
     local = pl.coalesce(
@@ -573,28 +619,38 @@ def read_embedded_capacity(*, path: Path) -> pl.DataFrame:
         bad = frame.filter(pl.col("issue_local").is_null())["Forecast_Datetime"].head(5).to_list()
         msg = f"{frame['issue_local'].null_count()} unparsed Forecast_Datetime values, e.g. {bad}"
         raise ValueError(msg)
-    early = frame.filter(pl.col("issue_local").dt.year() < EARLIEST_NESO_YEAR)
-    if early.height:
-        bad = early["Forecast_Datetime"].head(5).to_list()
-        msg = (
-            f"{early.height} Forecast_Datetime values parse before {EARLIEST_NESO_YEAR}, e.g. {bad}"
+    check_years(frame=frame, parsed="issue_local", raw="Forecast_Datetime")
+    frame = (
+        frame.with_columns(
+            issue_london=london_time(local=pl.col("issue_local")),
         )
-        raise ValueError(msg)
-    frame = frame.with_columns(
-        issue_london=london_time(local=pl.col("issue_local")),
-    ).with_columns(
-        issue_time=pl.col("issue_london").dt.convert_time_zone("UTC").dt.replace_time_zone(None),
-        summer_time=pl.col("issue_london").dt.dst_offset() != pl.duration(hours=0),
-        period_end=pl.col("DATE_GMT")
-        .str.slice(0, 10)
-        .str.to_date(format="%Y-%m-%d")
-        .cast(pl.Datetime("us"))
-        + pl.col("TIME_GMT").str.slice(0, 5).str.to_time(format="%H:%M").cast(pl.Duration("us")),
+        .with_columns(
+            local_reading=pl.col("issue_london")
+            .dt.convert_time_zone("UTC")
+            .dt.replace_time_zone(None),
+        )
+        .with_columns(
+            changed_convention=pl.col("local_reading") >= ARCHIVE_CHANGE_FROM,
+        )
+        .with_columns(
+            issue_time=pl.when(pl.col("changed_convention"))
+            .then(pl.max_horizontal("local_reading", "issue_local"))
+            .otherwise(pl.col("local_reading")),
+            summer_time=pl.col("issue_london").dt.dst_offset() != pl.duration(hours=0),
+            period_end=pl.col("DATE_GMT")
+            .str.slice(0, 10)
+            .str.to_date(format="%Y-%m-%d")
+            .cast(pl.Datetime("us"))
+            + pl.col("TIME_GMT")
+            .str.slice(0, 5)
+            .str.to_time(format="%H:%M")
+            .cast(pl.Duration("us")),
+        )
     )
     check_issue_clock(
-        issues=frame.group_by("issue_time").agg(
-            pl.col("summer_time").first(), first_end=pl.col("period_end").min()
-        )
+        issues=frame.filter(~pl.col("changed_convention"))
+        .group_by("issue_time")
+        .agg(pl.col("summer_time").first(), first_end=pl.col("period_end").min())
     )
     return (
         frame.group_by("issue_time")
