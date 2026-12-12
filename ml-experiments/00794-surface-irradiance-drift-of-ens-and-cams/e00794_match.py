@@ -16,7 +16,8 @@ at the run time, before its window began. The other products are averaged over t
 - **SARAH-3.** Instantaneous half-hourly SIS at the nearest cell and the 3 by 3 mean. A slot
   stamped s stands for the half-hour ending at s plus 30 minutes. A window needs all 6 slots.
 - **ENS.** Ensemble mean (51 members) of `downward_short_wave_radiation_flux_surface` at the
-  nearest ENS cell and the mean of the 3 by 3 cells around it.
+  nearest ENS cell and the mean of the nine cells at offsets of -0.25, 0, and +0.25 degrees in
+  latitude and longitude from it (not nine adjacent hexagons).
 - **Clear sky.** Production's Haurwitz half-hour clear-sky mean, averaged over the window's 6
   half-hours, and the sun's elevation at the window centre.
 
@@ -46,7 +47,7 @@ from studies.sources import (
 
 SLUG: Final[str] = "00794-surface-irradiance-drift-of-ens-and-cams"
 SMOKE: Final[bool] = os.environ.get("E00794_SMOKE") == "1"
-"""A smoke run reads 1 to 14 July of 2024, 2025, and 2026 and writes to `.claude/scratch/`."""
+"""A smoke run reads days 1 to 14 of July and October, 2024 to 2026, into `.claude/scratch/`."""
 DATA_DIR: Final[Path] = (
     Path(".claude/scratch/794_smoke") if SMOKE else ML_EXPERIMENTS_DATA_DIR / SLUG
 )
@@ -56,7 +57,7 @@ CAMS_PATH: Final[Path] = (
 )
 SARAH_DIR: Final[Path] = OBSERVATIONS_DOWNLOADS_DIR / "SARAH-3" / "SIS"
 FIRST_RUN: Final[date] = date(2024, 7, 1) if SMOKE else date(2024, 1, 1)
-LAST_RUN: Final[date] = date(2026, 7, 14) if SMOKE else date(2026, 11, 29)
+LAST_RUN: Final[date] = date(2026, 10, 14) if SMOKE else date(2026, 11, 29)
 SARAH_LAST_DAY: Final[date] = date(2026, 9, 21)
 WORKERS: Final[int] = 5
 GRID_STEP: Final[float] = 0.25
@@ -67,10 +68,10 @@ MIN_ELEVATION: Final[float] = 5.0
 
 
 def in_scope(day: date) -> bool:
-    """Return whether `day` is read: all days in range, or 1 to 14 July in a smoke run."""
+    """Return whether `day` is read: every day in range, or days 1 to 14 of July and October."""
     if not SMOKE:
         return FIRST_RUN <= day <= LAST_RUN
-    return day.year in (2024, 2025, 2026) and day.month == 7 and day.day <= 14
+    return day.year in (2024, 2025, 2026) and day.month in (7, 10) and day.day <= 14
 
 
 def stations() -> pl.DataFrame:

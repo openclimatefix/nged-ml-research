@@ -67,7 +67,12 @@ class Cells:
     """Per year, block, and (site, month, bin) cell: counts and sums of each tracked series."""
 
     def __init__(
-        self, *, frame: pl.DataFrame, series: dict[str, pl.Expr], years: tuple[int, int]
+        self,
+        *,
+        frame: pl.DataFrame,
+        series: dict[str, pl.Expr],
+        years: tuple[int, int],
+        one_bin: bool = False,
     ) -> None:
         """Bin the frame's rows into cells and sum each series per year and block."""
         self.names = list(series)
@@ -78,7 +83,7 @@ class Cells:
         self.station_of_cell = np.array([self.sites.index(c[0]) for c in self.cells])
         self.bin_of_cell = np.array([c[2] for c in self.cells])
         self.years = years
-        self.blocks = 40
+        self.blocks = 53
         self.count = np.zeros((2, self.blocks, len(self.cells)))
         self.sums = {n: np.zeros((2, self.blocks, len(self.cells))) for n in self.names}
         data = frame.with_columns(
@@ -88,7 +93,7 @@ class Cells:
         for y_index, year in enumerate(years):
             part = data.filter(pl.col("year") == year)
             for r in part.iter_rows(named=True):
-                c = index[(r["site"], r["month"], r["bin"])]
+                c = index[(r["site"], r["month"], 0 if one_bin else r["bin"])]
                 self.count[y_index, r["block"], c] += 1
                 for n in self.names:
                     self.sums[n][y_index, r["block"], c] += r[f"_{n}"]
@@ -137,27 +142,33 @@ class Cells:
         return out / out.sum(axis=1, keepdims=True)
 
 
+def shares_over_valid(*, shares: np.ndarray, valid: np.ndarray) -> np.ndarray:
+    """Renormalise the bin shares over the bins where every compared number exists."""
+    weights = np.where(valid, shares, 0.0)
+    return weights / weights.sum(axis=-1, keepdims=True)
+
+
 def estimates(
     *, cells: Cells, weights: np.ndarray | None, keep: np.ndarray | None, raw: bool
 ) -> dict[str, np.ndarray]:
-    """Return D_p for each series, the gate fall, and the (d2) arithmetic residual per draw.
+    """Return D_p (second year minus first year) for each series, per bootstrap draw.
 
-    With `raw` the estimator uses one bin, in which every station-month cell is averaged equally.
+    With `raw` the cells must come from a `Cells` built with `one_bin=True`, so that every
+    station-month is averaged equally over all its rows.
     """
     means = cells.cell_means(weights=weights, keep=keep)
     out: dict[str, np.ndarray] = {}
     if raw:
         for name in cells.names:
-            m = means[name]
             with np.errstate(invalid="ignore"):
-                y = np.nanmean(m, axis=2)
+                y = np.nanmean(means[name], axis=2)
             out[name] = y[1] - y[0]
         return out
     shares = cells.bin_shares(means=means)
     per_bin = {name: cells.bin_means(means=means, name=name) for name in cells.names}
     for name in cells.names:
         d = per_bin[name][1] - per_bin[name][0]
-        out[name] = np.nansum(shares * d, axis=1)
+        out[name] = np.nansum(shares_over_valid(shares=shares, valid=~np.isnan(d)) * d, axis=1)
     return out
 
 
@@ -189,117 +200,165 @@ def gate_fall(*, cells: Cells, weights: np.ndarray | None, raw: bool) -> np.ndar
         e = np.nanmean(means["ens"], axis=2)
         c = np.nanmean(means["cams"], axis=2)
     else:
-        sh = cells.bin_shares(means=means)
-        e = (sh[None] * cells.bin_means(means=means, name="ens")).sum(axis=2)
-        c = (sh[None] * cells.bin_means(means=means, name="cams")).sum(axis=2)
+        shares = cells.bin_shares(means=means)
+        eb = cells.bin_means(means=means, name="ens")
+        cb = cells.bin_means(means=means, name="cams")
+        valid = ~(np.isnan(eb).any(axis=0) | np.isnan(cb).any(axis=0))
+        sh = shares_over_valid(shares=shares, valid=valid)
+        e = np.nansum(sh[None] * eb, axis=2)
+        c = np.nansum(sh[None] * cb, axis=2)
     ratio = e / c
     return 100.0 * (ratio[0] - ratio[1]) / ratio[0]
 
 
-def run_rule(  # noqa: PLR0915  # one linear pass through the plan's rule, clause by clause
-    *, frame: pl.DataFrame, seed: int, years: tuple[int, int] = (2024, 2025)
-) -> dict[str, Any]:
-    """Apply the plan's decision rule to the complete windows of two years.
-
-    Returns:
-        The report: D by product (adjusted and raw), the gate, the clauses, the leave-one-station
-        -out verdicts, the station-level D, the flagged stations, and the verdict.
-    """
-    rng = np.random.default_rng(seed)
-    report: dict[str, Any] = {}
-    complete = frame.filter(pl.col("year").is_in(list(years))).drop_nulls(
-        ["station", "cams", "sarah", "era5", "ens", "ens3", "sarah3", "era53", "clear_sky"]
-    )
-    s = float(complete["station"].mean())  # ty: ignore[invalid-argument-type]
-    floor = FLOOR_SHARE * s
-    report["rows_by_year"] = {
-        str(r["year"]): r["len"] for r in complete.group_by("year").len().sort("year").to_dicts()
-    }
-    report["pooled_station_mean_w_m2"] = s
-    report["F_w_m2"] = round(floor, 1)
+def series_of_rule() -> dict[str, pl.Expr]:
+    """Return the series the decision rule tracks, as expressions over the matched columns."""
     series = {
         f"bias_{p}": pl.col(p) - pl.col("station") for p in (*PRODUCTS, *SENSITIVITY_PRODUCTS)
     }
+    series |= {f"{p}_minus_era5": pl.col(p) - pl.col("era5") for p in ("ens", "cams", "sarah")}
     series |= {
         "ens_minus_cams": pl.col("ens") - pl.col("cams"),
         "ens": pl.col("ens"),
         "cams": pl.col("cams"),
         "station": pl.col("station"),
     }
+    return series
+
+
+def core(
+    *, complete: pl.DataFrame, years: tuple[int, int], floor: float, seed: int, intervals: bool
+) -> dict[str, Any]:
+    """Estimate every D_p, the gate, and the clauses on complete windows.
+
+    With `intervals` false only point estimates are returned (used for the station-level D).
+    """
+    series = series_of_rule()
     cells = Cells(frame=complete, series=series, years=years)
-    draws = cells.draw(rng=rng, draws=RESAMPLES)
-    adjusted = estimates(cells=cells, weights=None, keep=None, raw=False)
-    adjusted_boot = estimates(cells=cells, weights=draws, keep=None, raw=False)
-    raw = estimates(cells=cells, weights=None, keep=None, raw=True)
-    raw_boot = estimates(cells=cells, weights=draws, keep=None, raw=True)
-    report["D"] = {
-        p: {
-            "adjusted": [
-                float(adjusted[f"bias_{p}"][0]),
-                interval(draws=adjusted_boot[f"bias_{p}"]),
-            ],
-            "raw": [float(raw[f"bias_{p}"][0]), interval(draws=raw_boot[f"bias_{p}"])],
-        }
-        for p in (*PRODUCTS, *SENSITIVITY_PRODUCTS)
-    }
-    report["D_percent_of_station_mean"] = {
-        p: [
-            100.0 * float(adjusted[f"bias_{p}"][0]) / s,
-            [100.0 * x / s for x in interval(draws=adjusted_boot[f"bias_{p}"])],
-        ]
-        for p in PRODUCTS
-    }
-    residual = float(
-        adjusted["bias_ens"][0] - adjusted["bias_cams"][0] - adjusted["ens_minus_cams"][0]
-    )
-    report["d2_residual_w_m2"] = residual
-    report["d2_fires"] = abs(residual) > D2_TOLERANCE
-    point_fall = {
-        False: float(gate_fall(cells=cells, weights=None, raw=False)[0]),
-        True: float(gate_fall(cells=cells, weights=None, raw=True)[0]),
-    }
+    cells_raw = Cells(frame=complete, series=series, years=years, one_bin=True)
+    out: dict[str, Any] = {"cells": cells}
+    point = estimates(cells=cells, weights=None, keep=None, raw=False)
+    point_raw = estimates(cells=cells_raw, weights=None, keep=None, raw=True)
+    out["point"] = {n: float(v[0]) for n, v in point.items()}
+    out["point_raw"] = {n: float(v[0]) for n, v in point_raw.items()}
+    if not intervals:
+        return out
+    draws = cells.draw(rng=np.random.default_rng(seed), draws=RESAMPLES)
+    boot = estimates(cells=cells, weights=draws, keep=None, raw=False)
+    boot_raw = estimates(cells=cells_raw, weights=draws, keep=None, raw=True)
+    out["interval"] = {n: interval(draws=v) for n, v in boot.items()}
+    out["interval_raw"] = {n: interval(draws=v) for n, v in boot_raw.items()}
     gate: dict[str, Any] = {}
-    for is_raw in (False, True):
-        pieces = [
-            gate_fall(cells=cells, weights=draws[:, lo : lo + 2000], raw=is_raw)
-            for lo in range(0, RESAMPLES, 2000)
-        ]
-        ci = interval(draws=np.concatenate(pieces))
+    for is_raw, source in ((False, cells), (True, cells_raw)):
+        falls = np.concatenate(
+            [
+                gate_fall(cells=source, weights=draws[:, lo : lo + 2000], raw=is_raw)
+                for lo in range(0, RESAMPLES, 2000)
+            ]
+        )
+        ci = interval(draws=falls)
         gate["raw" if is_raw else "adjusted"] = {
-            "fall_percent": point_fall[is_raw],
+            "fall_percent": float(gate_fall(cells=source, weights=None, raw=is_raw)[0]),
             "interval": ci,
             "passes": bool(ci[0] > 0),
         }
-    report["gate"] = gate
-    e, ie = float(adjusted["bias_ens"][0]), interval(draws=adjusted_boot["bias_ens"])
-    c, ic = float(adjusted["bias_cams"][0]), interval(draws=adjusted_boot["bias_cams"])
-    adjusted_clause = verdict(e=e, ie=ie, c=c, ic=ic, floor=floor)
-    raw_clause = verdict(
-        e=float(raw["bias_ens"][0]),
-        ie=interval(draws=raw_boot["bias_ens"]),
-        c=float(raw["bias_cams"][0]),
-        ic=interval(draws=raw_boot["bias_cams"]),
+    out["gate"] = gate
+    out["clause"] = verdict(
+        e=out["point"]["bias_ens"],
+        ie=out["interval"]["bias_ens"],
+        c=out["point"]["bias_cams"],
+        ic=out["interval"]["bias_cams"],
         floor=floor,
     )
-    if not gate["raw"]["passes"]:
-        raw_clause = "gate-fails"
-    report["adjusted_clause"] = adjusted_clause
-    report["raw_clause"] = raw_clause
+    raw_clause = verdict(
+        e=out["point_raw"]["bias_ens"],
+        ie=out["interval_raw"]["bias_ens"],
+        c=out["point_raw"]["bias_cams"],
+        ic=out["interval_raw"]["bias_cams"],
+        floor=floor,
+    )
+    out["clause_raw"] = raw_clause if gate["raw"]["passes"] else "gate-fails"
+    return out
+
+
+COMPLETE_COLUMNS: Final[list[str]] = [
+    "station",
+    "cams",
+    "sarah",
+    "era5",
+    "ens",
+    "ens3",
+    "sarah3",
+    "era53",
+    "clear_sky",
+]
+
+
+def run_rule(
+    *, frame: pl.DataFrame, seed: int, years: tuple[int, int] = (2024, 2025)
+) -> dict[str, Any]:
+    """Apply the plan's decision rule to the complete windows of two years.
+
+    Returns:
+        The report: D by product (adjusted and raw), the gate, the clauses, the leave-one-station
+        -out clauses (each a rerun without that station), the station-level D, the flagged
+        stations, and the verdict.
+    """
+    complete = frame.filter(pl.col("year").is_in(list(years))).drop_nulls(COMPLETE_COLUMNS)
+    s = float(complete["station"].mean())  # ty: ignore[invalid-argument-type]
+    floor = FLOOR_SHARE * s
+    main_run = core(complete=complete, years=years, floor=floor, seed=seed, intervals=True)
+    report: dict[str, Any] = {
+        "rows_by_year": {
+            str(r["year"]): r["len"]
+            for r in complete.group_by("year").len().sort("year").to_dicts()
+        },
+        "pooled_station_mean_w_m2": s,
+        "F_w_m2": round(floor, 1),
+        "D": {
+            n: {
+                "adjusted": [main_run["point"][n], main_run["interval"][n]],
+                "raw": [main_run["point_raw"][n], main_run["interval_raw"][n]],
+            }
+            for n in main_run["point"]
+        },
+        "D_percent_of_station_mean": {
+            p: [
+                100.0 * main_run["point"][f"bias_{p}"] / s,
+                [100.0 * x / s for x in main_run["interval"][f"bias_{p}"]],
+            ]
+            for p in PRODUCTS
+        },
+        "gate": main_run["gate"],
+        "adjusted_clause": main_run["clause"],
+        "raw_clause": main_run["clause_raw"],
+    }
+    residual = (
+        main_run["point"]["bias_ens"]
+        - main_run["point"]["bias_cams"]
+        - main_run["point"]["ens_minus_cams"]
+    )
+    report["d2_residual_w_m2"] = residual
+    report["d2_fires"] = abs(residual) > D2_TOLERANCE
     loso: dict[str, str] = {}
     station_d: dict[str, dict[str, float]] = {}
-    for i, site in enumerate(cells.sites):
-        keep = cells.station_of_cell != i
-        pt = estimates(cells=cells, weights=None, keep=keep, raw=False)
-        bt = estimates(cells=cells, weights=draws[:, :4000], keep=keep, raw=False)
-        loso[site] = verdict(
-            e=float(pt["bias_ens"][0]),
-            ie=interval(draws=bt["bias_ens"]),
-            c=float(pt["bias_cams"][0]),
-            ic=interval(draws=bt["bias_cams"]),
+    for i, site in enumerate(main_run["cells"].sites):
+        without = core(
+            complete=complete.filter(pl.col("site") != site),
+            years=years,
             floor=floor,
+            seed=seed + 100 + i,
+            intervals=True,
         )
-        ps = estimates(cells=cells, weights=None, keep=cells.station_of_cell == i, raw=False)
-        station_d[site] = {p: float(ps[f"bias_{p}"][0]) for p in PRODUCTS}
+        loso[site] = without["clause"] if without["gate"]["adjusted"]["passes"] else "gate-fails"
+        alone = core(
+            complete=complete.filter(pl.col("site") == site),
+            years=years,
+            floor=floor,
+            seed=seed,
+            intervals=False,
+        )
+        station_d[site] = {p: alone["point"][f"bias_{p}"] for p in PRODUCTS}
     report["leave_one_station_out_clauses"] = loso
     report["station_level_D"] = station_d
     flagged = [
@@ -312,20 +371,21 @@ def run_rule(  # noqa: PLR0915  # one linear pass through the plan's rule, claus
         final = "d2: arithmetic check failed, debug the code"
     elif len(flagged) >= 3:
         final = "cannot say: possible network-wide station drift"
-    elif not gate["adjusted"]["passes"]:
+    elif not main_run["gate"]["adjusted"]["passes"]:
         final = "stations do not show the effect; cannot attribute"
-    elif adjusted_clause in ("a", "b", "c") and (
-        raw_clause != adjusted_clause or any(v != adjusted_clause for v in loso.values())
+    elif main_run["clause"] in ("a", "b", "c") and (
+        main_run["clause_raw"] != main_run["clause"]
+        or any(v != main_run["clause"] for v in loso.values())
     ):
         final = "cannot say (override)"
     else:
-        final = adjusted_clause
+        final = main_run["clause"]
     report["verdict_all_stations"] = final
-    report["verdict_ids"] = {
+    report["clause_names"] = {
         "a": "ENS changed",
         "b": "CAMS changed",
         "c": "both changed",
-        "d1": "a product moved against the hypothesised direction",
+        "d1": "a product moved against the hypothesised direction; cannot attribute",
         "e": "cannot say",
     }
     return report
@@ -453,11 +513,31 @@ def monthly_table(*, frame: pl.DataFrame, rng: np.random.Generator) -> pl.DataFr
 def main() -> None:
     """Run the rule on 2024 against 2025 and its sensitivities, and write the report."""
     frame = load()
-    report: dict[str, Any] = {"primary": run_rule(frame=frame, seed=SEED)}
+    raw_rows = pl.read_parquet(DATA_DIR / "matched.parquet").with_columns(
+        year=pl.col("window_end").dt.offset_by("-1s").dt.year(),
+        month=pl.col("window_end").dt.offset_by("-1s").dt.month(),
+    )
+    funnel = {}
+    for label, part in (
+        ("matched windows", raw_rows),
+        ("daytime, 51 members, April to October", frame),
+        ("all products present", frame.drop_nulls(COMPLETE_COLUMNS)),
+    ):
+        funnel[label] = {
+            str(r["year"]): r["len"] for r in part.group_by("year").len().sort("year").to_dicts()
+        }
+    report: dict[str, Any] = {
+        "row_funnel_by_year": funnel,
+        "primary": run_rule(frame=frame, seed=SEED),
+    }
     flagged = report["primary"]["flagged_stations"]
+    report["verdict"] = report["primary"]["verdict_all_stations"]
     if 1 <= len(flagged) <= 2:
-        report["rerun_without_flagged_stations"] = run_rule(
-            frame=frame.filter(~pl.col("site").is_in(flagged)), seed=SEED + 1
+        rerun = run_rule(frame=frame.filter(~pl.col("site").is_in(flagged)), seed=SEED + 1)
+        report["rerun_without_flagged_stations"] = rerun
+        report["verdict"] = rerun["verdict_all_stations"]
+        report["verdict_note"] = (
+            f"rerun without {len(flagged)} flagged stations; all-station verdict reported beside it"
         )
     report["sensitivity_flag6_only"] = run_rule(frame=load(flag6_only=True), seed=SEED + 2)
     report["sensitivity_reliability_1_only"] = run_rule(
