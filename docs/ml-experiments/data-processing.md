@@ -1627,3 +1627,12 @@ rebuild of the same runs gave 1,620 daylight training rows whose `actual` went f
 value, with every input column equal to within 1e-6. A merge that keeps the stored `actual` leaves
 those rows without a target ([the refit write-up, experiment
 785](00785-solar-release-refit-2026-12/result.md)).
+
+**Group irradiance windows by clear-sky index before comparing a weather product's bias between two
+years (provisional; moderate confidence).** *Applies to: experiments.* At 10 Met Office radiation
+stations in April to October, the ECMWF ensemble's day-ahead irradiance is about 80 W/m2 too bright
+below a clear-sky index of 0.4 and about 47 W/m2 too dark at 0.8 or more. A sunnier 2025 therefore
+lowered the ensemble's raw bias by 11.1 W/m2, of which 11.7 came from the cloudiness mix and 0.1
+from a
+change within a cloudiness group ([the surface-irradiance write-up, experiment
+794](00794-surface-irradiance-drift-of-ens-and-cams/result.md)).
