@@ -66,16 +66,19 @@ decision_rule: >-
   first match: (a) a control fails (C0's inputs reproduce experiment 745's arm PM inputs and the
   stored `actual` of experiment 666 on the overlap; the look-ahead assertion per added column; or
   fewer than 3 non-empty blocks in a month): `inconclusive`; (b) the best arm gains on autumn and
-  on all development months and gains on the confirmatory block: `supported`; (c) it gains on the development autumn or on all development months, and its confirmatory
-  interval does not show harm (an interval that includes zero, or a gain that gives only one
-  development block or misses its bar or guard): `partly supported`; a confirmatory interval above
-  zero gives `not supported`; (d) its development interval excludes zero but its gain is under its bar:
+  on all development months and gains on the confirmatory block: `supported`; (c) it gains on
+  the development autumn or on all development months, but (b) does not hold, and its confirmatory
+  interval shows no harm: the interval includes zero, or it shows a gain that misses its porting
+  bar or its harm guard: `partly supported`; a confirmatory interval wholly above
+  zero gives `not supported`; (d) its development interval excludes zero but its gain is under its
+  bar:
   `small gain`; (e) otherwise `not supported`. The placebo C1p and the seed spread of C0 explain
   the result and decide nothing: a gain of C1 no larger than C1p's is not a cloud cover gain. No arm
   or threshold changes after the first score of a block; later changes are post hoc.
 benchmark: >-
   Arm C0 (the current 18 inputs, refitted with this experiment's seeds), experiment 788's stored
-  reference R (20 seeds, shown beside C0 for the rows they share), and a month-by-half-hour climatology on the same rows.
+  reference R (20 seeds, shown beside C0 for the rows they share), and a month-by-half-hour
+  climatology on the same rows.
 row_set_id: year_backtest_2025-11_to_2026-10_v1
 metric: >-
   The mean absolute error of the median over stored effective capacity (points of capacity), the
@@ -83,7 +86,7 @@ metric: >-
   month.
 ---
 
-# Planned: more ENS weather inputs for the solar network
+## Planned: more ENS weather inputs for the solar network
 
 Plan only; no fit has run. The first plan review (Opus) found three blockers (the cloud cover and
 precipitation-type gaps, and a reproduction control that could not pass), fixed below. The code
@@ -130,9 +133,11 @@ presence flag, so the arms differ only in their columns. Refits and scored origi
 variable exists: refit months 2026-03 to 2026-11 (9 refits), so that arm C1 learns cloud cover from
 the 2025-11-21 runs on. A refit trains on runs at least a day before it, and the 61 days before
 that cut stop the fit, so the first refit whose fit rows hold cloud cover in volume is 2026-03
-(about 3% of its fit rows, rising to about 6% at 2026-04); the refits of 2025-12 to 2026-02 would train the cloud cover arms
+(about 3% of its fit rows, rising to about 6% at 2026-04); the refits of 2025-12 to 2026-02 would
+train the cloud cover arms
 on fewer than 1% of their rows and are not run. A column's mean and spread are taken over the fit
-rows that hold it, and a fit raises when fewer than 5,000 fit rows hold a column. This keeps production's own history, because production's ENS table has the same
+rows that hold it, and a fit raises when fewer than 5,000 fit rows hold a column. This keeps
+production's own history, because production's ENS table has the same
 gap. The multi-year history of 2020 to 2024, which holds cloud cover, is not used (it would need
 a 2020 to 2024 input build and refits on older ECMWF cycles); the write-up names it as the follow-up
 if the cloud cover arm shows a gain.
@@ -140,7 +145,8 @@ if the cloud cover arm shows a gain.
 ## Compute
 
 Six arms, 9 refits, 6 seeds (300 to 305), 324 fits at about 30 seconds each, about 2.7
-GPU-process-hours (stop line 6), cores 16 to 23, 16 GB cap, one-thread BLAS, after the manager grants
+GPU-process-hours (stop line 6), cores 16 to 23, 16 GB cap, one-thread BLAS, after the manager
+grants
 a GPU slot. The input build is CPU only (experiment 745's build took 10 minutes for 31 months). The
 build passes the extra native columns through production's `_upsample_nwp_to_half_hourly`, which
 interpolates continuous columns and forward-fills the precipitation type per member; the member
