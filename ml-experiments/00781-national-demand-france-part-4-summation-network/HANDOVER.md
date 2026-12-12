@@ -1,17 +1,12 @@
 # Experiment 781 handover
 
-**Every phase has run, and the write-up is finished with the verdict "inconclusive"; an audit is
-pending.** Two Opus code reviews and a smoke review wrote their markers, then the look-ahead test,
-the measure, screen, and main phases (216 chains, none failed, 0.70 CPU-process-hours), the scoring,
-the report, and the export ran on 12 December 2026. The write-up is
-`docs/ml-experiments/00781-national-demand-france-part-4-summation-network/result.md`, status
-`finished`, with the six figures beside it.
-
-**What remains:** the audit (triggers 2 and 5 fired: every point estimate goes against the
-prediction, and the nested arm `F` beats `N`), a review of the write-up against
-`logs/run.log`, the prose review, and the draft PR. The audit's findings replace the placeholder in
-the write-up's Checks list. No script may be edited or rerun, because the review markers hash
-every script.
+**Status: finished, audit triaged.** Every phase ran on 12 December 2026 (216 chains, none failed,
+0.70 CPU-process-hours), and the write-up
+`docs/ml-experiments/00781-national-demand-france-part-4-summation-network/result.md` has the
+verdict "inconclusive". The write-up review and the audit
+(`data/ml-experiments/briefs/781_audit_2026-12-12.md`, triggers 2, 5, and 7) are applied to the
+page. What remains is the prose review and the draft PR. No script may be edited or rerun, because
+the review markers hash every script.
 
 ## Order of work after the code review
 

@@ -244,7 +244,8 @@ planned contrasts use the per-seed pairing above, as experiment 779 asks later e
 quantiles is 46, 136, 138, and 45 MW for `N`, against 36, 125, 111, and 30 MW for K1 and 42, 131,
 117, and 34 MW for `F`. `N`'s lower quantiles sit above demand too often (3.6% of hours below the
 1% quantile), and its upper quantiles below demand too often (89.0% of hours below the 95%
-quantile).
+quantile). The audit's findings under Checks trace the narrow bands to the held-out weeks, on which
+`N`'s coverage is close to nominal (post hoc).
 
 ### Where `N` wins and loses (exploratory)
 
@@ -376,15 +377,51 @@ within 9.0 MW of `N` (C3).
   experiment 779 (national demand France part 2) documents, and the bugs and corrections of
   experiment 778 (national demand France part 1).
 - **Audit triggers that fired:** trigger 2, a result that contradicts its own prediction (every
-  point estimate goes against the predicted direction), and trigger 5, a nested arm that beats the
-  arm containing it (`F`, which is `N` without the regions, scores 36.1 MW below `N`). The other
-  triggers did not fire: no positive control exists (1); the CRPS and the MAE agree in direction
-  (3); France is one series, so no leave-one-out applies (4); no sister experiment has the same
-  contrast on the same rows to compare interval widths with (6). Trigger 7 also fired: the draft
-  Great Britain plan gates its part 4 on this experiment's C2. **Audit pending.**
+  point estimate goes against the predicted direction); trigger 5, a nested arm that beats the arm
+  containing it (`F`, which is `N` without the regions, scores 36.1 MW below `N`); and trigger 7, a
+  later design that depends on this result (the draft Great Britain plan gates its part 4 on C2).
+  The other triggers did not fire: no positive control exists (1); the CRPS and the MAE agree in
+  direction (3); France is one series, so no leave-one-out applies (4); and no sister experiment has
+  the same contrast on the same rows to compare interval widths with (6). A fresh agent audited the
+  experiment on 12 December 2026 by its own code and found no blocking finding; the report is the
+  private file `data/ml-experiments/briefs/781_audit_2026-12-12.md`. Triage: trigger 2 is explained
+  in part by the held-out ranking and the regional quantile columns below (accepted, post hoc);
+  trigger 5 is the same finding (accepted); trigger 7 is reported in the Great Britain paragraph
+  (accepted).
 
-**Audit findings:** placeholder; the audit has not run. Its report will go in the private
-`data/ml-experiments/briefs/` folder, and each finding will be triaged here.
+### Audit findings (post hoc)
+
+**The audit reproduced every headline number and found the verdict `inconclusive` correct.** Every
+finding below is post hoc and comes from the audit.
+
+- **Re-derivation:** the audit's own code matched every contrast, interval, and seed-averaged MAE
+  to the decimal, on the same 17,514 hours for every system and seed. A refit of seed 0 of `N` and
+  `F` reproduced the stored quantiles exactly. `N` had a lower MAE than K1 in 6 of the 24 months,
+  than `F` in 7, and than `S` in 12.
+- **The held-out weeks ranked the forecasts the wrong way round:** see the loss figure's caption.
+  Neither the held-out loss nor the held-out MAE could flag that `N` fits its training months more
+  closely than `F` does.
+- **The regional quantiles other than the medians drive `N`'s loss:** a refit with France's 11
+  quantiles and only the 12 regional medians (54 inputs, the same code, 3 seeds) scored 859 MW.
+  Against `F` it is -0.6 MW (95% interval -33 to +31 MW), against K1 +5.1 MW (-42 to +47 MW), and
+  against `N` -36.7 MW (-85 to +2 MW). The regional medians add nothing measurable over the France
+  forecast. The intervals are exploratory.
+- **Part of `N`'s loss is a month-level offset:** across months, `N` minus `F` correlates with `S`
+  minus K1 at r = 0.70, and the worst months for `N` (June 2025, January 2025, and June 2026) are
+  months where the regional sum `S` is also far worse than K1. Removing each system's monthly mean
+  error, as a diagnostic only, shrinks `N` minus `F` from 36 to 27 MW, so about a quarter of the gap
+  is a month-level offset. The effect of the training window's length cannot be separated from
+  month-to-month noise.
+- **Calibration:** `N`'s tails are too narrow at both ends on the test months, with 4.4% of hours
+  above its 99% quantile and 3.6% below its 1% quantile. On the held-out weeks, `N`'s coverage is
+  close to nominal (1.1%, 4.5%, 96.4%, and 98.8%), so the mixture learns the spread of the training
+  months. August 2024 alone holds 389 of `N`'s 1,885 hours below its 1% quantile, a month in which
+  every system forecasts too high. The audit ruled out the quantile computation (no crossings), the
+  target scaling, and the size of the held-out set.
+- **Assumption checks passed:** every stored K1 chain's held-out days end at least 7 days before
+  its own month; the 3-day embargo holds exactly; the standardisation uses training rows only; and
+  `S` is fitted before the test month, with slopes from 0.965 to 1.052. The one minor finding,
+  that `verdict.json` omits the plain contrast, is already a known limit below.
 
 ### Known limits of the code
 
@@ -413,17 +450,18 @@ within 9.0 MW of `N` (C3).
 
 ## What the next experiment should answer
 
-**The next experiment should fix the level error of K1's forecasts first, and only then ask again
-whether the regions help.** `N`, `F`, and `S` all read K1's forecasts, whose monthly level error
-experiment 779 (national demand France part 2) traced to the monthly offset knots that hold the
-previous month's level (a post hoc explanation in experiment 779). A network trained on earlier
-months sees level errors of a different sign each month, so it probably cannot learn to remove the
-level error of a new month, and the regional forecasts carry the same error; this explanation is
-untested. The debiased RTE forecast, which corrects only its level, scores 817 MW. A summation
-network trained on forecasts with a daily level correction, early-stopped on a whole held-out month
-rather than on weeks inside the training months, would test whether the regions add anything once
-the level is right. The axial-attention network of [experiment 780 (national demand France part 3:
-the axial-attention neural network on France and its
+**The audit narrows the question: a combiner given only the regional medians ties the France-only
+twin, so the regions add nothing measurable as `N` reads them, and held-out weeks inside the
+training months cannot show this.** A next French test of the regions would read the regional
+medians rather than every regional quantile, and would early-stop and calibrate on held-out months
+that follow the training months. Both choices rest on post hoc evidence from one country. `N`, `F`,
+and `S` all read K1's forecasts, whose monthly level error experiment 779 (national demand France
+part 2) traced to the monthly offset knots that hold the previous month's level (a post hoc
+explanation in experiment 779). About a quarter of `N`'s gap to `F` is a month-level offset, so a
+test on forecasts with a daily level correction would show whether the regions help once the level
+is right; that link is untested. The debiased RTE forecast, which corrects only its level, scores
+817 MW. The axial-attention network of [experiment 780 (national demand France part 3: the
+axial-attention neural network on France and its
 regions)](../00780-national-demand-france-part-3-msa-network/result.md) trains on the same 13
 series, so if its chains store the regional forecasts, a summation network over them is a second
 test that needs no new data.
@@ -435,6 +473,19 @@ test that needs no new data.
 Britain part 4 if and only if this experiment's C2 (`N` minus `F`) has an upper bound below zero.
 C2's upper bound is +116.4 MW. Great Britain part 4 would combine the forecasts of about 14 GSP
 groups, each the sum of the grid supply points (GSPs) in one group.
+
+**The audit's evidence supports four design points for any Great Britain regional arm, all post hoc
+and from one country:**
+
+- **Regional medians only:** 11 quantiles from each of 14 groups would be 154 columns, and in
+  France the medians-only refit recovered all of `N`'s 37 MW loss.
+- **Early stopping and tail calibration on held-out months that follow the training months:** in
+  France, interleaved weeks ranked `N` above `F` and K1, the opposite of the test, and two held-out
+  final months ranked them as the test did.
+- **`F`-style recalibration and the plain national forecast as controls:** in France, no learned
+  combination of the regional forecasts beat `F` or K1, and the best variant tied `F`.
+- **A longer training window and stronger regularisation are untested:** the window's effect could
+  not be separated from month-to-month noise, and only one weight decay (0.001) ran.
 
 ## Method
 
