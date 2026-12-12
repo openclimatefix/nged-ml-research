@@ -142,18 +142,19 @@ def climatology(*, national: pl.DataFrame, first_day: date) -> pl.DataFrame:
     )
 
 
-def national_benchmarks(*, origin: GbOrigin, months: list[str]) -> pl.DataFrame:
+def national_benchmarks(*, origin: GbOrigin, months: list[str], tables: Path) -> pl.DataFrame:
     """Return every national benchmark of one origin for the months, checked.
 
     Args:
         origin: The origin.
         months: The development months.
+        tables: The folder of the tables: the experiment's, or the smoke run's.
 
     Returns:
         One row per target hour of the months with INDO.
     """
-    national = pl.read_parquet(TABLES / "national_hourly.parquet")
-    ndf = pl.read_parquet(TABLES / f"ndf_{origin.name}.parquet").select(
+    national = pl.read_parquet(tables / "national_hourly.parquet")
+    ndf = pl.read_parquet(tables / f"ndf_{origin.name}.parquet").select(
         "time", neso="neso_mw", ndf_publish_time="ndf_publish_time"
     )
     rows = national.select("time", "local_date", "local_hour", "summer_time", "target").join(
@@ -163,7 +164,7 @@ def national_benchmarks(*, origin: GbOrigin, months: list[str]) -> pl.DataFrame:
         last_week(national=national), on=["local_date", "local_hour"], how="left"
     )
     if origin == GB_793.headline:
-        sensitivity = pl.read_parquet(TABLES / f"ndf_{origin.name}_sensitivity.parquet").select(
+        sensitivity = pl.read_parquet(tables / f"ndf_{origin.name}_sensitivity.parquet").select(
             "time", neso_0930="neso_mw", ndf_0930_publish_time="ndf_publish_time"
         )
         rows = rows.join(sensitivity, on="time", how="left")
@@ -199,20 +200,23 @@ def national_benchmarks(*, origin: GbOrigin, months: list[str]) -> pl.DataFrame:
     return frame.sort("time")
 
 
-def regional_benchmarks(*, origin: GbOrigin, months: list[str], agv: pl.DataFrame) -> pl.DataFrame:
+def regional_benchmarks(
+    *, origin: GbOrigin, months: list[str], agv: pl.DataFrame, tables: Path
+) -> pl.DataFrame:
     """Return the regional benchmarks of one origin for the months, checked.
 
     Args:
         origin: The origin.
         months: The development months.
         agv: The output of `read_agv`.
+        tables: The folder of the tables: the experiment's, or the smoke run's.
 
     Returns:
         One row per group and target hour with an SF value: `sf_mw`, `r3_mw`,
         `estimated_share`, `last_week`, `climatology`, and their provenance.
     """
-    regional = pl.read_parquet(TABLES / "regional_hourly.parquet")
-    lagged = pl.read_parquet(TABLES / f"regional_last_week_{origin.name}.parquet")
+    regional = pl.read_parquet(tables / "regional_hourly.parquet")
+    lagged = pl.read_parquet(tables / f"regional_last_week_{origin.name}.parquet")
     pieces = []
     for month in months:
         first, last = month_bounds(month=month)
@@ -258,13 +262,14 @@ def main() -> None:
     root = gate_or_smoke(smoke=args.smoke, marker="code_review")
     months = args.month or list(GB.dev_months)
     check_months(months=months, sealed=args.sealed)
+    tables = root / "tables" if args.smoke else TABLES
     out = root / "benchmarks"
     out.mkdir(parents=True, exist_ok=True)
     agv = read_agv(path=GB_PATHS.agv, publication_delay_days=GB_793.agv_publication_delay_days)
     for origin in GB_793.origins:
-        national = national_benchmarks(origin=origin, months=months)
+        national = national_benchmarks(origin=origin, months=months, tables=tables)
         national.write_parquet(out / f"national_{origin.name}.parquet")
-        regional = regional_benchmarks(origin=origin, months=months, agv=agv)
+        regional = regional_benchmarks(origin=origin, months=months, agv=agv, tables=tables)
         regional.write_parquet(out / f"regional_{origin.name}.parquet")
         print(
             f"{origin.name}: {national.height} national rows ({int(national['scored'].sum())} "
