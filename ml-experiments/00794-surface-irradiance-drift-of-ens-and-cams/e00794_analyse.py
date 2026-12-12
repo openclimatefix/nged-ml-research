@@ -299,6 +299,11 @@ def run_rule(
 ) -> dict[str, Any]:
     """Apply the plan's decision rule to the complete windows of two years.
 
+    Args:
+        frame: The matched table, one row per station window.
+        seed: The seed of the block bootstrap.
+        years: The first and second year to compare.
+
     Returns:
         The report: D by product (adjusted and raw), the gate, the clauses, the leave-one-station
         -out clauses (each a rerun without that station), the station-level D, the flagged
