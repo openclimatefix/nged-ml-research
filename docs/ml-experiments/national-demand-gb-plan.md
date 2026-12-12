@@ -234,6 +234,18 @@ commit time of each run in Dynamical's store over the development window. Any da
 reached the store after 09:00 UTC reads the run of D-2 at the 09:00 UTC origin, and GB part 1
 reports how many days that rule moves.
 
+**Dynamical usually completes each 00:00 UTC run by about 08:30 UTC, so the rule of init time plus
+9 hours holds for Dynamical on most days and never holds for production's ingest.** The commit
+history of Dynamical's ENS store (`dynamical-ecmwf-ifs-ens`, Icechunk branch `main`), read on 12
+December 2026 for every commit from 23 October to 12 December 2026, shows a daily "Expand dataset"
+commit at 08:05 UTC, the first moment any of the day's run is visible, and a final "Update at"
+commit between 08:24 and 08:57 UTC on 33 of those 51 days. The store at the final commit of 21
+November, 1 December, and 12 December holds that day's 00:00 UTC run as its newest init time. On
+5 days the final commit came after 09:00 UTC (23 October at 11:15, 4 November at 13:39, 17
+November at 15:08, 22 November at 09:01, and 24 November at 11:06). On 13 days (3 November and 5
+to 16 November) no final commit was written, and the store caught up on 17 November. Production's
+ingest commits each run at about 10:32 UTC, 2 hours after Dynamical's usual completion.
+
 **The 09:00 UTC origin makes the GB headline comparable with France's 09:00 UTC twin, not with
 France's 08:00 UTC headline.** In France the 09:00 UTC twin was the like-for-like comparison with
 RTE (Réseau de Transport d'Électricité, France's transmission operator) in winter.
