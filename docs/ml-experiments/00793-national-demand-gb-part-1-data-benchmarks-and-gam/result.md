@@ -175,7 +175,13 @@ for GB parts 2 to 4.
   older run, including every run of the development window, is assumed committed 9 hours after
   its initialisation. The assumption may favour the forecasts: 73 of the 88 runs with a commit time
   arrived 8.2 to 8.7 hours after initialisation, but the 15 runs of 3 to 17 November 2026 were
-  committed together on 17 November after the store stopped updating.
+  committed together on 17 November after the store stopped updating. A run's commit time is the
+  first "Update at" commit after the "Expand dataset" commit that added the run. An independent
+  check of the store confirmed that rule: on every day with a run, the day's 00:00 UTC run is the
+  newest run at the day's first "Update at" commit (08:15 to 08:40 UTC). The 2 m temperature, the
+  925 hPa temperature, and the short-wave radiation over Great Britain are already complete at that
+  commit, and later commits on the same day do not change them. The same check found the runs of 3
+  to 17 November first readable at 15:08 UTC on 17 November.
 - **Regional inputs:** each value comes from a settlement run published (2 days after its
   `flow_run_date`) before the origin; regional training targets from a run published before the
   fold's training cutoff.
@@ -195,7 +201,7 @@ saved, the code passes `ty check` with no suppression, and each phase checks its
 
 ### Compute
 
-CPU only: about 61 GB of transfer and 7.7 GB stored for the 925 hPa temperature (measured on one
+CPU only: about 63 GB of transfer and 7.7 GB stored for the 925 hPa temperature (measured on one
 run), 44 requests to the Climate Data Store for this experiment's own ERA5 over Great Britain from
 January 2016 to November 2026, and under 5 GB for the other sources. About 1 CPU-hour reduces the
 2,249 ENS runs of the production table to hourly group means. The GAM fits take about 10.5
@@ -216,6 +222,47 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
   population-weighted centroids of the 2022 census, under the Open Government Licence v3.0, from
   the [2022 census geography products](https://www.nrscotland.gov.uk/publications/2022-census-geography-products)
   page.
+- **ERA5:** the Copernicus Climate Change Service's
+  [ERA5 hourly data on single levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels),
+  under CC-BY-4.0, with the Copernicus attribution recorded in the download's lineage note.
+- **ECMWF ENS 925 hPa temperature:** Dynamical's
+  [copy of the ECMWF IFS ENS](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/),
+  under CC-BY-4.0, with the attribution "ECMWF IFS ENS forecast data processed by dynamical.org
+  from ECMWF Open Data."
+
+### Input bugs found so far
+
+- **NESO's embedded forecast archive writes `Forecast_Datetime` in London local time**, while its
+  other time columns are UTC. A probe of 2025 found it: the 12:12 issue's first half-hour ended at
+  11:30 UTC in July and at 12:30 UTC in January, and 30 March 2025 had no 01:12 issue. The reader
+  converts the issue times to UTC and checks the convention in every calendar year on every read.
+  A local time in the hour that the March clock change skips is read as one hour later.
+- **The production ENS table has no run for 3 January 2024.** The code review found it as a 2-day
+  step in `ens_commit_times.parquet`. Before the fix, the 24 hours of 4 January 2024 had no
+  day-ahead ENS value, and the GAM held the last value flat through them, which touched the
+  forecasts for 5 and 6 January 2024. `ens_day_ahead` now reads the run two UTC days before for an
+  hour with no run one day before (leads 48 to 71 hours), flags the hour `day_ahead_fallback`, and
+  prints the hours that read the fallback when the table is built.
+- **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17
+  November were committed together at 15:08 UTC on 17 November. The commit-time table records the
+  late commits, so the origins on those days read the previous run that was committed in time.
+
+### Known limits
+
+The code review's remaining minor findings are left in place, each failing loudly or changing a
+forecast only slightly:
+
+- An 08:00 UTC fold whose run fell back to the run 3 days before would need leads up to 95 hours,
+  and the hourly ENS table holds leads 0 to 71 hours, so the fold would refuse with "test hours
+  lack a feature". Two missing runs in a row at 09:00 or 12:00 UTC would do the same. No April to
+  September day of the current data has such a gap.
+- The `debiased` benchmark cross-joins every local date and hour since 2016 with every NDF error of
+  the same local hour, about 110 million rows, before it filters. The smoke run measures the peak
+  memory of that step, and the full run's memory limit is set from that measurement.
+- The weather smoothers and the daily minimum and maximum temperatures advance over the rows that
+  have an INDO value, so a gap in INDO on a target day changes that day's weather features slightly.
+- Nothing in the code asserts that INDO starts by April 2016. The data-validation pass after the
+  fetch checks it, because a later start would shorten the GAM's training rows without an error.
 
 ### Decisions and working decisions
 

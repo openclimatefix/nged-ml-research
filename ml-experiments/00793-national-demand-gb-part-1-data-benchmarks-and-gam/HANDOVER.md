@@ -1,8 +1,10 @@
 # Experiment 793 handover
 
-**State: the code has been revised after its first Opus code review and waits for the re-review; no
-bulk download, table build, or fit has run.** The plan is
-`docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/result.md`.
+**State: the code passed its re-review, then took the fixes that the two download reviews and the
+re-review's minor findings asked for, and waits for one more review of the batch; no bulk
+download, table build, or fit has run.** The scripts have changed since the re-review, so the
+review markers in `review/` no longer match them and must be rewritten after the next review. The
+plan is `docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/result.md`.
 
 ## What has run
 
@@ -11,10 +13,11 @@ bulk download, table build, or fit has run.** The plan is
   gives 88 of the production table's 2,249 runs a commit time (16 September to 12 December 2026).
   73 of them arrived 8.2 to 8.7 hours after initialisation; the 15 runs of 3 to 17 November 2026
   were committed together at 15:08 UTC on 17 November, after an outage. Every older run assumes
-  initialisation plus 9 hours.
-- `e00793_dynamical.py measure`: one run of the 925 hPa temperature, 27 MB received and 3.4 MB
-  stored, so about 61 GB and 7.7 GB for all 2,249 runs (caps 100 GB and 10 GB). The fetch counts
-  its own transfer from the shard indexes: 28.1 MB for that run.
+  initialisation plus 9 hours. An independent check of the store confirmed the commit-time rule.
+- `e00793_dynamical.py measure`, re-run after the download review: one run of the 925 hPa
+  temperature (15 January 2026) passed `validate_run`. The process received 28.7 MB, the shard
+  indexes counted 28.1 MB, and 3.4 MB was stored, so about 63 GB and 7.7 GB for all 2,249 runs
+  (caps 100 GB and 10 GB). The result is `review/t925_measurement.json`.
 - An ENS reduction smoke on one real run with uniform weights (0.7 s per run, nothing written).
 - Probes of a few rows: NRS's Scottish output-area CSV and centroid shapefile, and NESO's embedded
   archive (which showed that `Forecast_Datetime` is London local time).
@@ -28,6 +31,8 @@ bulk download, table build, or fit has run.** The plan is
 - **ERA5:** the experiment fetches its own GB ERA5 with `e00793_era5.py`, adapted from experiment
   789's downloader. It starts in January 2016, not January 2022 as the decision stated, because the
   GAM trains on ERA5 from April 2016 and a fold refuses more than 0.1% forward-filled weather.
+  Experiment 789's ERA5 fetch shares the Climate Data Store account, so this fetch runs one request
+  at a time while that fetch is running.
 
 ## Working decisions for the maintainer's review
 
@@ -39,21 +44,68 @@ bulk download, table build, or fit has run.** The plan is
 - Deferred: school holidays, MIDAS stations, the DFS utilisation report, the regional day-lag
   ratio, the NDF live capture, figures, and the GSP-location cross-check.
 
+## How every script runs
+
+Every script runs inside a memory-capped `systemd-run` scope on cores 0 to 7, with one BLAS thread:
+
+```bash
+E=ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam
+F=ml-experiments/00778-national-demand-france-part-1-data-benchmarks-and-gam
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-7 \
+  env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 POLARS_MAX_THREADS=4 \
+  PYTHONPATH="$PWD/$E:$PWD/$F:$PWD/studies/market_downloads:$PWD/studies/weather_downloads" \
+  /usr/bin/time -v uv run --no-sync python "$E/<script>.py" <arguments>
+```
+
+`DATA_PATH_INTERNAL` and the three dummy `NGED_S3_BUCKET_*` variables are set as `CLAUDE.md`
+says. The ERA5 script runs with `uv run --no-sync --with cdsapi --with netCDF4` in place of
+`uv run --no-sync`. `e00793_dynamical.py` and `e00793_era5.py` import `lineage` from
+`studies/weather_downloads`, and `e00793_fetch.py` imports from `studies/market_downloads`.
+
+**`MemoryMax=8G` holds until the smoke run has measured each phase's peak.** The `debiased`
+benchmark builds about 110 million rows before it filters, so the smoke run of
+`e00793_benchmarks.py` must report its peak: `/usr/bin/time -v` prints it as "Maximum resident set
+size". Set `MemoryMax` for each full phase to 1.5 times the peak the smoke run measured for that
+phase, rounded up to a whole GB. If the peak is above 8 GB, stop and ask before raising the limit.
+
+**Tally the GAM's CPU-hours as the folds run.** `run_fold` prints each fold's seconds; after each
+origin, add them to a running total in this file. The line is 13 CPU-hours, and the fits stop to
+ask at 11 CPU-hours.
+
+| Origin and weather | Folds | CPU-hours | Running total |
+|---|---|---|---|
+| (none run yet) | 0 | 0 | 0 |
+
 ## Order of work after the review
 
 1. Write `review/code_review.json` (the reviewer's verdict; body from `e00793_gate.py`).
 2. `e00793_fetch.py elexon`, `agv`, `neso`, `geography`, `calendar`.
-3. `e00793_population.py`, which writes `tables/population_era5.parquet`.
-4. A fresh reviewer passes `e00793_era5.py fetch` and writes `review/era5_download_review.md`
-   ending in `PASS`; then `e00793_era5.py fetch` and `e00793_era5.py build`, which writes
-   `inputs/era5/era5_population_weighted.parquet`.
-5. A fresh reviewer passes `e00793_dynamical.py fetch` and writes `review/t925_download_review.md`
-   ending in `PASS`; then run the fetch.
-6. `e00793_ens.py --workers 6`, `e00793_tables.py`, `e00793_gam.py --p0`, the folds of each origin
+3. `e00793_population.py`, which writes `tables/population_era5.parquet` once the code review's
+   marker matches the scripts.
+4. The ERA5 fetch, once `review/era5_download_review.md` ends in `PASS`:
+    1. Check whether experiment 789's ERA5 fetch is running: `systemctl --user is-active
+       e00789-fetch-era5`. While it reports `active`, run with `--max-requests 1`; once it reports
+       anything else, `--max-requests 2`. Each request waits at most 12 hours for the Climate Data
+       Store.
+    2. Run `e00793_era5.py fetch --first-chunks 2 --max-requests 1`, which fetches the first
+       half-year of `t2m` and `ssrd` (January to June 2016).
+    3. Validate those two chunks with the `data-validation` skill. The `ssrd` hour-of-day profile,
+       averaged over Great Britain, must be symmetric about roughly 12:30 UTC. A profile peaking
+       an hour early or late means the accumulation's label convention is wrong.
+    4. Run the rest with `e00793_era5.py fetch` and the `--max-requests` value from step 1. Ctrl-C
+       or `SIGTERM` deletes the requests queued at the Climate Data Store and stops; a re-run
+       resumes from the stored chunks.
+    5. `e00793_era5.py build`, which writes `inputs/era5/era5_population_weighted.parquet`. Then run
+       the `data-validation` skill on that table and write its results to `validation.json` beside
+       it.
+5. The 925 hPa fetch, once `review/t925_download_review.md` ends in `PASS`: run
+   `e00793_dynamical.py fetch`. Each run is validated before it is written, a run missing from
+   Dynamical's store is skipped and counted, and the fetch writes `lineage.json` and a README
+   beside the stores.
+6. The data-validation pass on every fetched source. Besides the skill's checks, confirm that INDO
+   starts by April 2016: a later start shortens the GAM's training rows without an error.
+7. The smoke run of every phase with `--smoke`, measuring each phase's peak memory as above.
+8. `e00793_ens.py --workers 6`, `e00793_tables.py`, `e00793_gam.py --p0`, the folds of each origin
    (`--origin 09utc|12utc|08utc`, and `--weather era5` at 09utc), `e00793_benchmarks.py`, and, after
-   `review/smoke_review.json`, `e00793_score.py`.
-
-Every script needs `PYTHONPATH` with this folder and the folder of experiment 778; the fetch also
-needs `studies/market_downloads`, and the ERA5 script `studies/weather_downloads` and
-`uv run --no-sync --with cdsapi --with netCDF4`. Everything runs inside the memory-capped
-`systemd-run` scope.
+   `review/smoke_review.json`, `e00793_score.py`. `e00793_tables.py` prints the hours that read the
+   day-ahead ENS fallback; expect the 24 hours of 4 January 2024.
