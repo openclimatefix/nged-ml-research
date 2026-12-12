@@ -20,6 +20,9 @@
 # <data folder>/time_log.csv. Every Python step runs in a systemd scope with no swap and a memory
 # cap, pinned to the slot's cores with one BLAS thread, through `.venv/bin/python`.
 #
+# GPU_SHARE_OK=1 lets a job start while other jobs use the GPU (the manager's grant for two
+# processes at once); the free-memory check stays on.
+#
 # Settings: CORES (default 16-23), FIT_CAP (default 16G), SCORE_CAP (default 16G), FIT_STOP_SECONDS
 # (default 21600, the plan's stop line of 6 GPU-process-hours, counted from the fit lines already
 # in the time log).
@@ -91,7 +94,7 @@ scoped() {  # scoped <cap> <command...>: run in a capped systemd scope on the sl
 gpu_free_or_exit() {  # exit 75 when another process uses the GPU, 76 when it has under 8 GB free
     local busy free
     busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
-    if [[ "$busy" -gt 0 ]]; then
+    if [[ "$busy" -gt 0 && "${GPU_SHARE_OK:-0}" != 1 ]]; then
         echo "GPU busy: $busy compute process(es); $PHASE not started" >&2
         exit 75
     fi

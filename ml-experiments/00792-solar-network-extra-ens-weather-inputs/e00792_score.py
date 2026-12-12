@@ -443,7 +443,11 @@ def add_arm_statistics(
     """Join every arm's per-row statistics onto the rows; raise if an arm lacks a row."""
     for arm in arms:
         stat_frames = [
-            arm_statistics(rows=rows, served=served_arm(arm=arm, refit=r)) for r in refits
+            arm_statistics(
+                rows=rows.filter(pl.col("month_start") == r.date()),
+                served=served_arm(arm=arm, refit=r),
+            )
+            for r in refits
         ]
         stats = pl.concat(stat_frames).select(*KEYS, *STATS, "gap")
         rows = rows.join(
