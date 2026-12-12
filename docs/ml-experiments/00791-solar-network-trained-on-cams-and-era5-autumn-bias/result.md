@@ -86,21 +86,26 @@ best_arm: >-
   A1 (analysis-trained, analysis-fed): second-autumn mean error -1.83 points of capacity, against
   -8.40 for the ENS-trained network on the same inputs (E0).
 headline: >-
-  Trained and fed on estimates of past weather, the solar network's second-autumn under-forecast
-  falls from 8.4 to 1.8 points of capacity (difference 6.6 points, 97.5% interval 3.4 to 9.2).
+  A solar neural network trained and fed on estimates of past weather under-forecasts the second
+  autumn by 1.8 points of capacity, against 8.4 for the same network trained and fed on ensemble
+  weather forecasts (difference 6.6 points, 97.5% interval 3.4 to 9.2).
 lessons: >-
-  Most of the autumn under-forecast comes from the ENS weather the network learns from and reads.
-  A farm-side drop of about 2 to 4 points relative to irradiance also appears in the second autumn
-  (physics-lite check), and A1 still errs by -1.83 points. A network trained on analysis weather and
-  fed the ENS forecast (arm A2, descriptive) lost most of the bias in the second autumn (-1.65,
-  interval -3.39 to +0.26) but over-forecast by 2.31 points in the first, so "train on analysis
-  weather, forecast with ENS" is a recipe to test, not a result.
+  At the six metered solar farms, most of the second-autumn under-forecast comes from the ensemble
+  weather forecasts (ENS, from the European Centre for Medium-Range Weather Forecasts) that the
+  neural network learns from and reads. A farm-side drop of about 3.8 points relative to
+  irradiance also appears in the second autumn, and arm A1 (trained and fed on CAMS and ERA5
+  estimates of past weather) still under-forecasts by 1.83 points. Arm A2 (A1's networks fed ENS
+  inputs, descriptive) lost most of the bias in the second autumn (-1.65, interval -3.39 to
+  +0.26) but over-forecast by 2.31 points in the first. Training on analysis weather and
+  forecasting with ENS is therefore a recipe to test, not a result.
 take_home_message: >-
-  The solar forecast's autumn under-forecast is mostly caused by the ensemble weather forecast the
-  network is trained on and reads. The same network, trained and fed on estimates of past weather,
-  errs by 1.8 points of capacity in the second autumn instead of 8.4. The farms' output also fell
-  relative to irradiance by 2 to 4 points, so a smaller farm-side cause remains. Training on
-  past-weather estimates and forecasting with the ensemble is the next recipe to test.
+  At the six metered solar farms, most of the solar forecast's second-autumn under-forecast comes
+  from the ensemble weather forecast that the neural network is trained on and reads. The same
+  neural network, trained and fed on estimates of past weather, under-forecasts by 1.8 points of
+  capacity instead of 8.4. On the mean forecast the gap is 4.0 points, not 6.6, and the test of the
+  year-on-year step is marginal. The farms' output also fell relative to irradiance by about 3.8
+  points, so a smaller farm-side cause remains. Training on past-weather estimates and forecasting
+  with the ensemble is a recipe worth testing.
 production_status: not-for-production
 adopted_in: none
 advice:
@@ -121,13 +126,17 @@ advice:
 
 ## A solar network trained on estimates of past weather has a much smaller autumn under-forecast
 
-We asked why the solar neural network under-forecasts the output of the six metered solar farms in
-autumn. The network's median forecast was too low by about 3 points of capacity in the first autumn
-of the test period and by about 8 points in the second. We trained the same network again on
-estimates of past weather, not on ensemble weather forecasts, and checked whether the under-forecast
-went away. It fell from 8.4 to 1.8 points of capacity in the second autumn. The ensemble weather
-forecast the network learns from and reads is therefore the main cause. A smaller farm-side cause
-may remain, because the farms' output also fell relative to irradiance between the two autumns.
+**Training the solar neural network on estimates of past weather cut its second-autumn
+under-forecast from 8.4 to 1.8 percentage points of capacity.** We asked why the neural network that
+forecasts the power of six metered solar farms is too low in September and October. Its median
+forecast was too low by about 3 percentage points of the farms' capacity in the first autumn of the
+test period and by about 8 in the second. We trained the same neural network again on estimates of
+past weather (CAMS irradiance and ERA5 weather, called analysis weather below) instead of on
+ensemble weather forecasts, and gave it those estimates at forecast time too. In the second autumn
+the under-forecast fell from 8.4 to 1.8 percentage points. At these six farms, in these two
+autumns, the ensemble weather forecast is therefore the main cause. A smaller cause at the farms
+may remain, because the farms' output also fell relative to the sunlight (irradiance) between the
+two autumns.
 
 ## Verdict: supported
 
@@ -135,7 +144,6 @@ may remain, because the farms' output also fell relative to irradiance between t
 analysis-trained network to remove at least half of the ENS-trained network's second-autumn error,
 with both deciding intervals excluding zero. Error is 100 times (median forecast minus observed
 power) over the farm's stored effective capacity, so a negative value means the median was too low.
-The text below defines each arm and each contrast where it first appears.
 
 - **Arms.** ENS means the ensemble forecast from the European Centre for Medium-Range Weather
   Forecasts. CAMS is the Copernicus Atmosphere Monitoring Service's estimate of irradiance, and
@@ -162,15 +170,18 @@ The text below defines each arm and each contrast where it first appears.
 | A2 (A1 networks, ENS-fed, descriptive) | +2.31 (0.68 to 4.22) | -1.65 (-3.39 to 0.26) |
 
 - **C1: A1 minus E0 in year 2 is +6.57 points (97.5% interval 3.36 to 9.22).** The analysis-trained
-  network's error is 78% smaller, which exceeds the half-size margin of 4.2 points.
+  network's error is 78% smaller than E0's. The rule required at least half of E0's 8.40 points,
+  which is 4.2 points, and the gap of 6.57 points exceeds it.
 - **C2: the step is smaller on analysis weather.** The step is year 2 minus year 1. The step of A1
   is -2.38 and the step of E0 is -6.01, so C2 is +3.63 points (97.5% interval 0.16 to 6.47).
 - **Control: E0 minus R in year 2 is +0.09 points (-0.30 to 0.50).** Dropping the seven ENS-only
-  inputs changed nothing, so the two arms are comparable.
-- **A2 minus E0 in year 2 is +6.75 points (5.37 to 8.18), descriptive.** A network trained on
-  analysis weather loses most of the bias in year 2 even when fed ENS inputs, which suggests the
-  training inputs matter, but the contrast cannot separate training from scoring weather. In year
-  1 the same networks over-forecast by 2.31 points (interval 0.68 to 4.22).
+  inputs changed the year-2 error by less than the interval's width, so the two arms are
+  comparable.
+- **A2 minus E0 in year 2 is +6.75 points (5.37 to 8.18), descriptive.** Both arms are scored on
+  ENS inputs and differ only in the weather used for training, so the contrast isolates the
+  training weather. A2 is out of distribution, so the reading is descriptive. A network trained on
+  analysis weather loses most of the bias in year 2 even when fed ENS inputs. In year 1 the same
+  networks over-forecast by 2.31 points (interval 0.68 to 4.22).
 - **Caveat.** The 1.8-point remainder on analysis weather (CAMS and ERA5 only) is not explained,
   so a farm-side drift of about 2 points is not excluded. A1's year 1 mean error is +0.56, so the
   remainder is new in year 2.
@@ -185,16 +196,16 @@ The text below defines each arm and each contrast where it first appears.
 
 ## Checks
 
-- **Physics-lite on analysis weather (no network).** The physics-lite power (a closed-form PV model)
-  computed from CAMS and ERA5 under-forecasts the observed power in September and October by 4.1
-  and 4.7 points in the first year shown (year 0), 6.0 and 4.9 in year 1, and 7.5 and 10.9 in year
-  2. The two autumns of the test period are years 1 and 2 of this check, which are the first and
-  second autumn of the other figures. The autumn mean falls from -5.4 to -9.2
-  points, so the farms' observed output fell about 3.8 points relative to irradiance before any
-  network was fitted. The rows differ from those of the networks' scores (all valid times against
-  origin months and leads), so the physics-lite error and A1's -1.83 are not a contrast.
+- **The physics-lite power under-forecasts the observed power more in the second autumn than in
+  the first.** The physics-lite power is a closed-form photovoltaic power equation computed from
+  CAMS and ERA5, with no fitted neural network. Its error in September and October was -4.1 and
+  -4.7 points in year 0 (the autumn before the test period), -6.0 and -4.9 in year 1 (first
+  autumn), and -7.5 and -10.9 in year 2 (second autumn). The autumn mean falls from -5.4 to -9.2
+  points, so the farms' observed output fell about 3.8 points relative to irradiance. This check
+  scores every valid time, whereas the neural-network scores group rows by origin month and lead,
+  so the physics-lite error and A1's -1.83 are not a contrast.
 - **The verdict rests on a thin step margin.** The audit's own bootstrap gives C2 as 0.12 to 6.52.
-  A small-sample correction for the 4 blocks per month (days 1 to 7, 8 to 14, 15 to 21, and 22 to
+  A small-sample correction for the four blocks per month (days 1 to 7, 8 to 14, 15 to 21, and 22 to
   month end, inherited from experiment 788) widens C2 to -0.42 to 6.96, which would give `partly
   supported`. C1 survives the same correction (2.87 to 9.66). The `supported` verdict is as
   registered, and the safer reading is that A1's error is clearly smaller (C1) while the step
@@ -207,9 +218,9 @@ The text below defines each arm and each contrast where it first appears.
   0.23 points for E0, 1.16 for A1, and 0.36 for A2. A1's gap is larger, and the mean error of A1 is
   more negative than its median error by that amount. The deciding contrast uses the median, as
   registered.
-- **Mean-error beside the contrast.** The deciding contrast is on the error of the median forecast.
-  The quantile scores (CRPS and pinball) are not computed, so no quantile-score contrast exists to
-  disagree with it.
+- **Quantile scores were not computed.** The deciding contrast is on the error of the median
+  forecast, and no contrast on the continuous ranked probability score (CRPS) or the pinball loss
+  exists to disagree with it.
 - **Leave-one-farm-out.** Dropping any one of the six farms leaves C1 between +6.25 and +6.85
   points. No farm flips the sign.
 - **Look-ahead.** E0 and A2 read arm PM's stored files directly. The assertions (leads 12 to 347.5
@@ -227,7 +238,7 @@ The text below defines each arm and each contrast where it first appears.
   removes 78%, and A2 lies between A1 and E0 in neither autumn. The A2 contrast above and the
   physics-lite check are the explanations tested. Triggers 1, 3, 4, 5, 6, and 7 did not fire:
   the controls passed, no quantile contrast exists, the leave-one-farm-out range holds, and the
-  nested arm R matches E0. An Opus audit was requested by the manager.
+  nested arm R matches E0.
 
 ## Data bugs found and how they were corrected
 
@@ -254,12 +265,12 @@ The text below defines each arm and each contrast where it first appears.
 - The climatology benchmark, CRPS, and the A1 run without preliminary ERA5 hours are not computed.
 - The analysis tables carry no code stamp, and the A2 table is overwritten without a claim.
 
-## What porting needs
+## What a production version would need
 
-Nothing in production changes from this experiment, because A1 is a hindcast. A production
+**Nothing in production changes, because A1 is a hindcast.** A production
 candidate needs a training table of CAMS and ERA5 weather at the production solar farms' half-hours
 (the build is `e00791_inputs.py`), the 11-column design, and the same capacity rule as experiment
-777's. A next experiment should fit "train on analysis weather, forecast with ENS" with 15-minute
+777's. A possible next experiment is to fit "train on analysis weather, forecast with ENS" with 15-minute
 CAMS and score it as skill on the origin-time weather.
 
 ## Method
