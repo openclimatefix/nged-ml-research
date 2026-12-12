@@ -1,0 +1,393 @@
+# ruff: noqa: E402 - sys.path is set before the experiment imports
+"""Tests of experiment 780's network, training, gate, launcher, and scorer.
+
+The network and training tests skip where torch is missing, as in CI; they run on the synthetic
+world of `test_e00780_world.tiny_world`.
+"""
+
+import ast
+import importlib
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import polars as pl
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from e00780_paths import add_to_sys_path
+
+add_to_sys_path()
+
+from e00779_settings import STEP_ENS, Job
+from e00779_world import TargetScale
+from e00780_gate import (
+    ABLATION_CHOICE,
+    EXIT_CHAIN_FAILED,
+    EXIT_GATE,
+    EXIT_GPU_BUSY,
+    EXIT_PHASE_REFUSED,
+    EXIT_STOP_LINE,
+    fingerprint,
+    script_hashes,
+)
+from e00780_settings import FRANCE_780, N_COLUMNS, N_HISTORY, HistoryDrawType
+from e00780_world import (
+    Samples,
+    StandardArrays,
+    World,
+    history_ages,
+    history_index,
+    history_inputs,
+)
+from test_e00780_world import late_samples, tiny_world
+
+CODE_DIR = Path(__file__).resolve().parent
+REPO_ROOT = CODE_DIR.parents[1]
+
+
+def _imported_names(path: Path) -> list[tuple[str, str]]:
+    """Return every (module, attribute) a script takes from another module, by `from` or alias."""
+    tree = ast.parse(path.read_text())
+    pairs: list[tuple[str, str]] = []
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            pairs += [(node.module, alias.name) for alias in node.names]
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                aliases[alias.asname or alias.name] = alias.name
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in aliases
+            and aliases[node.value.id].startswith("e00")
+        ):
+            pairs.append((aliases[node.value.id], node.attr))
+    return pairs
+
+
+def test_every_attribute_taken_from_an_imported_module_exists() -> None:
+    """Every `from module import name` and every `alias.name` of an experiment module resolves."""
+    try:
+        importlib.import_module("torch")
+        has_torch = True
+    except ModuleNotFoundError:
+        has_torch = False
+    checked = 0
+    for path in sorted(CODE_DIR.glob("e00780_*.py")):
+        for module_name, attribute in _imported_names(path):
+            try:
+                module = importlib.import_module(module_name)
+            except ModuleNotFoundError as error:
+                if not has_torch and error.name == "torch":
+                    continue
+                raise
+            assert hasattr(module, attribute), f"{path.name}: {module_name}.{attribute} is missing"
+            checked += 1
+    assert checked > 50 if has_torch else checked > 20
+
+
+def test_the_exit_codes_differ() -> None:
+    """The gate, a failed chain, a busy GPU, the stop line, and a refusal exit differently."""
+    codes = [EXIT_GATE, EXIT_CHAIN_FAILED, EXIT_GPU_BUSY, EXIT_STOP_LINE, EXIT_PHASE_REFUSED]
+    assert len(set(codes)) == len(codes)
+    assert 0 not in codes
+
+
+def test_the_gate_hashes_match_gate_record() -> None:
+    """The gate's hashes and fingerprint are the ones `ml-experiments/gate_record.py` writes."""
+    sys.path.insert(0, str(REPO_ROOT / "ml-experiments"))
+    gate_record = importlib.import_module("gate_record")
+    ours = script_hashes()
+    assert ours == gate_record.script_hashes(code_dir=CODE_DIR)
+    assert fingerprint(hashes=ours) == gate_record.fingerprint(hashes=ours)
+    assert "e00780_chain.py" in ours
+    assert "test_e00780_world.py" in ours
+
+
+def test_the_ablation_ranking_picks_t_mean_when_t_mm_ranks_best(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`T-mm` or `T-mean` best gives `m-t-mean`; `T-max` best gives `m-t-max`."""
+    import e00780_gate
+
+    monkeypatch.setattr(e00780_gate, "ML_EXPERIMENTS_DATA_DIR", tmp_path)
+    scores = tmp_path / e00780_gate.FRANCE_779.experiment_slug / "scores"
+    scores.mkdir(parents=True)
+
+    def write(maes: dict[str, float], reference: float) -> None:
+        contrasts = {
+            f"{label}_{scope}": {
+                "label": label,
+                "scope": scope,
+                "treatment_mean": mae,
+                "reference_mean": reference,
+            }
+            for label, mae in maes.items()
+            for scope in ("a", "b")
+        }
+        (scores / "ablation.json").write_text(json.dumps({"contrasts": contrasts}))
+
+    write({"T-mm": 900.0, "T-max": 950.0, "T-min": 960.0}, reference=940.0)
+    assert e00780_gate.ranked_ablation_arm() == "m-t-mean"
+    write({"T-mm": 990.0, "T-max": 950.0, "T-min": 960.0}, reference=940.0)
+    assert e00780_gate.ranked_ablation_arm() == "m-t-mean"
+    write({"T-mm": 990.0, "T-max": 930.0, "T-min": 960.0}, reference=940.0)
+    assert e00780_gate.ranked_ablation_arm() == "m-t-max"
+    assert set(ABLATION_CHOICE.values()) == set(FRANCE_780.ablation_arms)
+
+
+def _contrast(lower: float, upper: float) -> dict[str, float]:
+    return {"bootstrap_lower": lower, "bootstrap_upper": upper, "t_lower": lower, "t_upper": upper}
+
+
+@pytest.mark.parametrize(
+    ("c1", "c2", "plain", "expected"),
+    [
+        ((-30, -5), (-20, -1), (-50, -20), "supported"),
+        ((-10, 5), (-20, -1), (-50, -2), "small gain"),
+        ((-30, -5), (-10, 10), (-50, -20), "partly supported"),
+        ((-10, 5), (-10, 10), (-50, -2), "partly supported"),
+        ((10, 50), (-10, 10), (5, 30), "refuted"),
+        ((-10, 5), (-10, 10), (-20, 10), "inconclusive"),
+        ((-30, -5), (5, 20), (-50, -20), "inconclusive"),
+    ],
+)
+def test_the_verdict_mapping(
+    c1: tuple[float, float], c2: tuple[float, float], plain: tuple[float, float], expected: str
+) -> None:
+    """Each branch of the pre-registered verdict mapping."""
+    from e00780_score import verdict
+
+    assert verdict(c1=_contrast(*c1), c2=_contrast(*c2), plain=_contrast(*plain)) == expected
+
+
+def test_the_verdict_needs_the_t_interval_to_agree() -> None:
+    """A bootstrap bound below zero with a t bound above it is not support."""
+    from e00780_score import verdict
+
+    c1 = {"bootstrap_lower": -30, "bootstrap_upper": -5, "t_lower": -30, "t_upper": 2}
+    assert verdict(c1=c1, c2=_contrast(-20, -1), plain=_contrast(-10, 5)) == "inconclusive"
+
+
+def test_the_planned_level_is_bonferroni_across_three() -> None:
+    """Three planned contrasts at 5% overall give 98.33% each."""
+    from e00780_score import CONTRAST_LEVEL
+
+    assert pytest.approx(100 - 5 / 3) == CONTRAST_LEVEL
+
+
+def test_the_launcher_refuses_a_main_phase_without_an_advancing_screen(tmp_path: Path) -> None:
+    """`main` needs `scores/screen.json` with `advance`; `ablation` needs a candidate arm."""
+    from e00780_launch import refuse_phase
+
+    assert "missing" in str(
+        refuse_phase(settings=FRANCE_780, root=tmp_path, phase="main", ablation_arm=None)
+    )
+    (tmp_path / "scores").mkdir()
+    (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": False}))
+    assert "does not advance" in str(
+        refuse_phase(settings=FRANCE_780, root=tmp_path, phase="main", ablation_arm=None)
+    )
+    (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": True}))
+    assert refuse_phase(settings=FRANCE_780, root=tmp_path, phase="main", ablation_arm=None) is None
+    assert refuse_phase(settings=FRANCE_780, root=tmp_path, phase="ablation", ablation_arm=None)
+    assert (
+        refuse_phase(settings=FRANCE_780, root=tmp_path, phase="ablation", ablation_arm="m-t-min")
+        is None
+    )
+
+
+def test_the_smoke_phase_runs_every_screen_arm_and_passes_its_caps(tmp_path: Path) -> None:
+    """The smoke phase plans m, q, k, p (and the ablation arm) and caps epochs and days."""
+    from e00780_launch import chain_command, phase_jobs
+
+    jobs = phase_jobs(settings=FRANCE_780, phase="smoke", ablation_arm="m-t-mean")
+    assert [job.arm for job in jobs] == ["m", "q", "k", "p", "m-t-mean"]
+    command = chain_command(
+        job=Job(phase="screen", arm="m", month="2025-07", seed=0),
+        device="cpu",
+        memory_gb=3.5,
+        smoke=True,
+        smoke_dir=tmp_path,
+        sealed=False,
+        limit_days=30,
+    )
+    assert command[1].endswith("e00780_chain.py")
+    assert "--smoke" in command
+    assert "--max-epochs=1" in command
+    assert "--limit-days=30" in command
+
+
+# ---------------------------------------------------------------------------------------------
+# The network and its training, on the synthetic world (torch only)
+# ---------------------------------------------------------------------------------------------
+
+
+def _source_and_samples(*, world: World, draw: HistoryDrawType = "recent") -> tuple[Any, ...]:
+    """Return the torch source, the sample tensors, and the numpy history index of a world."""
+    pytest.importorskip("torch")
+    from e00780_train import SampleTensors, Source
+
+    series, day = late_samples(world=world)
+    ages = history_ages(settings=FRANCE_780, world=world, draw=draw, series=series, day=day)
+    index = history_index(world=world, series=series, day=day, ages=ages)
+    mask = np.broadcast_to(world.token_exists[day], (len(day), N_COLUMNS)).copy()
+    samples = Samples(
+        series=series,
+        day=day,
+        weight=np.ones(len(day), dtype=np.float32),
+        token_mask=mask,
+        keys=pl.DataFrame(),
+    )
+    scale = TargetScale(
+        series_ids=world.series_ids,
+        mean_mw=np.array([50_000.0, 5_000.0]),
+        std_mw=np.array([5_000.0, 500.0]),
+    )
+    standard = np.nan_to_num(world.datetime).astype(np.float32)
+    arrays = StandardArrays(
+        top_weather=np.nan_to_num(world.top).astype(np.float32),
+        top_history=np.zeros((*world.top.shape[:3], 1), dtype=np.float32),
+        top_mixer=np.zeros((*world.top.shape[:3], 2), dtype=np.float32),
+        datetime=standard,
+        own_weather=np.nan_to_num(world.own_weather).astype(np.float32),
+        row1_weather=np.nan_to_num(world.row1_weather).astype(np.float32),
+        target_z=(
+            (world.target_mw - scale.mean_mw[:, None, None]) / scale.std_mw[:, None, None]
+        ).astype(np.float32),
+        imputed_tokens=0,
+    )
+    source = Source.of(world=world, arrays=arrays, scale=scale, device="cpu")
+    tensors = SampleTensors.of(samples=samples, index=index, device="cpu")
+    return source, tensors, index, scale, series, day
+
+
+def test_the_torch_assembly_equals_the_numpy_history_inputs() -> None:
+    """The batch the network reads holds the numpy history weather and the standardised demand."""
+    torch = pytest.importorskip("torch")
+    from e00780_train import assemble
+
+    world = tiny_world()
+    world.row1_weather[:] = np.nan_to_num(world.row1_weather) / 100.0  # Inside float16's range.
+    world.own_weather[:] = np.nan_to_num(world.own_weather)
+    source, tensors, index, scale, series, day = _source_and_samples(world=world)
+    weather, demand = history_inputs(world=world, series=series, day=day, index=index)
+    inputs, target, _ = assemble(source=source, samples=tensors, idx=torch.arange(len(series)))
+    assert np.allclose(inputs.hist_weather.numpy(), weather, atol=2e-3)
+    expected = (demand - scale.mean_mw[series][:, None, None]) / scale.std_mw[series][:, None, None]
+    expected = np.where(index.visible, expected, 0.0)
+    assert np.allclose(inputs.hist_power.numpy(), expected, atol=1e-4)
+    assert np.array_equal(inputs.hist_visible.numpy(), index.visible)
+    assert np.array_equal(inputs.row_exists.numpy(), index.row_exists)
+    assert np.isnan(target.numpy()[:, EXTRA_COLUMN_INDEX]).all()
+
+
+EXTRA_COLUMN_INDEX = N_COLUMNS - 1
+
+
+def _model(switches: str) -> Any:
+    torch = pytest.importorskip("torch")
+    from e00780_model import FranceMsaNet, GridWidths
+
+    torch.manual_seed(0)
+    widths = GridWidths(weather=2, history=1, datetime=3, mixer=2, n_series=2)
+    return FranceMsaNet(widths=widths, switches=switches)
+
+
+@pytest.mark.parametrize("switches", ["M", "K"])
+def test_one_batch_forward_and_backward_per_switch(switches: str) -> None:
+    """M and K run forward and backward with finite gradients; M records across-day attention."""
+    torch = pytest.importorskip("torch")
+    from e00780_model import per_token_nll
+    from e00780_train import assemble
+
+    world = tiny_world()
+    source, tensors, *_ = _source_and_samples(world=world)
+    model = _model(switches)
+    inputs, target, _ = assemble(source=source, samples=tensors, idx=torch.arange(16))
+    output = model(inputs, return_attention=True)
+    assert output.out.shape == (16, N_COLUMNS, 9)
+    assert output.alpha.shape == (16, N_HISTORY, N_COLUMNS)
+    if switches == "M":
+        assert output.attention is not None
+        assert output.attention["across_0"].shape == (16, N_COLUMNS, 4, N_HISTORY + 1)
+        sums = output.attention["across_0"].sum(dim=-1)
+        assert torch.allclose(sums, torch.ones_like(sums), atol=1e-5)
+    else:
+        assert not output.attention
+    ok = ~torch.isnan(target)
+    loss = (per_token_nll(out=output.out, target=torch.nan_to_num(target)) * ok).sum() / ok.sum()
+    loss.backward()
+    grads = [p.grad for p in model.parameters() if p.grad is not None]
+    assert grads
+    assert all(torch.isfinite(grad).all() for grad in grads)
+
+
+def test_the_forecast_does_not_read_demand_it_must_not_see() -> None:
+    """Changing the demand a sample may not see leaves that sample's forecast unchanged.
+
+    Each sample is checked alone, because a token hidden from one sample (row 1 after the cutoff)
+    is visible to a later sample (as its row 2).
+    """
+    torch = pytest.importorskip("torch")
+    from e00780_train import assemble
+
+    world = tiny_world()
+    source, tensors, *_ = _source_and_samples(world=world)
+    model = _model("M")
+    model.eval()
+    clean = source.demand_mw.clone()
+    for k in (0, 7, 30):
+        idx = torch.tensor([k])
+        source.demand_mw.copy_(clean)
+        before = model(assemble(source=source, samples=tensors, idx=idx)[0]).out
+        hidden = ~tensors.visible[k]
+        d = tensors.hist_day[k][:, None].expand_as(hidden)
+        c = torch.arange(N_COLUMNS)[None, :].expand_as(hidden)
+        source.demand_mw[tensors.series[k], d[hidden], c[hidden]] = 1e9
+        source.demand_mw[:, int(tensors.day[k]) :] = 1e9
+        after = model(assemble(source=source, samples=tensors, idx=idx)[0]).out
+        assert torch.equal(before, after)
+
+
+def test_one_training_step_runs_on_cpu() -> None:
+    """One epoch of step 1 trains and keeps a finite held-out loss."""
+    pytest.importorskip("torch")
+    from e00780_train import train_step
+
+    world = tiny_world()
+    source, tensors, *_ = _source_and_samples(world=world)
+    model = _model("M")
+    result = train_step(
+        model=model,
+        step=STEP_ENS,
+        source=source,
+        train=tensors,
+        val=tensors,
+        seed=0,
+        batch_samples=32,
+        max_epochs=1,
+    )
+    assert result.epochs == 1
+    assert np.isfinite(result.best_val)
+    assert len(result.log) == 1
+
+
+def test_a_samples_forecast_does_not_depend_on_its_batch() -> None:
+    """A sample forecast in a batch equals the same sample forecast alone."""
+    torch = pytest.importorskip("torch")
+    from e00780_train import assemble
+
+    world = tiny_world()
+    source, tensors, *_ = _source_and_samples(world=world)
+    model = _model("M")
+    model.eval()
+    together = model(assemble(source=source, samples=tensors, idx=torch.arange(12))[0]).out
+    for k in (0, 5, 11):
+        alone = model(assemble(source=source, samples=tensors, idx=torch.tensor([k]))[0]).out
+        assert torch.allclose(together[k], alone[0], atol=1e-5)
