@@ -138,10 +138,12 @@ advice:
 demand forecasts the next day's demand better than a simpler neural network that reads only
 yesterday morning and the same day last week.** A neural network is a computer program that learns
 patterns from past data. The look-back network uses attention, a mechanism that lets the network
-weight the past days whose weather and day of the week resemble the day being forecast. It is the
-design of [experiment 713 (an axial-attention demand network)](../00713-msa-axial-attention-demand-network-part-1/result.md),
-which forecast six NGED (National Grid Electricity Distribution) substations slightly better than
-the production network, rebuilt here for the whole of France. The simpler network is "K1" of
+weight the past days whose weather and day of the week resemble the day being forecast. Axial
+attention applies the attention within each day and then across the days. The look-back network
+follows the design of [experiment 713 (an axial-attention demand
+network)](../00713-msa-axial-attention-demand-network-part-1/result.md), which forecast six NGED
+(National Grid Electricity Distribution) substations slightly better than NGED's production
+forecasting network, and is rebuilt here for the whole of France. The simpler network is "K1" of
 [experiment 779 (national demand France part 2: the K1 neural network on France and its
 regions)](../00779-national-demand-france-part-2-k1-network/result.md).
 
@@ -154,22 +156,24 @@ network: replacing 12 of the 14 most recent days with random days that are 15 to
 removing the attention.
 
 **The two networks forecast about equally well, and the experiment could not tell them apart.** The
-look-back network's average error was 849 MW against 854 MW for the simpler network, and the
+look-back network's average error was 849 megawatts (MW) against 854 MW for the simpler network. The
 uncertainty on that difference of -4.8 MW (-92 MW to +92 MW) is far wider than any gain we would act
-on. Replacing 12 of the 14 most recent days with random older days made the look-back network
-clearly worse (1,020 MW), so the network does use the recent days. That change removes the days'
-recency and the recent demand level as well as the choice of days, and the experiment cannot tell
-those three apart. Removing the attention changed the error by only -18.5 MW (the network with
-attention was better), well within the noise, so we cannot credit the attention itself. RTE's
-(Réseau de Transport d'Électricité, which runs France's high-voltage electricity network) day-ahead
-forecast, corrected for its own recent error, scored 817 MW, below the mean of the three per-seed
-errors of every neural network. We thank RTE for publishing its forecast.
+on, and a negative difference means the look-back network was better. Replacing 12 of the 14 most
+recent days with random older days made the look-back network clearly worse (1,020 MW), so the
+network does use the recent days. That change removes the days' recency and the recent demand level
+as well as the choice of days, and the experiment cannot tell the choice of days, their recency, and
+the recent demand level apart. Removing the attention changed the error by only -18.5 MW (the
+network with attention was better), well within the noise, so we cannot credit the attention itself.
+RTE's (Réseau de Transport d'Électricité, which runs France's high-voltage electricity network)
+day-ahead forecast, corrected for its own recent error, scored 817 MW, below the average error of
+every neural network over its three training runs (each starts from a different random seed). We
+thank RTE for publishing its forecast.
 
 **The result rules out a gain larger than about 92 MW from reading the last 14 days with attention,
 and it narrows the next step to cheaper changes.** The look-back network is slower to train and to
-serve than K1, and it has not earned that cost. Improving the cheaper K1 network, for example with
-the daily level correction that experiment 779 proposed, is a suggestion and not a commitment. The
-verdict is **inconclusive**.
+serve than K1, and the experiment found no gain to justify that. Improving the cheaper K1 network,
+for example by replacing its flat monthly offsets with the daily level correction that experiment
+779 proposed, is a suggestion and not a commitment. The verdict is **inconclusive**.
 
 ## Arms and terms
 
@@ -200,6 +204,10 @@ verdict is **inconclusive**.
   Vilmarest and Goude (2021)](https://arxiv.org/abs/2110.00334).
 - **RTE and RTE debiased:** RTE's published day-ahead forecast, and the same forecast with its mean
   error at each hour over the previous 28 days subtracted.
+- **C1, C2, and C3:** the three planned contrasts. C1 is `M` minus 0.98 times K1, C2 is `M` minus
+  `Q`, and C3 is `M` minus `K`, each in MAE, so a negative value means `M` has the lower error
+  (a negative C1 means `M` beats K1 by more than 2%).
+- **Post hoc:** a reading added after the scores were seen.
 - **MAE:** the mean absolute error of the median forecast against ENTSO-E's actual load, in
   megawatts (MW), over 17,514 hours. **Mean error** is the mean of actual minus median forecast, so
   a positive mean error means the forecast is too low on average.
@@ -237,12 +245,12 @@ C2 does not say which of the choice of days, their recency, or the recent demand
 C1, C3, and the plain difference all span zero.
 
 **C2's size may be somewhat too large, and its sign is safe (post hoc).** The fine-tune step keeps
-its best held-out epoch, and always keeps at least one epoch. In 61% of `M` chains (44 of 72), 72% of
-`K` chains (52 of 72), and 88% of `Q` chains (63 of 72), the kept state has a worse held-out negative
-log-likelihood than the state before the fine-tune. The share is 50% (54 of 108) for K1 in
+its best held-out epoch, and always keeps at least one epoch. In 61% of `M` chains (44 of 72), 72%
+of `K` chains (52 of 72), and 88% of `Q` chains (63 of 72), the kept state has a worse held-out
+negative log-likelihood than the state before the fine-tune. The share is 50% (54 of 108) for K1 in
 experiment 779. The rule therefore hurts `Q` more than `M`, and C2 may be somewhat too large. C2's
-upper bound of -56.1 MW is far enough below zero that the rule cannot change C2's sign, and the
-rule is the same for K1, so it does not bias C1.
+upper bound of -56.1 MW is far enough below zero that the rule cannot change C2's sign, and the rule
+is the same for K1, so the rule does not bias C1.
 
 ### Scores of every arm
 
@@ -293,10 +301,10 @@ deviation is 479.7 MW. A small mean error is therefore not evidence of a better 
 
 **On the 4 screen months, `M` scored 863 MW and K1 scored 880 MW, so `M` advanced under the plan's
 limit of 1.2 times K1.** The ratio of `M`'s MAE to K1's was 0.981 (interim). On the same months `K`
-scored 840 MW and `Q` scored 976 MW, against RTE's 815 MW and the debiased forecast's 795 MW. Against
-`M`, with 95% intervals over 20 ISO weeks (interim): `Q` +112.7 MW (-73.7 to +318.6), `K` -23.7 MW
-(-136.9 to +106.0), and `P` +371.1 MW (+116.6 to +631.2). `K` beating `M` on the screen is an
-interim reading that reversed on the full year (C3).
+scored 840 MW and `Q` scored 976 MW, against RTE's 815 MW and the debiased forecast's 795 MW.
+Against `M`, with 95% intervals over 20 ISO weeks (interim): `Q` +112.7 MW (-73.7 to +318.6), `K`
+-23.7 MW (-136.9 to +106.0), and `P` +371.1 MW (+116.6 to +631.2). `K` beating `M` on the screen is
+an interim reading that reversed on the full year (C3).
 
 **The reversal is consistent with noise (post hoc).** On the screen months `K` is ahead of `M` by
 23.7 MW. Of the 10,626 possible sets of 4 months out of 24, 19.6% give a gap at least that large
@@ -328,34 +336,34 @@ weeks all straddle zero, and the ablation sets no verdict.
 ### Where `M` wins and loses (exploratory, post hoc, no intervals)
 
 **The slices below are post hoc readings of a finished score table, with no intervals.** `M`'s MAE
-is below K1's in summer (649 MW against 826 MW), on public holidays (1,212 MW against 1,327 MW),
-on bridge days (938 MW against 1,118 MW, 192 hours), and on the coldest tenth of days (1,317 MW
-against 1,448 MW). `M` is above K1's on ordinary winter weekdays (1,070 MW against 926 MW) and in
-spring (861 MW against 807 MW). RTE debiased beats every neural network on the coldest tenth of
-days (1,145 MW).
+is below K1's in summer (649 MW against 826 MW), on public holidays (1,212 MW against 1,327 MW), on
+bridge days (938 MW against 1,118 MW, 192 hours), and on the coldest tenth of days (1,317 MW against
+1,448 MW). `M`'s MAE is above K1's on ordinary winter weekdays (1,070 MW against 926 MW) and in
+spring (861 MW against 807 MW). RTE debiased beats every neural network on the coldest tenth of days
+(1,145 MW).
 
 **The near-tie of `M` and K1 depends on the season (post hoc).** `M` beats K1 by 177.5 MW in summer
 and loses by 112.5 MW in winter. C1's point estimate is -27.4 MW when winter is left out and +70.7
 MW when summer is left out, so a different mix of seasons would change the sign of C1. C3 stays
 negative whichever season is left out, from -2.1 MW to -25.5 MW, though its size is not resolved.
 
-**`M`'s mean error by season is not a strength.** It runs from +3 MW (autumn) to +56 MW (spring),
-and K1's runs from -414 MW (spring) to +287 MW (autumn). A seasonal average of large monthly errors
-of both signs says little about either forecast, because the month-by-seed standard deviation of
-`M`'s mean error is 337.6 MW.
+**`M`'s mean error by season is not a strength.** The mean error of `M` by season runs from +3 MW
+(autumn) to +56 MW (spring), and K1's runs from -414 MW (spring) to +287 MW (autumn). A seasonal
+average of large monthly errors of both signs says little about either forecast, because the
+month-by-seed standard deviation of `M`'s mean error is 337.6 MW.
 
-**`M`'s 5% to 95% band is too narrow.** `M`'s 5% and 95% quantiles cover 8% and 91% of hours, against
-6% and 96% for K1 (rounded in the printout), and the CRPS of `M` minus K1 is +1.5 MW (95% interval
--37.8 to +46.3 MW, post hoc), while the MAE difference is -4.8 MW.
+**`M`'s 5% to 95% band is too narrow.** `M`'s 5% and 95% quantiles cover 8% and 91% of hours,
+against 6% and 96% for K1 (rounded in the printout), and the CRPS of `M` minus K1 is +1.5 MW (95%
+interval -37.8 to +46.3 MW, post hoc), while the MAE difference is -4.8 MW.
 
 ### Read-out weights and attention
 
-**`M`'s read-out weighs the day two before, the same weekday last week, and the day before most.**
-Over 730 national samples (seed 0), the mean read-out weight of history rows 1 to 14 is 0.13, 0.204,
-0.1, 0.076, 0.055, 0.076, 0.154, 0.038, 0.011, 0.013, 0.014, 0.01, 0.035, and 0.084. Row 7 is the
-same weekday a week earlier, and row 14 is two weeks earlier. The across-day attention of the last
-block, target row first, is spread nearly evenly, from 0.05 to 0.089 across the 15 rows, so the
-attention weights alone do not pick out a few days.
+**`M`'s read-out weighs the day two days before, the same weekday last week, and the day before
+most.** Over 730 national samples (seed 0), the mean read-out weight of history rows 1 to 14 is
+0.13, 0.204, 0.1, 0.076, 0.055, 0.076, 0.154, 0.038, 0.011, 0.013, 0.014, 0.01, 0.035, and 0.084.
+Row 7 is the same weekday a week earlier, and row 14 is two weeks earlier. The across-day attention
+of the last block, target row first, is spread nearly evenly, from 0.05 to 0.089 across the 15 rows,
+so the attention weights alone do not pick out a few days.
 
 ## Figures
 
@@ -413,16 +421,16 @@ seed 0.
   (20,000 own-day tokens and 20,000 row-1 tokens) were compared with the ENS table, with a largest
   difference of 0.0.
 - **Audit:** the audit of 12 December 2026 is a private file,
-  `data/ml-experiments/briefs/780_audit_2026-12-12.md`. It re-derived every score from the raw chain
-  predictions, found that no finding invalidates the verdict or changes a headline number, and left
-  five caveats, all on this page. Triage, one line per finding:
+  `data/ml-experiments/briefs/780_audit_2026-12-12.md`. The audit re-derived every score from the
+  raw chain predictions, found that no finding invalidates the verdict or changes a headline number,
+  and left five caveats, all on this page. Triage, one line per finding:
     1. **Re-derived contrasts:** no issue, nothing to change.
     2. **`K` ahead of `M` on the screen months:** noise, so the page keeps its wording that the
        reading reversed and adds that 19.6% of 4-month sets show a gap that large.
     3. **Calendar control:** the flag is cleared, because the control's 844 MW lies inside `M`'s own
        seed spread and K1 reads the same day-of-year columns.
-    4. **`M`'s mean error of +30.6 MW:** no method fault, so the page states it as a caveat, with the
-       monthly standard deviation and the seed disagreement.
+    4. **`M`'s mean error of +30.6 MW:** no method fault, so the page states it as a caveat, with
+       the monthly standard deviation and the seed disagreement.
     5. **Look-ahead:** the audit found no input read after the origin and noted that
        `e00780_lookahead.py` had not run on the real data, so we ran it and added its counts above.
     6. **K1 reference rows:** no issue, nothing to change.
@@ -469,9 +477,10 @@ seed 0.
   the French day in order; column 25 exists only on the day the clocks go back, and the missing
   hour on the day the clocks go forward is masked. Row 1 (the day before the target) is visible
   only up to 06:00 UTC, 2 hours before the origin.
-- **Weather block, 9 columns:** the population-weighted means of the 8 variables of ECMWF's
-  51-member ensemble forecast (ENS), plus the inversion `t925_minus_t2m_mean` (the 925 hPa
-  temperature minus the 2 m temperature). History rows read the same 9 columns.
+- **Weather block, 9 columns:** the population-weighted means of the 8 variables of the 51-member
+  ensemble forecast (ENS) of the European Centre for Medium-Range Weather Forecasts (ECMWF), plus
+  the inversion `t925_minus_t2m_mean` (the 925 hPa temperature minus the 2 m temperature). History
+  rows read the same 9 columns.
 - **Temperature-history block, 11 columns on the target row:** the smoothed temperature at 12, 36,
   and 96 hours; the heating and cooling degree-hours over 24 and 72 hours; `day_min_temperature`;
   `day_max_temperature`; `day_mean_temperature_change`; and `short_wave_mean_24h`.
@@ -481,10 +490,10 @@ seed 0.
 - **Mixer block, 9 columns:** the member spreads of the 8 ENS variables, plus `lead_scaled`.
 - **Which run each row reads:** the target row reads the 00:00 UTC ENS run of two days before the
   target day. Rows 2 to 14 read the first 24 hours of the same day's own 00:00 UTC run. Row 1 reads
-  the 00:00 UTC run of two days before the target day at leads 24 to 47 hours, because the run of the
-  day before is published at about 09:00 UTC, after the origin. A missing run falls back to the
-  newest older run that reaches the hour. Every history row also reads the date-time columns and
-  the series' standardised demand. Each region is rescaled to ENTSO-E's basis by experiment 778's
+  the 00:00 UTC run of two days before the target day at leads 24 to 47 hours, because the run of
+  the day before is published at about 09:00 UTC, after the origin. A missing run falls back to the
+  newest older run that reaches the hour. Every history row also reads the date-time columns and the
+  series' standardised demand. Each region is rescaled to ENTSO-E's basis by experiment 778's
   trailing ratio.
 - **Network:** width 64, experiment 713's weather and date-time encoders, an embedding per series,
   a learned hour-of-day embedding, an age embedding per history row, two axial blocks (attention
@@ -499,16 +508,17 @@ seed 0.
   (see Checks).
 - **`Q` differs:** rows 1 and 7 are kept and the other 12 history rows are drawn at random without
   repeats from days 15 to 365 before the origin, with a fixed seed per origin, only from days with a
-  complete row. Each drawn row takes the age embedding of the row position it fills, so the network
-  cannot tell a drawn row from its embedding.
+  complete row. Each drawn row takes the age embedding of the row position it fills, so the age
+  embedding does not reveal which rows are drawn.
 - **`P` differs:** all 14 history rows are drawn the same way as `Q`'s random rows.
-- **`K` differs:** the attention layers of the two axial blocks are removed, and the blocks keep their
-  transition layers, so the forecast is the learned similar-day read-out over the 14 history rows.
-- **`m-t-mean` differs:** the arm reads the daily mean temperature (`T-mean`) in place of `M`'s daily
-  minimum and maximum temperature columns, and does not add the mean to them. [Experiment
-  779's ablation](../00779-national-demand-france-part-2-k1-network/result.md) ranked `T-mm` best
-  of the four daily summaries, so the plan picked `T-mean`, and the launcher refuses any other
-  ablation arm.
+- **`K` differs:** the attention layers of the two axial blocks are removed, and the blocks keep
+  their transition layers, so the forecast is the learned similar-day read-out over the 14 history
+  rows.
+- **`m-t-mean` differs:** the arm reads the daily mean temperature (`T-mean`) in place of `M`'s
+  daily minimum and maximum temperature columns, and does not add the mean to them. [Experiment
+  779's ablation](../00779-national-demand-france-part-2-k1-network/result.md) ranked `T-mm` best of
+  the four daily summaries, so the plan picked `T-mean`, and the launcher refuses any other ablation
+  arm.
 - **`m-no-doy` differs:** the `doy_sin` and `doy_cos` columns are removed from every row.
 
 ### Training regime
@@ -524,30 +534,31 @@ seed 0.
 - **Step 1:** learning rate 5e-4, at most 60 epochs, patience 6, and a 3-day embargo, on all ENS
   history.
 - **Fine-tune:** learning rate 2e-4, at most 40 epochs, patience 6, a 730-day window, a 90-day
-  half-life, a 7-day embargo, and half weight on the next 7 days. It always keeps at least one epoch,
-  as in experiment 779. Both steps are those of [experiment 779](../00779-national-demand-france-part-2-k1-network/result.md)
-  (experiment 710's recipe for training on ENS forecasts alone). Neither step has a knot penalty,
-  because `M` has no monthly offset knots.
+  half-life, a 7-day embargo, and half weight on the next 7 days. The fine-tune always keeps at
+  least one epoch, as in experiment 779. Both steps are those of [experiment
+  779](../00779-national-demand-france-part-2-k1-network/result.md) (experiment 710's recipe for
+  training on ENS forecasts alone). Neither step has a knot penalty, because `M` has no monthly
+  offset knots.
 - **Early stopping:** on one held week in 12, grouped by valid time. The held weeks reach
   neighbouring samples through the 14 history rows, which affects only when training stops.
 - **Folds and seeds:** 24 monthly refits from July 2024, seeds 0, 1, and 2, for each of `M`, `Q`,
   and `K`, at the 08:00 UTC origin. `P` runs on the 4 screen months with 3 seeds, `m-no-doy` on the
   4 screen months with seed 0, and `m-t-mean` on 6 winter months with 3 seeds, 250 chains in all
   (screen 52, main 180, ablation 18).
-- **Compute:** the pipeline logged 23.28 GPU-process-hours over 265 processes, where a
-  GPU-process-hour is one hour of one process using a graphics processing unit (GPU), against a
-  plan of about 60 with a stop line of 75. By phase: measure 0.10, screen 4.36 (51 chains) plus
-  0.38 in 7 killed chains, main 16.08 (180 chains) plus 0.48 in 8 killed chains, and ablation 1.88
-  (18 chains). The total already includes the 0.86 hours in the 15 killed chains, which were
-  stopped by launcher restarts and rerun.
-- **Reused code:** the network classes come from experiment 713's folder and the two-step recipe from
-  experiment 779, imported and not edited. The grid is built for France in this experiment.
+- **Compute:** the pipeline logged 23.28 graphics-processing-unit (GPU) process-hours over 265
+  processes, where a GPU-process-hour is one hour of one process using a GPU, against a plan of
+  about 60 with a stop line of 75. By phase: measure 0.10, screen 4.36 (51 chains) plus 0.38 in 7
+  killed chains, main 16.08 (180 chains) plus 0.48 in 8 killed chains, and ablation 1.88 (18
+  chains). The total already includes the 0.86 hours in the 15 killed chains, which were stopped by
+  launcher restarts and rerun.
+- **Reused code:** the network classes come from experiment 713's folder and the two-step recipe
+  from experiment 779, imported and not edited. The grid is built for France in this experiment.
 
 ### Measurement
 
 - **Rows:** the 17,514 hours of experiment 778's tables where ENTSO-E's actual load and RTE's
-  forecast both exist, at the 08:00 UTC origin, from 1 July 2024 to 30 June 2026. Every arm forecasts
-  every row.
+  forecast both exist, at the 08:00 UTC origin, from 1 July 2024 to 30 June 2026. Every arm
+  forecasts every row.
 - **Metrics:** the MAE of the median against ENTSO-E's actual load, the mean absolute percentage
   error, the MAE normalised by mean load, the mean error, the CRPS over 11 quantiles, and the
   coverage and pinball loss at the 1%, 5%, 95%, and 99% quantiles.
@@ -561,9 +572,9 @@ seed 0.
 - **Decision rule:** supported when C1's and C2's upper bounds are below zero; small gain when C1's
   upper bound is not below zero, the plain difference's upper bound is below zero, and C2's is below
   zero; partly supported when C1's or the plain difference's upper bound is below zero and C2's
-  interval contains zero; refuted when the plain difference's lower bound is above zero; inconclusive
-  otherwise. C3 credits the attention only when its upper bound is below zero. The 2% threshold is
-  set by the cost of adopting a network that is slower to train and to serve than K1.
+  interval contains zero; refuted when the plain difference's lower bound is above zero;
+  inconclusive otherwise. C3 credits the attention only when its upper bound is below zero. The 2%
+  threshold is set by the cost of adopting a network that is slower to train and to serve than K1.
 - **Vetoes and controls:** the screen advances unless `M`'s screen MAE is more than 1.2 times K1's,
   and the calendar control raises an audit flag when it differs from `M` by more than 5%.
 - **Post hoc readings:** the percentages of the reference MAE, the season readings, the seed
@@ -584,7 +595,8 @@ fitted.**
 - **C1 pairs `M` with K1 seed by seed,** and K1's MAE in C1 is the mean of the per-seed MAEs, 854
   MW, the figure experiment 779 reports. `Q`'s contrast against K1 pairs seed s with K1's seed s the
   same way.
-- **The ablation arm is `m-t-mean`,** from experiment 779's ranking of the daily temperature summaries.
+- **The ablation arm is `m-t-mean`,** from experiment 779's ranking of the daily temperature
+  summaries.
 - **History weather is held on the device as 16-bit floats** to fit the grid in GPU memory, and the
   tests allow an error of 2e-3 for the rounding.
 - **`Q` draws only from days with a complete row,** so no drawn row is empty. Early in the training
