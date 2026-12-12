@@ -19,7 +19,6 @@
 | 617 | Can a hidden Markov model find whole-turbine capacity steps at the metered wind farms from the daily upper envelope of power? | 1 | 453 | Finished (refuted); too few informative days, wind line stops |
 | 659 | Does one simple pooled network, with or without a fixed physics-lite power input, forecast the metered wind and solar farms as well as the current defaults? | 1 | nothing | Finished (partly supported): A small shared neural network that sees only the average and spread of the ensemble weather forecasts is no worse than the current, more elaborate defaults for the 3 wind farms and the 6 solar farms over the 5 development months. See [experiment 659](../../00659-simple-shared-network-with-fixed-physics-lite-power-wind-and-solar/result.md). |
 | [666](../../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md) | What does a one-year backtest of the simple shared wind network S and the simple shared solar network PLP forecast for the 3 metered wind farms and the 6 metered solar farms? | Done | Nothing | Finished (inconclusive): The two simple neural networks produce complete, sorted 11-quantile forecasts to 14 days for 3 wind farms and 6 solar farms, and wind S matches experiment 659 on the rows both cover. |
-| [792](../00792-solar-network-extra-ens-weather-inputs/result.md) | Does giving the solar network more ENS weather variables (cloud cover, dew point, and the rest of the production table) lower its error? | 1 | nothing | Planned; code written |
 
 ## Planned experiments
 

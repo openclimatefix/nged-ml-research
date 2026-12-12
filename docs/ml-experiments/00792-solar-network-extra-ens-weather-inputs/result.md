@@ -8,7 +8,7 @@ theme: generator-forecasting
 also_relevant_to:
   - metered-solar-farms
   - retraining-and-training-history
-status: planned
+status: finished
 kind: other
 date: 2026-12-12
 size: >-
@@ -84,16 +84,123 @@ metric: >-
   The mean absolute error of the median over stored effective capacity (points of capacity), the
   daylight CRPS, the q01, q05, q95, and q99 pinball losses, and the pooled mean error by origin
   month.
+verdict: partly supported
+best_arm: >-
+  C1 (the 18 current inputs plus total cloud cover mean and spread and a presence flag): autumn
+  mean absolute error 14.65 against 15.87 for C0, but its permuted-cloud placebo C1p gains as much.
+headline: >-
+  C1 minus C0 in the development autumn: -1.22 points of capacity (99.375% interval -2.14 to
+  -0.20). The placebo C1p gains -1.31 (-2.29 to -0.28), and in the confirmatory month C1 is -0.23
+  (95% interval -0.46 to +0.12).
+lessons: >-
+  The registered rule gives `partly supported`, but the cloud values add nothing: C1 is worse than
+  its placebo over all development months (+0.20, 0.09 to 0.30). The gain in autumn comes with
+  the presence flag, which also removes much of the autumn under-forecast (mean error -8.56 for C0,
+  -3.21 for C1, -2.81 for C1p), so the flag appears to act as a marker of recent runs. Humidity
+  (C2) changed nothing, and the wind, precipitation, and pressure columns (C3) and all 14 extras
+  (C4) gained in autumn only.
+take_home_message: >-
+  Adding more of the ensemble's weather columns, such as cloud cover or humidity, did not improve
+  the solar forecast in a way that carries over: the autumn gain came with a flag that marks
+  whether a run has cloud cover, and a placebo that scrambled the cloud values gained as much.
+  Cloud cover itself added nothing. The flag also cut the autumn under-forecast, which suggests it
+  stands in for how recent the run is.
+production_status: not-for-production
+adopted_in: none
+advice:
+  - >-
+    Do not add the ENS cloud cover, humidity, or other extra columns to the solar network for
+    skill, because the permuted-cloud placebo gained as much as cloud cover (C1 against C1p).
+  - >-
+    Include a placebo that keeps the presence flag whenever an experiment adds a column that is
+    missing for part of the history, because a flag can proxy for recency (C1p).
+  - >-
+    Test whether a recency marker, not a weather column, reduces the solar autumn under-forecast
+    (mean error -8.56 for C0 against -2.81 for C1p).
+  - >-
+    Score a confirmatory block of one month only as a check against harm, because one month's
+    intervals are as wide as the gains it tests (confirmatory block).
 ---
 
-## Planned: more ENS weather inputs for the solar network
+**Adding cloud cover, humidity, and other ENS columns to the solar neural network did not give a
+gain that carries over, because a placebo that scrambled the cloud values gained as much as cloud cover.** We
+asked whether the solar neural network, which forecasts the power of six metered solar farms,
+forecasts better when it reads more of the weather columns that production's ensemble forecast (ENS,
+from the European Centre for Medium-Range Weather Forecasts) already holds. We refitted the network
+with five input sets, from March to October 2026 (the development block), and scored one further
+month, November 2026, once (the confirmatory block). Cloud cover lowered the median's error in
+autumn by 1.2 points of capacity, but the placebo lowered it by 1.3, so the cloud values are not
+what
+helped.
 
-Plan only; no fit has run. The first plan review (Opus) found three blockers (the cloud cover and
-precipitation-type gaps, and a reproduction control that could not pass), fixed below. The code
-review then found that refits before 2026-03 hold no cloud cover in their fit rows, so the
-development block starts at 2026-03 (8 months).
+## Verdict: partly supported
 
-## What the network reads now
+**The registered rule gives `partly supported`, and it overstates the result.** The best arm, C1,
+gained in the development autumn and not over all eight development months, and its confirmatory
+interval includes zero. The rule counts that as partly supported. The placebo shows that the gain
+does not come from cloud cover.
+
+- **Arms.** Each arm adds columns to the 18 inputs the network reads now (C0). C1 adds total cloud
+  cover (mean and spread) and a flag marking runs that hold cloud cover. C2 adds dew point and the
+  spread of relative humidity. C3 adds the 100 m wind speed, the spread and the member shares of
+  precipitation types, mean sea-level pressure, and the 500 hPa height. C4 adds all 14 columns. C1p
+  is C1 with its cloud values permuted among the rows that hold cloud cover, which keeps the flag.
+- **Metric.** Error is the mean absolute error of the median, in points of capacity (power over the
+  farm's stored effective capacity, times 100); negative differences favour the arm with the extra
+  inputs. Intervals resample 7-day blocks within each month, with the same draws for every arm.
+- **Development autumn.** C1 -1.22 (99.375% interval -2.14 to -0.20), C3 -0.42 (-0.75 to -0.10),
+  C4 -0.87 (-1.67 to -0.09), C2 +0.01 (-0.17 to +0.18), and the placebo C1p -1.31 (-2.29 to -0.28).
+- **All eight development months.** C1 -0.15 (-0.54 to +0.26), C2 -0.02 (-0.11 to +0.07), C3 +0.08
+  (-0.19 to +0.33), C4 +0.30 (-0.16 to +0.78), C1p -0.34 (-0.73 to +0.07). C1 minus C1p is +0.20
+  (+0.09 to +0.30), so cloud values made the all-months error worse than the placebo's.
+- **Confirmatory month (95% intervals).** C1 -0.23 (-0.46 to +0.12), C2 -0.14 (-0.31 to +0.01), C3
+  +0.25 (+0.06 to +0.44, a harm), C4 -0.10 (-0.28 to +0.06), C1p -0.26 (-0.51 to +0.08). C1 fails
+  its harm guard on the CRPS interval's upper end (+0.08 against a limit of +0.02).
+- **Caveat.** The development block holds 8 months of one weather regime, the confirmatory block
+  holds 27 origin days, and C0's six seeds range from 14.15 to 14.53 in mean absolute error over
+  all months.
+
+## Figures
+
+![Change in the median's error against C0, with intervals, for three blocks.](gain-over-c0.svg)
+
+![Mean error of the median by development month for four input sets.](error-by-month.svg)
+
+## Checks
+
+- **The presence flag moves the autumn bias.** The autumn mean error of the median is -8.56 for C0,
+  -3.21 for C1, -2.81 for C1p, and -4.67 for C4, and the share of rows above the q99 quantile is
+  1.9% for C0, 2.4% for C1, and 3.3% for C4. The flag marks runs from 2025-11-21 on, so it can
+  stand in for recency.
+- **Median minus mean.** The seed-averaged median minus mean forecast ranges from about -13 to +20
+  points per half-hour across the arms and is not shown per farm.
+- **Quantile-score contrasts.** The CRPS contrast agrees in sign with the mean absolute error
+  contrast for C1 in the development autumn (-0.52) and in the confirmatory month (-0.11).
+- **Controls.** C0's inputs equal experiment 745's arm PM inputs (worst relative difference 0.0
+  over 335,361 rows), the look-ahead test passed for 32 columns, and the placebo changed 99.6% of the
+  permuted cloud values.
+- **Audit triggers.** Trigger 5 (a control that should change nothing moves the score by more than
+  its own interval) fired: the placebo C1p gained as much as C1. The plan registered the placebo as
+  an explanation and not a decider, so the verdict stands, and an audit is the manager's decision.
+- **The mean error contrast.** In the confirmatory month the mean error of C1 minus C0 is +1.10
+  (+0.05 to +1.96), so C1 moves the median up by about 1 point there.
+
+## Data problems and how each was handled
+
+- **Total cloud cover is absent from runs before 2025-11-21.** Found when the first refits had no
+  cloud cover rows. The development block starts at the 2026-03 refit, the fill uses the mean over
+  the rows that hold cloud cover, and a fit raises when fewer than 5,000 rows hold a column.
+- **The precipitation type is absent before 2024-11-13.** Handled the same way, with a presence
+  flag.
+- **`actual` differs between experiment 666's stored table and the current power table.** One farm's
+  28,741 early half-hours and several half-hours of November differ. Training reads 666's value
+  where it holds one, to match experiments 745 and 782, and scoring reads the current power.
+- **The cloud-cover share of fit rows is small at the first refits** (about 3% at 2026-03 and 6% at
+  2026-04), so C1's early refits rest on few cloud rows.
+
+## Method
+
+### What the network reads now
 
 The 18 inputs (experiment 666's `INPUTS`): the ensemble mean and spread of shortwave irradiance
 (`ghi_mean`, `ghi_sd`), 2 m temperature (`temp_mean`, `temp_sd`), and 10 m wind speed
@@ -102,7 +209,7 @@ surface pressure; the physics-lite power (`pl_mean`, `pl_sd`); the cell temperat
 `cell_sd`); the sun's elevation and the sine and cosine of its azimuth; and the lead in hours. The
 weather enters through production's half-hourly upsampler (experiment 745's arm PM).
 
-## Which brief variables the production ENS table holds
+### Which brief variables the production ENS table holds
 
 The production ENS table (`data/NWP`, 0.25 degrees, 51 members) holds 10 m and 100 m wind
 components, 2 m temperature and dew point, surface and mean sea-level pressure, 500 hPa
@@ -112,7 +219,7 @@ so production cannot read them at forecast time and the experiment does not test
 cover is absent from runs 2024-04-01 to 2025-11-20 and present before and after; the precipitation
 type is null for runs 2024-04-01 to 2024-11-12. The other candidate columns have no gaps.
 
-## Arms (the same rows, refit cadence, and seeds)
+### Arms (the same rows, refit cadence, and seeds)
 
 - **C0.** The 18 current inputs.
 - **C1, cloud.** C0 plus total cloud cover, ensemble mean and spread (2 columns), and a flag that
@@ -125,7 +232,7 @@ type is null for runs 2024-04-01 to 2024-11-12. The other candidate columns have
 - **C1p, placebo.** C1 with its cloud cover columns permuted across runs, which controls for the
   extra columns.
 
-## How the gap is handled
+### How the gap is handled
 
 Every arm trains on the same rows of experiment 745's span (init times from 2024-04-01), and the
 missing cloud cover or precipitation type is filled with the training mean and marked by the
@@ -142,32 +249,39 @@ gap. The multi-year history of 2020 to 2024, which holds cloud cover, is not use
 a 2020 to 2024 input build and refits on older ECMWF cycles); the write-up names it as the follow-up
 if the cloud cover arm shows a gain.
 
-## Compute
+### Compute and training regime
 
-Six arms, 9 refits, 6 seeds (300 to 305), 324 fits at about 30 seconds each, about 2.7
-GPU-process-hours (stop line 6), cores 16 to 23, 16 GB cap, one-thread BLAS, after the manager
-grants
-a GPU slot. The input build is CPU only (experiment 745's build took 10 minutes for 31 months). The
-build passes the extra native columns through production's `_upsample_nwp_to_half_hourly`, which
-interpolates continuous columns and forward-fills the precipitation type per member; the member
-shares are taken after the upsampling. Origin-time rule: every added column comes from the
-half-hour's own 00 UTC run, and a test asserts it per column.
+- **Training.** Each fit is experiment 745's mixture-density network (two hidden layers of 64 units,
+  3 Gaussian components, 11 quantiles) with 782's regime: AdamW, 20 epochs, a 61-day stopping
+  window, and a 1-day gap before each monthly refit.
+- **Fits.** Six arms, 9 refits, and 6 seeds (300 to 305) are 324 fits of 25 to 29 seconds each. They
+  took 8,478 seconds (2.4 GPU-process-hours, against a stop line of 6), on a GPU shared with
+  another experiment.
+- **Origin-time rule.** Every added column comes from the half-hour's own 00 UTC run. A test asserts
+  it per column, and the extra columns pass through production's half-hourly upsampler.
+- **Measurement.** Scored rows are the daylight half-hours at the six farms on 00 UTC runs at leads
+  12 to 347.5 hours, 445,167 rows in the development block and 26,173 in the confirmatory block.
 
-## Porting to production
+## What a production version would need
 
-Every added column is in the production ENS table, so production can read it at forecast time.
-Porting needs the columns added to the production solar network's input list, and the training
-rows with cloud cover absent (the gap) filled and flagged as here. The write-up says what each arm
-needs.
+**Nothing here is worth porting.** Every added column is in the production ENS table, but no arm
+shows a gain that survives its placebo. A follow-up should test the recency marker without a
+weather column.
 
-## Checks, data bugs, and anonymisation
+## Files
 
-The look-ahead test and C0's identity check against experiment 745's PM files are the controls. The
-write-up lists every input bug found (the cloud cover and precipitation-type gaps already), how it
-was found, and how it was handled, and shows the farms only as shuffled labels, counts, and
-ranges, with no calendar dates on a generator axis.
+- `ml-experiments/00792-solar-network-extra-ens-weather-inputs/e00792_common.py`: paths and the
+  arm column lists.
+- `e00792_inputs.py`: builds the per-farm input tables; `e00792_checks.py` runs the controls.
+- `e00792_solar_fit.py`: fits each arm, refit, and seed; `e00792_phases.sh` runs the chain.
+- `e00792_score.py`: scores the development and confirmatory blocks and writes the verdict;
+  `post/e00792_charts.py` draws the figures.
+- Data (never committed): `data/ml-experiments/00792-solar-network-extra-ens-weather-inputs/`
+  holds `inputs/`, `fits/`, `models/`, `scores/facts_dev.json`, `scores/facts_confirm.json`,
+  `checks.json`, and `time_log.csv`. Experiment 745's (solar network input files) arm PM tables
+  and experiment 666's (solar power inputs) stored table are read, not written.
 
-## Interim development report (before the confirmatory block)
+## Development report, written before the confirmatory block was scored
 
 **Interim, scored on the development block only.** The development block is origin months March to
 October 2026, 445,167 scored rows at six farms. Intervals are at 99.375% (eight deciding contrasts).
