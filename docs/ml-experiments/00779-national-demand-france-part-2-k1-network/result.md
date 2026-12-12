@@ -103,8 +103,10 @@ a network trained for one epoch forecasts a nearly flat line.
 - **Benchmarks:** the scorer read all 12 sets of benchmark forecasts from experiment 778 (national
   demand France part 1: data, benchmarks, and a GAM with a Kalman filter), 17,514 rows each,
   without scoring them.
-- **Figure fix needed:** the legend of the loss figure lists 6 of the 9 arms and leaves out
-  `t-max`, `t-min`, and `t-mean`; the report needs that fix before the real run.
+- **Figure fix:** the loss figure first left out `t-max`, `t-min`, and `t-mean`, because the
+  report gave those three arms no colour. The report now colours all 9 arms and draws each
+  ablation arm from the first winter month of the ablation when the arm has no fit in the screen
+  month.
 
 ## Method (planned)
 

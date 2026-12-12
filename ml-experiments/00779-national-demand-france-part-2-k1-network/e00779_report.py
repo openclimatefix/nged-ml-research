@@ -35,8 +35,11 @@ from plotting.ocf_theme import (
     BLACK_1,
     BRAND_ORANGE,
     BRAND_ORANGE_LIGHT,
+    DATA_AMBER,
     DATA_BLUE,
+    DATA_DEEP_TEAL,
     DATA_GREEN,
+    DATA_MAGENTA,
     DATA_PURPLE,
     DATA_SKY,
 )
@@ -63,6 +66,9 @@ ARM_COLOURS: Final[dict[str, str]] = {
     "no-925hpa": DATA_SKY,
     "no-history": DATA_GREEN,
     "station": BLACK_1,
+    "t-max": DATA_MAGENTA,
+    "t-min": DATA_DEEP_TEAL,
+    "t-mean": DATA_AMBER,
 }
 ACTUAL_NAME: Final[str] = "Measured demand"
 BAND_NAME: Final[str] = "K1 10% to 90%"
@@ -139,11 +145,19 @@ def print_tables(*, scores: Path) -> None:
 
 
 def losses_chart(*, settings: RunSettings, root: Path) -> alt.VConcatChart | None:
-    """Return each arm's loss curves for the first screen month and seed 0, or None."""
+    """Return each arm's loss curves for seed 0, or None.
+
+    Each arm shows the first screen month where that month has a chain, and otherwise the first
+    winter month of the daily temperature ablation, which is the only month family the ablation
+    arms run on.
+    """
     month = settings.country.screen_months[0]
+    ablation_month = settings.ablation_months[0]
     records = []
     for arm in ARM_COLOURS:
         path = chain_dir(root=root, arm=arm, month=month, seed=0) / "losses.json"
+        if not path.exists():
+            path = chain_dir(root=root, arm=arm, month=ablation_month, seed=0) / "losses.json"
         if not path.exists():
             continue
         for step, entry in json.loads(path.read_text()).items():
@@ -210,12 +224,12 @@ def losses_chart(*, settings: RunSettings, root: Path) -> alt.VConcatChart | Non
             text="Training and held-out loss of each arm (smaller is better)",
             subtitle=[
                 (
-                    f"Test month {month}, seed 0. Training loss is weighted and includes the knot "
-                    "penalty; held-out loss is the"
+                    f"Test month {month} (ablation arms without a {month} fit: {ablation_month}), "
+                    "seed 0. Training loss is weighted and includes"
                 ),
                 (
-                    "unweighted negative log-likelihood of the held-out weeks. The dot marks the "
-                    "stored epoch."
+                    "the knot penalty; held-out loss is the unweighted negative log-likelihood of "
+                    "the held-out weeks. The dot marks the stored epoch."
                 ),
             ],
             anchor="start",
