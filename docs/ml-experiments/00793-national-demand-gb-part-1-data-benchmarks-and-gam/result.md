@@ -316,7 +316,7 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
 - **ERA5's hourly solar radiation holds tiny negative values.** The ERA5 chunk of July to December
   2016 for surface solar radiation downwards reaches -1.9 J/m² in an hour (about -0.0005 W/m²);
   ERA5 stores the radiation accumulated over each hour, and turning it into hourly totals leaves
-  values a hair below zero. The fetch's plausibility check found the gap: it refused the chunk,
+  values a hair below zero. The fetch's plausibility check found the values: it refused the chunk,
   because its floor was 0. The check now accepts values down to -10 J/m², and the build sets every
   negative grid-cell value to 0 before it takes the population-weighted mean, leaving every other
   value unchanged. `lineage.json` beside the ERA5 table records the count of grid-cell hours set
