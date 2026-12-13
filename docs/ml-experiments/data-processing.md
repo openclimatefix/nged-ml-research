@@ -1331,6 +1331,30 @@ wrong sign) before any capacity fit, because the fit reads the sign of the solar
 is two grid supply points and 7 season-years ([experiment
 755](00755-gsp-pv-capacity-three-methods-and-s-cap-test/result.md)).
 
+**Do not treat NESO's archive of embedded solar capacity as one consistent series from 2019 to
+2023 (provisional).** *Applies to: experiments and production.* The capacity column of NESO's
+embedded wind and solar forecast archive holds the solar capacity flat at 13,100 MW from July 2019
+to about June 2023, while NESO's restated capacity in its historic demand data rises from 12.85 to
+15.9 GW over the same years. The archive's share of the restated capacity falls from 1.02 in 2019
+to 0.84 in April 2023 and sits at 0.90 to 0.97 from then to May 2026, and the archive steps up by
+794 MW on 18 September 2024. A model that multiplies sunshine by the archive capacity therefore
+trains on an input whose scale drifts. The restated capacity is published after the fact, so
+reading it at a past forecast origin is a look-ahead. The evidence is the audit of [experiment
+793](00793-national-demand-gb-part-1-data-benchmarks-and-gam/result.md), which compared the two
+series over July 2019 to May 2026; in its refit of September 2024 the restated capacity lowered the
+GAM's midday bias by about 15%. The confidence is high for the flat stretch and medium for its
+effect on a forecast.
+
+**Score a forecast of GB national demand against Elexon's initial national demand outturn (INDO),
+which NESO's day-ahead forecast tracks, not against the settlement demand (provisional).** *Applies
+to: experiments.* NESO's National Demand Forecast minus INDO is +24 MW over November to March,
+while NESO's forecast minus the settlement demand in NESO's historic demand data is -69 MW, because
+INDO sits 93 MW below the settlement demand in those months and 3 MW above it otherwise. Scoring
+against the settlement demand would add a seasonal bias to NESO's side of any comparison. The
+evidence is the audit of [experiment
+793](00793-national-demand-gb-part-1-data-benchmarks-and-gam/result.md), over January 2023 to May
+2026. The confidence is high.
+
 ## Switching and the switching log
 
 **Mask switching with the 66 hand-filtered real transfers, and with nothing else.** The transfers

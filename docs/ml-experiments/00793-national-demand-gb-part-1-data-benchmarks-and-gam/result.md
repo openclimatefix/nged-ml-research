@@ -83,26 +83,27 @@ headline: >-
   explains little of the gap. The gap is about 250 MW at
   night as well as about 200 MW at midday, and widest on bank holidays and over Christmas.
 lessons: >-
-  A GAM recipe that ties the operator's forecast in France falls 34% behind NESO's in Great
-  Britain. The night-time gap of about 250 MW, with no sunshine to forecast, points at an input the
-  GAM lacks rather than at the solar term: national demand as NESO measures it excludes the output
-  of the wind and solar farms inside the distribution networks, and the GAM has no term for
-  embedded wind. That explanation is untested. The Kalman filter's gain is small here (4.4%, against
-  13.4% in France), perhaps because the GAM alone is already almost unbiased overall (mean error
-  -35 MW); that explanation is untested too. A spline in an input that is almost always zero at
-  some hours (sunshine at night) is barely identified, and a tiny forecast value there moved the
-  GAM's forecast by up to 15 GW: hold such an input at exactly zero below a physical floor, and
-  check the GAM against the GAM with a filter hour by hour, because the filter hid a 9 to 15 GW
-  error in the GAM alone.
+  A GAM recipe that ties the operator's forecast in France falls 34% behind NESO's in Great Britain.
+  The night-time gap of about 250 MW, with no sunshine to forecast, points at an input the GAM lacks
+  rather than at the solar term: national demand as NESO measures it excludes the output of the wind
+  and solar farms inside the distribution networks, and the GAM has no term for embedded wind. That
+  explanation is untested by any fit, though a post hoc check finds the GAM's night-time errors
+  track NESO's after-the-fact estimate of embedded wind output. The Kalman filter's gain is small
+  here (4.4%, against 13.4% in France), perhaps because the GAM alone is already almost unbiased
+  overall (mean error -35 MW); that explanation is untested too. A spline in an input that is almost
+  always zero at some hours (sunshine at night) is barely identified, and a tiny forecast value
+  there moved the GAM's forecast by up to 15 GW: hold such an input at exactly zero below a physical
+  floor, and check the GAM against the GAM with a filter hour by hour, because the filter hid a 9 to
+  15 GW error in the GAM alone.
 take_home_message: >-
   A published statistical forecast of Great Britain's national electricity demand, given only what
   is known at 09:00 UTC on the day before, has a 34% larger average error than NESO's own day-ahead
   forecast (870 MW against 650 MW, about 3.3% and 2.5% of mean demand), so it fails the bar of 1.25
-  times NESO's error that the same method passed in France. Perfect weather would remove only a
-  small part of the gap, and the forecast is behind NESO's at night as well as at midday, so the
-  method most likely lacks an input NESO uses; the wind farms inside the distribution networks,
-  which lower the demand NESO measures, are the first suspect. The forecast still serves as the
-  lower rung for the neural networks of the next GB experiments.
+  times NESO's error that the same method passed in France. Perfect forecasts of temperature and
+  sunshine would remove only a small part of the gap, and the forecast is behind NESO's at night as
+  well as at midday, so the method most likely lacks an input NESO uses; the wind farms inside the
+  distribution networks, which lower the demand NESO measures, are the first suspect. The forecast
+  still serves as the lower rung for the neural networks of the next GB experiments.
 production_status: not-for-production
 adopted_in: none
 advice:
@@ -173,6 +174,13 @@ is the pre-registered rule for "refuted". Both sensitivity analyses agree: resam
 each season gives +15.7 to +99.2 MW, and resampling moving blocks of 3 months gives +7.9 to
 +115.0 MW.
 
+**The margin of the refutation is thin, and rests partly on the Christmas period, which the GAM
+has no day type for (post hoc).** The audit's exclusions, chosen after the result and so setting
+no verdict, give C1 = +44.1 MW (+1.3 to +88.2 MW) without 24 December to 1 January, and +32.1 MW
+(-7.6 to +69.2 MW) without the Christmas period, the bank holidays, and the three flagged months.
+With a bar of 1.30 times NESO's error on all rows, C1 would be +25.5 MW (-22.8 to +73.0 MW). The
+pre-registered rule covers all rows, so the verdict stays "refuted".
+
 **The filter lowers the GAM's error, by 40 MW (4.4%).** C2 is the per-row absolute error of `GK`
 minus that of the GAM without the filter (`G`): -40.0 MW, 97.5% interval -55.4 to -24.8 MW, with
 the t interval (-56.6 to -24.3 MW) agreeing. C2 is read with a threshold of zero, so the filter's
@@ -187,7 +195,7 @@ gain is supported, but it sets no verdict.
 | Same hour 7 days before | 2,103 | 8.10 | +21 |
 | Month-by-hour climatology | 2,934 | 12.00 | +2,592 |
 
-The mean error is actual minus forecast, so a negative value means the forecast is too high. The
+The mean error is forecast minus actual, so a negative value means the forecast is too low. The
 mean absolute percentage error (MAPE) divides each hour's absolute error by that hour's demand.
 
 | Prediction | Range | Result | In range |
@@ -209,12 +217,12 @@ times) and `G` 935 MW. At 08:00 UTC, on the April to September months only, `GK`
 `G` 881 MW; on the 14,620 hours that NESO's 08:45 local issue covers, NESO scores 622 MW (1.35
 times). NESO's newest issue by 09:30 UTC scores 646 MW against the 09:00 UTC rows.
 
-**Perfect weather closes only a small part of the gap.** The check `GK-era5` gives the GAM the
-measured ERA5 weather on the target days in place of the ensemble forecast, a deliberate
-look-ahead that bounds the weather forecast's share of the error. Over the 8,760 hours of 2025,
-`GK` scores 904 MW on the ensemble forecast and 875 MW on ERA5, against NESO's 694 MW: the error
-of the forecast temperature and short-wave radiation that the GAM reads accounts for 29 MW of the
-210 MW gap to NESO in 2025.
+**Perfect temperature and short-wave radiation close only a small part of the gap.** The check
+`GK-era5` gives the GAM the measured ERA5 weather on the target days in place of the ensemble
+forecast, a deliberate look-ahead that bounds the weather forecast's share of the error. Over the
+8,760 hours of 2025, `GK` scores 904 MW on the ensemble forecast and 875 MW on ERA5, against NESO's
+694 MW: the error of the forecast temperature and short-wave radiation that the GAM reads accounts
+for 29 MW of the 210 MW gap to NESO in 2025.
 
 **`GK` falls furthest behind NESO on bank holidays and over Christmas, and is behind at every
 hour.** Slices of the 09:00 UTC rows (MAE in MW):
@@ -268,8 +276,24 @@ of 16 to 18 July, while NESO's forecast follows demand.
 - **Error of the point forecast beside every quantile-score contrast:** not applicable for the same
   reason; both contrasts are on the absolute error of the point forecast.
 - **Audit triggers that fired:** trigger 2, a result that contradicts its own predictions (P2 and
-  P3). A fresh Opus audit runs after the write-up review; its findings and their triage will be
-  added here before the pull request merges.
+  P3). A fresh Opus audit re-derived the scored rows from the raw downloads with its own code and
+  reproduced every headline number, C1 and C2 included. It found NESO's forecast a fair benchmark:
+  every issue used was published before the origin, and NESO's forecast tracks INDO rather than
+  the settlement demand. It found no look-ahead on any of 15 rules over all 29,925 rows. Its
+  findings and their triage:
+    - **The mean-error sign was stated backwards:** accepted; the note under the verdict table now
+      says forecast minus actual.
+    - **The refutation's margin is thin and rests partly on Christmas:** accepted; stated under the
+      verdict as post hoc.
+    - **The ERA5 check measures only the two weather inputs the GAM reads:** accepted; the claims are
+      scoped to temperature and short-wave radiation. In a post hoc look-ahead diagnostic, NESO's
+      after-the-fact estimate of embedded wind output explains half the variance (R² 0.50) of the
+      night-time error of `G`, with its mean for each month and hour removed, against 0.03 for
+      NESO's error.
+    - **September 2024:** accepted; the results are in the bullet below, and the frozen archive
+      capacity is in the data-bugs list.
+    - **Scotland's bank holidays are not coded, and the clamp caps the solar effect at the training
+      maximum on 424 daylight rows:** accepted as known limits; neither changes a number.
 - **Months and hours with a large error:** at 09:00 UTC, 10 of the 984 fold-hours have an MAE above
   2,000 MW for `G` or `GK`, all at local hours 10 to 14, in three months. The fold-hours are the
   cells of one monthly fold and one local hour. The 12:00 UTC origin flags the same months (9 of 984
@@ -278,9 +302,14 @@ of 16 to 18 July, while NESO's forecast follows demand.
     - **September 2024:** `G` forecasts too low at midday by 1,754 MW on average (`GK` by 1,390 MW),
       and the midday mean error is positive on 25 of the 30 days. The ensemble forecast's midday
       short-wave radiation at UTC hours 9 to 13 is not biased that month (338.8 W/m² against ERA5's
-      336.0 W/m²), so a bias in the forecast radiation does not explain the month. The actual
-      demand, NESO's embedded solar capacity, and the GAM's solar curve remain candidates, and the
-      audit checks the first two.
+      336.0 W/m²), so a bias in the forecast radiation does not explain the month. The audit
+      found no problem in INDO that month (INDO minus the settlement demand is +3.8 MW). NESO's
+      archive capacity steps up by 794 MW on 18 September 2024, but `G`'s midday error is positive
+      before and after the step. In the audit's refits of the fold, ERA5 weather lowers `G`'s
+      midday bias from +1,697 to +1,625 MW, and NESO's restated capacity (a deliberate look-ahead)
+      to +1,435 MW, so the capacity series explains about 15% of the month. NESO also forecast
+      too low that month at local hours 07 to 09, and the largest errors fall on days with little
+      embedded wind.
     - **October 2025:** no persistent bias (`G` +354 MW at midday), but daily midday errors swing
       between about -3 and +5 GW, and the filter makes midday worse (`GK` above `G` at local hours
       11 to 14).
@@ -401,6 +430,14 @@ of 16 to 18 July, while NESO's forecast follows demand.
   negative grid-cell value to 0 before it takes the population-weighted mean, leaving every other
   value unchanged. `lineage.json` beside the ERA5 table records the count of grid-cell hours set
   to 0 and the minimum before the clip. Working decision, maintainer review Monday.
+- **NESO's archive of embedded capacity holds the solar capacity flat at 13,100 MW from July 2019
+  to about June 2023, while NESO's restated capacity rises from 12.85 to 15.9 GW.** The GAM's
+  solar input reads the archive from July 2019 and the restated capacity before, so the input's
+  scale drifts within the training rows: the archive's share of the restated capacity falls from
+  1.02 in 2019 to 0.84 in April 2023, then sits at 0.90 to 0.97 in the test years. The audit found
+  it by comparing the two series. Reading the restated capacity would be a look-ahead, so the
+  experiment leaves the archive in place as a modelling limitation; in the audit's refit of
+  September 2024 the restated capacity lowered `G`'s midday bias by about 15%.
 - **ITSDO has 28 null half-hours from 9 to 12 January 2019.** The experiment reads INDO only, so
   the nulls touch no table.
 - **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17
@@ -430,9 +467,11 @@ of 16 to 18 July, while NESO's forecast follows demand.
 
 **The next GB experiment should ask whether an embedded wind term closes the night-time gap.** The
 gap to NESO is about 250 MW at night, where the solar term is zero, and perfect weather closes only
-29 MW of it, so the GAM most likely lacks an input rather than a better weather forecast. National
+29 MW of it, so better forecasts of temperature and sunshine would not close it. National
 demand excludes the output of the wind farms inside the distribution networks, and NESO publishes
-their capacity beside the solar capacity this experiment already reads. A smooth in that capacity
+their capacity beside the solar capacity this experiment already reads. A post hoc audit check
+found that NESO's after-the-fact estimate of embedded wind output explains half the variance of the
+GAM's night-time error, against almost none of NESO's. A smooth in that capacity
 times the ensemble's 100 m wind speed is the cheapest test. A gap that survives an embedded wind
 term would point instead at the GAM's form: one fit per hour with one shared smoothing parameter,
 and no interaction between the day type and the time of year, which the bank-holiday and Christmas
@@ -632,6 +671,16 @@ saved, the code passes `ty check` with no suppression, and each phase checks its
   from ECMWF Open Data."
 
 ### Known limits
+
+The audit found three limits of the design that change no published number:
+
+- The GAM has no day type for the days between Christmas and New Year, which count as ordinary
+  weekdays; `GK`'s daily MAE reaches 3.2 to 3.7 GW on 30 and 31 December 2024 and on 24 and 25
+  December 2025, against NESO's 0.6 to 0.8 GW.
+- The bank holidays are those of England and Wales; Scotland's different bank holidays are not
+  coded.
+- On 424 daylight test rows at 09:00 UTC the forecast solar input exceeds its hour's training
+  maximum, because embedded solar capacity keeps growing, so the solar effect is capped there.
 
 The code review's remaining minor findings are left in place, each failing loudly or changing a
 forecast only slightly:
