@@ -120,7 +120,7 @@ advice:
   - >-
     Compare any new level correction of the solar network with the trailing 28-day power correction
     (arm E0B) on the same rows, because E0B matches E0C's bias gain and needs no new data (D
-  contrast +0.03, -0.86 to +0.52).
+    contrast +0.03, -0.86 to +0.52).
   - >-
     Score a trailing power correction on the whole year and on the 99th percentile tail, not on the
     autumn alone, because E0B's CRPS over 14 months is 0.26 points above E0C's (Y control contrast).
