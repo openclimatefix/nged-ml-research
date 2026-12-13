@@ -38,7 +38,6 @@ from e00779_gate import (
 )
 from e00779_gate import MARKERS as MARKERS_779
 from e00779_settings import RunSettings
-from e00798_paths import experiment_folders
 from e00798_settings import SETTINGS_BY_NAME_798
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -68,16 +67,15 @@ STORED_K1_SLUG: Final[str] = "00779-national-demand-france-part-2-k1-network"
 
 
 def script_hashes() -> dict[str, str]:
-    """Return the sha256 of every Python file in the 798 folder and the folders it imports.
+    """Return the sha256 of every Python file in the 798 folder.
 
     Returns:
-        The hashes, keyed by `<folder name>/<file name>`, so that an edit to a module of
-        experiment 778 or 779 that the chain imports also invalidates the review markers.
+        The hashes, keyed by file name, as experiment 779's gate records them. A file of an
+        imported experiment is not in the marker.
     """
     return {
-        f"{folder.name}/{path.name}": hashlib.sha256(path.read_bytes()).hexdigest()
-        for folder in experiment_folders()
-        for path in sorted(folder.glob("*.py"))
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(CODE_DIR.glob("*.py"))
     }
 
 

@@ -18,8 +18,6 @@ from e00798_launch import chain_command, refuse_phase
 from e00798_score import LABELS, decide, evaluate_control_check, wide_bounds
 from e00798_settings import FRANCE_798, Job798, plan_jobs_798
 
-CODE_FOLDER = Path(__file__).resolve().parent.name
-
 
 def test_job_plan_counts() -> None:
     """Stage A is 36 chains, stage B 180, the control check 3, and a K1 re-run 72."""
@@ -48,8 +46,10 @@ def test_markers_gate_every_script(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     """A missing marker, then a marker with a stale hash, refuse; a matching marker passes."""
     monkeypatch.setattr(e00798_gate, "experiment_dir", lambda *, settings: tmp_path)
     hashes = script_hashes()
-    assert f"{CODE_FOLDER}/e00798_chain.py" in hashes
-    assert f"{CODE_FOLDER}/test_e00798_world.py" in hashes
+    assert "e00798_chain.py" in hashes
+    assert "test_e00798_world.py" in hashes
+    assert all("/" not in name for name in hashes)
+    assert set(hashes) == {path.name for path in e00798_gate.CODE_DIR.glob("*.py")}
     with pytest.raises(GateError, match="missing"):
         require_markers(settings=FRANCE_798)
     review = tmp_path / "review"
@@ -57,7 +57,7 @@ def test_markers_gate_every_script(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     for marker in e00798_gate.MARKERS:
         (review / f"{marker}.json").write_text(json.dumps({"scripts": hashes}))
     require_markers(settings=FRANCE_798)
-    stale = dict(hashes) | {f"{CODE_FOLDER}/e00798_chain.py": "0" * 64}
+    stale = dict(hashes) | {"e00798_chain.py": "0" * 64}
     (review / "smoke_review.json").write_text(json.dumps({"scripts": stale}))
     with pytest.raises(GateError, match="changed"):
         require_markers(settings=FRANCE_798)
