@@ -94,6 +94,11 @@ def add_all_statistics(
 ) -> tuple[pl.DataFrame, dict[str, dict[str, float]]]:
     """Join every arm's statistics onto the rows, and return the reliability shares over `months`.
 
+    Args:
+        rows: The scored rows of experiment 795's row set.
+        source: The tables of every arm, by refit.
+        months: The origin months to score.
+
     Returns:
         The rows with `<stat>_<arm>` columns including `inside90` and `below05`, and each arm's
         share of rows with the observation below each of the 11 quantiles, in percent.

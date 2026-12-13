@@ -191,6 +191,13 @@ def rescale(*, table: pl.DataFrame, scales: pl.DataFrame) -> pl.DataFrame:
     The median and the mixture mean are unchanged, the quantiles are clipped to 0 and the row's new
     capacity, and then sorted.
 
+    Args:
+        table: A family's seed-averaged table for one refit.
+        scales: The factors `s_lo` and `s_hi` of every (run day, band).
+
+    Returns:
+        The table with rescaled quantiles, the same keys, capacity, and mixture mean.
+
     Raises:
         ValueError: If a row has no factor, or the median changed.
     """
@@ -226,6 +233,14 @@ def rescale(*, table: pl.DataFrame, scales: pl.DataFrame) -> pl.DataFrame:
 
 def band_swap(*, base: pl.DataFrame, donor: pl.DataFrame) -> pl.DataFrame:
     """Return A2W: `base`'s median with `donor`'s offsets from its own median, row by row.
+
+    Args:
+        base: The table that keeps its median (A2's).
+        donor: The table that lends its offsets from its own median (E0's).
+
+    Returns:
+        The keys, the capacity of `base`, the mixture mean `q50(base) + (mean(donor) -
+        q50(donor))`, and the 11 sorted quantiles clipped to 0 and the capacity.
 
     Raises:
         ValueError: If the tables hold different keys or capacities.
