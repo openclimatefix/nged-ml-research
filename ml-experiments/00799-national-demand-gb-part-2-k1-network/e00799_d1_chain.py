@@ -2,14 +2,26 @@
 
 The chain is `e00799_chain.run_chain` with the arm's steps taken from the D1 settings
 (`D1Arm.steps`), and its outputs are those of `e00799_chain`: `model_<step>.pt`, `summary.json`,
-`losses.json`, `predictions.parquet`, and `done.json`. `summary.json` also records, for each step,
-whether it stopped at its epoch limit, and the torch version.
+`losses.json`, `predictions.parquet`, and `done.json`. Three things differ:
+
+- an arm with a step 0 builds the step-0 frames (`e00799_d1_step0.build_step0`) and trains its
+  first step on them, with no mixer columns, and the network's `pretraining` flag is true in step
+  0 only;
+- the target scale is fitted once on the ENS rows of the arm's first ENS step, before the step
+  loop, and every step uses it, step 0 included; the standardiser keeps the first step's
+  statistics (`e00799_world.step_standardiser`);
+- `summary.json` also records, for each step, whether it stopped at its epoch limit, the torch
+  version, the step-0 cut-off, the latest weather and demand times it read, the shuffled-year
+  permutation of the placebo, and the seconds that building step 0 took.
+
+An arm whose step 0 needs the GB ERA5 and CAMS tables exits with `EXIT_WEATHER_TABLES_ABSENT`,
+and records no failure, when those tables do not exist.
 
 Usage:
 
 ```bash
 python e00799_d1_chain.py --arm k1-e200 --month 2025-07 --seed 0 [--device cuda]
-python e00799_d1_chain.py --arm k1-e200 --month 2025-07 --seed 0 --smoke --max-epochs 1
+python e00799_d1_chain.py --arm k1-p --month 2025-07 --seed 0 --smoke --max-epochs 1
 ```
 """
 
@@ -20,14 +32,31 @@ import shutil
 import sys
 import time
 import traceback
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import polars as pl
 import torch
 from e00799_chain import QUANTILE_COLUMNS, _finish, _frames, _limit, _predict, _write_losses
-from e00799_d1_settings import D1_SETTINGS_BY_NAME
+from e00799_d1_calendar import with_public_holiday_flag
+from e00799_d1_settings import (
+    D1_SETTINGS_BY_NAME,
+    EXIT_WEATHER_TABLES_ABSENT,
+    STEP0_ROWS,
+    D1Arm,
+    knot_freeze_index,
+)
+from e00799_d1_step0 import (
+    Step0Rows,
+    assert_before_cutoff,
+    build_step0,
+    data_root,
+    rows_within_months,
+    select_step0_rows,
+    step0_layout,
+)
+from e00799_d1_weather import weather_tables_problem
 from e00799_gate import (
     D1_MARKERS,
     EXIT_CHAIN_FAILED,
@@ -42,15 +71,16 @@ from e00799_gate import (
     write_atomic,
 )
 from e00799_model import GbK1, Widths
-from e00799_settings import Arm, RunSettings
+from e00799_settings import RunSettings
 from e00799_train import StepResult, Tensors, train_step
 from e00799_world import (
+    Layout,
     Standardiser,
+    TargetScale,
     build_arrays,
     expected_table,
     fit_target_scale,
     knot_count,
-    layout_for,
     select_rows,
     step_standardiser,
     test_rows,
@@ -62,29 +92,207 @@ SEED_STRIDE: Final[int] = 1000
 __all__ = ["QUANTILE_COLUMNS", "run_chain"]
 
 
-def knot_freeze_index(*, arm: Arm) -> int:
-    """Return the index of the step after which the old monthly knots freeze.
+@dataclass
+class Fitted:
+    """What `fit_chain` returns.
+
+    Attributes:
+        model: The trained network.
+        results: Each step's result, in order.
+        counts: Each step's training and held-out row counts.
+        standardiser: The standardiser kept from the first step.
+        scale: The target scale.
+        layout: The last step's layout.
+        val_rows: The held-out rows of the last step.
+        step0: What step 0 read (empty for an arm without a step 0).
+        scale_rows: How many ENS rows fixed the target scale.
+    """
+
+    model: GbK1
+    results: list[StepResult]
+    counts: dict[str, int]
+    standardiser: Standardiser
+    scale: TargetScale
+    layout: Layout
+    val_rows: pl.DataFrame
+    step0: dict[str, Any]
+    scale_rows: int
+
+
+def fit_chain(
+    *,
+    settings: RunSettings,
+    arm: D1Arm,
+    month: str,
+    seed: int,
+    device: str,
+    ens: pl.DataFrame,
+    step0: Step0Rows | None,
+    max_epochs: int | None,
+    limit_days: int | None,
+    staging: Path | None = None,
+) -> Fitted:
+    """Train every step of an arm on prepared frames.
+
+    The target scale is fitted once, on the rows of the first ENS step, before the step loop, and
+    every step uses it, step 0 included. The standardiser keeps the first step's statistics.
 
     Args:
+        settings: The run settings.
         arm: The arm.
+        month: The test month.
+        seed: The seed.
+        device: The torch device.
+        ens: Every ENS row of the arm's origin, with the fold's targets.
+        step0: The step-0 frames, or None for an arm without a step 0.
+        max_epochs: A cap on every step's epochs, or None.
+        limit_days: Keep only the newest this-many training days per step, or None.
+        staging: A folder to which each step's weights are saved, or None.
 
     Returns:
-        The index of the first step that trains on every ENS row.
+        The trained network and what the chain records.
 
     Raises:
-        ValueError: If no step trains on every ENS row.
+        RuntimeError: If a step reads ERA5 rows and no step-0 frame is given.
     """
-    for index, step in enumerate(arm.steps):
-        if step.rows == "ens_all":
-            return index
-    msg = f"no step of {[step.name for step in arm.steps]} trains on every ENS row"
-    raise ValueError(msg)
+    steps = arm.steps
+    freeze_index = knot_freeze_index(arm=arm)
+    last_layout = step0_layout(settings=settings, arm=arm, step=steps[-1])
+    scale_rows, _ = select_rows(
+        settings=settings,
+        frame=ens,
+        step=steps[freeze_index],
+        month=month,
+        layout=last_layout,
+    )
+    scale = fit_target_scale(frame=scale_rows, settings=settings)
+    torch.manual_seed(seed)
+    model = GbK1(
+        n_series=len(scale.series_ids),
+        n_knots=knot_count(settings=settings, month=month),
+        widths=Widths.of(layout=last_layout),
+    ).to(device)
+    standardiser: Standardiser | None = None
+    results: list[StepResult] = []
+    counts: dict[str, int] = {}
+    info: dict[str, Any] = {}
+    val_rows = pl.DataFrame()
+    for index, step in enumerate(steps):
+        layout = step0_layout(settings=settings, arm=arm, step=step)
+        if step.rows == STEP0_ROWS:
+            if step0 is None:
+                msg = f"arm {arm.name} has a step on ERA5 rows but no step-0 frame"
+                raise RuntimeError(msg)
+            frame = step0.frames[arm.step0_source]
+            train_rows, held_rows = select_step0_rows(
+                settings=settings, frame=frame, month=month, cutoff=step0.cutoff, layout=layout
+            )
+        else:
+            frame = ens
+            train_rows, held_rows = select_rows(
+                settings=settings, frame=frame, step=step, month=month, layout=layout
+            )
+        train_rows = _limit(rows=train_rows, limit_days=limit_days)
+        held_rows = _limit(rows=held_rows, limit_days=limit_days)
+        if step.rows == STEP0_ROWS and step0 is not None:
+            used = pl.concat([train_rows, held_rows])
+            info = {
+                "cutoff": str(step0.cutoff),
+                "source": arm.step0_source,
+                **assert_before_cutoff(settings=settings, rows=used, cutoff=step0.cutoff),
+                "rows_within_3_months": rows_within_months(rows=used, month=month),
+                "rows": used.height,
+                "permutation": step0.donors.as_json() if arm.step0_source == "placebo" else None,
+            }
+            print(
+                f"{arm.name} {month} step 0: cut-off {step0.cutoff}, latest weather "
+                f"{info['latest_weather_time']}, latest demand {info['latest_demand_time']}, "
+                f"{used.height} rows, {info['rows_within_3_months']} within 3 months",
+                flush=True,
+            )
+        standardiser = step_standardiser(layout=layout, train=train_rows, previous=standardiser)
+        table, table_start = expected_table(
+            rows=frame, layout=layout, standardiser=standardiser, settings=settings
+        )
+        model.table = torch.from_numpy(table).to(device)
+        model.pretraining = step.rows == STEP0_ROWS
+        model.use_widths(widths=Widths.of(layout=layout))
+        arrays = {
+            name: build_arrays(
+                settings=settings,
+                rows=rows,
+                layout=layout,
+                standardiser=standardiser,
+                scale=scale,
+                table=table,
+                table_start=table_start,
+            )
+            for name, rows in (("train", train_rows), ("val", held_rows))
+        }
+        result = train_step(
+            model=model,
+            step=step,
+            train=Tensors.of(arrays=arrays["train"], device=device),
+            val=Tensors.of(arrays=arrays["val"], device=device),
+            seed=seed * SEED_STRIDE + index,
+            max_epochs=max_epochs,
+        )
+        results.append(result)
+        counts[f"{step.name}_train_rows"] = result.train_rows
+        counts[f"{step.name}_val_rows"] = result.val_rows
+        if staging is not None:
+            torch.save(model.state_dict(), staging / f"model_{step.name}.pt")
+        print(
+            f"{arm.name} {month} s{seed} {step.name}: {result.epochs} epochs, kept epoch "
+            f"{result.best_epoch}, held-out loss {result.initial_val:.4f} -> "
+            f"{result.best_val:.4f}, {result.train_rows} training rows, {result.seconds:.0f} s",
+            flush=True,
+        )
+        if index == freeze_index:
+            model.freeze_old_knots()
+        val_rows = held_rows
+    return Fitted(
+        model=model,
+        results=results,
+        counts=counts,
+        standardiser=standardiser or {},
+        scale=scale,
+        layout=last_layout,
+        val_rows=val_rows,
+        step0=info,
+        scale_rows=scale_rows.height,
+    )
+
+
+def ens_frame(
+    *, settings: RunSettings, arm: D1Arm, month: str, root: Path, sealed: bool
+) -> pl.DataFrame:
+    """Build the ENS rows of the arm, with the rule-based holiday flag where the arm asks for it.
+
+    Args:
+        settings: The run settings.
+        arm: The arm.
+        month: The test month.
+        root: The folder the run writes under.
+        sealed: Whether `--sealed` was given.
+
+    Returns:
+        The rows of `e00799_chain._frames`.
+    """
+    rows = _frames(
+        settings=settings,
+        arm=arm,
+        month=month,
+        root=data_root(settings=settings, root=root),
+        sealed=sealed,
+    )
+    return with_public_holiday_flag(frame=rows) if arm.corrected_holidays else rows
 
 
 def run_chain(
     *,
     settings: RunSettings,
-    arm: Arm,
+    arm: D1Arm,
     month: str,
     seed: int,
     device: str,
@@ -115,98 +323,48 @@ def run_chain(
         f"cores {sorted(os.sched_getaffinity(0))}.",
         flush=True,
     )
-    ens = _frames(
-        settings=settings, arm=arm, month=month, root=destination.parents[3], sealed=sealed
-    )
-    last_layout = layout_for(settings=settings, arm=arm, step=arm.steps[-1])
-    freeze_index = knot_freeze_index(arm=arm)
-    scale_rows, _ = select_rows(
-        settings=settings,
-        frame=ens,
-        step=arm.steps[freeze_index],
-        month=month,
-        layout=last_layout,
-    )
-    scale = fit_target_scale(frame=scale_rows, settings=settings)
-    torch.manual_seed(seed)
-    model = GbK1(
-        n_series=len(scale.series_ids),
-        n_knots=knot_count(settings=settings, month=month),
-        widths=Widths.of(layout=last_layout),
-    ).to(device)
+    root = destination.parents[3]
+    ens = ens_frame(settings=settings, arm=arm, month=month, root=root, sealed=sealed)
+    step0: Step0Rows | None = None
+    step0_seconds = 0.0
+    if arm.step0_source != "ens":
+        built = time.monotonic()
+        step0 = build_step0(settings=settings, arm=arm, month=month, root=root, sealed=sealed)
+        step0_seconds = time.monotonic() - built
     staging = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
-    remove_stale_staging(root=destination.parents[3], arm=arm.name, month=month, seed=seed)
+    remove_stale_staging(root=root, arm=arm.name, month=month, seed=seed)
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
-    standardiser: Standardiser | None = None
-    results: list[StepResult] = []
-    counts: dict[str, int] = {}
-    val_rows = pl.DataFrame()
-    for index, step in enumerate(arm.steps):
-        layout = layout_for(settings=settings, arm=arm, step=step)
-        train_rows, held_rows = select_rows(
-            settings=settings, frame=ens, step=step, month=month, layout=layout
-        )
-        train_rows = _limit(rows=train_rows, limit_days=limit_days)
-        held_rows = _limit(rows=held_rows, limit_days=limit_days)
-        standardiser = step_standardiser(layout=layout, train=train_rows, previous=standardiser)
-        table, table_start = expected_table(
-            rows=ens, layout=layout, standardiser=standardiser, settings=settings
-        )
-        model.table = torch.from_numpy(table).to(device)
-        model.pretraining = False
-        model.use_widths(widths=Widths.of(layout=layout))
-        arrays = {
-            name: build_arrays(
-                settings=settings,
-                rows=rows,
-                layout=layout,
-                standardiser=standardiser,
-                scale=scale,
-                table=table,
-                table_start=table_start,
-            )
-            for name, rows in (("train", train_rows), ("val", held_rows))
-        }
-        result = train_step(
-            model=model,
-            step=step,
-            train=Tensors.of(arrays=arrays["train"], device=device),
-            val=Tensors.of(arrays=arrays["val"], device=device),
-            seed=seed * SEED_STRIDE + index,
-            max_epochs=max_epochs,
-        )
-        results.append(result)
-        counts[f"{step.name}_train_rows"] = result.train_rows
-        counts[f"{step.name}_val_rows"] = result.val_rows
-        torch.save(model.state_dict(), staging / f"model_{step.name}.pt")
-        print(
-            f"{arm.name} {month} s{seed} {step.name}: {result.epochs} epochs, kept epoch "
-            f"{result.best_epoch}, held-out loss {result.initial_val:.4f} -> "
-            f"{result.best_val:.4f}, {result.train_rows} training rows, {result.seconds:.0f} s",
-            flush=True,
-        )
-        if index == freeze_index:
-            model.freeze_old_knots()
-        val_rows = held_rows
-    standardiser_final = standardiser or {}
-    pieces = [("val", val_rows)]
+    fitted = fit_chain(
+        settings=settings,
+        arm=arm,
+        month=month,
+        seed=seed,
+        device=device,
+        ens=ens,
+        step0=step0,
+        max_epochs=max_epochs,
+        limit_days=limit_days,
+        staging=staging,
+    )
+    pieces = [("val", fitted.val_rows)]
     if not smoke:
         pieces.append(("test", test_rows(frame=ens, month=month)))
     predictions = _predict(
         settings=settings,
-        model=model,
+        model=fitted.model,
         ens=ens,
         pieces=pieces,
-        layout=last_layout,
-        standardiser=standardiser_final,
-        scale=scale,
+        layout=fitted.layout,
+        standardiser=fitted.standardiser,
+        scale=fitted.scale,
         device=device,
-        counts=counts,
+        counts=fitted.counts,
     )
     pl.concat(predictions).write_parquet(staging / "predictions.parquet")
     peak = torch.cuda.max_memory_allocated() / 1e9 if device.startswith("cuda") else 0.0
-    _write_losses(staging=staging, results=results)
+    _write_losses(staging=staging, results=fitted.results)
+    scale = fitted.scale
     summary = {
         "arm": arm.name,
         "month": month,
@@ -217,22 +375,26 @@ def run_chain(
         "max_epochs": max_epochs,
         "limit_days": limit_days,
         "torch_version": torch.__version__,
-        "layout": asdict(last_layout),
-        "standardiser": standardiser_final,
+        "layout": asdict(fitted.layout),
+        "standardiser": fitted.standardiser,
         "target_scale": {
             series: {"mean_mw": float(mean), "std_mw": float(std)}
             for series, mean, std in zip(scale.series_ids, scale.mean_mw, scale.std_mw, strict=True)
         },
+        "target_scale_rows": fitted.scale_rows,
         "n_knots": knot_count(settings=settings, month=month),
-        "knots_frozen_after_step_index": freeze_index,
-        "counts": counts,
+        "knots_frozen_after_step_index": knot_freeze_index(arm=arm),
+        "counts": fitted.counts,
         "steps": [
             {
                 **{key: value for key, value in asdict(result).items() if key != "log"},
                 "epoch_limit": result.stopped_by == "epoch_limit",
             }
-            for result in results
+            for result in fitted.results
         ],
+        "step0": fitted.step0 or None,
+        "step0_build_seconds": step0_seconds,
+        "corrected_holidays": arm.corrected_holidays,
         "fingerprint": code_fingerprint(),
         "peak_gpu_memory_gb": peak,
         "seconds": time.monotonic() - started,
@@ -262,6 +424,13 @@ def main() -> None:
         print("Refused: --max-epochs and --limit-days are for a smoke run only.", file=sys.stderr)
         sys.exit(EXIT_CHAIN_FAILED)
     arm = settings.arm(name=args.arm)
+    if not isinstance(arm, D1Arm):
+        print(f"Refused: {args.arm} is not an arm of stage D1.", file=sys.stderr)
+        sys.exit(EXIT_CHAIN_FAILED)
+    problem = weather_tables_problem() if arm.step0_source != "ens" else None
+    if problem is not None:
+        print(f"Refused: {problem}.", file=sys.stderr)
+        sys.exit(EXIT_WEATHER_TABLES_ABSENT)
     destination = chain_dir(root=root, arm=arm.name, month=args.month, seed=args.seed)
     failure = failure_path(root=root, arm=arm.name, month=args.month, seed=args.seed)
     if chain_finished(folder=destination):

@@ -37,7 +37,9 @@ folder, so it never counts towards a stop line.
 **The D1 phases** (`D1smoke`, `D1ctl`, `D1rerun`, `D1a` to `D1e`; see `e00799_d1_settings`) run
 `e00799_d1_chain.py`, need the three D1 markers (`e00799_gate.D1_MARKERS`) and the clean look-ahead
 reports, and write `scores/d1_stage_<phase>_done.json` when every chain finished. A stage's stop
-line counts the hours of the stages in `D1_STOP_LINE_COUNTS`.
+line counts the hours of the stages in `D1_STOP_LINE_COUNTS`. A D1 stage refuses to start until its
+prerequisite is met (`d1_prerequisite_problem`), and a phase that reads the GB ERA5 and CAMS
+tables exits with `EXIT_WEATHER_TABLES_ABSENT` (10) when they do not exist.
 
 Usage:
 
@@ -58,14 +60,17 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from e00799_d1_settings import (
     D1_SETTINGS_BY_NAME,
     D1_STAGES,
     D1_STOP_LINE_COUNTS,
+    EXIT_WEATHER_TABLES_ABSENT,
+    NEEDS_WEATHER_TABLES,
     plan_jobs_d1,
 )
+from e00799_d1_weather import weather_tables_problem
 from e00799_gate import (
     CODE_DIR,
     D1_MARKERS,
@@ -405,6 +410,52 @@ def stage_done_path(*, root: Path, phase: str) -> Path:
     return root / "scores" / f"d1_stage_{phase}_done.json"
 
 
+def read_json(*, path: Path) -> dict[str, Any] | None:
+    """Return a JSON file's content, or None if the file does not exist."""
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def d1_prerequisite_problem(*, root: Path, phase: LaunchPhaseType) -> str | None:
+    """Return why a D1 stage may not start yet, or None.
+
+    - `D1a` needs a passed control check, or a finished `D1rerun`.
+    - `D1rerun` needs a control check that failed.
+    - `D1b` needs a screen that advanced.
+    - `D1d` needs a finished `D1c` (the placebo runs after `K1-E200`).
+    - `D1e` needs a finished `D1a`.
+
+    Args:
+        root: The output folder.
+        phase: The phase.
+
+    Returns:
+        The reason, or None.
+    """
+    scores = root / "scores"
+    control = read_json(path=scores / "d1_control_check.json")
+    screen = read_json(path=scores / "d1_screen.json")
+    done = {name: stage_done_path(root=root, phase=name).exists() for name in D1_PHASES}
+    problems: dict[str, bool | str] = {
+        "D1a needs a passed control check (scores/d1_control_check.json) or a finished D1rerun": (
+            phase == "D1a" and not ((control or {}).get("passed") or done["D1rerun"])
+        ),
+        "D1rerun needs a control check that failed (scores/d1_control_check.json)": (
+            phase == "D1rerun" and (control is None or bool(control.get("passed")))
+        ),
+        f"{scores / 'd1_screen.json'} is missing; score the D1 screen first": (
+            phase == "D1b" and screen is None
+        ),
+        f"{scores / 'd1_screen.json'} says K1-P does not advance": (
+            phase == "D1b" and screen is not None and not screen.get("advance", False)
+        ),
+        "D1d runs after K1-E200: D1c is not finished": phase == "D1d" and not done["D1c"],
+        "D1e needs the screen months of K1-P: D1a is not finished": (
+            phase == "D1e" and not done["D1a"]
+        ),
+    }
+    return next((reason for reason, refused in problems.items() if refused), None)
+
+
 def refuse_phase(*, root: Path, phase: LaunchPhaseType, smoke: bool = False) -> str | None:
     """Return why a phase may not start yet, or None.
 
@@ -421,6 +472,8 @@ def refuse_phase(*, root: Path, phase: LaunchPhaseType, smoke: bool = False) -> 
         return f"stage {phase} is not ready: {stage.starts_when}"
     needs_reports = phase in {"A", "B", "E"} or phase in D1_PHASES
     problem = lookahead_problem(root=root) if needs_reports and not smoke else None
+    if problem is None and phase in D1_PHASES and not smoke:
+        problem = d1_prerequisite_problem(root=root, phase=phase)
     if problem is not None:
         return problem
     if phase == "B":
@@ -752,6 +805,10 @@ def main() -> None:
             file=sys.stderr,
         )
         sys.exit(EXIT_PHASE_REFUSED)
+    absent = weather_tables_problem() if args.phase in NEEDS_WEATHER_TABLES else None
+    if absent is not None:
+        print(f"Refused: {absent}", file=sys.stderr)
+        sys.exit(EXIT_WEATHER_TABLES_ABSENT)
     reason = refuse_phase(root=root, phase=args.phase, smoke=args.smoke)
     if reason is not None:
         print(f"Refused: {reason}", file=sys.stderr)
