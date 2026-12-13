@@ -57,7 +57,7 @@ __all__ = [
     "write_atomic",
 ]
 
-MARKERS: Final = MARKERS_779
+MARKERS: Final[tuple[str, ...]] = MARKERS_779
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 """The experiment's code folder, whose Python files every marker hashes with the imported ones."""
 SCRATCH_DIR: Final[Path] = CODE_DIR.parents[1] / ".claude" / "scratch"

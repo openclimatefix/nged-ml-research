@@ -41,6 +41,7 @@ from e00798_world import (
     ERA5_PATH,
     PLAUSIBLE_RANGES,
     USABLE_DAY,
+    WEATHER_TIME,
     DonorYears,
     Step0Rows,
     assemble_step0,
@@ -61,6 +62,7 @@ from e00798_world import (
 
 COUNTRY = FRANCE_798.country
 ARM = {arm.name: arm for arm in ARMS_798}
+COUNTRY_SHORT_WAVE = "downward_short_wave_radiation_flux_surface_mean"
 MONTH = "2018-07"
 DATA_PRESENT = ERA5_PATH.exists() and CAMS_PATH.exists()
 
@@ -555,6 +557,83 @@ def test_the_expver_filter_drops_provisional_rows_inside_the_read_window(tmp_pat
     assert temperature[datetime(2018, 1, 1, 1)] is None
     assert temperature[datetime(2018, 1, 1, 2)] is None
     assert temperature[datetime(2018, 1, 1, 3)] is not None
+
+
+def test_the_placebo_carries_the_donor_dates_weather() -> None:
+    """Every placebo row holds P's weather at the same local hour of the donor date."""
+    rows, _, _ = build_synthetic(month=MONTH)
+    placebo = rows.frames["placebo"].filter(pl.col(WEATHER_TIME).is_not_null())
+    donors = {
+        day: donor_date(day=day, donors=rows.donors)
+        for day in placebo["local_date"].unique().to_list()
+    }
+    weather_day = (
+        pl.col(WEATHER_TIME)
+        .dt.replace_time_zone("UTC")
+        .dt.convert_time_zone(COUNTRY.time_zone)
+        .dt.date()
+    )
+    expected = pl.col("local_date").replace_strict(donors, return_dtype=pl.Date)
+    assert placebo.filter(weather_day != expected).is_empty()
+    columns = weather_columns(country=COUNTRY)
+    own = rows.frames["era5"].select(
+        "series_id",
+        pl.col("time").alias(WEATHER_TIME),
+        *[pl.col(column).alias(f"{column}_own") for column in columns],
+    )
+    joined = placebo.join(own, on=["series_id", WEATHER_TIME], how="inner")
+    assert joined.height > 0.9 * placebo.height
+    for column in columns:
+        assert joined.filter(pl.col(column).ne_missing(pl.col(f"{column}_own"))).is_empty(), column
+
+
+def test_cams_hours_need_four_stamps_and_take_the_label_of_the_hour_start(tmp_path: Path) -> None:
+    """The CAMS hour ending at 01:00 is labelled 00:00, and a missing 15-minute stamp nulls it."""
+    stamps = pl.datetime_range(
+        datetime(2018, 1, 1), datetime(2018, 1, 1, 6), interval="1h", eager=True
+    ).dt.replace_time_zone("UTC")
+    bases = {
+        "t2m_k": 280.0,
+        "d2m_k": 270.0,
+        "t925_k": 275.0,
+        "u10_m_s": 1.0,
+        "v10_m_s": 1.0,
+        "inversion_k": 1.0,
+        "strd_w_m2": 300.0,
+        "tp_mm": 0.1,
+    }
+    era5 = pl.DataFrame(
+        {"series_id": "FR", "time": stamps, "expver_instant": ["0001"] * len(stamps)}
+    ).with_columns(
+        **{
+            column: pl.Series(np.arange(len(stamps), dtype=float) * 2 + base)
+            for column, base in bases.items()
+        }
+    )
+    cams_times = pl.datetime_range(
+        datetime(2018, 1, 1, 0, 15), datetime(2018, 1, 1, 6), interval="15m", eager=True
+    ).dt.replace_time_zone("UTC")
+    cams = pl.DataFrame(
+        {"series_id": "FR", "time": cams_times, "ghi_w_m2": np.arange(len(cams_times), dtype=float)}
+    ).filter(pl.col("time") != datetime(2018, 1, 1, 1, 30, tzinfo=UTC))
+    era5_path = tmp_path / "era5.parquet"
+    cams_path = tmp_path / "cams.parquet"
+    era5.write_parquet(era5_path)
+    cams.write_parquet(cams_path)
+    weather = read_hourly_weather(
+        country=COUNTRY,
+        end=datetime(2018, 1, 1, 5),
+        sealed=False,
+        era5_path=era5_path,
+        cams_path=cams_path,
+    ).filter(pl.col("series_id") == "FR")
+    short_wave = dict(weather.select("time", COUNTRY_SHORT_WAVE).iter_rows())
+    # stamps 00:15, 00:30, 00:45, 01:00 hold 0, 1, 2, 3 and make the hour labelled 00:00
+    assert short_wave[datetime(2018, 1, 1, 0)] == pytest.approx(1.5)
+    # the hour ending at 02:00 lacks the 01:30 stamp, so the hour labelled 01:00 is null
+    assert short_wave[datetime(2018, 1, 1, 1)] is None
+    # stamps 02:15, 02:30, 02:45, 03:00 hold 8, 9, 10, 11 (values keep their original index)
+    assert short_wave[datetime(2018, 1, 1, 2)] == pytest.approx(9.5)
 
 
 # ---------------------------------------------------------------------------------------------

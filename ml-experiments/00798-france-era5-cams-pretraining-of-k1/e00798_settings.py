@@ -76,7 +76,7 @@ ARMS_798: Final[tuple[Arm, ...]] = (
     Arm(name="placebo", label="placebo (derangement of years)", origin="08utc", kind="control"),
 )
 """The four arms. None of them sets `station_pretraining`, so 779's `layout_for` returns K1's
-layout for each, and `layout_for_step` removes the mixer columns from step 0."""
+layout for each, and `e00798_world.step0_layout` removes the mixer columns from step 0."""
 STEPS_BY_ARM: Final[dict[str, tuple[Step, ...]]] = {
     "k1": STEPS_K1,
     "l": STEPS_L,
