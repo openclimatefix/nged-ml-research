@@ -45,6 +45,8 @@ LARGE_CELL_MW: Final[float] = 2000.0
 MIDDAY_FOLDS: Final[tuple[str, ...]] = ("2024-09", "2025-10", "2026-03")
 MIDDAY_LOCAL_HOURS: Final[tuple[int, ...]] = (10, 11, 12, 13, 14)
 MIDDAY_UTC_HOURS: Final[tuple[int, ...]] = (9, 10, 11, 12, 13)
+ERA5_CHECK_YEAR: Final[str] = "2025"
+"""The year of the `GK-era5` check, whose gap to NESO section 3 prints."""
 FLOOR_SHARE_LOCAL_HOURS: Final[tuple[int, int]] = (8, 15)
 """The local hours, both inclusive, over which the floored share of test rows is printed."""
 GAM_LOG_PATTERN: Final[str] = "real_gam_*.log"
@@ -263,6 +265,14 @@ def print_neso_comparison(*, report: Report, rows: pl.DataFrame) -> None:
         )
     wins = (by_month["gk"] < by_month["neso"]).sum()
     report(f"Months where GK's MAE is below NESO's: {wins} of {by_month.height}")
+    year = rows.filter(pl.col("fold_month").str.starts_with(ERA5_CHECK_YEAR)).select(
+        hours=pl.len(), **{arm: mae(arm=arm) for arm in FIGURE_ARMS}
+    )
+    gk_year, neso_year = year["gk"].item(), year["neso"].item()
+    report(
+        f"{ERA5_CHECK_YEAR}, the GK-era5 check's year ({year['hours'].item()} hours): "
+        f"GK {gk_year:.1f}, NESO {neso_year:.1f}, gap {gk_year - neso_year:.1f}"
+    )
 
 
 def monthly(*, rows: pl.DataFrame) -> pl.DataFrame:
