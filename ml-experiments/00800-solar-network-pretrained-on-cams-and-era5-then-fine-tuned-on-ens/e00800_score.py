@@ -541,7 +541,7 @@ def decide(
         if (crit_a and e0f_low and not crit_b) or c["e0f_loss"]:
             verdict, rule = "not supported", "d2"
             sentences.append(SECOND_STAGE_SENTENCE)
-        if c8_cap:
+        if c8_cap and verdict == "partly supported":
             sentences.append(TRAILING_CORRECTION_SENTENCE)
     elif cond_e:
         verdict, rule = "small gain", "e"
@@ -562,8 +562,9 @@ def decide(
 def facts_committed(*, name: str) -> bool:
     """Return True when `facts_<name>.json` in the scores folder equals the copy committed at HEAD.
 
-    The comparison is with `git show HEAD:<path>`, so a file that is only staged, or a committed
-    copy that differs from the scored one, gives False.
+    The comparison is with `git show HEAD:<path>` and is between the parsed JSON, so a file that is
+    only staged, or a committed copy that differs from the scored one, gives False, and a final
+    newline or other whitespace that a pre-commit hook adds does not.
     """
     if paths.SMOKE or paths.STANDIN:
         return True
@@ -585,7 +586,12 @@ def facts_committed(*, name: str) -> bool:
         check=False,
         cwd=paths.CODE_DIR,
     )
-    return shown.returncode == 0 and shown.stdout == stored.read_text()
+    if shown.returncode != 0:
+        return False
+    try:
+        return json.loads(shown.stdout) == json.loads(stored.read_text())
+    except json.JSONDecodeError:
+        return False
 
 
 def checks_pass() -> bool:
@@ -667,7 +673,7 @@ def write_facts(*, part: str, facts: Facts) -> None:
     paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
     out = paths.SCORE_DIR / f"facts_{part}.json"
     tmp = out.with_suffix(".tmp")
-    tmp.write_text(json.dumps(facts, indent=2, default=str))
+    tmp.write_text(json.dumps(facts, indent=2, default=str) + "\n")
     tmp.rename(out)
     print(f"wrote {out}", flush=True)
 

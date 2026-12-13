@@ -31,11 +31,12 @@
 # ancestor of HEAD, and that the plan page at that commit holds exactly one registration line,
 #     Registered before phase 3: h = <h to 2 decimals> points; predicted verdict: `<verdict>`.
 # whose h and verdict equal the file's (the manager commits that line when h is registered; the
-# pattern is REGISTRATION_PATTERN in e00800_common.py). A scorer refuses to score block K until the
+# pattern is REGISTRATION_PATTERN in e00800_checks.py). A scorer refuses to score block K until the
 # matching facts_dev file equals the copy committed at HEAD.
 #
 # The script refuses to run (exit 5) unless its own sha256 equals PHASES_SH_SHA256 in
-# e00800_common.py, which the review markers cover; editing this script means editing that constant.
+# e00800_checks.py, which the review markers cover and no fit's stamp does; editing this script
+# means editing that constant.
 #
 # Exit codes, none equal to another: 3 a phase failed, 5 a review marker is missing or stale (or this
 # script differs from PHASES_SH_SHA256), 6 the
@@ -64,10 +65,10 @@
 
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-want_sha=$(grep -oP 'PHASES_SH_SHA256: Final\[str\] = "\K[0-9a-f]{64}' "$HERE/e00800_common.py" || true)
+want_sha=$(grep -oP 'PHASES_SH_SHA256: Final\[str\] = "\K[0-9a-f]{64}' "$HERE/e00800_checks.py" || true)
 have_sha=$(sha256sum "$HERE/e00800_phases.sh" | cut -d' ' -f1)
 if [[ "$want_sha" != "$have_sha" ]]; then
-    echo "e00800_phases.sh: this script's sha256 differs from PHASES_SH_SHA256 in e00800_common.py; refusing to run" >&2
+    echo "e00800_phases.sh: this script's sha256 differs from PHASES_SH_SHA256 in e00800_checks.py; refusing to run" >&2
     exit 5
 fi
 ROOT="$(cd "$HERE/../.." && pwd)"

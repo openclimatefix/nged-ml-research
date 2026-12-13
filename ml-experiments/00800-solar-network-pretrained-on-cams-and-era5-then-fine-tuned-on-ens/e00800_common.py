@@ -73,24 +73,6 @@ It holds `{"arms": [...]}`, the arms that leaked. Only arms of the second group 
 makes the verdict `invalid`.
 """
 SECOND_GROUP_ARMS: Final[tuple[str, ...]] = ("M", "MB", "MF", "MFB")
-REGISTRATION_PATTERN: Final[str] = (
-    r"^Registered before phase 3: h = (\d+\.\d{2}) points; predicted verdict: `([a-z ]+)`\.$"
-)
-"""The one line of the plan page that registers h and the predicted verdict (a multi-line regex).
-
-The manager commits exactly one such line to the plan page, as `REGISTRATION_SAMPLE_LINE` shows: h
-to two decimals, and the predicted verdict in backticks. The phases script holds a copy of this
-pattern, and the guard checks keep the two equal.
-"""
-REGISTRATION_SAMPLE_LINE: Final[str] = (
-    "Registered before phase 3: h = 1.65 points; predicted verdict: `partly supported`."
-)
-PHASES_SH_SHA256: Final[str] = "d10217bac38f8967a22f781487d9b649f211be139226e3b104bc79a2171a4e80"
-"""The sha256 of `e00800_phases.sh`; the script refuses to run when its own bytes differ.
-
-The review markers hash only the `*.py` files, so this constant is what makes an edit of the shell
-script stale every marker: the edit needs a new constant here, and a new constant changes this file.
-"""
 DOCS_DIR: Final[Path] = CODE_DIR.parents[1] / "docs" / "ml-experiments" / SLUG
 STORED_795_DIR: Final[Path] = p795.REAL_DIR
 """Experiment 795's data folder, read only (its E0 and A2 states and forecasts)."""

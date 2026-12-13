@@ -27,8 +27,11 @@ Parts (`--part`):
   imported module exists, a failure record stores the message and the traceback, and a failed chain
   exits with a non-zero code that differs from the busy-GPU code. Also: the phases script's sha256
   equals `PHASES_SH_SHA256` and a changed copy exits 5, its registration pattern equals
-  `REGISTRATION_PATTERN`, `facts_committed` compares with `git show HEAD:` in a throwaway
-  repository, and a leakage file names the arms that leaked.
+  `REGISTRATION_PATTERN`, the script's registration test accepts one exact line and refuses prose,
+  two lines, and a wrong h or verdict, `facts_committed` compares parsed JSON with `git show HEAD:`
+  in a throwaway repository, a leakage file names the arms that leaked, `checks_pass` needs the
+  synthetic section, `require_current_table` refuses another `fit_code` or no stamp, and
+  `require_dev_from_current_code` refuses a `facts_dev` file of other code.
 - **standin** (after the stand-in dry run of the smoke phase). The four facts files were written
   from experiment 795's stored tables, are marked as stand-ins, and carry a verdict from the
   registered mapping.
@@ -124,6 +127,26 @@ Written here as a literal on purpose, so that a change which keeps the fit scrip
 look-ahead assertion consistent with each other, and wrong together, is still caught.
 """
 CUT_DAYS_LITERAL: Final[int] = 1
+REGISTRATION_PATTERN: Final[str] = (
+    r"^Registered before phase 3: h = (\d+\.\d{2}) points; predicted verdict: `([a-z ]+)`\.$"
+)
+"""The one line of the plan page that registers h and the predicted verdict (a multi-line regex).
+
+The manager commits exactly one such line to the plan page, as `REGISTRATION_SAMPLE_LINE` shows: h
+to two decimals, and the predicted verdict in backticks. The phases script holds a copy of this
+pattern, and the guard checks keep the two equal.
+"""
+REGISTRATION_SAMPLE_LINE: Final[str] = (
+    "Registered before phase 3: h = 1.65 points; predicted verdict: `partly supported`."
+)
+PHASES_SH_SHA256: Final[str] = "6acad2906c8667e60e7aa6f498c29e6c5f21d558e7d5ce036a239254320151a6"
+"""The sha256 of `e00800_phases.sh`; the script refuses to run when its own bytes differ.
+
+The constant lives here, not in `e00800_common.py`, because a fit's stamp and `fit_code` hash
+`e00800_common.py` and an edit of the shell script must not void the fitted tables. The review
+markers hash every `*.py` of this folder, so an edit of the shell script needs a new constant here,
+and a new constant changes this file and makes every marker stale.
+"""
 
 
 def merge_checks(*, name: str, content: dict[str, Any]) -> None:
@@ -358,10 +381,52 @@ def synthetic_checks() -> dict[str, Any]:
         and (m_set.x[m_set.is_analysis, -1] == paths.SOURCE_FLAG_ANALYSIS).all()
     )
     out.update(registered_constants())
+    out.update(missing_analysis_checks(train=train, refit=refit))
     out.update(stopping_window_and_flag_checks(train=train))
     out.update(fine_tune_checks(fit_set=ens_fit))
     out.update(patience_checks(fit_set=ens_fit))
     assert all(out.values()), f"synthetic checks failed: {out}"
+    return out
+
+
+def missing_analysis_checks(*, train: pl.DataFrame, refit: datetime) -> dict[str, bool]:
+    """Check that family M counts missing analysis inputs on the non-stopping rows only.
+
+    Args:
+        train: The synthetic training rows.
+        refit: The refit date.
+
+    Returns:
+        Whether a null analysis input inside the stopping window leaves `build_fit_set` working,
+        and whether a null on a non-stopping row raises `ValueError`.
+    """
+    column = sf791.columns_of(source="analysis")[0]
+    stop_start = fit.stop_start_of(refit=refit)
+    in_stop = (train["time"] >= stop_start).to_numpy()
+    stop_index = int(np.flatnonzero(in_stop)[0])
+    fit_index = int(np.flatnonzero(~in_stop)[0])
+
+    def with_null(index: int) -> pl.DataFrame:
+        return train.with_columns(
+            pl.when(pl.int_range(pl.len()) == index)
+            .then(None)
+            .otherwise(pl.col(column))
+            .alias(column)
+        )
+
+    out: dict[str, bool] = {}
+    try:
+        fit.build_fit_set(family="M", train=with_null(stop_index), refit=refit)
+    except ValueError:
+        out["m_ignores_a_null_analysis_input_in_the_stopping_window"] = False
+    else:
+        out["m_ignores_a_null_analysis_input_in_the_stopping_window"] = True
+    try:
+        fit.build_fit_set(family="M", train=with_null(fit_index), refit=refit)
+    except ValueError:
+        out["m_refuses_a_null_analysis_input_outside_the_stopping_window"] = True
+    else:
+        out["m_refuses_a_null_analysis_input_outside_the_stopping_window"] = False
     return out
 
 
@@ -633,6 +698,11 @@ def verdict_mapping() -> dict[str, bool]:
         "c8_loss_caps_at_partly": name(c8=-2.0, c8_half=0.5) == "partly supported",
         "c8_loss_sentence": "a trailing bias correction of E0 gets as much"
         in verdict(c8=-2.0, c8_half=0.5)["sentences"],
+        "c8_loss_sentence_is_absent_when_d2_turns_partly_into_not_supported": (
+            verdict(e0f=entry(0.2, 0.1), c2=0.0, c8=-2.0, c8_half=0.5)["rule"] == "d2"
+            and score.TRAILING_CORRECTION_SENTENCE
+            not in verdict(e0f=entry(0.2, 0.1), c2=0.0, c8=-2.0, c8_half=0.5)["sentences"]
+        ),
         "a2_bias_limit_blocks_b": name(a2_bias=-1.5, c2=0.5, c1=0.5, c1_half=0.2) != "supported",
         "mae_harm_blocks_a": name(mae_d=-0.3, c2=0.0) != "partly supported",
         "crps_outside_d_harm_blocks_a": name(crps_out=-0.3, c2=0.0) == "not supported",
@@ -668,12 +738,12 @@ def phases_script_guards(*, phases_path: Path, phases: str) -> dict[str, bool]:
     """
     out: dict[str, bool] = {}
     out["phases_sha256_constant_equals_the_script"] = (
-        hashlib.sha256(phases_path.read_bytes()).hexdigest() == paths.PHASES_SH_SHA256
+        hashlib.sha256(phases_path.read_bytes()).hexdigest() == PHASES_SH_SHA256
     )
     with tempfile.TemporaryDirectory() as folder:
         inner = Path(folder) / "a" / "b"
         inner.mkdir(parents=True)
-        shutil.copy(paths.CODE_DIR / "e00800_common.py", inner / "e00800_common.py")
+        shutil.copy(paths.CODE_DIR / "e00800_checks.py", inner / "e00800_checks.py")
         (inner / "e00800_phases.sh").write_text(phases + "\n# one byte more\n")
         run = subprocess.run(
             ["bash", str(inner / "e00800_phases.sh")],
@@ -682,14 +752,88 @@ def phases_script_guards(*, phases_path: Path, phases: str) -> dict[str, bool]:
             check=False,
         )
     out["phases_script_with_another_hash_exits_5"] = run.returncode == paths.MARKER_EXIT_CODE
-    out["phases_script_holds_the_registration_pattern"] = paths.REGISTRATION_PATTERN in phases
-    pattern = re.compile(paths.REGISTRATION_PATTERN, flags=re.MULTILINE)
-    good = pattern.search(paths.REGISTRATION_SAMPLE_LINE)
+    out["phases_script_holds_the_registration_pattern"] = REGISTRATION_PATTERN in phases
+    pattern = re.compile(REGISTRATION_PATTERN, flags=re.MULTILINE)
+    good = pattern.search(REGISTRATION_SAMPLE_LINE)
     out["registration_pattern_accepts_the_sample_line"] = bool(
         good and good.groups() == ("1.65", "partly supported")
     )
     unregistered = "A page that says 1.65 and partly supported, and 11.65 points, in prose."
     out["registration_pattern_rejects_prose"] = pattern.search(unregistered) is None
+    out.update(registration_test_guards(phases=phases))
+    return out
+
+
+def registration_test_guards(*, phases: str) -> dict[str, bool]:
+    """Run the Python of the script's `need_registration` against a throwaway repository.
+
+    Args:
+        phases: The text of the phases script.
+
+    Returns:
+        Whether the script's test exits 0 for one exact registration line and 1 for prose that
+        holds the same numbers, two registration lines, a line whose h differs, and a line whose
+        predicted verdict differs.
+    """
+    start = phases.index("need_registration()")
+    body = phases[start:].split("<<'PYEOF'\n", maxsplit=1)[1].split("\nPYEOF", maxsplit=1)[0]
+    slug = "check-slug"
+    pages = {
+        "exact": f"Intro.\n\n{REGISTRATION_SAMPLE_LINE}\n\nMore.\n",
+        "prose": "The page says 1.65 and partly supported, and 11.65 points, in prose.\n",
+        "two_lines": f"{REGISTRATION_SAMPLE_LINE}\n\n{REGISTRATION_SAMPLE_LINE}\n",
+        "other_h": REGISTRATION_SAMPLE_LINE.replace("1.65", "11.65") + "\n",
+        "other_verdict": REGISTRATION_SAMPLE_LINE.replace("partly supported", "supported") + "\n",
+    }
+    out: dict[str, bool] = {}
+    with tempfile.TemporaryDirectory() as folder:
+        top = Path(folder).resolve()
+        scores = top / "scores"
+        scores.mkdir()
+        (scores / "power.json").write_text('{"h": 1.65}')
+
+        def git(*arguments: str) -> str:
+            return subprocess.run(
+                ["git", "-c", "user.name=check", "-c", "user.email=check@example.com", *arguments],
+                cwd=top,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+
+        git("init", "-q")
+        page_path = top / "docs" / "ml-experiments" / slug / "result.md"
+        page_path.parent.mkdir(parents=True)
+        for case, page in pages.items():
+            page_path.write_text(page)
+            git("add", "docs")
+            git("commit", "-q", "-m", case)
+            claim = top / f"{case}.json"
+            claim.write_text(
+                json.dumps(
+                    {
+                        "h": 1.65,
+                        "predicted_verdict": "partly supported",
+                        "commit": git("rev-parse", "HEAD"),
+                    }
+                )
+            )
+            run = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    body,
+                    str(claim),
+                    str(scores / "power.json"),
+                    str(top),
+                    slug,
+                ],
+                check=False,
+                capture_output=True,
+            )
+            out[f"registration_test_{case}_exits_{0 if case == 'exact' else 1}"] = (
+                run.returncode == (0 if case == "exact" else 1)
+            )
     return out
 
 
@@ -736,6 +880,13 @@ def facts_and_leakage_guards() -> dict[str, bool]:
                 name="dev"
             )
             out["facts_missing_are_not_committed"] = not score.facts_committed(name="confirm")
+            (scores / "facts_dev.json").write_text('{"a": 4}')
+            (docs / "facts_dev.json").write_text('{"a": 4}\n')
+            git("add", "docs")
+            git("commit", "-q", "-m", "three")
+            out["facts_committed_with_a_final_newline_added_by_a_hook"] = score.facts_committed(
+                name="dev"
+            )
         leaking = top / "leakage_found.json"
         with (
             mock.patch.object(paths, "LEAKAGE_FOUND_PATH", leaking),
@@ -748,6 +899,68 @@ def facts_and_leakage_guards() -> dict[str, bool]:
             out["leakage_naming_f_is_leakage"] = score.leakage_found()
             leaking.write_text("{}")
             out["leakage_file_without_arms_is_leakage"] = score.leakage_found()
+    return out
+
+
+def table_and_checks_guards() -> dict[str, bool]:
+    """Test `checks_pass`, `require_current_table`, and `require_dev_from_current_code`.
+
+    Each case would pass if the guard it tests were deleted, so each asserts the refusal.
+
+    Returns:
+        Whether each guard refuses what it must and accepts a good input.
+    """
+    out: dict[str, bool] = {}
+    with tempfile.TemporaryDirectory() as folder:
+        top = Path(folder)
+        sections = {
+            "look_ahead_rows": {},
+            "fit_rows": {},
+            "known_answer": {"control": {"passed": True}},
+            "verdict_mapping": {"case": True},
+            "synthetic": {"case": True},
+            "guards": {"case": True},
+        }
+        checks_path = top / "checks.json"
+        with mock.patch.object(paths, "CHECKS_PATH", checks_path):
+            checks_path.write_text(json.dumps(sections))
+            out["checks_pass_accepts_all_sections_passing"] = score.checks_pass()
+            checks_path.write_text(json.dumps(sections | {"synthetic": {"case": False}}))
+            out["checks_pass_refuses_a_failed_synthetic_check"] = not score.checks_pass()
+        table = top / "table.parquet"
+        table.write_text("table")
+        history = table.with_suffix(".json")
+        history.write_text(json.dumps({"fit_code": paths.fit_code_fingerprint()}))
+
+        def refused() -> bool:
+            try:
+                score.require_current_table(path=table)
+            except RuntimeError:
+                return True
+            return False
+
+        out["table_without_a_stamp_is_refused"] = refused()
+        p745.write_stamp(path=table, stamp="check")
+        out["table_with_current_fit_code_is_accepted"] = not refused()
+        history.write_text(json.dumps({"fit_code": "another"}))
+        out["table_with_another_fit_code_is_refused"] = refused()
+        history.write_text(json.dumps({}))
+        out["table_with_no_fit_code_is_refused"] = refused()
+        with mock.patch.object(paths, "SCORE_DIR", top):
+            facts = top / "facts_dev.json"
+
+            def dev_refused() -> bool:
+                try:
+                    score.require_dev_from_current_code(group="first")
+                except SystemExit:
+                    return True
+                return False
+
+            out["missing_facts_dev_is_refused"] = dev_refused()
+            facts.write_text(json.dumps({"code": "another"}))
+            out["facts_dev_from_other_code_is_refused"] = dev_refused()
+            facts.write_text(json.dumps({"code": paths.code_fingerprint()}))
+            out["facts_dev_from_current_code_is_accepted"] = not dev_refused()
     return out
 
 
@@ -776,6 +989,7 @@ def guard_checks() -> dict[str, Any]:
     out["phases_script_names_every_exit_code"] = all(f"{code}" in phases for code in codes)
     out.update(phases_script_guards(phases_path=phases_path, phases=phases))
     out.update(facts_and_leakage_guards())
+    out.update(table_and_checks_guards())
     with tempfile.TemporaryDirectory() as folder:
         run = subprocess.run(
             [
