@@ -1405,8 +1405,28 @@ def benchmark_losses_0930(
     )
 
 
+def require_joined_rows(*, joined: int, expected: int, label: str) -> None:
+    """Raise unless a join of forecasts and scored rows kept every expected row, and some rows.
+
+    Args:
+        joined: The rows after the join.
+        expected: The forecast rows whose hour is a scored hour.
+        label: What was joined, for the message.
+
+    Raises:
+        RuntimeError: If the join is empty or its row count differs from the expected count.
+    """
+    if joined == 0 or joined != expected:
+        msg = f"{label}: the join kept {joined} rows, expected {expected} (and at least 1)"
+        raise RuntimeError(msg)
+
+
 def score_validation(*, settings: RunSettings, root: Path, source: Path) -> None:
-    """Score the smoke chains' held-out rows: every arm against K1, and count the benchmark rows."""
+    """Score the smoke chains' held-out rows: every arm against K1, and count the benchmark rows.
+
+    The held-out weeks lie inside the training window, so the scored rows cover every development
+    month. An empty or short join raises, so a smoke can never pass with an empty metrics table.
+    """
     month = settings.country.screen_months[0]
     arms = [
         arm.name
@@ -1416,21 +1436,37 @@ def score_validation(*, settings: RunSettings, root: Path, source: Path) -> None
     if "k1" not in arms:
         msg = f"no finished smoke chain of k1 for {month} under {root}"
         raise FileNotFoundError(msg)
-    rows = scored_national_rows(source=source, origin="09utc", months=[month])
-    frames = [
-        national_chain_losses(
+    rows = scored_national_rows(
+        source=source, origin="09utc", months=list(settings.country.dev_months)
+    )
+    scored_times = rows["time"]
+    frames = []
+    for arm in arms:
+        if settings.arm(name=arm).origin != "09utc":
+            continue
+        forecasts = read_chain(
+            settings=settings, root=root, arm=arm, month=month, seed=0, kind="val"
+        )
+        expected = forecasts.filter(
+            (pl.col("series_id") == NATIONAL_SERIES_ID) & pl.col("time").is_in(scored_times)
+        ).height
+        frame = national_chain_losses(
             settings=settings, root=root, arm=arm, month=month, seed=0, kind="val", rows=rows
         )
-        for arm in arms
-        if settings.arm(name=arm).origin == "09utc"
-    ]
+        require_joined_rows(joined=frame.height, expected=expected, label=f"validation {arm}")
+        frames.append(frame)
     losses = pl.concat(frames, how="diagonal_relaxed").with_columns(
         iso_week=pl.col("local_date").dt.strftime("%G-W%V")
     )
     print(metrics(rows=losses))
     write_json(
         path=root / "scores" / "validation.json",
-        payload={"month": month, "arms": arms, "benchmark_rows": rows.height},
+        payload={
+            "month": month,
+            "arms": arms,
+            "benchmark_rows": rows.height,
+            "validation_rows_per_arm": {str(frame["system"][0]): frame.height for frame in frames},
+        },
     )
 
 

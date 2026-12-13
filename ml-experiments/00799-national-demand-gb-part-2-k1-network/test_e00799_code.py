@@ -46,6 +46,7 @@ from e00799_score import (
     december_2022_forecasts,
     futility_gate,
     level_following,
+    require_joined_rows,
     verdict,
 )
 from e00799_settings import (
@@ -938,3 +939,12 @@ def test_a_small_gain_needs_the_t_interval_below_zero_as_well() -> None:
     """A plain difference below zero by the bootstrap alone is inconclusive."""
     plain = _interval(lower=-9, upper=-2) | {"t_upper": 1.0}
     assert verdict(c1=_interval(lower=-5, upper=2), plain=plain) == "inconclusive"
+
+
+def test_require_joined_rows_raises_on_an_empty_or_short_join() -> None:
+    """A validation join must keep every expected row and at least one."""
+    require_joined_rows(joined=5, expected=5, label="ok")
+    with pytest.raises(RuntimeError):
+        require_joined_rows(joined=0, expected=0, label="empty")
+    with pytest.raises(RuntimeError):
+        require_joined_rows(joined=4, expected=5, label="short")
