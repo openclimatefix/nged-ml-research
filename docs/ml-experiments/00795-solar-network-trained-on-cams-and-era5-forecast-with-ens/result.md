@@ -398,7 +398,8 @@ Every fitted arm uses experiment 791's network and training regime unchanged.
     - The per-seed rule uses only seeds finished for both families at every refit and needs 80% of
       them (8 of 10 when all finish).
 - **CAMS extension.** The 15-minute CAMS extension passed its validation: no gap, and hourly means
-  of four rows differ from the hourly CAMS on daylight hours by 0.015 W/m² on average, against a limit of 1 W/m² on the mean.
+  of four rows differ from the hourly CAMS on daylight hours by 0.015 W/m² on average, against a
+  limit of 1 W/m² on the mean.
 - **Expected interval widths.** The registered bootstrap (inflated, 97.5%) on experiment 791's
   stored
   E0 and A2 tables over the same four development months and valid times to 2026-10-31 gives a
