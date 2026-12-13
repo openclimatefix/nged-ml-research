@@ -479,7 +479,10 @@ def weeks_chart(*, rows: pl.DataFrame) -> alt.VConcatChart:
             .encode(
                 x=alt.X(
                     "time:T",
-                    title=f"{label} week, Monday {first:%-d %B} to Sunday {last:%-d %B %Y} (UTC)",
+                    title=(
+                        f"{label} week, Monday {first:%-d %B} to Sunday {last:%-d %B %Y}"
+                        " (UK local dates; axis in UTC)"
+                    ),
                     axis=alt.Axis(format="%a %-d", tickCount=DAYS_PER_WEEK, labelAngle=0),
                 ),
                 y=alt.Y("mw:Q", title="Demand (MW)", scale=alt.Scale(zero=False)),

@@ -7,7 +7,7 @@ title: >-
   NESO's day-ahead error?
 theme: hierarchy-and-pooling
 also_relevant_to: [demand-inputs, weather-products-and-blending]
-status: planned
+status: finished
 date: 2026-12-12
 kind: other
 size: >-
@@ -66,171 +66,244 @@ metric: >-
   half-hours), with the MAPE and the MAE normalised by mean demand beside it, sliced by season, the
   coldest tenth of days, days below 0 °C, winter weekdays, bank holidays, the Christmas period, the
   evening peak (17:00 local time), and the sunniest tenth of summer middays.
+verdict: refuted
+best_arm: >-
+  `GK`, the generalised additive model (GAM) with a Kalman filter, issued at 09:00 UTC: mean
+  absolute error (MAE) 870 MW against 650 MW for NESO's day-ahead National Demand Forecast over
+  29,925 hours from January 2023 to May 2026, 1.34 times NESO's; C1 (`GK`'s error minus 1.25 times
+  NESO's) +58.0 MW, 97.5% interval +12.3 to +105.2 MW.
+headline: >-
+  The GAM with a Kalman filter that matched RTE's day-ahead forecast of French national demand
+  does not come within the gate of 1.25 times NESO's day-ahead error for Great Britain: its MAE is
+  870 MW against NESO's 650 MW (1.34 times) at 09:00 UTC, and NESO's forecast has the lower error in
+  40 of the 41 months and at every hour of the day. The filter lowers the GAM's error by 4.4%. Given
+  the measured ERA5 weather in place of the ensemble forecast, the GAM's error in 2025 falls by only
+  29 MW, so the gap to NESO lies in the GAM, not in the weather forecast. The gap is about 250 MW at
+  night as well as about 200 MW at midday, and widest on bank holidays and over Christmas.
+lessons: >-
+  A GAM recipe that ties the operator's forecast in France falls 34% behind NESO's in Great
+  Britain. The night-time gap of about 250 MW, with no sunshine to forecast, points at an input the
+  GAM lacks rather than at the solar term: national demand as NESO measures it excludes the output
+  of the wind and solar farms inside the distribution networks, and the GAM has no term for
+  embedded wind. That explanation is untested. The Kalman filter's gain is small here (4.4%, against
+  13.4% in France) because the GAM alone is already almost unbiased (mean error -35 MW). A spline
+  in an input that is almost always zero at some hours (sunshine at night) is barely identified,
+  and a tiny forecast value there moved the GAM's forecast by up to 15 GW: hold such an input at
+  exactly zero below a physical floor, and check the GAM against the GAM with a filter hour by
+  hour, because the filter hid a 10 GW error in the GAM alone.
+take_home_message: >-
+  A published statistical forecast of Great Britain's national electricity demand, given only what
+  is known at 09:00 UTC on the day before, has a 34% larger average error than NESO's own day-ahead
+  forecast (870 MW against 650 MW, about 3.4% and 2.5% of demand), so it fails the bar of 1.25 times
+  NESO's error that the same method passed in France. Perfect weather would remove only a small part
+  of the gap, and the forecast is behind NESO's at night as well as at midday, so the method lacks
+  an input NESO uses; the wind farms inside the distribution networks, which lower the demand NESO
+  measures, are the first suspect. The forecast still serves as the lower rung for the neural
+  networks of the next GB experiments.
+production_status: not-for-production
+adopted_in: none
+advice:
+  - >-
+    Judge a forecast of Great Britain's national demand against NESO's day-ahead forecast at the
+    same origin (MAE 650 MW at 09:00 UTC, 619 MW at 12:00 UTC over January 2023 to May 2026), not
+    against France's RTE; the GAM recipe that tied RTE is 1.34 times NESO's error (verdict).
+  - >-
+    Test an embedded wind term (NESO's embedded wind capacity times a wind-speed forecast) before
+    any other new input for a GB national demand forecast; the GAM's gap to NESO is about 250 MW at
+    night, where the solar term contributes nothing, and perfect weather closes only 29 MW of the
+    220 MW gap (MAE by hour figure; ERA5 check).
+  - >-
+    Set a spline input to exactly zero below a physical floor (1 W/m² of short-wave radiation here)
+    when the input is almost always zero at some hours; without the floor, ENS's interpolated night
+    radiation of about 0.01 W/m² moved the GAM's forecast by 9 to 15 GW at local midnight to 02:00
+    (data bugs: the night-hour solar spline).
+  - >-
+    Guard every GAM fold on the mean absolute gap between the GAM and the GAM with a Kalman filter
+    at each local hour, not only on the filtered forecast's range; the filter hid a 10 GW error in
+    the GAM alone at three night hours of a smoke fold (data bugs).
+  - >-
+    Report bank holidays and the Christmas period beside the all-hours MAE for any GB national
+    demand forecast; the GAM with a filter scores 1,251 MW against NESO's 805 MW on bank holidays and
+    1,670 MW against 805 MW over Christmas (slice table).
 ---
 
-**This page is the plan of GB part 1 of the [GB national demand series](../national-demand-gb-plan.md),
-written before any table is built.** We ask how close a published statistical method gets to the
-day-ahead forecast of Great Britain's national electricity demand that the National Energy System
-Operator (NESO) publishes, when the method is given only what a forecaster knows at 09:00 UTC on the
-day before. [Obst, de Vilmarest, and Goude (2020)](https://arxiv.org/abs/2009.06527) built a
-generalised additive model (GAM) of French demand: a sum of smooth curves in temperature, time of
-year, and past demand, which a Kalman filter re-weights each day to follow the latest demand. [De
-Vilmarest, Browell, Fasiolo, Goude, and Wintenberger (2024)](https://arxiv.org/abs/2301.10090)
-applied adaptive GAMs of the same family to the net load of Great Britain's 14 regions. [Experiment
-778 (France: data, benchmarks, GAM)](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md)
-re-implemented the French model, and this experiment reuses that code with one British change: a
-smooth term in sunshine multiplied by the solar capacity inside the distribution networks, because
-that solar output lowers national demand at midday by up to 16 GW.
+**We asked how close a published statistical method gets to the day-ahead forecast of Great
+Britain's national electricity demand that the National Energy System Operator (NESO) publishes,
+when the method is given only what a forecaster knows at 09:00 UTC on the day before.** National
+demand is the power drawn from the transmission network each hour; it excludes the output of the
+wind and solar farms connected inside the distribution networks, which lowers it. [Obst, de
+Vilmarest, and Goude (2020)](https://arxiv.org/abs/2009.06527) built a generalised additive model
+(GAM) of French demand: a sum of smooth curves in temperature, time of year, and past demand, which
+a Kalman filter re-weights each day to follow the latest demand. [Experiment 778 (France: data,
+benchmarks, GAM)](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md)
+re-implemented that model and found it as accurate as the French operator's own forecast. This
+experiment reuses experiment 778's code with one British change: a smooth curve in sunshine
+multiplied by the solar capacity inside the distribution networks. [De Vilmarest, Browell, Fasiolo,
+Goude, and Wintenberger (2024)](https://arxiv.org/abs/2301.10090) applied adaptive GAMs of the same
+family to the net load of Great Britain's 14 regions.
 
-**GB part 1 also builds every table that GB parts 2 to 4 read.** The tables hold the national demand
-as Elexon first publishes it, every issue of NESO's forecast, the demand of the 14 Grid Supply Point
-(GSP) groups with the settlement run each value came from, the weather forecast of the European
-Centre for Medium-Range Weather Forecasts (ECMWF) averaged over each group by population, and NESO's
-estimate of the solar and wind capacity inside the distribution networks as known on each day. We
-thank NESO and Elexon for publishing the data this experiment rests on.
+**We gave the GAM the ensemble weather forecast of the European Centre for Medium-Range Weather
+Forecasts (ECMWF) and the demand published by 09:00 UTC, and scored its forecast of each hour of the
+next day against the demand Elexon first publishes.** The scored period is every hour from January
+2023 to May 2026, 29,925 hours, with the GAM refitted each month on the measured weather of earlier
+years.
 
-## Plan
+**The GAM with the filter has a mean absolute error (MAE) of 870 MW, about 3.4% of demand, against
+650 MW (2.5%) for NESO's forecast: 1.34 times NESO's error, outside the bar of 1.25 times that the
+same method passed in France.** NESO's forecast is better in 40 of the 41 months and at every hour
+of the day. The filter helps by only 4.4%. Given the measured weather in place of the forecast, the
+GAM's error in 2025 falls by only 29 MW of the 220 MW gap, so the gap lies in the GAM and not in the
+weather forecast. The gap is about 250 MW at night, when there is no sunshine to forecast, which
+points at an input NESO uses and the GAM lacks. The experiment also built the demand, weather, and
+capacity tables that GB parts 2 to 4 of the [GB national demand
+series](../national-demand-gb-plan.md) read. We thank NESO and Elexon for publishing the data this
+experiment rests on.
 
-### What is forecast and when
+## Verdict
 
-- **Target:** national demand (ND) as NESO measures it in real time, published by Elexon as the
-  initial national demand outturn (INDO). INDO is never revised, so the target carries no
-  information that a forecaster at the origin lacked.
-- **Rows:** one row per local hour of each British calendar day, each the mean of the hour's two
-  half-hours, so a day holds 24 rows, or 23 and 25 on the days the clocks change. A row is scored
-  where both half-hours exist in INDO and in NESO's forecast at the 09:00 UTC origin.
-- **Origins:** 09:00 UTC on the day before (the headline, every arm); 12:00 UTC on the day before
-  (the GAM and the benchmarks, a second row-set id); and 08:00 UTC on the day before (the GAM only,
-  for comparison with France's headline origin, on the April to September months of the
-  development window only). At 08:00 UTC NESO's forecast is reported in a side table on the rows
-  it covers, which are summer-time days only, because NESO publishes its day-ahead issue at 08:45
-  local time.
-- **Development window:** the 41 months from January 2023 to May 2026, one fold per month. The
-  months from June 2026 onwards are sealed, and every script refuses them without `--sealed`.
-- **Training cutoffs:** a fold's demand targets end at 00:00 UTC 3 days before its first day; every
-  row fed by ERA5 ends 7 days before its first day; the ENS correction reads ERA5 valid at least 8
-  days before each target day; NESO's debiasing window ends 2 days before each target day.
+**Refuted: the GAM with the Kalman filter (`GK`) is more than 1.25 times NESO's MAE at 09:00 UTC,
+the pre-registered origin.** C1 is the per-row absolute error of `GK` minus 1.25 times the absolute
+error of NESO's National Demand Forecast (NDF). Over the 29,925 scored hours, C1 is +58.0 MW, with a
+97.5% interval of +12.3 to +105.2 MW from 20,000 resamples of whole calendar months, and a t
+interval over the 41 monthly differences of +8.4 to +106.4 MW. The lower bound is above zero, which
+is the pre-registered rule for "refuted". Both sensitivity analyses agree: resampling months within
+each season gives +15.7 to +99.2 MW, and resampling moving blocks of 3 months gives +7.9 to
++115.0 MW.
 
-### Arms and benchmarks
+**The filter lowers the GAM's error, by 40 MW (4.4%).** C2 is the per-row absolute error of `GK`
+minus that of the GAM without the filter (`G`): -40.0 MW, 97.5% interval -55.4 to -24.8 MW, with
+the t interval (-56.6 to -24.3 MW) agreeing. C2 is read with a threshold of zero, so the filter's
+gain is supported, but it sets no verdict.
 
-- **`GK`:** the GAM with the Kalman filter. One GAM per local hour, with the terms of experiment
-  778 (day type by clock state, the day lag by day type, the week lag, and smooths in the time
-  trend, the time of year, the trend by temperature, two smoothed temperatures, and the smoothed
-  daily minimum and maximum) plus a smooth in hourly short-wave radiation times NESO's embedded
-  solar capacity in GW. The day types are the 7 weekdays and a bank holiday of England and Wales.
-  The GAM trains on the population-weighted ERA5 temperature and short-wave radiation of Great
-  Britain from 1 April 2016, and forecasts from the ECMWF ENS ensemble mean corrected to ERA5's
-  level at each UTC hour.
-- **`G`:** the same GAM without the filter.
-- **`GK-era5`:** a check, not an arm. `GK` given ERA5 in place of ENS on the target days, which
-  bounds how much of the GAM's error comes from the weather forecast. The check runs on the 12
-  months of 2025 at 09:00 UTC.
-- **NESO's NDF:** for each half-hour, the newest issue published by the origin that covers the
-  half-hour, averaged to hours. NESO's issues cover different stretches of time, so a target day
-  usually combines the 08:45 local issue with an earlier issue for the hours before 05:00. A
-  sensitivity row scores every 09:00 UTC forecast against NESO's newest issue by 09:30 UTC.
-- **Debiased NESO:** the NDF minus its mean error (forecast minus INDO) at the same local hour over
-  the 28 local days ending 2 days before the target day.
-- **Last week:** INDO at the same local hour 7 local days before, else 14.
-- **Climatology:** the mean INDO of the same month, local hour, and weekday or weekend over the
-  fold's training rows.
-- **Regional benchmarks:** the last week and the climatology of each GSP group, scored on the SF
-  settlement run, on R3 where it exists, and on the rows whose estimated share is under 5%.
+| Forecast at 09:00 UTC | MAE (MW) | MAPE (%) | Mean error (MW) |
+|---|---:|---:|---:|
+| NESO's NDF | 650 | 2.54 | +2 |
+| NESO's NDF minus its recent error at each hour | 656 | 2.56 | -3 |
+| `GK`, the GAM with the Kalman filter | 870 | 3.43 | -36 |
+| `G`, the GAM alone | 910 | 3.57 | -35 |
+| Same hour 7 days before | 2,103 | 8.10 | +21 |
+| Month-by-hour climatology | 2,934 | 12.00 | +2,592 |
 
-### Contrasts and verdict mapping
+The mean error is actual minus forecast, so a negative value means the forecast is too high. The
+mean absolute percentage error (MAPE) divides each hour's absolute error by that hour's demand.
 
-| Contrast | Difference | Threshold | Reads the verdict |
-|---|---|---|---|
-| C1 | `GK` minus 1.25 times NESO's NDF, 09:00 UTC | 1.25 times NESO | Yes |
-| C2 | `GK` minus `G`, 09:00 UTC | Zero | No |
+| Prediction | Range | Result | In range |
+|---|---|---:|---|
+| P0: the per-country GAM code on experiment 778's positive control (MAPE, `G` and `GK`) | 1.565% and 1.544%, ±0.001 points | 1.5655% and 1.5439% | Yes |
+| P1: NESO's hourly MAE | 550 to 800 MW | 650 MW | Yes |
+| P2: `GK`'s MAE over NESO's | 1.05 to 1.30 | 1.34 | No |
+| P3: the filter's gain over `G` | 5% to 15% | 4.4% | No |
+| P4: the debiased NESO forecast against NESO | within 3% | +1.0% | Yes |
+| P5: climatology's MAE over NESO's | 3 to 8 | 4.5 | Yes |
 
-Both are read through 97.5% intervals over 20,000 month resamples, with a t-test over the 41 monthly
-differences. Supported: the upper bound is below zero and the t-test agrees. Refuted: the lower
-bound is above zero. Inconclusive: neither. Two sensitivity analyses are reported beside each
-contrast and change no verdict: resampling months within each season, and resampling moving blocks
-of 3 consecutive months. The page prints the paired 95% interval half-widths of every unlike pair,
-for GB parts 2 to 4.
+**P2 falsifies the main prediction.** The debiased NESO forecast, which subtracts NESO's mean error
+at each local hour over the previous 28 days, scores 656 MW, 1.0% worse than NESO's own forecast:
+unlike RTE's forecast in France, NESO's forecast carries no stable error at each hour that a
+correction can remove.
 
-### Predictions
+**The other two origins agree.** At 12:00 UTC, `GK` scores 883 MW against NESO's 619 MW (1.43
+times) and `G` 935 MW. At 08:00 UTC, on the April to September months only, `GK` scores 838 MW and
+`G` 881 MW; on the 14,620 hours that NESO's 08:45 local issue covers, NESO scores 622 MW (1.35
+times). NESO's newest issue by 09:30 UTC scores 646 MW against the 09:00 UTC rows.
 
-| Prediction | Range |
-|---|---|
-| P0: the per-country GAM code on experiment 778's positive control | 1.565% and 1.544% MAPE, ±0.001 points |
-| P1: NESO's NDF at 09:00 UTC, hourly MAE | 550 to 800 MW |
-| P2: `GK`'s MAE over NESO's | 1.05 to 1.30 |
-| P3: the filter's gain over `G` | 5% to 15% |
-| P4: the debiased NESO forecast against NESO | within 3% |
-| P5: climatology's MAE over NESO's | 3 to 8 |
+**Perfect weather closes only a small part of the gap.** The check `GK-era5` gives the GAM the
+measured ERA5 weather on the target days in place of the ensemble forecast, a deliberate
+look-ahead that bounds the weather forecast's share of the error. Over the 8,760 hours of 2025,
+`GK` scores 904 MW on the ensemble forecast and 875 MW on ERA5: the weather forecast accounts for
+29 MW of `GK`'s error, against a gap to NESO of 220 MW over the whole period.
 
-### Look-ahead rules, each asserted row by row by a test
+**`GK` falls furthest behind NESO on bank holidays and over Christmas, and is behind at every
+hour.** Slices of the 09:00 UTC rows (MAE in MW):
 
-- **INDO:** each lag's `publish_time` is at or before the origin.
-- **NESO's NDF:** each issue's `publish_time` is at or before the origin.
-- **NESO's embedded capacity:** each issue's forecast time, converted from London local time to
-  UTC, is at or before the origin. NESO writes `Forecast_Datetime` in local time, unlike its other
-  time columns, and the reader checks that convention on every read.
-- **ENS:** each run read was committed to Dynamical's store by the origin, else the previous run is
-  read; each run is at or before the origin's permitted run. Only 88 of the production table's
-  2,249 runs have a commit time in Dynamical's history (16 September to 12 December 2026). Every
-  older run, including every run of the development window, is assumed committed 9 hours after
-  its initialisation. The assumption may favour the forecasts: 73 of the 88 runs with a commit time
-  arrived 8.2 to 8.7 hours after initialisation, but the 15 runs of 3 to 17 November 2026 were
-  committed together on 17 November after the store stopped updating. A run's commit time is the
-  first "Update at" commit after the "Expand dataset" commit that added the run. An independent
-  check of the store confirmed that rule: on every day with a run, the day's 00:00 UTC run is the
-  newest run at the day's first "Update at" commit (08:15 to 08:40 UTC). The 2 m temperature, the
-  925 hPa temperature, and the short-wave radiation over Great Britain are already complete at that
-  commit, and later commits on the same day do not change them. The same check found the runs of 3
-  to 17 November first readable at 15:08 UTC on 17 November.
-- **Regional inputs:** each value comes from a settlement run published (2 days after its
-  `flow_run_date`) before the origin; regional training targets from a run published before the
-  fold's training cutoff.
-- **ERA5:** each value in a training row is valid at least 7 days before the fold's first day, and
-  each value in the ENS correction at least 8 days before the target day's local midnight.
-- **Declared exceptions:** the fixed PV_Live group shares of 1 January 2020, and NESO's capacity as
-  stated today in its historic demand data, read only for rows before the first issue of NESO's
-  embedded forecast archive.
+| Slice | Hours | `GK` | `G` | NESO | Debiased NESO |
+|---|---:|---:|---:|---:|---:|
+| All hours | 29,925 | 870 | 910 | 650 | 656 |
+| Winter (December to February) | 7,919 | 930 | 961 | 667 | 677 |
+| Spring | 8,828 | 891 | 925 | 737 | 742 |
+| Summer | 6,623 | 764 | 806 | 555 | 560 |
+| Autumn | 6,555 | 877 | 934 | 606 | 612 |
+| Coldest tenth of days | 3,024 | 855 | 928 | 703 | 702 |
+| Days below 0 °C | 264 | 829 | 814 | 483 | 477 |
+| Winter weekdays | 5,447 | 903 | 927 | 671 | 681 |
+| Evening peak (17:00 local) | 1,247 | 970 | 1,053 | 741 | 759 |
+| Bank holidays | 720 | 1,251 | 1,294 | 805 | 844 |
+| Christmas period | 671 | 1,670 | 1,720 | 805 | 835 |
+| Sunniest tenth of summer middays | 84 | 804 | 749 | 745 | 646 |
 
-### Standing practices
+**The paired intervals between unlike forecasts on these 41 months set the resolution for GB parts
+2 to 4.** The half-width of the paired 95% interval of `GK` against `G` is 14 MW; the score report
+prints the half-width of every pair.
 
-The experiment follows the `ml-experiment` skill's standing practices, with the five departures of
-the series plan (no `substation_zero` cleaning or D15 and D18 cut, no avoidable-curtailment cost, a
-winter week and a summer week in place of the 14-day plot, no synthetic-world gallery, no load-shift
-scenarios). The GAM is closed-form with a likelihood search, so no loss curve is drawn. Every fit is
-saved, the code passes `ty check` with no suppression, and each phase checks its review marker.
+## Figures
 
-### Compute
+![Mean absolute error by month of GK, G, and NESO's day-ahead forecast](monthly_mae.svg)
 
-CPU only: about 63 GB of transfer and 7.7 GB stored for the 925 hPa temperature (measured on one
-run), 44 requests to the Climate Data Store for this experiment's own ERA5 over Great Britain from
-January 2016 to November 2026, and under 5 GB for the other sources. About 1 CPU-hour reduces the
-2,249 ENS runs of the production table to hourly group means. The GAM fits take about 10.5
-CPU-hours: 114 folds at about 330 s each (41 months at 09:00 UTC, 41 at 12:00 UTC, the 20 April to
-September months at 08:00 UTC, and 12 months of the `GK-era5` check). The stop lines are 100 GB of
-transfer and 10 GB stored for the 925 hPa download, 30 GB stored for the ERA5 download, and 13
-CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
+**The figure draws the MAE of `GK`, `G`, and NESO's forecast, issued at 09:00 UTC, in each of the
+41 months; NESO's forecast is better in every month but February 2025 (`GK` 754 MW, NESO 801 MW).**
+`GK`'s worst months are October 2025 (1,287 MW), December 2024 (1,117 MW), and March 2026
+(1,118 MW).
 
-### Data sources and licences
+![Mean absolute error by local hour of GK, G, and NESO's day-ahead forecast](mae_by_hour.svg)
 
-- **Elexon's INDO and NDF:** Elexon's [BMRS data
-  licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/),
-  with the attribution "Contains BMRS data © Elexon Limited copyright and database right [year]."
-- **Elexon's AGV:** the [open settlement data page](https://elexon.co.uk/data/open-settlement-data)
-  states no licence, only that the data is provided "to download and use as part of ad hoc
-  analysis".
-- **Scotland's output areas:** National Records of Scotland's usual residents and
-  population-weighted centroids of the 2022 census, under the Open Government Licence v3.0, from
-  the [2022 census geography products](https://www.nrscotland.gov.uk/publications/2022-census-geography-products)
-  page.
-- **ERA5:** the Copernicus Climate Change Service's
-  [ERA5 hourly data on single levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels),
-  under CC-BY-4.0, with the Copernicus attribution recorded in the download's lineage note.
-- **ECMWF ENS 925 hPa temperature:** Dynamical's
-  [copy of the ECMWF IFS ENS](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/),
-  under CC-BY-4.0, with the attribution "ECMWF IFS ENS forecast data processed by dynamical.org
-  from ECMWF Open Data."
+**The figure draws the MAE of the same three forecasts by local hour; `GK` is about 250 MW behind
+NESO at night (639 to 647 MW against 388 to 415 MW at local hours 00 to 05) and about 200 MW behind
+at midday (1,232 MW against 1,022 MW at 13:00).** The filter's gain is largest in the evening:
+`G` scores 986 MW and `GK` 864 MW at 18:00.
 
-### Input bugs found so far
+![Actual demand, GK, and NESO's forecast in a winter week and a summer week](example_weeks.svg)
+
+**The figure draws the actual demand, `GK`, and NESO's forecast, issued at 09:00 UTC, for the week
+from Monday 13 January 2025 and the week from Monday 14 July 2025.** In the January week both
+forecasts follow demand closely. In the July week `GK` is 2 to 4 GW too low on the afternoons of
+16 to 18 July, while NESO's forecast follows demand.
+
+## Checks
+
+- **Median forecast minus mean forecast:** not applicable. Every forecast here is one number per
+  hour, so there is no spread and no quantile score.
+- **Error of the point forecast beside every quantile-score contrast:** not applicable for the same
+  reason; both contrasts are on the absolute error of the point forecast.
+- **Audit triggers that fired:** trigger 2, a result that contradicts its own predictions (P2 and
+  P3). The audit's findings and their triage are below.
+- **Months and hours with a large error:** at 09:00 UTC, 10 of the 984 fold-hours have an MAE above
+  2,000 MW for `G` or `GK`, all at local hours 10 to 14, in three months. The fold-hours are the
+  cells of one monthly fold and one local hour. The 12:00 UTC and 08:00 UTC origins flag the same
+  months (9 of 984 and 4 of 480 fold-hours), and the `GK-era5` check flags none.
+    - **September 2024:** `G` forecasts too low at midday by 1,754 MW on average (`GK` by 1,390 MW),
+      and the midday mean error is positive on 25 of the 30 days. The ensemble forecast's midday
+      short-wave radiation at UTC hours 9 to 13 is not biased that month (338.8 W/m² against ERA5's
+      336.0 W/m²), so the
+      cause lies in the actual demand or in NESO's embedded solar capacity, not in the weather
+      forecast. The audit checks both.
+    - **October 2025:** no persistent bias (`G` +354 MW at midday), but daily midday errors swing
+      between about -3 and +5 GW, and the filter makes midday worse (`GK` above `G` at local hours
+      11 to 14).
+    - **March 2026:** `G` forecasts too high at midday by 1,147 MW on average (`GK` by 680 MW), with
+      daily swings of about ±4 GW; the ensemble's midday radiation is not biased (338.0 against
+      338.8 W/m²).
+- **Agreement of the GAM with and without the filter:** the largest mean absolute gap between `G`
+  and `GK` over any fold-hour is 1,241 MW at 09:00 UTC, 1,291 MW at 12:00 UTC, 1,209 MW at 08:00
+  UTC, and 1,304 MW in the `GK-era5` check, all under the 5,000 MW guard.
+- **The solar input's floor and clamp on the 09:00 UTC test rows:** the floor (below) set 4,795 of
+  the 29,925 rows to zero, 8 of them at local hours 08 to 15 (0.08% of those hours' rows). The
+  clamp held 424 rows at their hour's training range, all at local hours 05 to 20, and none at an
+  hour whose training solar is constant, so none changed a forecast.
+- **Look-ahead test:** `check_gam_frame` passes every scored row at each origin, and every row of
+  the benchmarks passes the benchmark rules. Each rule is listed under "Look-ahead rules" below.
+- **P0 ran after the development folds.** The positive control is a precondition of the verdict,
+  and it ran on the reviewed code (the same script hashes as the folds) after the folds had
+  finished, rather than before them. It passed, so the order changes no result.
+- **The real weather tables match the smoke copies.** The ERA5 table is identical. The ensemble
+  correction and the day-ahead ensemble table differ only from 11 January to 6 February 2024,
+  because the smoke folder's ensemble runs started in January 2024 and its trailing correction
+  window was therefore short.
+- **Reviews:** an Opus code review and a review of the fixed code before every run whose numbers
+  are quoted, re-done after each edit, and a review of the smoke test, each by a fresh AI agent
+  that had not written the code. The real run checked the three review markers against the hashes
+  of the experiment's 14 top-level scripts, and `fits/RUN_FINGERPRINT.txt` records the hash. The
+  post-run report script `post/e00793_report.py` had a light-tier review of its own.
+
+### Data bugs found and corrected
 
 - **NESO's embedded forecast archive writes `Forecast_Datetime` in London local time**, while its
   other time columns are UTC. A probe of 2025 found it: the 12:12 issue's first half-hour ended at
@@ -326,6 +399,216 @@ CPU-hours for the fits on cores 0 to 7, with a stop to ask at 11 CPU-hours.
 - **Dynamical's store stopped updating from 3 to 16 November 2026.** The 15 runs of 3 to 17
   November were committed together at 15:08 UTC on 17 November. The commit-time table records the
   late commits, so the origins on those days read the previous run that was committed in time.
+- **The GAM's solar curve blew up at night hours whose training sunshine was all zero.** At local
+  hour 23 in April every training value of the solar input is exactly 0, so the curve's linear
+  direction was left free, and the ensemble forecast's interpolated value of 0.001 to 0.01 there
+  sent the April 2025 smoke forecast of `G` to about 1e13 MW. The scorer's smoke run found it. The
+  GAM now holds each hour's forecast solar input inside the range of that hour's training rows
+  (working decision of 2026-12-13, made after the April 2025 smoke folds; maintainer review
+  Monday). The clamp changes the forecast only at an hour whose training solar input is constant,
+  because experiment 778's spline basis already clips a varying input to the same range.
+- **The ensemble forecast's short-wave radiation is slightly above zero at night where ERA5 is
+  zero, and the GAM's solar curve is barely identified at twilight hours.** In March 2025 the
+  interpolated ensemble radiation is about 0.01 W/m² at local midnight to 02:00 on 29 days, where
+  ERA5 is exactly 0, and ERA5's own twilight values spread those hours' training inputs over a
+  range of a few hundredths. On the March 2025 smoke fold, `G` missed by 9 to 15 GW at those hours,
+  while `GK` and the same fold on ERA5 weather missed by under 1.1 GW. A second smoke run, on
+  March, found it, by comparing the fold with its ERA5 check. The GAM now sets the solar input to
+  zero wherever the short-wave radiation is below 1 W/m², in training and forecast rows alike, and
+  each fold stops if the mean absolute gap between `G` and `GK` exceeds 5 GW at any local hour
+  (post hoc working decision of 2026-12-13, threshold chosen after the March fold; maintainer
+  review Monday). The decision and its effects are under "Decisions and working decisions".
+
+## What the next experiment should answer
+
+**The next GB experiment should ask whether an embedded wind term closes the night-time gap.** The
+gap to NESO is about 250 MW at night, where the solar term is zero, and perfect weather closes only
+29 MW of it, so the GAM most likely lacks an input rather than a better weather forecast. National
+demand excludes the output of the wind farms inside the distribution networks, and NESO publishes
+their capacity beside the solar capacity this experiment already reads. A smooth in that capacity
+times the ensemble's 100 m wind speed is the cheapest test. A gap that survives an embedded wind
+term would point instead at the GAM's form: one fit per hour with one shared smoothing parameter,
+and no interaction between the day type and the time of year, which the bank-holiday and Christmas
+slices suggest.
+
+## Method
+
+### What is forecast and when
+
+- **Target:** national demand (ND) as NESO measures it in real time, published by Elexon as the
+  initial national demand outturn (INDO). INDO is never revised, so the target carries no
+  information that a forecaster at the origin lacked.
+- **Rows:** one row per local hour of each British calendar day, each the mean of the hour's two
+  half-hours, so a day holds 24 rows, or 23 and 25 on the days the clocks change. A row is scored
+  where both half-hours exist in INDO and in NESO's forecast at the 09:00 UTC origin.
+- **Origins:** 09:00 UTC on the day before (the headline, every arm); 12:00 UTC on the day before
+  (the GAM and the benchmarks, a second row-set id); and 08:00 UTC on the day before (the GAM only,
+  for comparison with France's headline origin, on the April to September months of the
+  development window only). At 08:00 UTC NESO's forecast is reported in a side table on the rows
+  it covers, which are summer-time days only, because NESO publishes its day-ahead issue at 08:45
+  local time.
+- **Development window:** the 41 months from January 2023 to May 2026, one fold per month. The
+  months from June 2026 onwards are sealed, and every script refuses them without `--sealed`.
+- **Training cutoffs:** a fold's demand targets end at 00:00 UTC 3 days before its first day; every
+  row fed by ERA5 ends 7 days before its first day; the ENS correction reads ERA5 valid at least 8
+  days before each target day; NESO's debiasing window ends 2 days before each target day.
+
+### Arms and benchmarks
+
+- **`GK`:** the GAM with the Kalman filter. One GAM per local hour, with the terms of experiment
+  778 (day type by clock state, the day lag by day type, the week lag, and smooths in the time
+  trend, the time of year, the trend by temperature, two smoothed temperatures, and the smoothed
+  daily minimum and maximum) plus a smooth in hourly short-wave radiation times NESO's embedded
+  solar capacity in GW. The day types are the 7 weekdays and a bank holiday of England and Wales.
+  The GAM trains on the population-weighted ERA5 temperature and short-wave radiation of Great
+  Britain from 1 April 2016, and forecasts from the ECMWF ENS ensemble mean corrected to ERA5's
+  level at each UTC hour.
+- **`G`:** the same GAM without the filter.
+- **`GK-era5`:** a check, not an arm. `GK` given ERA5 in place of ENS on the target days, which
+  bounds how much of the GAM's error comes from the weather forecast. The check runs on the 12
+  months of 2025 at 09:00 UTC.
+- **NESO's NDF:** for each half-hour, the newest issue published by the origin that covers the
+  half-hour, averaged to hours. NESO's issues cover different stretches of time, so a target day
+  usually combines the 08:45 local issue with an earlier issue for the hours before 05:00. A
+  sensitivity row scores every 09:00 UTC forecast against NESO's newest issue by 09:30 UTC.
+- **Debiased NESO:** the NDF minus its mean error (forecast minus INDO) at the same local hour over
+  the 28 local days ending 2 days before the target day.
+- **Last week:** INDO at the same local hour 7 local days before, else 14.
+- **Climatology:** the mean INDO of the same month, local hour, and weekday or weekend over the
+  fold's training rows.
+- **Regional benchmarks:** the last week and the climatology of each GSP group, scored on the SF
+  settlement run, on R3 where it exists, and on the rows whose estimated share is under 5%.
+
+### Architecture and training regime of the headline arm `GK`
+
+- **Model form:** one GAM per local hour of the day, re-implemented by [experiment
+  778](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md) from equation 1 of
+  Obst, de Vilmarest, and Goude, and imported unchanged from that experiment's folder.
+- **Smooth terms:** penalised regression splines fitted with NumPy and SciPy: cubic B-splines with a
+  second-difference penalty, a cyclic basis for the time of year, and tensor products for the trend
+  by temperature and for the daily minimum and maximum temperature.
+- **Smoothing:** one smoothing parameter shared by every penalty, chosen by generalised
+  cross-validation from a fixed grid, with each penalty scaled to the size of its block of the
+  normal equations.
+- **Spline range:** each spline's input is clipped to its training range, so the time trend is
+  held flat after the training rows end, and the solar term is held at its training range at the
+  hours where the training solar input never varies (the clamp in the data-bugs list).
+- **Kalman filter:** the "Kalman Dynamic" filter of the paper's Algorithm 1 on 11 frozen,
+  normalised effects (a bias, the 3 parametric blocks, and the 7 smooths), with a diagonal
+  state-noise covariance chosen by the paper's greedy likelihood search over 0 and the powers of two
+  from 2^-30 to 1.
+- **Filter state:** the state for target day D holds the rows whose inputs were all known by D's
+  measured cutoff, which is the end of each row's local day, because the daily minimum and maximum
+  read the whole day.
+- **Output:** a point forecast in MW for each local hour of the target day; the experiment makes no
+  probabilistic forecast.
+- **Training rows:** INDO from 1 April 2016 to the fold's demand cutoff (00:00 UTC 3 days before
+  the fold's first day), excluding the three lockdowns from 23 March to 4 July 2020, 5 November to 2
+  December 2020, and 6 January to 12 April 2021.
+- **Training weather:** population-weighted ERA5 temperature and short-wave radiation for Great
+  Britain up to 7 days before the fold's first day, then the corrected ENS mean of the run one UTC
+  day before each hour; never a forecast that looks ahead of its hour.
+- **Refits:** one fit per month and origin (41 months at 09:00 UTC, 41 at 12:00 UTC, and 20 at
+  08:00 UTC), plus the 12 months of the `GK-era5` check; the GAM fit is closed-form for each grid
+  value of the smoothing parameter, so there is no seed, no epoch, and no loss curve to plot.
+- **Other arms:** `G` is the same fit without the filter, and `GK-era5` differs from `GK` only in
+  reading ERA5 for every target hour.
+
+### Contrasts and verdict mapping
+
+| Contrast | Difference | Threshold | Reads the verdict |
+|---|---|---|---|
+| C1 | `GK` minus 1.25 times NESO's NDF, 09:00 UTC | 1.25 times NESO | Yes |
+| C2 | `GK` minus `G`, 09:00 UTC | Zero | No |
+
+Both are read through 97.5% intervals over 20,000 month resamples, with a t-test over the 41 monthly
+differences. Supported: the upper bound is below zero and the t-test agrees. Refuted: the lower
+bound is above zero. Inconclusive: neither. Two sensitivity analyses are reported beside each
+contrast and change no verdict: resampling months within each season, and resampling moving blocks
+of 3 consecutive months. The page prints the paired 95% interval half-widths of every unlike pair,
+for GB parts 2 to 4.
+
+### Predictions
+
+| Prediction | Range |
+|---|---|
+| P0: the per-country GAM code on experiment 778's positive control | 1.565% and 1.544% MAPE, ±0.001 points |
+| P1: NESO's NDF at 09:00 UTC, hourly MAE | 550 to 800 MW |
+| P2: `GK`'s MAE over NESO's | 1.05 to 1.30 |
+| P3: the filter's gain over `G` | 5% to 15% |
+| P4: the debiased NESO forecast against NESO | within 3% |
+| P5: climatology's MAE over NESO's | 3 to 8 |
+
+### Look-ahead rules, each asserted row by row by a test
+
+- **INDO:** each lag's `publish_time` is at or before the origin.
+- **NESO's NDF:** each issue's `publish_time` is at or before the origin.
+- **NESO's embedded capacity:** each issue's forecast time, converted from London local time to
+  UTC, is at or before the origin. NESO writes `Forecast_Datetime` in local time, unlike its other
+  time columns, and the reader checks that convention on every read.
+- **ENS:** each run read was committed to Dynamical's store by the origin, else the previous run is
+  read; each run is at or before the origin's permitted run. Only 88 of the production table's
+  2,249 runs have a commit time in Dynamical's history (16 September to 12 December 2026). Every
+  older run, including every run of the development window, is assumed committed 9 hours after
+  its initialisation. The assumption may favour the forecasts: 73 of the 88 runs with a commit time
+  arrived 8.2 to 8.7 hours after initialisation, but the 15 runs of 3 to 17 November 2026 were
+  committed together on 17 November after the store stopped updating. A run's commit time is the
+  first "Update at" commit after the "Expand dataset" commit that added the run. An independent
+  check of the store confirmed that rule: on every day with a run, the day's 00:00 UTC run is the
+  newest run at the day's first "Update at" commit (08:15 to 08:40 UTC). The 2 m temperature, the
+  925 hPa temperature, and the short-wave radiation over Great Britain are already complete at that
+  commit, and later commits on the same day do not change them. The same check found the runs of 3
+  to 17 November first readable at 15:08 UTC on 17 November.
+- **Regional inputs:** each value comes from a settlement run published (2 days after its
+  `flow_run_date`) before the origin; regional training targets from a run published before the
+  fold's training cutoff.
+- **ERA5:** each value in a training row is valid at least 7 days before the fold's first day, and
+  each value in the ENS correction at least 8 days before the target day's local midnight.
+- **Declared exceptions:** the fixed PV_Live group shares of 1 January 2020, and NESO's capacity as
+  stated today in its historic demand data, read only for rows before the first issue of NESO's
+  embedded forecast archive.
+
+### Standing practices
+
+The experiment follows the `ml-experiment` skill's standing practices, with the five departures of
+the series plan (no `substation_zero` cleaning or D15 and D18 cut, no avoidable-curtailment cost, a
+winter week and a summer week in place of the 14-day plot, no synthetic-world gallery, no load-shift
+scenarios). The GAM is closed-form with a likelihood search, so no loss curve is drawn. Every fit is
+saved, the code passes `ty check` with no suppression, and each phase checks its review marker.
+
+### Compute
+
+- **Transfer and storage:** about 63 GB of transfer and 7.7 GB stored for the 925 hPa temperature,
+  44 requests to the Climate Data Store for ERA5 over Great Britain from January 2016 to November
+  2026, and under 5 GB for the other sources.
+- **ENS reduction:** about 1 CPU-hour to reduce the 2,249 ENS runs of the production table to
+  hourly group means.
+- **GAM fits:** 10.28 CPU-hours over 114 folds, measured from the fold logs: 3.66 at 09:00 UTC, 3.60
+  at 12:00 UTC, 1.82 at 08:00 UTC, and 1.20 for the `GK-era5` check, run as 8 single-threaded
+  workers on cores 0 to 7.
+- **Benchmarks, tables, and scoring:** about 0.2 CPU-hours.
+- **Total:** about 13.7 CPU-hours including the smoke runs, against a stop line raised from 13 to
+  14.5 CPU-hours during the run; no GPU was used.
+
+### Data sources and licences
+
+- **Elexon's INDO and NDF:** Elexon's [BMRS data
+  licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/),
+  with the attribution "Contains BMRS data © Elexon Limited copyright and database right [year]."
+- **Elexon's AGV:** the [open settlement data page](https://elexon.co.uk/data/open-settlement-data)
+  states no licence, only that the data is provided "to download and use as part of ad hoc
+  analysis".
+- **Scotland's output areas:** National Records of Scotland's usual residents and
+  population-weighted centroids of the 2022 census, under the Open Government Licence v3.0, from
+  the [2022 census geography products](https://www.nrscotland.gov.uk/publications/2022-census-geography-products)
+  page.
+- **ERA5:** the Copernicus Climate Change Service's
+  [ERA5 hourly data on single levels](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels),
+  under CC-BY-4.0, with the Copernicus attribution recorded in the download's lineage note.
+- **ECMWF ENS 925 hPa temperature:** Dynamical's
+  [copy of the ECMWF IFS ENS](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/),
+  under CC-BY-4.0, with the attribution "ECMWF IFS ENS forecast data processed by dynamical.org
+  from ECMWF Open Data."
 
 ### Known limits
 
@@ -438,3 +721,55 @@ none omitted; the smoke folds at 09:00 UTC):
 | 21 | 499 / 499 / 499 / 499 / 531 | 0 / 1 / 0 / 0 / 0 | 0 / 1 / 0 / 0 / 0 |
 | 22 | 455 / 455 / 455 / 455 / 488 | 0 / 1 / 0 / 2 / 34 | 0 / 1 / 0 / 2 / 31 |
 | 23 | 0 / 0 / 0 / 0 / 4 | 0 / 1 / 0 / 2 / 9 | 0 / 1 / 0 / 2 / 6 |
+
+## Files
+
+The scripts live in `ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/`, and
+import experiment 778's GAM, filter, and smoothers from
+`ml-experiments/00778-national-demand-france-part-1-data-benchmarks-and-gam/` ([experiment
+778](../00778-national-demand-france-part-1-data-benchmarks-and-gam/result.md)). The data paths are
+relative to `data/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/`, the
+private data folder, which is never committed.
+
+- **`e00793_settings.py`:** the experiment's constants: the development and sealed months, the
+  origins, the cutoffs, the lockdown dates, the GSP groups, and the ENS variables.
+- **`e00793_fetch.py`:** downloads NESO's and Elexon's public data (INDO, the NDF issues, the
+  agreed-generation runs, embedded solar and wind capacity, historic demand, and the bank holidays)
+  into `inputs/`, one checkpointed file per chunk, with a `README.md` and a `lineage.json` per
+  product.
+- **`e00793_sources.py`:** reads those inputs into tidy hourly frames, and holds the functions that
+  decide which NDF issue or settlement run a forecaster could read at an origin.
+- **`e00793_era5.py`:** downloads ERA5 temperature and short-wave radiation over Great Britain from
+  the Climate Data Store into `inputs/era5/`, clips the negative radiation to zero, and writes
+  `lineage.json` beside it.
+- **`e00793_population.py`:** builds the population weights of each ERA5 cell
+  (`tables/population_h3.parquet`, `tables/population_era5.parquet`).
+- **`e00793_ens.py`:** reduces each run of the production ENS table to hourly population-weighted
+  means of Great Britain and of each GSP group (`tables/ens_hourly/`, one file per run).
+- **`e00793_dynamical.py`:** records when Dynamical committed each ENS run to its store
+  (`tables/ens_commit_times.parquet`), and downloads the 925 hPa temperature.
+- **`e00793_tables.py`:** builds the hourly target and calendar tables
+  (`tables/national_hourly.parquet`, `tables/regional_hourly.parquet`, and
+  `tables/calendar_daily.parquet`), the ERA5 national table (`tables/era5_national.parquet`), the
+  ENS correction to ERA5 (`tables/ens_correction.parquet` and `tables/ens_day_ahead.parquet`), the
+  run each origin read (`tables/origins_<origin>.parquet`), and NESO's NDF at each origin
+  (`tables/ndf_<origin>.parquet`).
+- **`e00793_lookahead.py`:** the row-by-row look-ahead checks that every table and fit frame passes.
+- **`e00793_benchmarks.py`:** writes the last-week, climatology, and debiased NESO benchmarks,
+  national and regional, to `benchmarks/`.
+- **`e00793_gam.py`:** fits `G` and `GK` for each fold, runs prediction P0, applies the solar floor
+  and clamp and the two guards, and writes `fits/<origin>_<month>.parquet` and `.pkl` per fold and
+  `fits/gam_<origin>.parquet` per origin, with `fits/RUN_FINGERPRINT.txt`.
+- **`e00793_score.py`:** scores every arm and benchmark on the shared rows and writes the metrics,
+  slices, contrasts with their intervals, regional scores, and NESO's 08:00 UTC side table to
+  `scores/`.
+- **`e00793_gate.py`:** checks the review markers in `review/` against the hash of the top-level
+  scripts before each phase.
+- **`test_e00793_rules.py`:** the experiment's tests of the look-ahead rules, the floor, the clamp,
+  the guards, and the resume rule.
+- **`post/e00793_report.py`:** post-run analysis, reviewed separately in the light tier: prints the
+  flagged months, the midday biases, the MAE by hour and month, the floor and clamp counts, and the
+  CPU-hours to `logs/report.txt`, and draws the three figures on this page.
+- **`logs/`:** the run logs, the per-origin error summaries (`origin_errors_<origin>.txt` and
+  `.parquet`), the timing files, and `report.txt`.
+- **`review/`:** the review markers and the download reviews.
