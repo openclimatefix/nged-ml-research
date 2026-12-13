@@ -391,6 +391,8 @@ include = [
     "ml-experiments/00791-solar-network-trained-on-cams-and-era5-autumn-bias/e00791_checks.py",
     "ml-experiments/00791-solar-network-trained-on-cams-and-era5-autumn-bias/e00791_solar_fit.py",
     "ml-experiments/00792-solar-network-extra-ens-weather-inputs/e00792_solar_fit.py",
+    "ml-experiments/00800-solar-network-pretrained-on-cams-and-era5-then-fine-tuned-on-ens/e00800_checks.py",
+    "ml-experiments/00800-solar-network-pretrained-on-cams-and-era5-then-fine-tuned-on-ens/e00800_solar_fit.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_checks.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_fit.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_inputs.py",
