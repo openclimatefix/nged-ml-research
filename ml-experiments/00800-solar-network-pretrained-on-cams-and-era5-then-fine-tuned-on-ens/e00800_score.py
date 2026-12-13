@@ -29,6 +29,13 @@ stored effective capacity, positive when the median is too high.
   verdict). `--part power-check` writes `scores/facts_power_check.json` with the registered
   detectable bar h.
 
+Every facts file records `code`, the fingerprint of this folder's `*.py` files; `--part confirm`
+refuses to run when `facts_dev` came from other code, and the scorer refuses a fit table whose
+history records another `fit_code` than the current fit files. With `E00800_STANDIN=1` (and
+`E00800_DATA_DIR` set to a scratch folder) the scorer links experiment 795's stored tables in as
+stand-ins for the fitted families and runs the whole deciding path, so that a dry run exercises it
+on real tables before any fit; its facts files are marked `standin`.
+
     PYTHONPATH=<folders of experiments 666, 745, 788, 791, 792, 795, and 800> \
         .venv/bin/python ml-experiments/00800-*/e00800_score.py --part dev --group first
 """
@@ -38,6 +45,7 @@ import json
 import os
 import subprocess
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any, Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
@@ -77,6 +85,7 @@ p745.require_attributes(
             "finished_seeds",
         ),
         common: ("QUANTILES",),
+        p745: ("stamp_path", "write_stamp"),
     }
 )
 
@@ -143,17 +152,43 @@ def served_arm(*, family: str, refit: datetime, seeds: list[int]) -> pl.DataFram
     )
 
 
+def require_current_table(*, path: Path) -> None:
+    """Raise unless a fitted table is complete and was fitted by the current fit code.
+
+    Args:
+        path: The quantile table of one fit of this experiment.
+
+    Raises:
+        RuntimeError: If the table has no stamp sidecar (the fit did not finish), or its history
+            records another `fit_code` than the one the current fit files give.
+    """
+    if not p745.stamp_path(path).exists():
+        msg = f"{path} has no stamp sidecar: the fit did not finish; delete it and refit"
+        raise RuntimeError(msg)
+    history = json.loads(path.with_suffix(".json").read_text())
+    if history.get("fit_code") != paths.fit_code_fingerprint():
+        msg = f"{path} was fitted by other code than the current fit files; delete it and refit"
+        raise RuntimeError(msg)
+
+
 def seeds_with_tables(*, family: str) -> dict[datetime, list[int]]:
-    """Return, for each refit, the seeds whose table of `family` exists."""
+    """Return, for each refit, the seeds whose table of `family` exists.
+
+    A table of this experiment's own families must be complete and from the current fit code
+    (`require_current_table`); experiment 795's stored tables are read as they are.
+    """
     root = paths.fit_root_for(family=family)
-    return {
-        refit: [
-            seed
-            for seed in paths.SEEDS
-            if paths.fit_path(family=family, refit=refit, seed=seed, root=root).exists()
-        ]
-        for refit in paths.REFITS
-    }
+    found: dict[datetime, list[int]] = {}
+    for refit in paths.REFITS:
+        found[refit] = []
+        for seed in paths.SEEDS:
+            path = paths.fit_path(family=family, refit=refit, seed=seed, root=root)
+            if not path.exists():
+                continue
+            if family in paths.FAMILIES:
+                require_current_table(path=path)
+            found[refit].append(seed)
+    return found
 
 
 def finished_seeds(*, families: tuple[str, ...]) -> list[int]:
@@ -390,8 +425,8 @@ def development_criteria(*, dev: Facts) -> Facts:
         dev: The first group's development facts (`facts_dev.json`).
 
     Returns:
-        The bar, the no-harm limits against E0, criteria (a) and (b), the refuted test, the
-        per-autumn and per-seed conditions, and the E0F and C8 caps.
+        The bar, the no-harm limits against E0, criteria (a) and (b), the condition of (e), the
+        refuted test, the per-autumn and per-seed conditions, and the E0F and C8 caps.
     """
     deciding, reference, gate = dev["deciding"], dev["reference"], dev["gate"]
     c1, c2 = deciding["D"]["E0_vs_F"]["bias"], deciding["Y"]["A2_vs_F"]["crps"]
@@ -413,6 +448,7 @@ def development_criteria(*, dev: Facts) -> Facts:
         "a2_bias_ok": a2_bias_ok,
         "c1_point": c1["point"],
         "c1_gain": s795.gain(c1),
+        "cond_e": s795.gain(c1) and c1["point"] <= bar and no_harm,
         "crit_a": c1["point"] > bar and s795.gain(c1) and no_harm,
         "crit_b": c2["point"] >= paths.C2_CRPS_GAIN_POINTS and s795.gain(c2) and a2_bias_ok,
         "refuted": s795.loss(reference["D"]["E0_vs_F"]["bias"])
@@ -445,10 +481,16 @@ def decide(
     """
     if leakage_found:
         return {"verdict": "invalid", "rule": "a0", "reasons": {"leakage found": True}}
+    if dev.get("sparse_blocks"):
+        return {
+            "verdict": "inconclusive",
+            "rule": "a",
+            "reasons": {"a block has too few non-empty origin months": True},
+        }
     gate = dev["gate"]
     short_seeds = min(gate["min_seeds_per_refit"].values()) < paths.MIN_SEEDS_PER_REFIT
     unfinished = gate["stop_line_reached"] and gate["seeds_finished"] < gate["seeds_expected"]
-    if not checks_ok or short_seeds or unfinished or dev.get("sparse_blocks"):
+    if not checks_ok or short_seeds or unfinished:
         return {
             "verdict": "inconclusive",
             "rule": "a",
@@ -460,17 +502,18 @@ def decide(
         }
     c = development_criteria(dev=dev)
     crit_a, crit_b, c8_cap, e0f_low = c["crit_a"], c["crit_b"], c["c8_cap"], c["e0f_low"]
+    cond_e = c["cond_e"]
     k_scored = confirm is not None
     k_c1 = confirm["deciding"]["K"]["E0_vs_F"]["bias"] if confirm is not None else None
     k_ok = k_c1 is None or k_c1["point"] >= 0.0
     k_loss = k_c1 is not None and s795.loss(k_c1)
-    gain_on_d = c["c1_gain"] or crit_a or crit_b
     positive = c["positive"]
     further = all(positive) and c["seeds_ok"] and not e0f_low
     reasons = {
         "C1_bar_h": c["bar"],
         "criterion_a": crit_a,
         "criterion_b": crit_b,
+        "condition_of_e": cond_e,
         "no_harm_against_E0": c["no_harm"],
         "bias_limit_against_A2": c["a2_bias_ok"],
         "refuted_both_intervals_below_zero": c["refuted"],
@@ -489,22 +532,22 @@ def decide(
     verdict, rule = "not supported", "f"
     if c["refuted"]:
         verdict, rule = "refuted", "b"
-    elif k_loss and gain_on_d:
+    elif k_loss and (crit_a or crit_b or cond_e):
         verdict, rule = "not supported", "b2"
     elif crit_a and crit_b and k_scored and k_ok and further and not c8_cap:
         verdict, rule = "supported", "c"
     elif crit_a or crit_b:
         verdict, rule = "partly supported", "d"
-        if crit_a and e0f_low:
-            if not crit_b:
-                verdict = "not supported"
+        if (crit_a and e0f_low and not crit_b) or c["e0f_loss"]:
+            verdict, rule = "not supported", "d2"
             sentences.append(SECOND_STAGE_SENTENCE)
-        if c["e0f_loss"]:
-            verdict = "not supported"
         if c8_cap:
             sentences.append(TRAILING_CORRECTION_SENTENCE)
-    elif c["c1_gain"] and c["c1_point"] < c["bar"] and c["no_harm"]:
+    elif cond_e:
         verdict, rule = "small gain", "e"
+        if c["e0f_loss"]:
+            verdict, rule = "not supported", "d2"
+            sentences.append(SECOND_STAGE_SENTENCE)
     return {
         "verdict": verdict,
         "rule": rule,
@@ -517,20 +560,32 @@ def decide(
 
 
 def facts_committed(*, name: str) -> bool:
-    """Return True when a copy of `facts_<name>.json` is tracked by git in the experiment's docs."""
-    if paths.SMOKE:
+    """Return True when `facts_<name>.json` in the scores folder equals the copy committed at HEAD.
+
+    The comparison is with `git show HEAD:<path>`, so a file that is only staged, or a committed
+    copy that differs from the scored one, gives False.
+    """
+    if paths.SMOKE or paths.STANDIN:
         return True
-    copy = paths.DOCS_DIR / f"facts_{name}.json"
     stored = paths.SCORE_DIR / f"facts_{name}.json"
-    if not copy.exists() or not stored.exists() or copy.read_text() != stored.read_text():
+    if not stored.exists():
         return False
-    tracked = subprocess.run(
-        ["git", "ls-files", "--error-unmatch", str(copy)],
+    top = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
         capture_output=True,
+        text=True,
+        check=True,
+        cwd=paths.CODE_DIR,
+    ).stdout.strip()
+    relative = (paths.DOCS_DIR / f"facts_{name}.json").relative_to(top)
+    shown = subprocess.run(
+        ["git", "show", f"HEAD:{relative.as_posix()}"],
+        capture_output=True,
+        text=True,
         check=False,
         cwd=paths.CODE_DIR,
     )
-    return tracked.returncode == 0
+    return shown.returncode == 0 and shown.stdout == stored.read_text()
 
 
 def checks_pass() -> bool:
@@ -538,12 +593,30 @@ def checks_pass() -> bool:
     if not paths.CHECKS_PATH.exists():
         return False
     checks = json.loads(paths.CHECKS_PATH.read_text())
-    needed = ("look_ahead_rows", "fit_rows", "known_answer", "verdict_mapping")
+    needed = (
+        "look_ahead_rows",
+        "fit_rows",
+        "known_answer",
+        "verdict_mapping",
+        "synthetic",
+        "guards",
+    )
     return (
         all(k in checks for k in needed)
         and all(v["passed"] for v in checks["known_answer"].values())
         and all(checks["verdict_mapping"].values())
+        and all(checks["synthetic"].values())
+        and all(v for k, v in checks["guards"].items() if k != "failed_chain_exit_code")
     )
+
+
+def checks_ok_now() -> bool:
+    """Return True when the verdict may treat the controls as passed.
+
+    A smoke test never does; the stand-in dry run does, because its scratch folder holds no
+    `checks.json` and the point of the run is to reach the verdict mapping.
+    """
+    return (checks_pass() or paths.STANDIN) and not paths.SMOKE
 
 
 def stop_line_reached() -> bool:
@@ -558,9 +631,20 @@ def stop_line_reached() -> bool:
 
 
 def leakage_found() -> bool:
-    """Return True when a check or a review recorded leakage in a number the verdict uses."""
+    """Return True when a check or a review recorded leakage in a number the verdict uses.
+
+    A `leakage_found.json` that names only arms of the second group leaves the verdict standing
+    on F; a file with no `arms` list, or one naming any other arm, counts as leakage in F.
+    """
     if paths.LEAKAGE_FOUND_PATH.exists():
-        return True
+        named = json.loads(paths.LEAKAGE_FOUND_PATH.read_text()).get("arms")
+        only_second = (
+            isinstance(named, list)
+            and bool(named)
+            and all(a in paths.SECOND_GROUP_ARMS for a in named)
+        )
+        if not only_second:
+            return True
     if not paths.CHECKS_PATH.exists():
         return False
     return bool(json.loads(paths.CHECKS_PATH.read_text()).get("leakage_found", False))
@@ -595,6 +679,9 @@ def power_check(*, sites: list[str]) -> None:
     from experiment 795's stored forecasts with the registered bootstrap (seed 800, the draws of the
     14 development months).
     """
+    if paths.H_COMMITTED_PATH.exists() and not paths.SMOKE:
+        msg = f"{paths.H_COMMITTED_PATH} exists: h is committed and is not measured again"
+        raise SystemExit(msg)
     seeds = s795.finished_seeds(families=("E0", "E0S"))
     if not seeds:
         msg = "experiment 795 has no seed with E0 and E0S tables at every refit"
@@ -677,9 +764,7 @@ def first_group_dev(
     }
     facts["climatology_mae"] = e792.climatology_mae(rows=rows, sites=list_sites())
     facts["gate"] |= {"h": detectable_bar()}
-    facts["decision_interim"] = decide(
-        dev=facts, confirm=None, checks_ok=checks_pass() and not paths.SMOKE
-    )
+    facts["decision_interim"] = decide(dev=facts, confirm=None, checks_ok=checks_ok_now())
 
 
 def second_group_dev(
@@ -730,7 +815,7 @@ def confirm_facts(
         facts["decision"] = decide(
             dev=dev,
             confirm=facts,
-            checks_ok=checks_pass() and not paths.SMOKE,
+            checks_ok=checks_ok_now(),
             leakage_found=leakage_found(),
         )
 
@@ -740,16 +825,81 @@ def list_sites() -> list[str]:
     return pv_sites()["site"].to_list()
 
 
+STANDIN_OF: Final[dict[str, str]] = {"F": "E0S", "E0F": "A2", "M": "E0S", "MF": "A2"}
+"""The family of experiment 795 that stands in for each of this experiment's fitted families."""
+
+
+def prepare_standin() -> None:
+    """Link experiment 795's stored tables into the scratch folder as stand-ins (dry run only).
+
+    Each fitted family of this experiment gets, for every refit and seed, a symlink to the stored
+    table of its stand-in family, a history that carries the current `fit_code`, and a stamp
+    sidecar, so that the scorer's own checks of fit code and stamp run on them. The pre-fit
+    measurement of h is replaced by a placeholder of 1.0 that is marked as one.
+
+    Raises:
+        RuntimeError: If called outside the stand-in dry run.
+    """
+    if not paths.STANDIN:
+        msg = "prepare_standin runs only with E00800_STANDIN=1"
+        raise RuntimeError(msg)
+    for family, source in STANDIN_OF.items():
+        for refit in paths.REFITS:
+            for seed in paths.SEEDS:
+                stored = paths.fit_path(
+                    family=source, refit=refit, seed=seed, root=paths.STORED_795_FIT_DIR
+                )
+                target = paths.fit_path(family=family, refit=refit, seed=seed)
+                if not stored.exists() or target.is_symlink():
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.symlink_to(stored)
+                history = json.loads(stored.with_suffix(".json").read_text())
+                history |= {"fit_code": paths.fit_code_fingerprint(), "standin_of": source}
+                target.with_suffix(".json").write_text(json.dumps(history))
+                p745.write_stamp(path=target, stamp="standin")
+    paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
+    if not paths.POWER_CHECK_PATH.exists():
+        placeholder = {"h": 1.0, "standin_placeholder": True}
+        paths.POWER_CHECK_PATH.write_text(json.dumps(placeholder))
+
+
+def require_dev_from_current_code(*, group: str) -> None:
+    """Exit unless the group's `facts_dev` file was written by the current code.
+
+    Args:
+        group: `first` or `second`.
+
+    Raises:
+        SystemExit: If the file is missing or its `code` fingerprint differs from the current one.
+    """
+    path = paths.SCORE_DIR / f"facts_dev{SUFFIX[group]}.json"
+    if not path.exists():
+        msg = f"{path} is missing: score the development block first"
+        raise SystemExit(msg)
+    if json.loads(path.read_text()).get("code") != paths.code_fingerprint():
+        msg = f"{path} was written by other code than the current files; score block D again"
+        raise SystemExit(msg)
+
+
 def run_part(*, part: str, group: str, sites: list[str], months: list[date]) -> None:
     """Score the development or the confirmatory block of one group and write its facts file."""
     name = f"{part}{SUFFIX[group]}"
+    if paths.STANDIN:
+        prepare_standin()
     families = ("E0", "A2", *GROUP_FAMILIES[group])
     seeds = finished_seeds(families=families)
+    base: Facts = {
+        "part": name,
+        "group": group,
+        "code": paths.code_fingerprint(),
+        "standin": paths.STANDIN,
+    }
     if not seeds:
         write_facts(
             part=name,
-            facts={
-                "part": name,
+            facts=base
+            | {
                 "status": "not run: no seed has every table at every refit",
                 "families": list(families),
             },
@@ -767,12 +917,11 @@ def run_part(*, part: str, group: str, sites: list[str], months: list[date]) -> 
             raise
         write_facts(
             part=name,
-            facts={"verdict": "inconclusive", "reason": f"{error}", "sparse_blocks": True},
+            facts=base | {"verdict": "inconclusive", "reason": f"{error}", "sparse_blocks": True},
         )
         return
     facts: Facts = {
-        "part": name,
-        "group": group,
+        **base,
         "head_sha": s795.head_sha(),
         "gate": seed_gate(seeds=seeds, group=group),
         "rows": rows.height,
@@ -802,7 +951,7 @@ def main() -> None:
     parser.add_argument("--sites", nargs="+", default=None)
     parser.add_argument("--months", nargs="+", default=None, help="Origin months, YYYY-MM.")
     args = parser.parse_args()
-    sites = args.sites or list_sites()
+    sites = args.sites or (list_sites()[:3] if paths.STANDIN else list_sites())
     if args.part == "power-check":
         power_check(sites=sites)
         return
@@ -815,6 +964,7 @@ def main() -> None:
         if not facts_committed(name=f"dev{SUFFIX[args.group]}"):
             msg = "the confirmatory block is scored once the matching facts_dev file is committed"
             raise SystemExit(msg)
+        require_dev_from_current_code(group=args.group)
         months = [*paths.Y_MONTHS, *paths.K_MONTHS]
     elif args.months:
         months = [date.fromisoformat(f"{m}-01") for m in args.months]

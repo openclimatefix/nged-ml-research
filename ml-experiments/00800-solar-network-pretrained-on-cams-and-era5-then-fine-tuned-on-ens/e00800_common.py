@@ -20,6 +20,7 @@ launcher does) and never sets `E00795_DATA_DIR`.
   of experiments 745 and 795, with the record going to this experiment's folder.
 """
 
+import hashlib
 import json
 import math
 import os
@@ -34,12 +35,22 @@ import e00795_common as p795
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SMOKE: Final[bool] = os.environ.get("E00800_SMOKE") == "1"
+STANDIN: Final[bool] = os.environ.get("E00800_STANDIN") == "1"
+"""True in the scratch dry run of the deciding path, which scores experiment 795's stored tables.
+
+The dry run stands experiment 795's families `E0S` and `A2` in for this experiment's fitted
+families, so that `first_group_dev`, `decide`, and `confirm_facts` run on real tables before any fit
+exists. Its facts files are marked `standin` and are never read as results.
+"""
 SLUG: Final[str] = "00800-solar-network-pretrained-on-cams-and-era5-then-fine-tuned-on-ens"
 DATA_DIR: Final[Path] = (
     Path(os.environ["E00800_DATA_DIR"])
     if "E00800_DATA_DIR" in os.environ
     else ML_EXPERIMENTS_DATA_DIR / SLUG
 )
+if STANDIN and ("E00800_DATA_DIR" not in os.environ or SMOKE):
+    _msg = "E00800_STANDIN=1 needs E00800_DATA_DIR (a scratch folder) and no E00800_SMOKE"
+    raise SystemExit(_msg)
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 REAL_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / SLUG
 FIT_DIR: Final[Path] = DATA_DIR / "fits"
@@ -55,7 +66,31 @@ POWER_CHECK_PATH: Final[Path] = SCORE_DIR / "facts_power_check.json"
 H_COMMITTED_PATH: Final[Path] = MARKER_DIR / "h_committed.json"
 """Written by the manager once h and the predicted verdict are committed to the plan page."""
 LEAKAGE_FOUND_PATH: Final[Path] = MARKER_DIR / "leakage_found.json"
-"""Written by the manager or a reviewer when leakage is found after scoring (verdict `invalid`)."""
+"""Written by the manager or a reviewer when leakage is found after scoring (verdict `invalid`).
+
+It holds `{"arms": [...]}`, the arms that leaked. Only arms of the second group (`M`, `MB`, `MF`,
+`MFB`) leave the verdict standing on F; a file without an `arms` list, or one naming any other arm,
+makes the verdict `invalid`.
+"""
+SECOND_GROUP_ARMS: Final[tuple[str, ...]] = ("M", "MB", "MF", "MFB")
+REGISTRATION_PATTERN: Final[str] = (
+    r"^Registered before phase 3: h = (\d+\.\d{2}) points; predicted verdict: `([a-z ]+)`\.$"
+)
+"""The one line of the plan page that registers h and the predicted verdict (a multi-line regex).
+
+The manager commits exactly one such line to the plan page, as `REGISTRATION_SAMPLE_LINE` shows: h
+to two decimals, and the predicted verdict in backticks. The phases script holds a copy of this
+pattern, and the guard checks keep the two equal.
+"""
+REGISTRATION_SAMPLE_LINE: Final[str] = (
+    "Registered before phase 3: h = 1.65 points; predicted verdict: `partly supported`."
+)
+PHASES_SH_SHA256: Final[str] = "d10217bac38f8967a22f781487d9b649f211be139226e3b104bc79a2171a4e80"
+"""The sha256 of `e00800_phases.sh`; the script refuses to run when its own bytes differ.
+
+The review markers hash only the `*.py` files, so this constant is what makes an edit of the shell
+script stale every marker: the edit needs a new constant here, and a new constant changes this file.
+"""
 DOCS_DIR: Final[Path] = CODE_DIR.parents[1] / "docs" / "ml-experiments" / SLUG
 STORED_795_DIR: Final[Path] = p795.REAL_DIR
 """Experiment 795's data folder, read only (its E0 and A2 states and forecasts)."""
@@ -160,6 +195,34 @@ E0B_WINDOW_DAYS: Final[int] = p795.E0B_WINDOW_DAYS
 E0B_LAG_DAYS: Final[int] = p795.E0B_LAG_DAYS
 E0B_MIN_ROWS: Final[int] = p795.E0B_MIN_ROWS
 E0B_CLIP: Final[tuple[float, float]] = p795.E0B_CLIP
+"""The four `E0B_*` constants are experiment 795's trailing-correction settings.
+
+The scorer does not read them (`trailing_ratios` reads experiment 795's own constants); the
+constants check compares them with the registered values, so that a change to experiment 795's
+constants stops this experiment's checks.
+"""
+
+
+def sha256_of_files(*, files: list[Path]) -> str:
+    """Return one sha256 over the names and bytes of `files`, in the order given."""
+    digest = hashlib.sha256()
+    for file in files:
+        digest.update(file.name.encode())
+        digest.update(file.read_bytes())
+    return digest.hexdigest()
+
+
+def code_fingerprint() -> str:
+    """Return one sha256 over every top-level `*.py` of this folder (the files the markers hash)."""
+    return sha256_of_files(files=sorted(CODE_DIR.glob("*.py")))
+
+
+def fit_code_fingerprint() -> str:
+    """Return the sha256 over the two files whose bytes decide what a fit produces here.
+
+    A fit's history records it, and the scorer refuses a table whose fingerprint differs.
+    """
+    return sha256_of_files(files=[CODE_DIR / "e00800_common.py", CODE_DIR / "e00800_solar_fit.py"])
 
 
 def fit_path(*, family: str, refit: datetime, seed: int, root: Path | None = None) -> Path:

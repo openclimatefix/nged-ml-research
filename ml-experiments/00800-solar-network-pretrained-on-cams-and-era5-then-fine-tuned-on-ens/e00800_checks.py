@@ -15,28 +15,43 @@ Parts (`--part`):
 - **keys** (after the fits). Each fitted family's tables hold the keys of experiment 795's E0
   tables, and the trailing-ratio windows of the fitted families end at least 1 day before their
   origins (experiment 795's `trailing_ratios` asserts it).
-- **verdict**. Each row of the verdict mapping on synthetic contrasts.
-- **synthetic**. Unit-style checks on tiny synthetic data: an origin placed mid-window, a negative
-  control that the fit-set assertion catches a leaking mask, and the fine-tune loop on a tiny
-  network (learning rate 0 leaves the state unchanged, and at least one epoch is always taken).
+- **verdict**. Each row of the verdict mapping on synthetic contrasts, including the rule that
+  matched.
+- **synthetic**. Unit-style checks on tiny synthetic data: every registered constant against a
+  literal, the stopping window against a literal 62 days, an origin placed mid-window, a negative
+  control that the fit-set assertion catches a leaking mask, the source flag at forecast time, the
+  fine-tune loop on a tiny network (learning rate 0 leaves the state unchanged, and at least one
+  epoch is always taken), and the patience, the cap, and the epoch-0 rule with scripted stopping
+  losses.
 - **guards**. The three cheap guards of the `ml-experiment` skill: every attribute taken from an
   imported module exists, a failure record stores the message and the traceback, and a failed chain
-  exits with a non-zero code that differs from the busy-GPU code.
+  exits with a non-zero code that differs from the busy-GPU code. Also: the phases script's sha256
+  equals `PHASES_SH_SHA256` and a changed copy exits 5, its registration pattern equals
+  `REGISTRATION_PATTERN`, `facts_committed` compares with `git show HEAD:` in a throwaway
+  repository, and a leakage file names the arms that leaked.
+- **standin** (after the stand-in dry run of the smoke phase). The four facts files were written
+  from experiment 795's stored tables, are marked as stand-ins, and carry a verdict from the
+  registered mapping.
 
     PYTHONPATH=<folders of experiments 666, 742, 745, 791, 792, 795, and 800> \
         .venv/bin/python ml-experiments/00800-*/e00800_checks.py --part inputs
 """
 
 import argparse
+import hashlib
 import importlib
 import json
+import math
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
+from unittest import mock
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
@@ -72,8 +87,16 @@ p745.require_attributes(
             "stop_start_of",
             "epoch_us",
             "EPOCH_ZERO_KEY",
+            "target_inputs",
+            "make_jobs",
         ),
-        score: ("decide",),
+        score: (
+            "decide",
+            "development_criteria",
+            "facts_committed",
+            "leakage_found",
+            "require_current_table",
+        ),
     }
 )
 
@@ -94,6 +117,13 @@ OWN_EXIT_CODES: Final[tuple[int, ...]] = (
     76,
 )
 SYNTHETIC_DAYS: Final[int] = 500
+STOP_WINDOW_DAYS_LITERAL: Final[int] = 62
+"""The registered stopping window starts 62 days before the refit: a 1-day gap plus 61 days.
+
+Written here as a literal on purpose, so that a change which keeps the fit script and the
+look-ahead assertion consistent with each other, and wrong together, is still caught.
+"""
+CUT_DAYS_LITERAL: Final[int] = 1
 
 
 def merge_checks(*, name: str, content: dict[str, Any]) -> None:
@@ -217,12 +247,14 @@ def known_answer() -> dict[str, Any]:
             float(np.abs(100.0 * (both[f"{c}_new"] - both[f"{c}_old"]) / both["new_mw"]).max())
             for c in columns
         )
+        ulp_points = 100.0 * float(np.finfo(np.float32).epsneg)
         out[family] = {
             "start_family": paths.START_FAMILY_795[family],
             "rows_795": stored.height,
             "rows_matched": both.height,
             "same_keys": same_keys,
             "largest_difference_points": worst,
+            "largest_difference_float32_ulps_at_full_output": worst / ulp_points,
             "limit_points": paths.KNOWN_ANSWER_LIMIT_POINTS,
             "passed": same_keys and worst <= paths.KNOWN_ANSWER_LIMIT_POINTS,
         }
@@ -270,8 +302,8 @@ def synthetic_train(*, refit: datetime) -> pl.DataFrame:
     mid-window and the window's two edges are all exercised.
     """
     rng = np.random.default_rng(800)
-    stop_start = fit.stop_start_of(refit=refit)
-    cut = refit - timedelta(days=paths.REFIT_GAP_DAYS)
+    stop_start = refit - timedelta(days=STOP_WINDOW_DAYS_LITERAL)
+    cut = refit - timedelta(days=CUT_DAYS_LITERAL)
     edges = [
         stop_start - timedelta(microseconds=1),
         stop_start,
@@ -303,7 +335,7 @@ def synthetic_checks() -> dict[str, Any]:
         fit_set = fit.build_fit_set(family=family, train=train, refit=refit)
         check_fit_set(fit_set=fit_set, family=family, refit=refit, init_max=None)
         out[f"fit_set_{family}"] = True
-    stop_us = fit.epoch_us(moment=fit.stop_start_of(refit=refit))
+    stop_us = fit.epoch_us(moment=refit - timedelta(days=STOP_WINDOW_DAYS_LITERAL))
     ens_fit = fit.build_fit_set(family="F", train=train, refit=refit)
     times = ens_fit.valid_us
     out["row_one_microsecond_before_window_is_fit"] = bool(
@@ -325,9 +357,115 @@ def synthetic_checks() -> dict[str, Any]:
         (m_set.x[~m_set.is_analysis, -1] == paths.SOURCE_FLAG_ENS).all()
         and (m_set.x[m_set.is_analysis, -1] == paths.SOURCE_FLAG_ANALYSIS).all()
     )
+    out.update(registered_constants())
+    out.update(stopping_window_and_flag_checks(train=train))
     out.update(fine_tune_checks(fit_set=ens_fit))
+    out.update(patience_checks(fit_set=ens_fit))
     assert all(out.values()), f"synthetic checks failed: {out}"
     return out
+
+
+def registered_constants() -> dict[str, bool]:
+    """Compare every registered value with a literal, and the fine-tune jobs with the registration.
+
+    Each value is written here as the plan states it, not read from the module that holds it, so
+    that a change to the module alone is caught.
+    """
+    args = argparse.Namespace(
+        known_answer=False, epochs=None, refits=["2025-09-01"], seeds=None, families=["F"]
+    )
+    job = fit.make_jobs(args=args)[0]
+    resamples = 2_000 if p795.SMOKE else 20_000
+    values = {
+        "learning_rate_2e-4": paths.FINE_TUNE_LEARNING_RATE == 2e-4,
+        "weight_decay_1e-4": paths.FINE_TUNE_WEIGHT_DECAY == 1e-4,
+        "epoch_cap_8": paths.FINE_TUNE_EPOCH_CAP == 8,
+        "patience_2": paths.FINE_TUNE_PATIENCE == 2,
+        "at_least_1_epoch": paths.FINE_TUNE_MIN_EPOCHS == 1,
+        "jobs_use_the_registered_settings": job.settings
+        == fit.Settings(learning_rate=2e-4, weight_decay=1e-4, epoch_cap=8, patience=2),
+        "mf_window_365_days": paths.MF_WINDOW_DAYS == 365,
+        "refit_gap_1_day": paths.REFIT_GAP_DAYS == CUT_DAYS_LITERAL,
+        "validation_61_days": paths.VALIDATION_DAYS == STOP_WINDOW_DAYS_LITERAL - CUT_DAYS_LITERAL,
+        "bias_bar_1_0": paths.BIAS_BAR_POINTS == 1.0,
+        "no_harm_0_20": paths.NO_HARM_POINTS == 0.20,
+        "a2_bias_limit_minus_1_0": paths.A2_BIAS_LIMIT_POINTS == -1.0,
+        "c2_gain_0_20": paths.C2_CRPS_GAIN_POINTS == 0.20,
+        "e0f_minimum_0_5": paths.E0F_MIN_POINTS == 0.5,
+        "seed_share_0_8": paths.MIN_SEED_SHARE == 0.8,
+        "minimum_seeds_8": paths.MIN_SEEDS_PER_REFIT == 8,
+        "ceil_share_of_10_is_8": paths.ceil_share(count=10) == 8,
+        "rng_seed_800": paths.RNG_SEED == 800,
+        "resamples": resamples == paths.RESAMPLES,
+        "deciding_level_97_5": paths.DECIDING_LEVEL == 97.5,
+        "control_level_95": paths.CONTROL_LEVEL == 95.0,
+        "inflation_sqrt_4_3": math.isclose(paths.INFLATION, math.sqrt(4 / 3), rel_tol=1e-12),
+        "correction_window_28_days": paths.E0B_WINDOW_DAYS == 28,
+        "correction_lag_1_day": paths.E0B_LAG_DAYS == 1,
+        "correction_minimum_50_rows": paths.E0B_MIN_ROWS == 50,
+        "correction_clip_0_5_to_2_0": tuple(paths.E0B_CLIP) == (0.5, 2.0),
+        "known_answer_limit_1e-5": paths.KNOWN_ANSWER_LIMIT_POINTS == 1e-5,
+        "bar_follows_h": score.development_criteria(dev=synthetic_dev(h=0.5))["bar"] == 1.0
+        and score.development_criteria(dev=synthetic_dev(h=1.5))["bar"] == 1.5,
+    }
+    assert all(values.values()), f"registered constants differ: {values}"
+    return values
+
+
+def stopping_window_and_flag_checks(*, train: pl.DataFrame) -> dict[str, bool]:
+    """Check the stopping window against a literal, and the source flag of the forecast rows."""
+    out: dict[str, bool] = {}
+    window_ok = True
+    for refit in paths.REFITS:
+        window_ok &= fit.stop_start_of(refit=refit) == refit - timedelta(days=62)
+    out["stopping_window_starts_62_days_before_the_refit"] = bool(window_ok)
+    for family in paths.FAMILIES:
+        x, _mu = fit.target_inputs(family=family, target=train)
+        width = 12 if family in ("M", "MF") else 11
+        flag_ok = bool((x[:, -1] == 1.0).all()) if width == 12 else True
+        out[f"forecast_inputs_{family}"] = x.shape[1] == width and flag_ok
+    return out
+
+
+def patience_checks(*, fit_set: fit.FitSet) -> dict[str, bool]:
+    """Run the real fine-tune loop with scripted stopping losses (epoch 0 first, then each epoch).
+
+    The registered patience is 2 epochs counted from the best epoch, the cap is 8 epochs, epoch 0
+    is never a candidate for the best epoch, and at least one epoch is always taken.
+    """
+    torch.manual_seed(0)
+    start = network.MixtureHead(fit_set.x.shape[1]).to(network.DEVICE)
+    state = {k: v.detach().clone() for k, v in start.state_dict().items()}
+    mean, std = fit_set.x.mean(axis=0), np.maximum(fit_set.x.std(axis=0), 1e-6)
+    settings = fit.Settings(
+        learning_rate=paths.FINE_TUNE_LEARNING_RATE,
+        weight_decay=paths.FINE_TUNE_WEIGHT_DECAY,
+        epoch_cap=paths.FINE_TUNE_EPOCH_CAP,
+        patience=paths.FINE_TUNE_PATIENCE,
+    )
+
+    def run(losses: list[float]) -> tuple[int, int]:
+        _, _, history = fit.fine_tune(
+            state=state,
+            fit_set=fit_set,
+            mean=mean,
+            std=std,
+            seed=1,
+            settings=settings,
+            scripted_stopping_losses=[*losses, *[1e9] * paths.FINE_TUNE_EPOCH_CAP],
+        )
+        epochs_run, best_epoch = history["epochs_run"], history["best_epoch"]
+        assert isinstance(epochs_run, int)
+        assert isinstance(best_epoch, int)
+        return epochs_run, best_epoch
+
+    return {
+        "patience_stops_2_epochs_after_the_best_epoch": run([1.0, 2.0, 1.5, 1.6, 1.7, 0.1, 0.1])
+        == (4, 2),
+        "epoch_zero_is_never_the_best_epoch": run([0.1, 2.0, 3.0, 4.0, 5.0, 0.0]) == (3, 1),
+        "an_improving_run_stops_at_the_cap_of_8": run([9.0 - 0.5 * k for k in range(9)]) == (8, 8),
+        "a_tie_does_not_reset_patience": run([1.0, 1.5, 1.5, 1.5, 0.1]) == (3, 1),
+    }
 
 
 def fine_tune_checks(*, fit_set: fit.FitSet) -> dict[str, bool]:
@@ -426,6 +564,7 @@ def synthetic_confirm(*, bias: float, half: float = 0.5) -> dict[str, Any]:
 def verdict_mapping() -> dict[str, bool]:
     """Test each row of the verdict mapping on synthetic contrasts; raise if any fails."""
     ok = synthetic_confirm(bias=1.0)
+    second_stage = score.SECOND_STAGE_SENTENCE
 
     def verdict(confirm: dict[str, Any] | None = ok, *, checks: bool = True, **kw: Any) -> dict:
         return score.decide(dev=synthetic_dev(**kw), confirm=confirm, checks_ok=checks)
@@ -436,9 +575,52 @@ def verdict_mapping() -> dict[str, bool]:
     out = {
         "supported": name() == "supported",
         "interim_is_never_supported": name(None) == "partly supported",
-        "c1_equal_to_bar_is_not_above": name(c1=1.0, c1_half=0.4, c2=0.0) != "partly supported",
+        "c1_equal_to_bar_is_small_gain": name(c1=1.0, c1_half=0.4, c2=0.0) == "small gain",
+        "c1_equal_to_raised_bar_is_small_gain": name(c1=1.5, c1_half=0.4, c2=0.0, h=1.5)
+        == "small gain",
+        "c1_just_above_bar_is_partly": name(c1=1.01, c1_half=0.4, c2=0.0) == "partly supported",
         "h_above_c1_fails_criterion_a": name(h=3.5) == "partly supported",
         "small_gain": name(c1=0.8, c1_half=0.4, c2=0.0) == "small gain",
+        "e0f_loss_overrides_small_gain": verdict(c1=0.8, c1_half=0.4, c2=0.0, e0f=entry(-1.0, 0.5))[
+            "verdict"
+        ]
+        == "not supported",
+        "e0f_loss_over_small_gain_records_d2": verdict(
+            c1=0.8, c1_half=0.4, c2=0.0, e0f=entry(-1.0, 0.5)
+        )["rule"]
+        == "d2",
+        "e0f_loss_over_small_gain_sentence": second_stage
+        in verdict(c1=0.8, c1_half=0.4, c2=0.0, e0f=entry(-1.0, 0.5))["sentences"],
+        "e0f_loss_through_criterion_b_only_has_the_sentence": second_stage
+        in verdict(c1=0.5, c1_half=0.2, e0f=entry(-1.0, 0.5))["sentences"],
+        "e0f_loss_through_criterion_b_only_is_d2": verdict(
+            c1=0.5, c1_half=0.2, e0f=entry(-1.0, 0.5)
+        )["rule"]
+        == "d2",
+        "e0f_low_with_b_keeps_partly_and_has_no_sentence": second_stage
+        not in verdict(e0f=entry(0.2, 0.1))["sentences"],
+        "e0f_low_without_b_has_the_sentence": second_stage
+        in verdict(e0f=entry(0.2, 0.1), c2=0.0)["sentences"],
+        "k_loss_with_only_the_condition_of_e_is_b2": verdict(
+            synthetic_confirm(bias=-3.0), c1=0.8, c1_half=0.4, c2=0.0
+        )["rule"]
+        == "b2",
+        "k_loss_with_only_the_condition_of_e_not_supported": name(
+            synthetic_confirm(bias=-3.0), c1=0.8, c1_half=0.4, c2=0.0
+        )
+        == "not supported",
+        "k_loss_without_any_gain_is_f": verdict(
+            synthetic_confirm(bias=-3.0), c1=0.8, c1_half=1.5, c2=0.0
+        )["rule"]
+        == "f",
+        "k_loss_with_harm_and_a_small_c1_is_f": verdict(
+            synthetic_confirm(bias=-3.0), c1=0.8, c1_half=0.4, c2=0.0, mae_d=-0.3
+        )["rule"]
+        == "f",
+        "sparse_blocks_inconclusive": score.decide(
+            dev={"sparse_blocks": True}, confirm=None, checks_ok=True
+        )["verdict"]
+        == "inconclusive",
         "no_gain_not_supported": name(c1=0.8, c1_half=1.5, c2=0.0) == "not supported",
         "refuted": name(ref_d=entry(-1.0, 0.5), ref_y=entry(-0.5, 0.2)) == "refuted",
         "refuted_needs_both": name(ref_d=entry(-1.0, 0.5)) == "supported",
@@ -472,6 +654,103 @@ def verdict_mapping() -> dict[str, bool]:
     return out
 
 
+def phases_script_guards(*, phases_path: Path, phases: str) -> dict[str, bool]:
+    """Check that the phases script's hash is recorded and enforced, and its registration test.
+
+    Args:
+        phases_path: The phases script.
+        phases: Its text.
+
+    Returns:
+        Whether `PHASES_SH_SHA256` equals the script's hash, whether a copy of the script that
+        differs by one byte exits with code 5, and whether the script's registration regex equals
+        `REGISTRATION_PATTERN` and accepts and rejects the right lines.
+    """
+    out: dict[str, bool] = {}
+    out["phases_sha256_constant_equals_the_script"] = (
+        hashlib.sha256(phases_path.read_bytes()).hexdigest() == paths.PHASES_SH_SHA256
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        inner = Path(folder) / "a" / "b"
+        inner.mkdir(parents=True)
+        shutil.copy(paths.CODE_DIR / "e00800_common.py", inner / "e00800_common.py")
+        (inner / "e00800_phases.sh").write_text(phases + "\n# one byte more\n")
+        run = subprocess.run(
+            ["bash", str(inner / "e00800_phases.sh")],
+            env=os.environ | {"DATA_PATH_INTERNAL": folder},
+            capture_output=True,
+            check=False,
+        )
+    out["phases_script_with_another_hash_exits_5"] = run.returncode == paths.MARKER_EXIT_CODE
+    out["phases_script_holds_the_registration_pattern"] = paths.REGISTRATION_PATTERN in phases
+    pattern = re.compile(paths.REGISTRATION_PATTERN, flags=re.MULTILINE)
+    good = pattern.search(paths.REGISTRATION_SAMPLE_LINE)
+    out["registration_pattern_accepts_the_sample_line"] = bool(
+        good and good.groups() == ("1.65", "partly supported")
+    )
+    unregistered = "A page that says 1.65 and partly supported, and 11.65 points, in prose."
+    out["registration_pattern_rejects_prose"] = pattern.search(unregistered) is None
+    return out
+
+
+def facts_and_leakage_guards() -> dict[str, bool]:
+    """Check `facts_committed` against a throwaway git repository, and the leakage file's arms."""
+    out: dict[str, bool] = {}
+    with tempfile.TemporaryDirectory() as folder:
+        top = Path(folder).resolve()
+        code, docs, scores = top / "code", top / "docs", top / "scores"
+        for directory in (code, docs, scores):
+            directory.mkdir()
+
+        def git(*arguments: str) -> None:
+            subprocess.run(
+                ["git", "-c", "user.name=check", "-c", "user.email=check@example.com", *arguments],
+                cwd=top,
+                check=True,
+                capture_output=True,
+            )
+
+        git("init", "-q")
+        (docs / "facts_dev.json").write_text('{"a": 1}')
+        (scores / "facts_dev.json").write_text('{"a": 1}')
+        git("add", "docs")
+        git("commit", "-q", "-m", "one")
+        with (
+            mock.patch.object(paths, "CODE_DIR", code),
+            mock.patch.object(paths, "DOCS_DIR", docs),
+            mock.patch.object(paths, "SCORE_DIR", scores),
+            mock.patch.object(paths, "SMOKE", False),
+            mock.patch.object(paths, "STANDIN", False),
+        ):
+            out["facts_committed_when_equal_to_head"] = score.facts_committed(name="dev")
+            (docs / "facts_dev.json").write_text('{"a": 2}')
+            (scores / "facts_dev.json").write_text('{"a": 2}')
+            git("add", "docs")
+            out["facts_staged_but_not_committed_is_not_committed"] = not score.facts_committed(
+                name="dev"
+            )
+            git("commit", "-q", "-m", "two")
+            out["facts_committed_after_the_commit"] = score.facts_committed(name="dev")
+            (scores / "facts_dev.json").write_text('{"a": 3}')
+            out["facts_differing_from_head_are_not_committed"] = not score.facts_committed(
+                name="dev"
+            )
+            out["facts_missing_are_not_committed"] = not score.facts_committed(name="confirm")
+        leaking = top / "leakage_found.json"
+        with (
+            mock.patch.object(paths, "LEAKAGE_FOUND_PATH", leaking),
+            mock.patch.object(paths, "CHECKS_PATH", top / "no_checks.json"),
+        ):
+            out["no_leakage_file_is_no_leakage"] = not score.leakage_found()
+            leaking.write_text('{"arms": ["M", "MF"]}')
+            out["leakage_only_in_m_or_mf_leaves_f_standing"] = not score.leakage_found()
+            leaking.write_text('{"arms": ["M", "F"]}')
+            out["leakage_naming_f_is_leakage"] = score.leakage_found()
+            leaking.write_text("{}")
+            out["leakage_file_without_arms_is_leakage"] = score.leakage_found()
+    return out
+
+
 def guard_checks() -> dict[str, Any]:
     """Run the three cheap guards of the `ml-experiment` skill."""
     out: dict[str, Any] = {}
@@ -492,8 +771,11 @@ def guard_checks() -> dict[str, Any]:
     )
     codes = OWN_EXIT_CODES
     out["exit_codes_are_distinct_and_non_zero"] = len(set(codes)) == len(codes) and 0 not in codes
-    phases = (paths.CODE_DIR / "e00800_phases.sh").read_text()
+    phases_path = paths.CODE_DIR / "e00800_phases.sh"
+    phases = phases_path.read_text()
     out["phases_script_names_every_exit_code"] = all(f"{code}" in phases for code in codes)
+    out.update(phases_script_guards(phases_path=phases_path, phases=phases))
+    out.update(facts_and_leakage_guards())
     with tempfile.TemporaryDirectory() as folder:
         run = subprocess.run(
             [
@@ -514,12 +796,44 @@ def guard_checks() -> dict[str, Any]:
     return out
 
 
+def standin_check() -> dict[str, Any]:
+    """Check the facts files of the stand-in dry run on experiment 795's stored tables.
+
+    The dry run's job is to run the deciding code on real tables, so this part asserts that every
+    facts file exists, is marked `standin`, carries the code fingerprint, and that both groups
+    produced a verdict from the registered mapping (not `inconclusive` or `invalid`, which the
+    stand-in tables cannot cause). The numbers themselves are not read.
+
+    Returns:
+        The files found and the interim verdict, the verdict, and the rule that matched.
+
+    Raises:
+        AssertionError: If a file is missing or marked wrongly, or no verdict was produced.
+    """
+    allowed = {"supported", "partly supported", "small gain", "not supported", "refuted"}
+    out: dict[str, Any] = {}
+    for name in ("dev", "confirm", "dev_second", "confirm_second"):
+        facts = json.loads((paths.SCORE_DIR / f"facts_{name}.json").read_text())
+        assert facts["standin"] is True, f"facts_{name}.json is not marked as a stand-in"
+        assert facts["code"] == paths.code_fingerprint(), f"facts_{name}.json: stale code"
+        out[name] = "written"
+    dev = json.loads((paths.SCORE_DIR / "facts_dev.json").read_text())
+    interim = dev["decision_interim"]["verdict"]
+    decision = json.loads((paths.SCORE_DIR / "facts_confirm.json").read_text())["decision"]
+    assert interim in allowed, f"the interim verdict is {interim!r}"
+    assert decision["verdict"] in allowed, f"the verdict is {decision['verdict']!r}"
+    for key in ("per_seed", "leave_one_farm_out", "autumns", "case_table", "deciding"):
+        assert dev[key], f"facts_dev.json holds no {key}"
+    out |= {"interim_verdict": interim, "verdict": decision["verdict"], "rule": decision["rule"]}
+    return out
+
+
 def main() -> None:
     """Run one part of the checks and write its section of `checks.json`."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--part",
-        choices=["inputs", "known-answer", "keys", "verdict", "synthetic", "guards"],
+        choices=["inputs", "known-answer", "keys", "verdict", "synthetic", "guards", "standin"],
         required=True,
     )
     parser.add_argument("--sites", nargs="+", default=None)
@@ -548,6 +862,8 @@ def main() -> None:
         merge_checks(name="table_keys", content=table_keys())
     elif args.part == "verdict":
         merge_checks(name="verdict_mapping", content=verdict_mapping())
+    elif args.part == "standin":
+        merge_checks(name="standin", content=standin_check())
     elif args.part == "synthetic":
         merge_checks(name="synthetic", content=synthetic_checks())
     else:

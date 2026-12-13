@@ -28,9 +28,11 @@ target.
 Each job writes `fits/<family>/refit=<date>_seed=<seed>.parquet` (the quantile table, in the layout
 of experiment 795's tables, so its scorer reads it), a `.json` history, and the network state to
 `models/`. Each table has a stamp holding the SHA-256 of this script and the modules it imports, the
-input files, the start state, and the options. `--known-answer` runs two fits instead: F from A2 and
-E0F from E0 at refit 2025-09-01 and seed 310, with one epoch at learning rate 0 and weight decay 0,
-into `known_answer/`, so that the tables must equal experiment 795's stored tables.
+input files, the start state, and the options, and its history records `fit_code`, the SHA-256 of
+this script and `e00800_common.py`, which the scorer compares with its own copy. `--known-answer`
+runs two fits instead: F from A2 and E0F from E0 at refit 2025-09-01 and seed 310, with one epoch at
+learning rate 0 and weight decay 0, into `known_answer/`, so that the tables must equal experiment
+795's stored tables.
 
 Jobs are the (refit, family, seed) triples in a fixed order; `--worker k --workers n` runs every
 n-th job from the k-th. Run M to completion before MF (two commands), because MF reads M's states.
@@ -52,6 +54,7 @@ import csv
 import os
 import sys
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, NamedTuple
@@ -74,6 +77,8 @@ import numpy as np
 import polars as pl
 import torch
 from studies.pv_dataset import pv_sites
+
+from studies import pv_dataset
 
 p745.require_attributes(
     required={
@@ -100,6 +105,8 @@ SCRIPTS: Final[tuple[Path, ...]] = (
     Path(old.__file__),
     Path(network.__file__),
     Path(e742.__file__),
+    Path(common.__file__),
+    Path(pv_dataset.__file__),
 )
 EPOCH_ZERO_KEY: Final[str] = "stop_epoch0"
 EPOCH_ORIGIN: Final[datetime] = datetime(1970, 1, 1, tzinfo=UTC)
@@ -181,7 +188,11 @@ def build_fit_set(*, family: str, train: pl.DataFrame, refit: datetime) -> FitSe
         x_flag = with_flag(x=x_ens, flag=paths.SOURCE_FLAG_ENS)
         fit_set = FitSet(x_flag, mu_ens, y, in_window & ~in_stop, in_stop, valid_us, no_analysis)
     elif family == "M":
-        missing = train.select(pl.col(sf791.columns_of(source="analysis")).null_count()).row(0)
+        missing = (
+            train.filter(pl.Series(~in_stop))
+            .select(pl.col(sf791.columns_of(source="analysis")).null_count())
+            .row(0)
+        )
         if any(missing):
             msg = f"family M has training rows without analysis inputs: {missing}"
             raise ValueError(msg)
@@ -240,6 +251,7 @@ def fine_tune(
     std: np.ndarray,
     seed: int,
     settings: Settings,
+    scripted_stopping_losses: Sequence[float] | None = None,
 ) -> tuple[network.MixtureHead, dict[str, torch.Tensor], dict[str, object]]:
     """Fine-tune a stored network on the fit rows and keep the epoch with the lowest stopping loss.
 
@@ -254,6 +266,8 @@ def fine_tune(
         std: The stored per-column standard deviation (kept unchanged).
         seed: The seed of the batch order.
         settings: The learning rate, weight decay, epoch cap, and patience.
+        scripted_stopping_losses: A hook for the unit checks: the stopping losses to use instead of
+            the computed ones, the loaded state's (epoch 0) first, then one per epoch.
 
     Returns:
         The network with the best epoch's weights loaded, those weights, and a history of the
@@ -274,7 +288,11 @@ def fine_tune(
     stop_i = torch.tensor(np.flatnonzero(fit_set.is_stop), device=device)
     generator = torch.Generator().manual_seed(seed)
 
+    scripted = None if scripted_stopping_losses is None else iter(scripted_stopping_losses)
+
     def stopping_loss() -> float:
+        if scripted is not None:
+            return float(next(scripted))
         model.eval()
         with torch.no_grad():
             batch = {"x": x_t[stop_i], "mu": mu_t[stop_i], "actual": y_t[stop_i]}
@@ -566,6 +584,7 @@ def main() -> None:
             "stop_start": f"{stop_start_of(refit=refit)}",
             "gpu_peak_gb": fitting.check_gpu_memory(),
             "stamp": stamp,
+            "fit_code": paths.fit_code_fingerprint(),
             "family": family,
             "refit": f"{refit:%Y-%m-%d}",
             "seed": seed,

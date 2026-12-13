@@ -28,12 +28,19 @@
 # `review/h_committed.json` is written by the manager once the value of h and the predicted verdict
 # are committed to the plan page. It holds `h`, `predicted_verdict`, and `commit`. The script checks
 # that its `h` equals the one in scores/facts_power_check.json, that the commit exists and is an
-# ancestor of HEAD, and that the plan page at that commit shows h to two decimals and the predicted
-# verdict. A scorer refuses to score block K until the matching facts_dev file is committed.
+# ancestor of HEAD, and that the plan page at that commit holds exactly one registration line,
+#     Registered before phase 3: h = <h to 2 decimals> points; predicted verdict: `<verdict>`.
+# whose h and verdict equal the file's (the manager commits that line when h is registered; the
+# pattern is REGISTRATION_PATTERN in e00800_common.py). A scorer refuses to score block K until the
+# matching facts_dev file equals the copy committed at HEAD.
 #
-# Exit codes, none equal to another: 3 a phase failed, 5 a review marker is missing or stale, 6 the
+# The script refuses to run (exit 5) unless its own sha256 equals PHASES_SH_SHA256 in
+# e00800_common.py, which the review markers cover; editing this script means editing that constant.
+#
+# Exit codes, none equal to another: 3 a phase failed, 5 a review marker is missing or stale (or this
+# script differs from PHASES_SH_SHA256), 6 the
 # committed h and predicted verdict are missing, 8 a fit process hit its time budget or a stop line
-# was reached, 75 the GPU is busy, 76 the GPU has too little free memory, 2 CORES is not set.
+# was reached, 75 the GPU is busy, 76 the GPU has too little free memory, 2 CORES is set but empty.
 # Each phase appends one line (phase, device, start and end in UTC, seconds, status) to
 # <data folder>/time_log.csv. Every Python step runs in a systemd scope with no swap and a memory
 # cap, pinned to CORES with one BLAS thread, through `.venv/bin/python`, never `uv run`.
@@ -48,10 +55,21 @@
 # --smoke runs the smoke phase (a one-epoch fit of every family on one farm and one seed, refits
 # 2025-08-01 and 2025-09-01, then scoring of origin month 2025-09, a development month; the
 # one-epoch numbers are not read), with E00800_SMOKE=1, E00795_SMOKE=1, and the data folder
-# .claude/scratch/800-smoke.
+# .claude/scratch/800-smoke. It then runs the deciding path on experiment 795's stored tables
+# (E00800_STANDIN=1, data folder .claude/scratch/800-standin, CPU only, three farms): experiment
+# 795's E0S and A2 tables stand in for F, E0F, M, and MF, and the scorer runs `--part dev` and
+# `--part confirm` for both groups, so that first_group_dev, decide, the per-seed and
+# leave-one-farm-out readings, and confirm_facts run on real tables before any fit. The numbers are
+# not read.
 
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+want_sha=$(grep -oP 'PHASES_SH_SHA256: Final\[str\] = "\K[0-9a-f]{64}' "$HERE/e00800_common.py" || true)
+have_sha=$(sha256sum "$HERE/e00800_phases.sh" | cut -d' ' -f1)
+if [[ "$want_sha" != "$have_sha" ]]; then
+    echo "e00800_phases.sh: this script's sha256 differs from PHASES_SH_SHA256 in e00800_common.py; refusing to run" >&2
+    exit 5
+fi
 ROOT="$(cd "$HERE/../.." && pwd)"
 E="$ROOT/ml-experiments"
 export PYTHONPATH="$E/00666-one-year-backtest-of-simple-wind-and-solar-networks:$E/00742-solar-backtest-with-interpolated-cloudiness:$E/00743-solar-backtest-with-mean-preserving-spline-cloudiness:$E/00744-ens-half-hourly-interpolation-against-observed-weather:$E/00745-ens-interpolation-fast-path-for-shipping-models:$E/00775-solar-effective-capacity-part-1:$E/00782-solar-seasonal-bias-calendar-input-and-monthly-refits:$E/00788-solar-autumn-bias-decomposition:$E/00791-solar-network-trained-on-cams-and-era5-autumn-bias:$E/00792-solar-network-extra-ens-weather-inputs:$E/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens:$ROOT/studies/weather_downloads:$ROOT/studies/stage1_pilot:$HERE"
@@ -60,7 +78,7 @@ export NGED_S3_BUCKET_URL="${NGED_S3_BUCKET_URL:-https://example.com}"
 export NGED_S3_BUCKET_ACCESS_KEY="${NGED_S3_BUCKET_ACCESS_KEY:-dummy}"
 export NGED_S3_BUCKET_SECRET="${NGED_S3_BUCKET_SECRET:-dummy}"
 : "${DATA_PATH_INTERNAL:?export DATA_PATH_INTERNAL first}"
-CORES="${CORES:-26-31}"
+CORES="${CORES-26-31}"
 if [[ -z "$CORES" ]]; then
     echo "e00800_phases.sh: CORES is not set; the manager assigns the cores (for example CORES=14-15)" >&2
     exit 2
@@ -114,7 +132,7 @@ PYEOF
 
 need_registration() {  # exit 6 unless the committed h and the predicted verdict match the pre-fit file
     if ! "$PY" - "$MARKER_DIR/h_committed.json" "$REAL_DIR/scores/facts_power_check.json" "$ROOT" "$SLUG" <<'PYEOF'
-import json, subprocess, sys
+import json, re, subprocess, sys
 from pathlib import Path
 registered, power, root, slug = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4]
 if not registered.exists() or not power.exists():
@@ -133,7 +151,12 @@ page = subprocess.run(
     [*git, "show", f"{commit}:docs/ml-experiments/{slug}/result.md"],
     capture_output=True, text=True, check=False,
 ).stdout
-sys.exit(0 if f"{float(claim['h']):.2f}" in page and claim["predicted_verdict"] in page else 1)
+lines = re.findall(
+    r"^Registered before phase 3: h = (\d+\.\d{2}) points; predicted verdict: `([a-z ]+)`\.$",
+    page, flags=re.MULTILINE,
+)
+ok = len(lines) == 1 and lines[0][0] == f"{float(claim['h']):.2f}" and lines[0][1] == claim["predicted_verdict"]
+sys.exit(0 if ok else 1)
 PYEOF
     then
         echo "e00800_phases.sh: review/h_committed.json is missing or does not match a commit of the plan page; refusing to start $PHASE" >&2
@@ -264,6 +287,22 @@ if [[ $SMOKE == 1 ]]; then
     run_phase smoke_fit_ft GPU fit_all --families F E0F M --refits 2025-08-01 2025-09-01 --epochs 1 --sites A --init-to 2025-10-31
     run_phase smoke_fit_mf GPU fit_all --families MF --refits 2025-08-01 2025-09-01 --epochs 1 --sites A --init-to 2025-10-31
     run_phase smoke_score CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00800_score.py" --part dev --group second --months 2025-09 --sites A
+    # The deciding path on experiment 795's stored tables, in its own scratch folder, with the
+    # real constants of experiment 795 (all refits and seeds): CPU only.
+    STANDIN_DIR="$ROOT/.claude/scratch/800-standin"
+    rm -rf "$STANDIN_DIR"  # scratch only: the dry run starts from nothing
+    mkdir -p "$STANDIN_DIR/logs"
+    DATA_DIR="$STANDIN_DIR"
+    for group in first second; do
+        for part in dev confirm; do
+            run_phase "standin_${part}_${group}" CPU scoped "$SCORE_CAP" \
+                env -u E00795_SMOKE -u E00800_SMOKE E00800_STANDIN=1 E00800_DATA_DIR="$STANDIN_DIR" \
+                "$PY" "$HERE/e00800_score.py" --part "$part" --group "$group"
+        done
+    done
+    run_phase standin_check CPU scoped "$SCORE_CAP" \
+        env -u E00795_SMOKE -u E00800_SMOKE E00800_STANDIN=1 E00800_DATA_DIR="$STANDIN_DIR" \
+        "$PY" "$HERE/e00800_checks.py" --part standin
     exit 0
 fi
 if want checks; then
