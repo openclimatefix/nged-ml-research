@@ -11,7 +11,8 @@ Every real stage starts only if the three review markers exist and match the scr
 reads a sealed month (June 2026 on) without `--sealed`. Four further refusals come before any
 chain starts:
 
-- another process holds the GPU (`nvidia-smi --query-compute-apps` lists it): exit `EXIT_GPU_BUSY`;
+- more than `MAX_OTHER_GPU_PROCESSES` other processes hold the GPU (`nvidia-smi
+  --query-compute-apps` lists them): exit `EXIT_GPU_BUSY`;
 - the stage needs an earlier result that is missing: stage B needs `scores/screen.json` with
   `advance` true (the futility gate of stage A), and stage E needs `review/part4_revisited.json`
   and a finished stage B; exit `EXIT_PHASE_REFUSED`;
@@ -84,6 +85,8 @@ from e00799_settings import (
 LaunchPhaseType = Literal["A", "B", "E", "smoke"]
 LAUNCH_PHASES: Final[tuple[LaunchPhaseType, ...]] = ("A", "B", "E", "smoke")
 MAX_WORKERS: Final[int] = 2
+MAX_OTHER_GPU_PROCESSES: Final[int] = 2
+"""The most compute processes of other experiments the launcher tolerates on the GPU."""
 """The plan allows two chains at a time while experiment 798 runs; the default is one."""
 ESTIMATE_OVERRUN_FACTOR: Final[float] = 2.0
 """The first chain of a stage may take this many times its estimated GPU-process-hours."""
@@ -232,6 +235,18 @@ def gpu_processes() -> list[str]:
         msg = f"nvidia-smi failed, so the launcher cannot tell whether the GPU is busy: {error}"
         raise RuntimeError(msg) from error
     return [line for line in result.stdout.splitlines() if line.strip()]
+
+
+def gpu_is_busy(*, processes: list[str]) -> bool:
+    """Return whether more than `MAX_OTHER_GPU_PROCESSES` other processes hold the GPU.
+
+    Args:
+        processes: The lines of `gpu_processes`.
+
+    Returns:
+        True when the launcher must refuse to start.
+    """
+    return len(processes) > MAX_OTHER_GPU_PROCESSES
 
 
 def logged_gpu_hours(*, log_path: Path, phase: str | None = None) -> float:
@@ -695,7 +710,7 @@ def main() -> None:
         except RuntimeError as error:
             print(f"Refused: {error}", file=sys.stderr)
             sys.exit(EXIT_GPU_BUSY)
-        if busy:
+        if gpu_is_busy(processes=busy):
             print(f"Refused: the GPU is busy: {busy}", file=sys.stderr)
             sys.exit(EXIT_GPU_BUSY)
         reason = stop_line_reached(

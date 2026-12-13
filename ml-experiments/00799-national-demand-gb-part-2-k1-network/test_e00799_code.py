@@ -35,6 +35,7 @@ from e00799_gate import (
 from e00799_launch import (
     LOOKAHEAD_REPORTS,
     SINGLE_THREAD_ENVIRONMENT,
+    gpu_is_busy,
     refuse_phase,
 )
 from e00799_score import (
@@ -948,3 +949,11 @@ def test_require_joined_rows_raises_on_an_empty_or_short_join() -> None:
         require_joined_rows(joined=0, expected=0, label="empty")
     with pytest.raises(RuntimeError):
         require_joined_rows(joined=4, expected=5, label="short")
+
+
+def test_gpu_busy_check_allows_two_other_processes_and_refuses_three() -> None:
+    """Two other processes are allowed, three are refused, and the refusal exits with code 7."""
+    assert not gpu_is_busy(processes=[])
+    assert not gpu_is_busy(processes=["1, python, 800 MiB", "2, python, 800 MiB"])
+    assert gpu_is_busy(processes=["1, a, 1 MiB", "2, b, 1 MiB", "3, c, 1 MiB"])
+    assert e00799_gate.EXIT_GPU_BUSY == 7
