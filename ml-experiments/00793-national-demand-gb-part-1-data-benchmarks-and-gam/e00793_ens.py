@@ -178,7 +178,7 @@ def regional_stamps(
     cells = np.unique(frame["h3_index"].to_numpy())
     members = np.unique(frame["ensemble_member"].to_numpy())
     if not np.array_equal(leads, expected) or not np.array_equal(members, np.arange(MEMBERS)):
-        msg = f"{init}: leads {leads.tolist()}, {frame['ensemble_member'].n_unique()} members"
+        msg = f"{init}: leads {leads.tolist()}, members {members.tolist()}"
         raise RuntimeError(msg)
     if frame.height != leads.size * MEMBERS * cells.size:
         msg = f"{init}: {frame.height} rows, not {leads.size} x {MEMBERS} x {cells.size}"

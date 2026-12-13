@@ -374,3 +374,15 @@ listed for the maintainer's review are the 12:00 UTC origin defined only in the 
 estimated share taken from experiment 773's flags (missing before December 2021), and the deferred
 items (school holidays, MIDAS stations, the DFS utilisation report, the regional day-lag ratio, the
 NDF live capture, figures, and the GSP-location cross-check).
+
+**The GAM holds each hour's forecast short-wave input inside the range its training rows span, a
+working decision made on 2026-12-13 after the April 2025 smoke folds, not a pre-registered
+design.** The working decision awaits the maintainer's review on Monday. The GAM's solar effect
+`f7` is a spline in `solar` fitted separately for each local hour. At local hour 23 in April every
+training value of `solar` is exactly 0, so the spline's linear direction is unpenalised and the
+data cannot fix it. The ENS forecast interpolates `solar` to 0.001 and 0.01 at that hour on 20
+and 26 April 2025, and the smoke forecast of `G` reached about 1e13 MW. `e00793_gam.py` now clamps
+`solar` in the filter's update rows and the test rows to the training rows' minimum and maximum for
+the same local hour, and logs and stores the number of clamped rows per fold and local hour. The
+clamp may touch only the night hours (local hours 0 to 2, 22, and 23). The counts per fold and
+local hour are reported below once the folds have run.

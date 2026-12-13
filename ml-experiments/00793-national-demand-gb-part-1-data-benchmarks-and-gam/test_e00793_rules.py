@@ -1126,9 +1126,16 @@ def test_the_era5_build_clips_negative_radiation_and_leaves_the_rest_unchanged(
     ).sort("time")
     assert clipped.equals(unclipped)
     assert clipped["ssrd_w_m2"][0] == pytest.approx(3600.0 * 0.5 / 3600)
-    non_negative = frame.filter(pl.col("value") >= 0)
-    kept = non_negative.with_columns(pl.col("value").clip(lower_bound=0.0))
-    assert kept["value"].to_numpy().tobytes() == non_negative["value"].to_numpy().tobytes()
+    hand = [0.5 * (0.0 + 7.25) / 3600, 0.5 * (1234.5 + 3312640.0) / 3600]
+    np.testing.assert_allclose(clipped["ssrd_w_m2"][1:].to_numpy(), hand, rtol=1e-12)
+    cold = frame.with_columns(value=pl.Series([-1.5, 2.0] * 3, dtype=pl.Float32))
+    t2m = era5.weighted_chunk(frame=cold, weights=weights, variable="t2m")
+    assert not era5.BY_NAME["t2m"].clip_negative
+    np.testing.assert_allclose(
+        t2m[era5.BY_NAME["t2m"].output_name].to_numpy(),
+        0.25 * era5.BY_NAME["t2m"].scale,
+        rtol=1e-6,
+    )
     path = tmp_path / "chunk.parquet"
     frame.write_parquet(path)
     chunk = era5.Chunk("ssrd", date(2016, 7, 1), date(2016, 7, 1))
@@ -1767,6 +1774,16 @@ def test_a_run_with_too_many_members_missing_is_refused(tmp_path):
         ens.regional_stamps(files=files, init=init, weights=weights)
 
 
+def test_a_run_whose_members_are_not_numbered_0_to_50_is_refused(tmp_path):
+    ens = pytest.importorskip("e00793_ens")
+    init = datetime(2024, 9, 5)
+    files, weights = _fake_ens_run(tmp_path=tmp_path, init=init, with_tcc=True)
+    for path in files:
+        pl.read_parquet(path).with_columns(pl.col("ensemble_member") + 1).write_parquet(path)
+    with pytest.raises(RuntimeError, match=r"members \[1, 2, "):
+        ens.regional_stamps(files=files, init=init, weights=weights)
+
+
 def test_old_hourly_files_without_the_flag_read_as_not_missing(tmp_path):
     ens = pytest.importorskip("e00793_ens")
     base = {"init_time": [datetime(2024, 3, 1)], "temperature_2m_mean": [280.0]}
@@ -1790,3 +1807,44 @@ def test_old_hourly_files_without_the_flag_read_as_not_missing(tmp_path):
     assert lineage["runs_missing_tcc"] == 2
     assert lineage["first_run_missing_tcc"] == "2024-04-01"
     assert lineage["runs_with_dropped_members"] == {"2024-09-05": 1}
+
+
+def _night_rows(*, n: int, solar: float) -> pl.DataFrame:
+    """Rows of one local hour whose training `solar` is a constant, as at night."""
+    rng = np.random.default_rng(seed=7)
+    load1w = rng.normal(loc=30_000.0, scale=2_000.0, size=n)
+    return pl.DataFrame(
+        {
+            "local_hour": [23] * n,
+            "day_type": np.arange(n) % 8,
+            "summer_time": np.arange(n) % 2 == 0,
+            "load1w": load1w,
+            "solar": [solar] * n,
+            "target": 0.9 * load1w + rng.normal(scale=300.0, size=n),
+        }
+    )
+
+
+def test_solar_clamp_holds_a_night_hour_at_its_training_value():
+    terms = ("daytype_dls", "load1w", "f7")
+    training = _night_rows(n=400, solar=0.0)
+    model = gam.fit_hour(hour=23, rows=training, day_types=8, terms=terms)
+    tests = _night_rows(n=5, solar=0.0).with_columns(solar=pl.Series([0.0, 0.001, 0.01, 0.0, 0.5]))
+    clamped = gam.clamp_solar(training=training, rows=tests)
+    assert clamped["solar"].to_list() == [0.0] * 5
+    assert clamped["solar_clamped"].to_list() == [False, True, True, False, True]
+    assert gam.clamp_counts(rows=clamped) == {23: 3}
+    forecast = gam.effect_matrix(model=model, rows=clamped).sum(axis=1)
+    at_zero = gam.effect_matrix(model=model, rows=tests.with_columns(solar=0.0)).sum(axis=1)
+    unclamped = gam.effect_matrix(model=model, rows=tests).sum(axis=1)
+    assert abs(unclamped[2] - at_zero[2]) > 1e5
+    assert np.all(np.isfinite(forecast))
+    np.testing.assert_array_equal(forecast, at_zero)
+
+
+def test_solar_clamp_leaves_rows_inside_the_training_range():
+    training = pl.DataFrame({"local_hour": [12, 12, 12], "solar": [1.0, 5.0, 9.0]})
+    rows = pl.DataFrame({"local_hour": [12, 12, 12], "solar": [0.5, 4.0, 9.5]})
+    clamped = gam.clamp_solar(training=training, rows=rows)
+    assert clamped["solar"].to_list() == [1.0, 4.0, 9.0]
+    assert clamped["solar_clamped"].to_list() == [True, False, True]

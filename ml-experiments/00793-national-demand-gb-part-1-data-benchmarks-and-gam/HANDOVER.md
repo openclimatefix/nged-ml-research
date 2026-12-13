@@ -62,6 +62,9 @@ plan is `docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and
   December 2021.
 - The ENS reduction drops a member with a missing value from every variable of its run (one
   member of one run, 5 September 2024), recorded in `dropped_members`; approved by the manager.
+- The GAM clamps each local hour's forecast `solar` to its training range (working decision
+  2026-12-13, after the April 2025 smoke folds blew up at local hour 23); approved by the manager.
+  Counts go in result.md; any daylight-hour clamp goes to the manager before continuing.
 - Deferred: school holidays, MIDAS stations, the DFS utilisation report, the regional day-lag
   ratio, the NDF live capture, figures, and the GSP-location cross-check.
 

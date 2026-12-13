@@ -62,7 +62,7 @@ import zipfile
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple, TypedDict
 
 import numpy as np
 import polars as pl
@@ -531,6 +531,9 @@ def load_weights(*, path: Path = WEIGHTS_PATH) -> pl.DataFrame:
 def weighted_chunk(*, frame: pl.DataFrame, weights: pl.DataFrame, variable: str) -> pl.DataFrame:
     """Return the population-weighted mean of one chunk, per series and hour.
 
+    A variable whose `clip_negative` is true has every negative grid-cell value set to 0 before
+    the weighting.
+
     Args:
         frame: One chunk's rows (`time`, `latitude`, `longitude`, `value`, `expver`).
         weights: The output of `load_weights`.
@@ -544,7 +547,7 @@ def weighted_chunk(*, frame: pl.DataFrame, weights: pl.DataFrame, variable: str)
     """
     spec = BY_NAME[variable]
     if spec.clip_negative:
-        frame = frame.with_columns(pl.col("value").clip(lower_bound=0.0))
+        frame = frame.with_columns(value=pl.col("value").clip(lower_bound=0.0))
     joined = frame.with_columns(
         latitude=pl.col("latitude").round(2), longitude=pl.col("longitude").round(2)
     ).join(weights, on=["latitude", "longitude"], how="inner")
@@ -569,17 +572,30 @@ def weighted_chunk(*, frame: pl.DataFrame, weights: pl.DataFrame, variable: str)
     )
 
 
-def negative_cells(*, chunks: list[Chunk], variable: str) -> dict[str, float | int | None]:
+class NegativeCells(TypedDict):
+    """The negative cell-hours of one variable across the chunks."""
+
+    negative_cell_hours: int
+    minimum: float | None
+
+
+def negative_cells(*, chunks: list[Chunk], variable: str) -> NegativeCells:
     """Count the variable's negative cell-hours across the chunks, before any clip.
+
+    The values are the stored chunk values, already cast to Float32 and rounded to
+    `NWP_SIGNIFICAND_BITS`, so the minimum differs from the raw value by a few parts in a thousand;
+    the rounding keeps the sign, so the count is exact.
 
     Args:
         chunks: The requests (every file must exist).
         variable: The variable's short name.
 
     Returns:
-        `negative_cell_hours` and `minimum` (native unit; None when no chunk holds the variable).
+        `negative_cell_hours` and `minimum` (native unit, after the Float32 rounding; None when no
+        chunk holds the variable).
     """
-    count, low = 0, None
+    count: int = 0
+    low: float | None = None
     for chunk in chunks:
         if chunk.variable != variable:
             continue
@@ -587,7 +603,7 @@ def negative_cells(*, chunks: list[Chunk], variable: str) -> dict[str, float | i
         count += int((values < 0).sum())
         chunk_low = float(values.min())
         low = chunk_low if low is None else min(low, chunk_low)
-    return {"negative_cell_hours": count, "minimum": low}
+    return NegativeCells(negative_cell_hours=count, minimum=low)
 
 
 def build(*, chunks: list[Chunk]) -> pl.DataFrame:
@@ -609,7 +625,7 @@ def build(*, chunks: list[Chunk]) -> pl.DataFrame:
     weights = load_weights()
     clipped = negative_cells(chunks=chunks, variable="ssrd")
     _LOG.info(
-        "ssrd: %d cell-hours below 0 set to 0 (minimum %s J/m²)",
+        "ssrd: %d cell-hours below 0 set to 0 (minimum %s J/m², as stored after Float32 rounding)",
         clipped["negative_cell_hours"],
         clipped["minimum"],
     )

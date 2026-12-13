@@ -774,6 +774,46 @@ class GbFold:
         return f"{self.origin.name}_{self.month}{suffix}"
 
 
+def clamp_solar(*, training: pl.DataFrame, rows: pl.DataFrame) -> pl.DataFrame:
+    """Clamp `solar` to the range the training rows of the same local hour span.
+
+    A local hour whose training `solar` is all zero (the night hours) leaves `f7`'s spline with an
+    unpenalised linear direction the data cannot fix, so a forecast `solar` of 0.01 there sends
+    the GAM's forecast to about 1e13 MW. Clamping holds every row inside the fitted range.
+
+    Args:
+        training: The fold's training rows, with `local_hour` and `solar`.
+        rows: Rows to clamp, with the same two columns.
+
+    Returns:
+        `rows` with `solar` clamped and a boolean `solar_clamped` marking the rows it changed.
+    """
+    bounds = training.group_by("local_hour").agg(
+        solar_low=pl.col("solar").min(), solar_high=pl.col("solar").max()
+    )
+    clamped = pl.col("solar").clip(
+        lower_bound=pl.col("solar_low"), upper_bound=pl.col("solar_high")
+    )
+    return (
+        rows.join(bounds, on="local_hour", how="left", maintain_order="left")
+        .with_columns(solar_clamped=clamped != pl.col("solar"), solar=clamped)
+        .drop("solar_low", "solar_high")
+    )
+
+
+def clamp_counts(*, rows: pl.DataFrame) -> dict[int, int]:
+    """Count the clamped rows per local hour.
+
+    Args:
+        rows: Rows from `clamp_solar`.
+
+    Returns:
+        The clamped-row count per local hour, for the hours with at least one.
+    """
+    counts = rows.filter(pl.col("solar_clamped")).group_by("local_hour").len().sort("local_hour")
+    return dict(zip(counts["local_hour"].to_list(), counts["len"].to_list(), strict=True))
+
+
 def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
     """Fit and forecast one fold, check the look-ahead rules, and save the fits.
 
@@ -817,15 +857,21 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         days = bad["local_date"].unique().sort().to_list()[:5]
         msg = f"{fold.name}: {bad.height} test hours lack a feature, on {days}"
         raise RuntimeError(msg)
+    updates = clamp_solar(training=training, rows=updates)
+    tests = clamp_solar(training=training, rows=tests)
+    clamped = {
+        "updates": clamp_counts(rows=updates),
+        "tests": clamp_counts(rows=tests),
+    }
     result = fit_and_filter(
         training=training,
-        updates=updates,
+        updates=updates.drop("solar_clamped"),
         tests=tests,
         day_types=GB_DAY_TYPES,
         terms=TERMS_GB,
     )
     with (out_dir / f"{fold.name}.pkl").open("wb") as handle:
-        pickle.dump({"fold": fold, "hours": result.hours}, handle)
+        pickle.dump({"fold": fold, "hours": result.hours, "solar_clamped": clamped}, handle)
     frame = result.rows.select(
         "time",
         "local_date",
@@ -833,6 +879,7 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         "target",
         "temp",
         "solar",
+        "solar_clamped",
         *PROVENANCE,
         "known_by",
         "g",
@@ -861,7 +908,8 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         f"ENS fall-backs "
         f"{int(frame['ens_fallback'].sum())} test rows; day-lag fall-backs "
         f"{int(frame['load1d_fallback'].sum())}; week-lag fall-backs "
-        f"{int(frame['load1w_fallback'].sum())}.",
+        f"{int(frame['load1w_fallback'].sum())}; solar clamped to the training range per local "
+        f"hour: updates {clamped['updates']}, tests {clamped['tests']}.",
         flush=True,
     )
     return frame
