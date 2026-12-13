@@ -13,6 +13,7 @@ import sys
 import threading
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Never
 
 import h3
 import numpy as np
@@ -1848,3 +1849,81 @@ def test_solar_clamp_leaves_rows_inside_the_training_range():
     clamped = gam.clamp_solar(training=training, rows=rows)
     assert clamped["solar"].to_list() == [1.0, 4.0, 9.0]
     assert clamped["solar_clamped"].to_list() == [True, False, True]
+
+
+class _StopAtFit(Exception):
+    """Raised by the fake `fit_and_filter` once it has captured its arguments."""
+
+
+def _fold_rows(*, days: list[date], solar: list[float]) -> pl.DataFrame:
+    """Two local hours per day (3, all-zero training solar; 12, varying) with every feature."""
+    rows = []
+    for k, day in enumerate(days):
+        for hour, value in ((3, 0.0), (12, solar[k % len(solar)])):
+            stamp = datetime.combine(day, datetime.min.time()) + timedelta(hours=hour)
+            rows.append(
+                {
+                    "time": stamp,
+                    "local_date": day,
+                    "local_hour": hour,
+                    "features_end": stamp + timedelta(days=1),
+                    "lockdown": False,
+                    "weather_end": stamp,
+                    **{column: 1.0 for column in gam.FEATURE_COLUMNS if column != "solar"},
+                    "solar": value,
+                }
+            )
+    return pl.DataFrame(rows)
+
+
+def test_run_fold_hands_the_clamped_rows_to_the_fit(monkeypatch, tmp_path):
+    fold = gam.GbFold(origin=GB_793.headline, month="2025-04", weather="ens")
+    train_days = [date(2025, 3, 1) + timedelta(days=k) for k in range(10)]
+    test_days = [date(2025, 4, 1), date(2025, 4, 2)]
+    measured = _fold_rows(days=train_days, solar=[1.0, 5.0, 9.0])
+    tests = _fold_rows(days=test_days, solar=[12.0]).with_columns(
+        solar=pl.when(pl.col("local_hour") == 3).then(0.01).otherwise(pl.col("solar"))
+    )
+    monkeypatch.setattr(gam, "gb_features", lambda **_: measured)
+    monkeypatch.setattr(gam, "forecast_rows", lambda **_: tests)
+    monkeypatch.setattr(gam, "check_weather_fill", lambda **_: 0)
+    monkeypatch.setattr(gam, "target_cutoff", lambda **_: datetime(2025, 3, 20))
+    captured = {}
+
+    def fake_fit(**kwargs: object) -> Never:
+        captured.update(kwargs)
+        raise _StopAtFit
+
+    monkeypatch.setattr(gam, "fit_and_filter", fake_fit)
+    with pytest.raises(_StopAtFit):
+        gam.run_fold(tables=tmp_path, fold=fold, out_dir=tmp_path)
+    seen = captured["tests"].sort("local_hour")
+    assert seen["solar"].to_list() == [0.0, 0.0, 9.0, 9.0]
+    assert seen["solar_unclamped"].to_list() == [0.01, 0.01, 12.0, 12.0]
+    assert seen["solar_clamped"].to_list() == [True] * 4
+    assert seen["solar_constant_hour"].to_list() == [True, True, False, False]
+    assert "solar_clamped" not in captured["updates"].columns
+
+
+def test_the_forecast_range_guard_refuses_a_blown_up_forecast():
+    frame = pl.DataFrame(
+        {
+            "time": [datetime(2025, 4, 20, 22), datetime(2025, 4, 20, 23)],
+            "local_hour": [23, 0],
+            "g": [30_000.0, 1.4e13],
+            "gk": [30_000.0, 29_000.0],
+        }
+    )
+    with pytest.raises(RuntimeError, match="1 g forecasts outside"):
+        gam.check_forecast_range(frame=frame, name="test")
+    gam.check_forecast_range(frame=frame.head(1), name="test")
+    with pytest.raises(RuntimeError, match="gk"):
+        gam.check_forecast_range(frame=frame.head(1).with_columns(gk=float("nan")), name="test")
+
+
+def test_run_fold_resumes_from_a_saved_fold(monkeypatch, tmp_path):
+    fold = gam.GbFold(origin=GB_793.headline, month="2025-04", weather="ens")
+    saved = pl.DataFrame({"g": [30_000.0]})
+    saved.write_parquet(tmp_path / f"{fold.name}.parquet")
+    monkeypatch.setattr(gam, "gb_features", lambda **_: pytest.fail("refitted a saved fold"))
+    assert gam.run_fold(tables=tmp_path, fold=fold, out_dir=tmp_path).equals(saved)

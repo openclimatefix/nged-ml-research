@@ -97,6 +97,8 @@ SMOOTH_BASIS_SIZES: Final[dict[str, int]] = {**BASIS_SIZES, "f7": 10}
 GB_DAY_TYPES: Final[int] = 8
 WEEKDAYS: Final[int] = 7
 HOURS_PER_DAY: Final[int] = 24
+FORECAST_RANGE_MW: Final[tuple[float, float]] = (5_000.0, 80_000.0)
+"""The range outside which a `g` or `gk` forecast of national demand stops the fold."""
 P0_TARGETS: Final[dict[str, float]] = {"g": 1.565, "gk": 1.544}
 """Experiment 778's positive-control MAPE, percent, that P0 must reproduce."""
 P0_TOLERANCE: Final[float] = 0.001
@@ -786,7 +788,10 @@ def clamp_solar(*, training: pl.DataFrame, rows: pl.DataFrame) -> pl.DataFrame:
         rows: Rows to clamp, with the same two columns.
 
     Returns:
-        `rows` with `solar` clamped and a boolean `solar_clamped` marking the rows it changed.
+        `rows` with `solar` clamped, `solar_unclamped` holding the input, a boolean
+        `solar_clamped` marking the rows the clamp changed, and a boolean `solar_constant_hour`
+        marking the rows whose hour's training `solar` is constant (the only hours where the clamp
+        changes the forecast, since `margin_basis` already clips a varying input to the same range).
     """
     bounds = training.group_by("local_hour").agg(
         solar_low=pl.col("solar").min(), solar_high=pl.col("solar").max()
@@ -796,22 +801,51 @@ def clamp_solar(*, training: pl.DataFrame, rows: pl.DataFrame) -> pl.DataFrame:
     )
     return (
         rows.join(bounds, on="local_hour", how="left", maintain_order="left")
-        .with_columns(solar_clamped=clamped != pl.col("solar"), solar=clamped)
+        .with_columns(
+            solar_unclamped=pl.col("solar"),
+            solar_clamped=clamped != pl.col("solar"),
+            solar_constant_hour=pl.col("solar_low") == pl.col("solar_high"),
+            solar=clamped,
+        )
         .drop("solar_low", "solar_high")
     )
 
 
-def clamp_counts(*, rows: pl.DataFrame) -> dict[int, int]:
+def clamp_counts(*, rows: pl.DataFrame, constant_only: bool = False) -> dict[int, int]:
     """Count the clamped rows per local hour.
 
     Args:
         rows: Rows from `clamp_solar`.
+        constant_only: Count only the rows of hours whose training `solar` is constant.
 
     Returns:
         The clamped-row count per local hour, for the hours with at least one.
     """
-    counts = rows.filter(pl.col("solar_clamped")).group_by("local_hour").len().sort("local_hour")
+    keep = pl.col("solar_clamped") & (pl.col("solar_constant_hour") | (not constant_only))
+    counts = rows.filter(keep).group_by("local_hour").len().sort("local_hour")
     return dict(zip(counts["local_hour"].to_list(), counts["len"].to_list(), strict=True))
+
+
+def check_forecast_range(*, frame: pl.DataFrame, name: str) -> None:
+    """Refuse a fold whose `g` or `gk` leaves `FORECAST_RANGE_MW` or is not finite.
+
+    Args:
+        frame: The fold's forecast rows.
+        name: The fold's name, for the message.
+
+    Raises:
+        RuntimeError: If a forecast is outside the range or not finite.
+    """
+    low, high = FORECAST_RANGE_MW
+    for arm in ("g", "gk"):
+        bad = frame.filter(~pl.col(arm).is_between(low, high) | ~pl.col(arm).is_finite())
+        if bad.height:
+            examples = bad.select("time", "local_hour", arm).head(5).rows()
+            msg = (
+                f"{name}: {bad.height} {arm} forecasts outside {low:.0f} to {high:.0f} MW: "
+                f"{examples}"
+            )
+            raise RuntimeError(msg)
 
 
 def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
@@ -829,6 +863,11 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         RuntimeError: If a test hour has no forecast weather.
     """
     from e00793_lookahead import check_gam_frame
+
+    done = out_dir / f"{fold.name}.parquet"
+    if done.exists():
+        print(f"Fold {fold.name}: forecasts already in {done.name}, skipped.", flush=True)
+        return pl.read_parquet(done)
 
     started = clock.monotonic()
     first, last = month_bounds(month=fold.month)
@@ -862,10 +901,12 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
     clamped = {
         "updates": clamp_counts(rows=updates),
         "tests": clamp_counts(rows=tests),
+        "updates_constant_hour": clamp_counts(rows=updates, constant_only=True),
+        "tests_constant_hour": clamp_counts(rows=tests, constant_only=True),
     }
     result = fit_and_filter(
         training=training,
-        updates=updates.drop("solar_clamped"),
+        updates=updates.drop("solar_unclamped", "solar_clamped", "solar_constant_hour"),
         tests=tests,
         day_types=GB_DAY_TYPES,
         terms=TERMS_GB,
@@ -879,7 +920,9 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         "target",
         "temp",
         "solar",
+        "solar_unclamped",
         "solar_clamped",
+        "solar_constant_hour",
         *PROVENANCE,
         "known_by",
         "g",
@@ -899,6 +942,7 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         ),
         fold_first_day=pl.lit(first),
     )
+    check_forecast_range(frame=frame, name=fold.name)
     if fold.weather == "ens":
         check_gam_frame(frame=frame, tables=tables)
     print(
@@ -909,9 +953,14 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         f"{int(frame['ens_fallback'].sum())} test rows; day-lag fall-backs "
         f"{int(frame['load1d_fallback'].sum())}; week-lag fall-backs "
         f"{int(frame['load1w_fallback'].sum())}; solar clamped to the training range per local "
-        f"hour: updates {clamped['updates']}, tests {clamped['tests']}.",
+        f"hour: updates {clamped['updates']}, tests {clamped['tests']}; of which at hours with "
+        f"constant training solar: updates {clamped['updates_constant_hour']}, tests "
+        f"{clamped['tests_constant_hour']}.",
         flush=True,
     )
+    partial = done.with_suffix(".parquet.partial")
+    frame.write_parquet(partial)
+    partial.rename(done)
     return frame
 
 

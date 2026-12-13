@@ -383,6 +383,13 @@ training value of `solar` is exactly 0, so the spline's linear direction is unpe
 data cannot fix it. The ENS forecast interpolates `solar` to 0.001 and 0.01 at that hour on 20
 and 26 April 2025, and the smoke forecast of `G` reached about 1e13 MW. `e00793_gam.py` now clamps
 `solar` in the filter's update rows and the test rows to the training rows' minimum and maximum for
-the same local hour, and logs and stores the number of clamped rows per fold and local hour. The
-clamp may touch only the night hours (local hours 0 to 2, 22, and 23). The counts per fold and
-local hour are reported below once the folds have run.
+the same local hour, and logs and stores the number of clamped rows per fold and local hour. In
+the eight smoke folds the clamp also caps about 45 daylight test hours per origin at the training
+maximum, because embedded solar capacity grows from year to year. Those daylight clamps leave the
+forecast unchanged: experiment 778's `margin_basis` already clips a spline input that varies in
+training to the same range, and the smoke forecasts at those hours moved by at most 4e-12 MW
+(`compare_clamp_r7_r8.txt` in the smoke folder). The clamp changes the forecast only at an hour
+whose training `solar` is constant, which the saved predictions flag in `solar_constant_hour`
+beside the unclamped input `solar_unclamped`. The counts per fold and local hour are reported
+below once the real folds have run. Each fold also refuses a `G` or `GK` forecast outside 5 to
+80 GW.
