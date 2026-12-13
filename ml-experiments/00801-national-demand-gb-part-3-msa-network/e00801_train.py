@@ -306,6 +306,70 @@ def held_out_loss(*, model: BritishMsaNet, source: Source, data: SampleTensors) 
     return float(total / max(count, 1))
 
 
+def require_finite(*, value: float, label: str) -> None:
+    """Raise unless a loss is finite, so a NaN batch fails the chain and never reaches a state.
+
+    Args:
+        value: The loss.
+        label: What the loss is, for the message.
+
+    Raises:
+        FloatingPointError: If the loss is NaN or infinite.
+    """
+    if not math.isfinite(value):
+        msg = f"{label} is {value}"
+        raise FloatingPointError(msg)
+
+
+def train_epoch(
+    *,
+    model: BritishMsaNet,
+    optimiser: torch.optim.Optimizer,
+    source: Source,
+    train: SampleTensors,
+    batch_samples: int,
+    label: str,
+) -> float:
+    """Run one epoch of weighted mini-batches and return the weighted mean batch loss.
+
+    Args:
+        model: The network, changed in place.
+        optimiser: The optimiser.
+        source: The chain's arrays.
+        train: The training samples.
+        batch_samples: Samples per batch.
+        label: The step and epoch, for the message of a non-finite loss.
+
+    Returns:
+        The training loss of the epoch.
+
+    Raises:
+        FloatingPointError: If a batch's loss is NaN or infinite; no weight has been updated by
+            that batch.
+    """
+    device = train.series.device
+    model.train()
+    order = torch.randperm(len(train), device=device)
+    total = torch.zeros((), device=device, dtype=torch.float64)
+    weight_total = torch.zeros((), device=device, dtype=torch.float64)
+    for start in range(0, len(train), batch_samples):
+        idx = order[start : start + batch_samples]
+        inputs, target, weight = assemble(source=source, samples=train, idx=idx)
+        ok = ~torch.isnan(target)
+        w = weight[:, None].expand_as(target) * ok
+        nll = per_token_nll(out=model(inputs).out, target=torch.nan_to_num(target))
+        denominator = w.sum().clamp_min(1e-9)
+        loss = (w * nll).sum() / denominator
+        require_finite(value=float(loss.detach()), label=f"{label}: training loss")
+        optimiser.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
+        optimiser.step()
+        total += loss.detach().double() * denominator.detach().double()
+        weight_total += denominator.detach().double()
+    return float(total / weight_total.clamp_min(1e-9))
+
+
 def train_step(
     *,
     model: BritishMsaNet,
@@ -333,7 +397,10 @@ def train_step(
         The step's result.
 
     Raises:
-        ValueError: If the step has no training or held-out samples, or no finite held-out loss.
+        ValueError: If the step has no training or held-out samples, or no epoch improved on the
+            held-out loss by `MIN_IMPROVEMENT`.
+        FloatingPointError: If the training loss or the held-out loss is NaN or infinite. The
+            chain then fails and records the failure; it never loads an earlier state.
     """
     if not len(train) or not len(val):
         msg = f"step {step.name} has {len(train)} training and {len(val)} held-out samples"
@@ -345,38 +412,29 @@ def train_step(
     optimiser = torch.optim.AdamW(model.parameters(), lr=step.lr, weight_decay=WEIGHT_DECAY)
     epochs_allowed = min(step.max_epochs, max_epochs or step.max_epochs)
     initial = held_out_loss(model=model, source=source, data=val)
+    require_finite(value=initial, label=f"step {step.name}: held-out loss before training")
     best, best_state, best_epoch, stale = math.inf, None, -1, 0
     stopped_by = "epoch_limit"
     log: list[dict[str, float]] = []
     epochs = 0
-    device = train.series.device
     tokens = int(train.token_mask.sum())
     for epoch in range(epochs_allowed):
         epoch_started = time.monotonic()
-        model.train()
-        order = torch.randperm(len(train), device=device)
-        total = torch.zeros((), device=device, dtype=torch.float64)
-        weight_total = torch.zeros((), device=device, dtype=torch.float64)
-        for start in range(0, len(train), batch_samples):
-            idx = order[start : start + batch_samples]
-            inputs, target, weight = assemble(source=source, samples=train, idx=idx)
-            ok = ~torch.isnan(target)
-            w = weight[:, None].expand_as(target) * ok
-            nll = per_token_nll(out=model(inputs).out, target=torch.nan_to_num(target))
-            denominator = w.sum().clamp_min(1e-9)
-            loss = (w * nll).sum() / denominator
-            optimiser.zero_grad()
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
-            optimiser.step()
-            total += loss.detach().double() * denominator.detach().double()
-            weight_total += denominator.detach().double()
+        train_loss = train_epoch(
+            model=model,
+            optimiser=optimiser,
+            source=source,
+            train=train,
+            batch_samples=batch_samples,
+            label=f"step {step.name}, epoch {epoch}",
+        )
         val_loss = held_out_loss(model=model, source=source, data=val)
+        require_finite(value=val_loss, label=f"step {step.name}, epoch {epoch}: held-out loss")
         epochs = epoch + 1
         log.append(
             {
                 "epoch": epoch,
-                "train_loss": float(total / weight_total.clamp_min(1e-9)),
+                "train_loss": train_loss,
                 "val_nll": val_loss,
                 "seconds": time.monotonic() - epoch_started,
             }
@@ -390,7 +448,7 @@ def train_step(
                 stopped_by = "patience"
                 break
     if best_state is None:
-        msg = f"step {step.name} produced no finite held-out loss"
+        msg = f"step {step.name} produced no held-out loss below infinity"
         raise ValueError(msg)
     model.load_state_dict(best_state)
     model.eval()

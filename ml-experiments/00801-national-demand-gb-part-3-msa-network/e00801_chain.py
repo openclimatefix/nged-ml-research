@@ -7,23 +7,29 @@ replaces each training target by its value as of the fold's training cutoff, as 
 does, draws the arm's history rows (`history_ages`), checks every history token of every training,
 held-out, and test sample against its own origin (`assert_history_known`), trains the arm's two
 steps, and forecasts the test month for Great Britain and its 14 GSP groups. It also forecasts the
-held-out samples of its last step, which a smoke run's scorer reads instead of the test month. A
-`--smoke` run forecasts the held-out samples only and never reads a test month's rows.
+held-out samples of its last step, which a smoke run's scorer reads instead of the test month.
+
+**A `--smoke` run takes the test-month path on validation rows.** It builds the row set of kind
+`test` (the same `checked_row_set`, forecast, finite check, and attention record as a real run)
+from the held-out rows of the last step with weight 1, as `test_rows` gives, and it refuses any
+row on or after the fold's first day. It never reads the fold's test month. The `test` rows of a
+smoke chain are therefore validation rows, and `summary.json` says so
+(`test_rows_are_validation_rows`).
 
 Outputs, in `chains/<arm>/<month>/s<seed>/` under the output root:
 
 - `model_<step>.pt`: the state dict after each step, and `summary.json`: the layout, the
   standardiser, the target scale, the sample and token counts, the history checks, the
-  distribution of the first fully visible history row, each step's result, its kept epoch, and
-  whether it ran to its epoch cap, the device, the peak GPU memory, the seconds, and the code
-  fingerprint;
+  distribution of the first fully visible history row, each step's result, its kept epoch,
+  whether it ran to its epoch cap, whether it kept a state worse than its start, the device, the
+  peak GPU memory, the seconds, and the code fingerprint;
 - `losses.json`: each step's training and held-out loss per epoch, and the kept epoch;
 - `predictions.parquet`: `series_id`, `time`, `valid_time` (UTC), `local_date`, `row_kind`
   (`test` or `val`), `target_mw`, and the 11 quantiles `q01` to `q99`, in MW;
 - `attention.npz`, for the seed `MsaSettings.attention_seed` only: the national samples' target
   dates, history ages, day types, read-out weights, read-out mean, and across-day attention of the
-  target row in each block (none in arm `k`), for the test month (the held-out samples in a smoke
-  run);
+  target row in each block (none in arm `k`), for the test month (the validation rows that stand
+  for it in a smoke run);
 - `done.json`, written last, with the code fingerprint.
 
 The folder is written under a temporary name and renamed into place, so an interrupted chain
@@ -49,7 +55,7 @@ import sys
 import time
 import traceback
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Final
 
@@ -64,6 +70,7 @@ from e00799_world import (
     TargetScale,
     fit_target_scale,
     layout_for,
+    month_start,
     select_rows,
     step_standardiser,
     test_rows,
@@ -108,6 +115,28 @@ def _limit(*, rows: pl.DataFrame, limit_days: int | None) -> pl.DataFrame:
     if newest is None:
         return rows
     return rows.filter(pl.col("local_date") > pl.lit(newest) - pl.duration(days=limit_days))
+
+
+def smoke_test_rows(*, held: pl.DataFrame, month: str) -> pl.DataFrame:
+    """Return the validation rows that stand for the test month in a smoke run, with weight 1.
+
+    Args:
+        held: The last step's held-out rows.
+        month: The fold's test month.
+
+    Returns:
+        The same rows with `weight` 1, as `test_rows` gives a test month's rows.
+
+    Raises:
+        ValueError: If a row falls on or after the fold's first day, which would read the test
+            month.
+    """
+    first = month_start(month=month)
+    latest = held["local_date"].max()
+    if isinstance(latest, date) and latest >= first:
+        msg = f"a smoke run's stand-in test rows reach {latest}, which is not before {first}"
+        raise ValueError(msg)
+    return held.with_columns(weight=pl.lit(1.0, dtype=pl.Float32))
 
 
 def checked_samples(
@@ -506,7 +535,7 @@ def run_chain(
         seed: The seed.
         device: The torch device.
         destination: The chain's folder (written under a temporary name first).
-        smoke: Whether to forecast the held-out samples only.
+        smoke: Whether the `test` rows are validation rows (see `smoke_test_rows`).
         max_epochs: A cap on every step's epochs, or None.
         limit_days: Keep only the newest this-many training days per step, or None.
         sealed: Whether `--sealed` was given.
@@ -568,21 +597,21 @@ def run_chain(
         max_epochs=max_epochs,
         limit_days=limit_days,
     )
-    row_sets = [trained.held]
-    if not smoke:
-        row_sets.append(
-            checked_row_set(
-                settings=settings,
-                arm=arm,
-                world=world,
-                kind="test",
-                rows=test_rows(frame=ens, month=month),
-                scale=scale,
-                checks=trained.checks,
-                visibility=trained.visibility,
-                device=device,
-            )
-        )
+    stand_in = smoke_test_rows(held=trained.held.rows, month=month) if smoke else None
+    row_sets = [
+        trained.held,
+        checked_row_set(
+            settings=settings,
+            arm=arm,
+            world=world,
+            kind="test",
+            rows=test_rows(frame=ens, month=month) if stand_in is None else stand_in,
+            scale=scale,
+            checks=trained.checks,
+            visibility=trained.visibility,
+            device=device,
+        ),
+    ]
     forecast_row_sets(
         settings=settings,
         model=model,
@@ -590,7 +619,7 @@ def run_chain(
         trained=trained,
         scale=scale,
         row_sets=row_sets,
-        attention_kind=("val" if smoke else "test") if seed == settings.attention_seed else None,
+        attention_kind="test" if seed == settings.attention_seed else None,
         staging=staging,
     )
     _write_losses(staging=staging, results=trained.results)
@@ -603,6 +632,7 @@ def run_chain(
         "switches": arm.switches,
         "device": device,
         "smoke": smoke,
+        "test_rows_are_validation_rows": smoke,
         "max_epochs": max_epochs,
         "limit_days": limit_days,
         "layout": asdict(layout),
@@ -625,6 +655,9 @@ def run_chain(
             for result in trained.results
         ],
         "kept_epochs": {result.step: result.best_epoch for result in trained.results},
+        "kept_worse_state": {
+            result.step: result.best_val > result.initial_val for result in trained.results
+        },
         "hit_epoch_cap": {
             result.step: result.stopped_by == "epoch_limit" for result in trained.results
         },
