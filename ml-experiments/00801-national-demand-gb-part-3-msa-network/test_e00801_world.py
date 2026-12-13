@@ -6,8 +6,9 @@ The tests build a small synthetic world and read no data file. They need no `tor
 
 import sys
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import polars as pl
@@ -19,6 +20,7 @@ from e00801_paths import add_to_sys_path
 add_to_sys_path()
 
 from e00799_world import OriginError
+from e00801_lookahead import check_placebo_window
 from e00801_settings import GB_801
 from e00801_world import (
     DAY_TYPE_AFTER_HOLIDAY,
@@ -55,7 +57,27 @@ DAY_START = hour_stamp_of(instant=datetime(2022, 1, 1))
 HOURS = 24 * N_DAYS
 
 
-def tiny_world(*, n_days: int = N_DAYS) -> World:
+def local_tokens(*, n_days: int, time_zone: str) -> np.ndarray:
+    """Return (D, 25) the UTC hour stamp of each local hour of each local day, `NO_HOUR` if none.
+
+    Local day `n` is `FIRST_DAY + n`. A repeated local hour of the day the clocks go back takes
+    column 24, and the missing local hour of the day the clocks go forward has no token.
+    """
+    zone = ZoneInfo(time_zone)
+    out = np.full((n_days, 25), NO_HOUR, dtype=np.int64)
+    seen: set[tuple[int, int]] = set()
+    for stamp in range(DAY_START - 24, DAY_START + 24 * n_days + 24):
+        local = (datetime(1970, 1, 1, tzinfo=UTC) + timedelta(hours=stamp)).astimezone(zone)
+        day = (local.date() - FIRST_DAY).days
+        if not 0 <= day < n_days:
+            continue
+        column = 24 if (day, local.hour) in seen else local.hour
+        seen.add((day, local.hour))
+        out[day, column] = stamp
+    return out
+
+
+def tiny_world(*, n_days: int = N_DAYS, time_zone: str | None = None) -> World:
     """Return a synthetic world of two series: the national one and one GSP group.
 
     The national series' hour `h` is published at the end of the hour. The group's hour of day `X`
@@ -66,6 +88,8 @@ def tiny_world(*, n_days: int = N_DAYS) -> World:
     s, hours = len(SERIES), 24 * n_days
     token_hour = np.full((n_days, 25), NO_HOUR, dtype=np.int64)
     token_hour[:, :24] = DAY_START + 24 * np.arange(n_days)[:, None] + np.arange(24)[None]
+    if time_zone is not None:
+        token_hour = local_tokens(n_days=n_days, time_zone=time_zone)
     exists = token_hour != NO_HOUR
     hour = DAY_START + np.arange(hours)
     published = np.full((s, hours, 2), NO_SECOND, dtype=np.int64)
@@ -85,8 +109,9 @@ def tiny_world(*, n_days: int = N_DAYS) -> World:
     days = np.arange(n_days)
     origin = DAY_START + 24 * (days - 1) + 9
     permitted = DAY_START + 24 * (days - 1)
-    row1_run = np.broadcast_to(permitted[None, :, None], (s, n_days, 25)).copy()
-    row1_run = np.where(exists[None, np.minimum(days - 1, n_days - 1)], row1_run, NO_HOUR)
+    before = token_hour[np.maximum(days - 1, 0)]  # the tokens of the day before each target day
+    row1_run = np.minimum(before // 24 * 24, permitted[:, None])[None].repeat(s, axis=0)
+    row1_run = np.where(exists[None, np.maximum(days - 1, 0)], row1_run, NO_HOUR)
     row1_run[:, 0] = NO_HOUR
     commit_hours = run_hours
     return World(
@@ -97,7 +122,7 @@ def tiny_world(*, n_days: int = N_DAYS) -> World:
         day_type=np.zeros((s, n_days), dtype=np.int64),
         lockdown=np.zeros(n_days, dtype=bool),
         vintages=vintages,
-        has_demand=np.ones((s, n_days), dtype=bool),
+        demand_complete_second=published[:, :, 0].reshape(s, n_days, 24).max(axis=-1),
         weather_columns=("a", "b"),
         own_weather=np.ones((s, n_days, 25, 2), dtype=np.float32),
         own_pair=np.ones((s, n_days, 25, 2), dtype=np.float32),
@@ -165,8 +190,8 @@ def test_gsp_hidden_rows_one_to_six_and_equality_at_the_origin() -> None:
     world = tiny_world()
     target = 200
     _, _, gsp = recent_index(world=world, series=1, day=target)
-    assert not gsp.row_exists[0, :6].any()
-    assert gsp.row_exists[0, 6:].all()
+    assert gsp.row_exists[0].all()  # rows 1 to 6 keep their weather
+    assert not gsp.visible[0, :6].any()
     assert gsp.visible[0, 6:, :24].all()
     # Row 7's day (target - 7) is published at 00:00 on target - 1, before the 09:00 origin.
     expected = 500.0 + (world.token_hour[target - 7, :24] - DAY_START)
@@ -199,14 +224,14 @@ def test_two_origins_read_two_runs_of_one_token() -> None:
 
 
 def test_lockdown_history_is_masked() -> None:
-    """A history day in a lockdown window is never visible, and its row does not exist."""
+    """A history day in a lockdown window never has a visible demand token; its weather stays."""
     world = tiny_world()
     window = ((FIRST_DAY + timedelta(days=190), FIRST_DAY + timedelta(days=192)),)
     locked = replace(world, lockdown=lockdown_days(axis=world.axis, windows=window))
     _, _, index = recent_index(world=locked, series=0, day=200)
     hidden = [200 - 190, 200 - 191, 200 - 192]
     for age in hidden:
-        assert not index.row_exists[0, age - 1]
+        assert index.row_exists[0, age - 1]
         assert not index.visible[0, age - 1].any()
     assert index.row_exists[0, 0]
 
@@ -308,10 +333,12 @@ def test_placebo_keeps_rows_one_and_seven_and_draws_only_complete_older_days() -
     """Arm q keeps ages 1 and 7, draws 12 distinct ages from 16 to 366, skipping bad days."""
     world = tiny_world()
     incomplete = replace(
-        world, own_weather=world.own_weather.copy(), has_demand=world.has_demand.copy()
+        world,
+        own_weather=world.own_weather.copy(),
+        demand_complete_second=world.demand_complete_second.copy(),
     )
     incomplete.own_weather[:, 60:200, 5, 0] = np.nan  # a hole in the weather of days 60 to 199
-    incomplete.has_demand[1, 210:260] = False
+    incomplete.demand_complete_second[1, 210:260] = NO_SECOND  # never fully published
     incomplete = replace(
         incomplete,
         lockdown=lockdown_days(axis=world.axis, windows=((date(2022, 9, 1), date(2022, 9, 20)),)),
@@ -328,7 +355,9 @@ def test_placebo_keeps_rows_one_and_seven_and_draws_only_complete_older_days() -
     for k in range(len(day)):
         assert len(set(drawn[k].tolist())) == 12
         hist_days = day[k] - drawn[k]
-        assert incomplete.own_row_ok()[series[k], hist_days].all()
+        assert incomplete.placebo_pool_ok()[series[k], hist_days].all()
+        origin = incomplete.origin_hour[day[k]] * 3600
+        assert (incomplete.demand_complete_second[series[k], hist_days] <= origin).all()
     # The draw is a fixed function of the target day: series 0 and 1 share it on day 400
     # when both series have the same complete days.
     same = history_ages(
@@ -494,3 +523,154 @@ def test_day_axis_numbers() -> None:
     assert axis.n_days == 31
     assert axis.number(day=date(2024, 1, 11)) == 10
     assert axis.day(number=10) == date(2024, 1, 11)
+
+
+# ---------------------------------------------------------------------------------------------
+# Rows with hidden demand, late publications, and the clock changes
+# ---------------------------------------------------------------------------------------------
+
+
+def test_placebo_pool_ignores_what_was_published_after_the_sample_origin() -> None:
+    """A day whose last token was published after a sample's origin is not in that sample's pool."""
+    world = tiny_world()
+    target = 150
+    origin = int(world.origin_hour[target]) * 3600
+    late = replace(world, demand_complete_second=world.demand_complete_second.copy())
+    late.demand_complete_second[:, 100:] = origin + 1
+    ages = history_ages(
+        settings=GB_801,
+        world=late,
+        draw="placebo_keep_day_and_week",
+        series=np.array([0]),
+        day=np.array([target]),
+    )
+    drawn = np.delete(ages[0], [0, 6])
+    assert (target - drawn[drawn >= 0] < 100).all()
+    # Two hundred days later the same days were published long before the origin.
+    later = history_ages(
+        settings=GB_801,
+        world=late,
+        draw="placebo_keep_day_and_week",
+        series=np.array([0]),
+        day=np.array([target + 200]),
+    )
+    days = target + 200 - np.delete(later[0], [0, 6])
+    assert (days >= 100).any()
+
+
+def test_a_row_with_one_or_all_demand_tokens_unpublished_still_exists() -> None:
+    """A missing INDO hour does not drop its row, and a hidden GSP row keeps its weather."""
+    world = tiny_world()
+    published = world.vintages.published.copy()
+    day = 190
+    published[0, 24 * day + 5 - 0, :] = NO_SECOND  # one national token of day 190, hour 5
+    holey = replace(
+        world,
+        vintages=VintageIndex(
+            first_hour=DAY_START, published=published, value=world.vintages.value
+        ),
+    )
+    _, _, index = recent_index(world=holey, series=0, day=200)
+    row = 200 - day - 1
+    assert index.row_exists[0, row]
+    assert index.visible[0, row, :24].sum() == 23
+    assert not index.visible[0, row, 5]
+    _, _, gsp = recent_index(world=holey, series=1, day=200)
+    assert gsp.row_exists[0, 0]
+    assert not gsp.visible[0, 0].any()
+    assert np.all(
+        history_inputs(world=holey, series=np.array([1]), day=np.array([200]), index=gsp)[0][0, 0]
+        != 0
+    )
+
+
+BST_DAY = (date(2022, 6, 15) - FIRST_DAY).days
+SPRING_DAY = (date(2022, 3, 27) - FIRST_DAY).days
+AUTUMN_DAY = (date(2022, 10, 30) - FIRST_DAY).days
+
+
+def test_clock_changes_give_23_and_25_tokens_and_the_summer_cutoff_shifts_by_one_hour() -> None:
+    """Local hours map to UTC hours across BST; the visible tokens follow the UTC cutoff."""
+    world = tiny_world(time_zone="Europe/London")
+    assert world.token_exists[SPRING_DAY].sum() == 23
+    assert world.token_exists[AUTUMN_DAY].sum() == 25
+    assert world.token_exists[AUTUMN_DAY, 24]
+    assert world.token_exists[BST_DAY, :24].all()
+    # In BST local hour 0 is 23:00 UTC of the day before, so nine local hours end by 08:00 UTC.
+    _, _, summer = recent_index(world=world, series=0, day=BST_DAY + 1)
+    assert summer.visible[0, 0, :24].sum() == 9
+    _, _, winter = recent_index(world=world, series=0, day=20)
+    assert winter.visible[0, 0, :24].sum() == 8
+    # The first fully visible national row is row 2 either way.
+    assert first_fully_visible_row(world=world, index=summer)[0] == 2
+
+
+def test_repeated_autumn_hour_is_visible_with_its_own_value_and_the_spring_gap_is_not_read() -> (
+    None
+):
+    """Column 24 of the autumn day holds the second 01:00 and is read; the missing hour is not."""
+    world = tiny_world(time_zone="Europe/London")
+    s, d, index = recent_index(world=world, series=0, day=AUTUMN_DAY + 5)
+    row = 5 - 1
+    assert index.visible[0, row, 24]
+    stamp = world.token_hour[AUTUMN_DAY, 24]
+    assert index.demand_mw[0, row, 24] == pytest.approx(1000.0 + (stamp - DAY_START))
+    assert stamp - world.token_hour[AUTUMN_DAY, 1] == 1  # the repeat is the next UTC hour
+    assert_history_known(world=world, series=s, day=d, index=index)
+    _, _, spring = recent_index(world=world, series=0, day=SPRING_DAY + 4)
+    assert spring.visible[0, 3].sum() == 23
+    assert not spring.visible[0, 3, 1]  # local 01:00 does not exist on 27 March
+    assert first_fully_visible_row(world=world, index=spring)[0] == 2
+    for series in (0, 1):
+        for target in (SPRING_DAY + 1, SPRING_DAY + 2, AUTUMN_DAY + 1, AUTUMN_DAY + 2):
+            s, d, index = recent_index(world=world, series=series, day=target)
+            assert_history_known(world=world, series=s, day=d, index=index)
+
+
+def test_row_one_weather_check_ignores_the_hour_that_does_not_exist() -> None:
+    """The day after the spring change has a 23-token row 1, and NaN in the gap is not a hole."""
+    world = tiny_world(time_zone="Europe/London")
+    weather = world.row1_weather.copy()
+    target = SPRING_DAY + 1
+    weather[:, target, ~world.token_exists[SPRING_DAY]] = np.nan
+    gap = replace(world, row1_weather=weather)
+    assert gap.row1_ok()[:, target].all()
+    weather[0, target, 3] = np.nan  # an existing token with no weather
+    hole = replace(world, row1_weather=weather)
+    assert not hole.row1_ok()[0, target]
+    assert hole.row1_ok()[1, target]
+
+
+def drawn_placebo(*, world: World) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return the series, target days, and ages of arm q's draw on a few days of the tiny world."""
+    series = np.array([0, 1, 1])
+    day = np.array([400, 400, 401])
+    ages = history_ages(
+        settings=GB_801, world=world, draw="placebo_keep_day_and_week", series=series, day=day
+    )
+    return series, day, ages
+
+
+def test_the_placebo_guard_passes_a_clean_draw_and_names_each_unusable_drawn_day() -> None:
+    """A lockdown day, a hole in the weather, or a late publication in a drawn row is an error."""
+    world = tiny_world()
+    series, day, ages = drawn_placebo(world=world)
+    kwargs = {"settings": GB_801, "series": series, "day": day, "draw": "placebo_keep_day_and_week"}
+    assert check_placebo_window(world=world, ages=ages, **kwargs) == 3 * 12
+    drawn_day = int(day[0] - ages[0, 3])
+    locked = replace(world, lockdown=world.lockdown.copy())
+    locked.lockdown[drawn_day] = True
+    with pytest.raises(AssertionError, match="a lockdown day"):
+        check_placebo_window(world=locked, ages=ages, **kwargs)
+    holey = replace(world, own_weather=world.own_weather.copy())
+    holey.own_weather[0, drawn_day, 3, 0] = np.nan
+    with pytest.raises(AssertionError, match="incomplete weather"):
+        check_placebo_window(world=holey, ages=ages, **kwargs)
+    late = replace(world, demand_complete_second=world.demand_complete_second.copy())
+    late.demand_complete_second[0, drawn_day] = world.origin_hour[day[0]] * 3600 + 1
+    with pytest.raises(AssertionError, match="unpublished at the origin"):
+        check_placebo_window(world=late, ages=ages, **kwargs)
+    # The kept rows 1 and 7 are not drawn, so a lockdown on them is not this guard's business.
+    kept = replace(world, lockdown=world.lockdown.copy())
+    kept.lockdown[day[0] - 1] = True
+    assert check_placebo_window(world=kept, ages=ages, **kwargs) == 3 * 12

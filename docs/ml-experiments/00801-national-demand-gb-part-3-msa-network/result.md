@@ -156,10 +156,15 @@ labelled exploratory. The same commit adds this reason to the GB plan.
   day. Weather for history row `r` is the first 24 hours of that day's own 00:00 UTC ENS run, and
   the target row reads the newest run that experiment 793's commit-time table says was committed by
   the origin, else the previous run, as in experiment 799's `known_at_origin_rules`. A history row
-  (rows 1 to 14) whose own run was committed after the origin is dropped and not substituted by the
-  previous run, which replaces the substitution this plan first described for row 1. The code
-  review accepted the change, and the checks list prints how many runs it affects (88 runs in
-  experiment 793's commit-time table).
+  from rows 2 to 14 whose own run was committed after the origin does not exist for that sample and
+  is not substituted by the previous run. Row 1 reads the target row's run whenever its own run is
+  newer, so it never needs the rule. The rule affects no development fold: experiment 793's
+  commit-time table holds 2,249 runs, and the 2,054 runs initialised before June 2026 were each
+  committed at most 9 hours after initialisation, while a row 2 own run is late only if it is
+  committed more than 33 hours after initialisation. The only runs committed later than 9 hours
+  are 15 runs initialised in November 2026, 14 of them more than 33 hours late, because the
+  table records one commit time, 17 November 2026, for all of them. Those runs lie in the sealed months, so the rule drops no
+  history row of any scored fold.
 - **The history demand reads the vintage tables, token by token.** Every history token, in training
   samples and test samples alike, is the value of the newest settlement run (a published version of
   the values) that `vintage_lookup` of experiment 799 finds with its publication time at or before

@@ -120,8 +120,10 @@ def test_torch_assembly_equals_the_numpy_assembly() -> None:
     recovered = inputs.hist_power.numpy() * std + mean
     assert np.allclose(np.where(visible, recovered, 0.0), demand, atol=1e-2)
     assert (inputs.row_exists.numpy() == index.row_exists).all()
-    # A GSP group's rows 1 to 6 are hidden, so its first rows are absent from the grid.
-    assert not inputs.row_exists.numpy()[1, :6].any()
+    # A GSP group's rows 1 to 6 have no visible demand, and their weather stays in the grid.
+    assert inputs.row_exists.numpy()[1].all()
+    assert not visible[1, :6].any()
+    assert np.abs(got[1, :6]).sum() > 0
 
 
 def tiny_inputs(*, batch: int = 3, widths: GridWidths) -> GridInputs:
@@ -223,3 +225,96 @@ def test_unknown_switches_are_refused() -> None:
     """An arm that needs a part 801 does not build raises."""
     with pytest.raises((ValueError, KeyError)):
         BritishMsaNet(widths=WIDTHS, switches="not-an-arm")
+
+
+def random_weights_model(*, switches: str = "M") -> BritishMsaNet:
+    """Return a network whose zero-initialised weights are replaced by random ones.
+
+    The head, the output projections of the blocks, and the read-out key start at zero, so a fresh
+    network's output ignores most tokens. A test that wants a changed token to move the output
+    needs weights that read the tokens.
+    """
+    torch.manual_seed(0)
+    model = BritishMsaNet(widths=WIDTHS, switches=switches).eval()
+    with torch.no_grad():
+        for parameter in model.parameters():
+            if not parameter.abs().sum():
+                parameter.normal_(std=0.3)
+    return model
+
+
+def test_absent_rows_and_absent_columns_do_not_reach_the_outputs() -> None:
+    """Rows that do not exist and the 25th column of an ordinary day are masked out of attention."""
+    model = random_weights_model()
+    inputs = tiny_inputs(widths=WIDTHS)
+    absent = torch.zeros(3, N_HISTORY, dtype=torch.bool)
+    absent[:, 2:6] = True
+    no_column = torch.ones(3, N_COLUMNS, dtype=torch.bool)
+    no_column[:, 24] = False
+    masked = replace(
+        inputs,
+        row_exists=~absent,
+        top_exists=no_column,
+        hist_exists=no_column[:, None, :].expand(3, N_HISTORY, N_COLUMNS).clone(),
+        hist_visible=inputs.hist_visible & ~absent[:, :, None],
+    )
+    changed = replace(
+        masked,
+        hist_weather=torch.where(
+            absent[:, :, None, None], torch.full_like(masked.hist_weather, 7.0), masked.hist_weather
+        ),
+        hist_datetime=torch.where(
+            absent[:, :, None, None],
+            torch.full_like(masked.hist_datetime, -5.0),
+            masked.hist_datetime,
+        ),
+    )
+    with torch.no_grad():
+        first, second = model(masked), model(changed)
+    assert torch.allclose(first.out[:, :24], second.out[:, :24], atol=1e-5)
+    assert torch.isfinite(first.out[:, :24]).all()
+    assert (first.alpha[absent] == 0).all()
+    # Poison the absent column's own tokens too: the 24 ordinary columns stay unchanged.
+    column = replace(
+        masked,
+        hist_weather=masked.hist_weather.clone(),
+        top_weather=masked.top_weather.clone(),
+    )
+    column.hist_weather[:, :, 24] = 9.0
+    column.top_weather[:, 24] = 9.0
+    with torch.no_grad():
+        third = model(column)
+    assert torch.allclose(first.out[:, :24], third.out[:, :24], atol=1e-5)
+
+
+def test_a_row_with_weather_and_no_visible_demand_reaches_the_output_through_its_weather() -> None:
+    """A row with all its demand hidden still exists: its weather counts and its demand does not."""
+    model = random_weights_model()
+    inputs = tiny_inputs(widths=WIDTHS)
+    hidden_row = inputs.hist_visible.clone()
+    hidden_row[:, 0] = False
+    base = replace(inputs, hist_visible=hidden_row, hist_power=inputs.hist_power * hidden_row)
+    weather = base.hist_weather.clone()
+    weather[:, 0] += 3.0
+    with torch.no_grad():
+        first, second = model(base), model(replace(base, hist_weather=weather))
+    assert (first.alpha[:, 0] == 0).all()
+    assert torch.isfinite(first.out).all()
+    assert not torch.allclose(first.out, second.out, atol=1e-5)
+
+
+def test_nan_in_a_hidden_demand_token_does_not_reach_the_output() -> None:
+    """The read-out multiplies hidden tokens by zero weights, and a NaN there must not leak."""
+    torch.manual_seed(0)
+    model = BritishMsaNet(widths=WIDTHS, switches="M").eval()
+    inputs = tiny_inputs(widths=WIDTHS)
+    poisoned = inputs.with_power(
+        power=torch.where(
+            inputs.hist_visible, inputs.hist_power, torch.full_like(inputs.hist_power, torch.nan)
+        ),
+        visible=inputs.hist_visible,
+    )
+    with torch.no_grad():
+        first, second = model(inputs), model(poisoned)
+    assert torch.isfinite(second.out).all()
+    assert torch.allclose(first.out, second.out, atol=1e-5)

@@ -28,9 +28,10 @@ tables), through experiment 799's builders:
   in training and in forecasting alike). A token's demand is visible only where its hour ends at or
   before the measured cutoff (the origin minus 1 hour), a run had been published by the origin, and
   the history day lies outside every lockdown window. Experiment 780 gave every region one cutoff;
-  a GSP group's newest runs are published about 2 days after the settlement day, so its newest
-  history rows are partly or wholly hidden, and `first_fully_visible_row` reports where they stop
-  being hidden.
+  a GSP group's settlement runs arrive 3.1 days or more after the hour (median 5.7 days), so its
+  newest history rows are partly or wholly hidden. A row with every demand token hidden still
+  exists, and its weather is read; `first_fully_visible_row` reports where the rows stop being
+  hidden.
 
 `history_ages` gives each sample's 14 history rows: ages 1 to 14 (days before the target day) for
 `recent`, and the placebo draws of arm `q` (`draw_placebo`). `history_index` turns ages into the
@@ -40,6 +41,7 @@ publication time; `assert_history_known` checks every history token against the 
 check and the torch assembly's equivalence test use.
 """
 
+import math
 import os
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -91,6 +93,8 @@ EPOCH: Final[datetime] = datetime(1970, 1, 1)  # noqa: DTZ001 - 793's times are 
 """Hour and second stamps count from this naive UTC instant."""
 HOURS_PER_DAY: Final[int] = 24
 SECONDS_PER_HOUR: Final[int] = 3600
+MICROSECONDS_PER_SECOND: Final[int] = 1_000_000
+"""Microseconds in one second."""
 PAIR_COLUMNS: Final[tuple[str, ...]] = (
     "downward_short_wave_radiation_flux_surface_mean",
     "wind_speed_100m_mean",
@@ -243,7 +247,9 @@ class World:
         day_type: (S, D) the day type of each series' day (`N_DAY_TYPES` types).
         lockdown: (D,) whether the day lies in a lockdown window.
         vintages: Every value with its publication time.
-        has_demand: (S, D) whether every existing token of the day has some published run.
+        demand_complete_second: (S, D) the second at which every existing token of the day had some
+            published run (the latest of the tokens' first publications), `NO_SECOND` where some
+            token never had one.
         weather_columns: The history weather columns, in order.
         own_weather: (S, D, 25, W) the history weather of each day from its own run.
         own_pair: (S, D, 25, 2) the raw `PAIR_COLUMNS` of each day's own run.
@@ -277,7 +283,7 @@ class World:
     day_type: np.ndarray
     lockdown: np.ndarray
     vintages: VintageIndex
-    has_demand: np.ndarray
+    demand_complete_second: np.ndarray
     weather_columns: tuple[str, ...]
     own_weather: np.ndarray
     own_pair: np.ndarray
@@ -302,15 +308,20 @@ class World:
     commit_seconds: np.ndarray
     max_lead_hours: int
 
-    def own_row_ok(self) -> np.ndarray:
-        """Return (S, D): whether a day's own weather and demand cover every token it has.
+    def own_weather_ok(self) -> np.ndarray:
+        """Return (S, D): whether a day's own-run weather covers every column of every token."""
+        weather = ~np.isnan(self.own_weather).any(axis=-1) | ~self.token_exists[None]
+        return weather.all(axis=-1)
+
+    def placebo_pool_ok(self) -> np.ndarray:
+        """Return (S, D): the days a placebo row may be drawn from, before the origin is known.
 
         Returns:
-            The flags; a placebo row is drawn only from days where this holds and no lockdown
-            window covers the day.
+            Whether the day's own weather is complete and no lockdown window covers the day. A
+            sample also needs `demand_complete_second` at or before its own origin
+            (`history_ages` applies that).
         """
-        weather = ~np.isnan(self.own_weather).any(axis=-1) | ~self.token_exists[None]
-        return weather.all(axis=-1) & self.has_demand & ~self.lockdown[None]
+        return self.own_weather_ok() & ~self.lockdown[None]
 
     def row1_ok(self) -> np.ndarray:
         """Return (S, D): whether the weather of the day before target day `D` has every column."""
@@ -351,8 +362,8 @@ class HistoryIndex:
         ages: (N, 14) each row's age in days before the target day, -1 where the row is absent.
         day: (N, 14) each row's history day number, 0 where the row is absent.
         row1: (N, 14) whether the row is the day before the target day (age 1).
-        row_exists: (N, 14) whether the row exists: its age is valid, its weather covers every
-            column, and at least one token's demand is visible.
+        row_exists: (N, 14) whether the row exists: its age is valid and its weather covers every
+            column and was committed by the sample's origin. Its demand tokens may all be hidden.
         visible: (N, 14, 25) whether each token's demand may be read.
         demand_mw: (N, 14, 25) each visible token's value from the newest run published by the
             sample's origin, 0 where not visible.
@@ -379,8 +390,14 @@ def hour_stamp(*, times: pl.Expr) -> pl.Expr:
 
 
 def second_stamp(*, times: pl.Expr) -> pl.Expr:
-    """Return whole seconds since `EPOCH` of a naive UTC `Datetime` expression, as Int64."""
-    return (times - pl.lit(EPOCH)).dt.total_seconds().cast(pl.Int64)
+    """Return seconds since `EPOCH` of a naive UTC `Datetime` expression, rounded up, as Int64.
+
+    Rounding up means a time up to 1 second after an origin never counts as at or before it.
+    """
+    microseconds = (times - pl.lit(EPOCH)).dt.total_microseconds()
+    return ((microseconds + (MICROSECONDS_PER_SECOND - 1)) // MICROSECONDS_PER_SECOND).cast(
+        pl.Int64
+    )
 
 
 def hour_of(*, stamp: int) -> datetime:
@@ -394,8 +411,8 @@ def hour_stamp_of(*, instant: datetime) -> int:
 
 
 def second_stamp_of(*, instant: datetime) -> int:
-    """Return whole seconds since `EPOCH` of a naive UTC instant."""
-    return int((instant - EPOCH).total_seconds())
+    """Return seconds since `EPOCH` of a naive UTC instant, rounded up."""
+    return math.ceil((instant - EPOCH).total_seconds())
 
 
 def with_column_index(*, frame: pl.DataFrame) -> pl.DataFrame:
@@ -892,14 +909,12 @@ def build_world(
     vintage_index = VintageIndex.build(
         vintages=vintages, series_ids=ids, first_hour=first_hour, last_hour=last_hour
     )
-    has_demand = np.ones((len(ids), n), dtype=bool)
-    for k in range(len(ids)):
-        got, _ = vintage_index.lookup(
-            series=np.full(token_hour.shape, k),
-            hours=np.where(token_exists, token_hour, first_hour),
-            known_by=np.full(token_hour.shape, NO_SECOND - 1),
-        )
-        has_demand[k] = (~np.isnan(got) | ~token_exists).all(axis=-1)
+    first_published = vintage_index.published[
+        np.arange(len(ids))[:, None, None],
+        np.where(token_exists, token_hour, first_hour)[None] - first_hour,
+        0,
+    ]
+    demand_complete_second = np.where(token_exists[None], first_published, -NO_SECOND).max(axis=-1)
     datetime_columns = tuple(DATETIME_COLUMNS)
     return World(
         axis=axis,
@@ -909,7 +924,7 @@ def build_world(
         day_type=day_types(axis=axis, series_ids=ids, holidays=holidays),
         lockdown=lockdown_days(axis=axis, windows=country.lockdowns),
         vintages=vintage_index,
-        has_demand=has_demand,
+        demand_complete_second=demand_complete_second,
         weather_columns=weather_columns,
         own_weather=own,
         own_pair=own_pair,
@@ -1023,8 +1038,10 @@ def history_ages(
     """Return each sample's 14 history ages (days before the target day), -1 where absent.
 
     `recent` gives ages 1 to 14. A placebo draws from the ages `placebo_min_age` to
-    `placebo_max_age` whose day has a complete row (`World.own_row_ok`, which also excludes the
-    lockdown days): `placebo_keep_day_and_week` keeps ages 1 and 7 in rows 1 and 7 and fills the
+    `placebo_max_age` whose day has a complete row: complete weather, outside the lockdown windows,
+    and every token published (`World.demand_complete_second`) by the sample's own origin, so a
+    publication after the origin never changes which days a sample may draw.
+    `placebo_keep_day_and_week` keeps ages 1 and 7 in rows 1 and 7 and fills the
     other 12 rows with 12 drawn ages, oldest last; `placebo_all` fills all 14 rows with drawn ages.
 
     Args:
@@ -1040,7 +1057,8 @@ def history_ages(
     n = len(series)
     if draw == "recent":
         return np.tile(np.arange(1, N_HISTORY + 1, dtype=np.int64), (n, 1))
-    ok = world.own_row_ok()
+    ok = world.placebo_pool_ok()
+    origin_second = world.origin_hour[day] * SECONDS_PER_HOUR
     candidates = np.arange(settings.placebo_min_age, settings.placebo_max_age + 1, dtype=np.int64)
     kept = draw == "placebo_keep_day_and_week"
     size = N_HISTORY - 2 if kept else N_HISTORY
@@ -1048,7 +1066,10 @@ def history_ages(
     for k in range(n):
         history_days = day[k] - candidates
         inside = history_days >= 0
-        pool = candidates[inside][ok[series[k], history_days[inside]]]
+        usable = ok[series[k], history_days[inside]] & (
+            world.demand_complete_second[series[k], history_days[inside]] <= origin_second[k]
+        )
+        pool = candidates[inside][usable]
         drawn = draw_placebo(
             settings=settings, day=world.axis.day(number=int(day[k])), pool=pool, size=size
         )
@@ -1071,7 +1092,10 @@ def history_index(
 ) -> HistoryIndex:
     """Return the history days, the rows that exist, and the visible tokens of each sample.
 
-    A token's demand is visible where its history row exists and its day lies outside every
+    A history row exists where its age is valid and its weather covers every column (and, for a row
+    other than row 1, its run was committed by the sample's origin). A row whose demand tokens are
+    all hidden still exists, so its weather is read and only its demand tokens are masked. A
+    token's demand is visible where its history row exists and its day lies outside every
     lockdown window, its hour ends at or before the target day's measured cutoff, and some
     settlement run had published the hour at or before the target day's origin (equality
     included). The value is that newest run's, so two samples that share a history token but not
@@ -1094,7 +1118,7 @@ def history_index(
     row1 = valid & (ages == 1)
     s = series[:, None]
     origin_second = world.origin_hour[day] * SECONDS_PER_HOUR
-    own_ok = world.own_row_ok()[s, hist_day]
+    own_ok = world.own_weather_ok()[s, hist_day]
     own_committed = (
         (world.own_available[s, hist_day] <= origin_second[:, None, None])
         | ~world.token_exists[hist_day]
@@ -1122,8 +1146,8 @@ def history_index(
         candidate[window] = ok
         value[window] = np.where(ok, got, 0.0)
         published[window] = np.where(ok, second, NO_SECOND)
-    row_exists = valid & weather_ok & candidate.any(axis=-1)
-    visible = candidate & row_exists[:, :, None]
+    row_exists = valid & weather_ok
+    visible = candidate
     return HistoryIndex(
         ages=np.where(valid, ages, -1),
         day=hist_day,

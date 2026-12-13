@@ -304,7 +304,7 @@ class BritishMsaNet(nn.Module):
         any_visible = visible.any(dim=1)
         logit = logit.masked_fill(~visible, -1e9)
         alpha = torch.softmax(logit, dim=1) * any_visible[:, None, :]
-        z = inp.hist_power.clamp(-POWER_CLIP, POWER_CLIP)
+        z = torch.where(visible, inp.hist_power.clamp(-POWER_CLIP, POWER_CLIP), 0.0)
         base_value = (alpha * z).sum(dim=1)
         var = (alpha * (z - base_value[:, None, :]) ** 2).sum(dim=1)
         spread = torch.where(any_visible, torch.sqrt(var + 1e-6), torch.zeros_like(var))
