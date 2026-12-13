@@ -190,7 +190,7 @@ def figure_contrasts(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
             (bars + dots + zero_rule(orient="x")).properties(width=PLOT_WIDTH, height=110)
         )
     return (
-        alt.vconcat(*panels)
+        alt.vconcat(*panels)  # ty: ignore[invalid-explicit-return]  # upstream ty bug astral-sh/ty#2520
         .properties(
             title=alt.TitleParams(
                 "Contrasts over the four development months",
@@ -243,7 +243,7 @@ def figure_lead_bands(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
         )
         panels.append((lines + zero_rule()).properties(width=PLOT_WIDTH, height=170, title=autumn))
     return (
-        alt.vconcat(*panels)
+        alt.vconcat(*panels)  # ty: ignore[invalid-explicit-return]  # upstream ty bug astral-sh/ty#2520
         .properties(
             title=alt.TitleParams(
                 "Error by lead day in each autumn",
@@ -416,7 +416,9 @@ def figure_example(*, root: Path) -> alt.TopLevelMixin:
         domain=[0.0, float(HORIZON_DAYS)],
         title=alt.TitleParams("The full 14-day horizon of the same run"),
     )
-    return alt.vconcat(day_ahead, horizon).configure_view(stroke=None)
+    return alt.vconcat(day_ahead, horizon).configure_view(  # ty: ignore[invalid-explicit-return]  # upstream ty bug astral-sh/ty#2520
+        stroke=None
+    )
 
 
 def main() -> None:
