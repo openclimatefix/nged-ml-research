@@ -637,6 +637,17 @@ join by 30 minutes earlier weakens the correlation between hourly power and irra
 ([experiment 103](00103-differentiable-physics-1-data-look/result.md), figure 10). Applies to
 experiments and production.
 
+**Average the two 15-minute CAMS rows that end in a half-hour, and multiply a 15-minute energy by 4
+to get watts per square metre (medium confidence, provisional).** A 15-minute CAMS timestamp marks
+the end of its quarter-hour, and the product's values are energy in watt-hours per square metre.
+The half-hour ending at `t` takes the mean of the rows stamped `t - 15 min` and `t`. The rebuilt
+analysis inputs have no night-time irradiance and line up with the sun's elevation at a shift of 0
+half-hours. Irradiance up to 0.03 W/m² remains at sun elevations between -3 and -2 degrees, so a
+night-time check needs a threshold below -3 degrees
+([experiment 795](00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md)).
+Applies to experiments and production. The entry is provisional until the experiment has had its
+reviews.
+
 **Do not shift power timestamps: the `time` column of the cleaned power table marks the end of the
 half-hour (high confidence that no 30-minute error exists).** Power timestamps show no 30-minute
 error on either side of NGED's fix of 2026-03-26 08:30 UTC, and the ingest's correction of the
