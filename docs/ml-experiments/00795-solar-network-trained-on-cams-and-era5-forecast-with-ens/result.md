@@ -136,72 +136,76 @@ take_home_message: >-
   removes most of the second-autumn under-forecast, at the six metered solar farms. The forecast
   becomes less reliable at the edges, because its stated ranges are too narrow. A simple correction
   of the ensemble-trained forecast by its last 28 days of error closes about half of the bias gap,
-  so the gain from the new training data alone is smaller than the headline figure.
+  so the gain from the new training data alone is smaller than the 3.77 points of the headline.
 production_status: candidate
 adopted_in: none
 advice:
   - >-
-    Before porting a solar network trained on CAMS and ERA5 and fed ENS, add a spread correction
+    Before adding to production a solar network trained on CAMS and ERA5 and fed ENS, add a spread
+    correction
     (the bands are too narrow, with 5.9% of observations above the 99th percentile), then retest
-    CRPS over the full year (harm guard).
+    CRPS over the 14 months (the harm guard).
   - >-
     Compare any new solar bias fix with a trailing 28-day multiplicative correction of the
     ENS-trained network, because that control closes about half of the autumn bias gap without any
-    new training data (A2 against E0B, and November 2026).
+    new training data (the A2 against E0B contrast and the November 2026 contrast).
   - >-
     Do not read the autumn bias gain of A2 as stable: it over-forecasts by 2.1 points in the first
     autumn and under-forecasts by 1.3 in the second, which follows the ENS-to-CAMS irradiance ratio
-    (per-autumn contrast).
+    (the per-autumn bias contrast in the results).
   - >-
     Do not expect training on short leads only to fix the autumn bias: the network trained on leads
-    12 to 35.5 hours shows no smaller bias than E0 (E0S against E0).
+    12 to 35.5 hours shows no smaller bias than E0 (the E0S check).
 ---
 
 We asked whether a solar neural network forecasts the power of six metered solar farms better when
-it trains on estimates of past weather than when it trains on the ensemble weather forecasts that it
-is later fed. The estimates of past weather are CAMS irradiance (the Copernicus Atmosphere
-Monitoring Service's satellite-derived irradiance, here at 15-minute resolution) and ERA5 (the
-European Centre for Medium-Range Weather Forecasts' (ECMWF's) reanalysis of past weather). The
-ensemble forecast is ENS, ECMWF's 51-member ensemble. We refitted two sets of 10 networks every
-month for 16 months and scored both on four autumn months, on 14 months in all, and on one fresh
-month. We also scored a copy of the ENS-trained network corrected by its own last 28 days of error.
-The network trained on past weather has a smaller autumn bias, but its forecast ranges are too
-narrow, and the correction of the ENS-trained network closes about half of the bias gap. The method
-is [experiment 791's](../00791-solar-network-trained-on-cams-and-era5-autumn-bias/result.md)
-network and training recipe, which the plan reuses unchanged.
+the network trains on estimates of past weather than when the network trains on the ensemble weather
+forecasts that the network is later fed. The estimates of past weather are CAMS irradiance (the
+Copernicus Atmosphere Monitoring Service's satellite-derived irradiance, here at 15-minute
+resolution) and ERA5 (the European Centre for Medium-Range Weather Forecasts' (ECMWF's) reanalysis
+of past weather). The ensemble forecast is ENS, ECMWF's forecast of 51 members. Each month, from
+2025-08 to 2026-11, we trained 10 networks on each kind of weather (a refit), and called the two
+sets E0 (trained on ENS) and A2 (trained on CAMS and ERA5). Both are fed ENS at forecast time. We
+scored the networks on September and October of 2025 and 2026 (the four autumn months, where an
+earlier experiment found an under-forecast), on 14 origin months in all, and on November 2026. We
+also scored E0 multiplied by a factor that corrects its error over the last 28 days (E0B). A2 has a
+smaller autumn bias than E0, but its forecast ranges are too narrow, and the correction of E0
+closes about half of the bias gap. The networks and the training recipe are those of [experiment
+791](../00791-solar-network-trained-on-cams-and-era5-autumn-bias/result.md) (the first test of
+training on estimates of past weather), used unchanged.
 
 **Training on estimates of past weather removes most of the autumn bias, but makes the probabilistic
-forecast worse.** In the four autumn months (September and October of 2025 and 2026), the mean
-absolute monthly error of the median forecast is 1.69 points of capacity for A2 (trained on CAMS and
-ERA5, fed ENS) and 5.46 for E0 (trained and fed on ENS). The difference is 3.77 points (97.5%
-interval 0.93 to 5.09), which passes the bias bar of 1.0 point. The mean absolute error of the
+forecast worse.** In the four autumn months, the mean absolute monthly error of the median forecast
+is 1.69 points of capacity for A2 and 5.46 for E0. One point of capacity is 1% of a farm's effective
+capacity. The difference is 3.77 points (97.5% interval 0.93 to 5.09). The registered bias bar is
+1.0 point, and the difference passes it. Over the four autumn months, the mean absolute error of the
 median is 0.31 points lower for A2 (interval -0.40 to +1.00), which is no harm but not a gain. Over
-all 14 origin months, though, A2's continuous ranked probability score (CRPS, a score that rewards
+all 14 origin months, A2's continuous ranked probability score (CRPS, a score that rewards
 well-calibrated forecast ranges; smaller is better) is 0.56 points higher than E0's (95% interval
 0.42 to 0.71). The registered harm guard fails because both of its CRPS intervals lie wholly above
-zero (over the 14 months, +0.42 to +0.71, and over the 10 months outside D, +0.37 to +0.70), so the
-verdict is `partly supported`.
+zero (over the 14 months, +0.42 to +0.71, and over the 10 months outside the autumn months, +0.37
+to +0.70). The verdict is therefore `partly supported`.
 
-**The first autumn shows no clear gain, and a trailing correction competes.** The bias contrast is
-+0.35
-points in the first autumn (interval -2.02 to +2.23), because A2 over-forecasts by 2.1 points there
-while E0 under-forecasts by 2.4. It is +7.19 in the second autumn (interval 2.80 to 8.53). Against
-E0B (E0 corrected by its own trailing 28-day error), the bias contrast over the autumn months is
-+1.74 (interval -0.80 to +3.05), so A2 is not clearly better than the correction. In November 2026
-A2 against E0 gives a bias contrast of +2.63 (interval +0.38 to +4.63), a contrast on the mean
-absolute error of +0.11 (-0.83 to +0.64), and a CRPS contrast of -0.94 (-1.21 to -0.65). Against
-E0B, A2's mean error is -6.01 and E0B's is -1.65 points, a bias contrast of -4.35 whose interval
-(-7.44 to +0.26) includes zero. Restricted to valid times from 2026-11-15, E0's mean error is -7.41
-and A2's is -5.24 points.
+**The first autumn shows no clear gain.** The bias contrast is +0.35 points in the first autumn
+(interval -2.02 to +2.23), because A2 over-forecasts by 2.1 points there while E0 under-forecasts by
+2.4. The contrast is +7.19 in the second autumn (interval 2.80 to 8.53).
 
-**Terms.** Bias is the mean over the block's months of the absolute monthly mean error of the median
-forecast, in points of capacity (percentage points of the farm's effective capacity). A contrast is
-E0's score minus A2's, so a positive bias or error contrast favours A2, and a positive CRPS contrast
-favours A2 as well. The harm guard reports the reverse sign (A2 minus E0), so a positive harm-guard
-value means A2 is worse. Block D is the four autumn months, block K is November 2026, scored once
-after
-the facts for D were committed, and block Y is the 14 origin months from September 2025 to October
-2026 without the data gap of experiment 788.
+**A trailing correction of E0 competes with A2.** Against E0B, the bias contrast over the four
+autumn months is +1.74 (interval -0.80 to +3.05), so A2 is not clearly better than the correction.
+
+**November 2026 keeps the direction against E0 and reverses the order against E0B.** A2 against E0
+has a bias contrast of +2.63 (interval +0.38 to +4.63), a contrast on the mean absolute error of
++0.11 (-0.83 to +0.64), and a CRPS contrast of -0.94 (-1.21 to -0.65). Against E0B, A2's mean error
+is -6.01 points and E0B's is -1.65, a bias contrast of -4.35 whose interval (-7.44 to +0.26)
+includes zero. Restricted to valid times from 2026-11-15, E0's mean error is -7.41 points and A2's
+is -5.24.
+
+**Terms.** Bias is the mean over a block's months of the absolute monthly mean error of the median
+forecast, in points of capacity. A contrast is E0's score minus A2's, so a positive bias, error, or
+CRPS contrast favours A2. The harm guard reports the reverse sign (A2 minus E0), so a positive
+harm-guard value means A2 is worse. Block D is the four autumn months, block K is November 2026,
+scored once after the facts for D were committed, and block Y is the 14 origin months from September
+2025 to October 2026, without the data gap of experiment 788.
 
 ## Figures
 
@@ -245,10 +249,12 @@ absolute error of 16.29 points on the same rows.
   over the 14 months (the MAE of A2 is 0.31 points lower, interval 0.07 to 0.55, while CRPS is 0.56
   points higher).
 - **Triggers.** Trigger 3 (a quantile-score contrast and an error contrast that disagree) and
-  trigger 2 (the share above the 99th percentile contradicts its prediction) fired, and the audit
-  has yet to run: its report and the triage of its findings will be linked here. Triggers 1 (a
-  failed control), 4 (a leave-one-out flip), and 5 (a nested arm beating its container, or a null
-  moving the score) did not fire. Triggers 6 and 7 were not assessed. Leaving one farm out does not
+  trigger 2 (a result that contradicts its prediction with no tested explanation, here the share
+  above the 99th percentile) fired. The audit has not run, so this list links no audit report.
+  Trigger 1 (a failed control), trigger 4 (leaving one farm out flips a sign), and trigger 5 (a
+  nested arm beating the arm that contains it, or a null control moving the score) did not fire.
+  Trigger 6 (a headline interval twice as wide or half as wide as a sister experiment's) and trigger
+  7 (a later design depends on this result) were not assessed. Leaving one farm out does not
   flip a sign: the bias
   contrast ranges from +3.03 to +4.90 and the contrast on the mean absolute error from +0.15 to
   +0.39. The seed-split null (E0 seeds 310 to 314 against 315 to 319) gives -0.02 on bias, interval
@@ -266,42 +272,42 @@ absolute error of 16.29 points on the same rows.
   daylight hours by 0.015 W/m² on average, and by 22.9 W/m² in the worst single hour. Its timestamps
   line up with the sun's elevation at a shift of 0
   half-hours.
-- **Predictions against results.** The plan predicted `partly supported` through the harm guard
-  failing, and that is what happened. The predicted bias contrast in D (about +1.5) came out at
-  +3.77. The predicted MAE contrast in D (+0.4, interval -0.2 to +1.2) came out at +0.31, and the
-  per-autumn bias contrasts (+0.4 and +6.5) came out at +0.35 and +7.19. Three predictions missed by
-  more than their stated intervals or by a large factor: the share of observations above the 99th
-  percentile for A2 was predicted at about 2% and is 5.85% in D and 15.55% in K, the CRPS harm over
-  14 months was predicted at +0.3 and is +0.56, and A2 against E0B in K was predicted at about +0.8
-  on bias and is -4.35. The share above the 99th percentile fires audit trigger 2 (a result that
-  contradicts its prediction with no tested explanation), and the audit covers it.
+- **Predictions that held.** The plan predicted `partly supported` through the harm guard failing,
+  and that is what happened. The predicted bias contrast in D (about +1.5) came out at +3.77. The
+  predicted MAE contrast in D (+0.4, interval -0.2 to +1.2) came out at +0.31, and the per-autumn
+  bias contrasts (+0.4 and +6.5) came out at +0.35 and +7.19.
+- **Predictions that missed.** The share of observations above the 99th percentile for A2 was
+  predicted at about 2% and is 5.85% in D and 15.55% in K. The CRPS harm over 14 months was
+  predicted at +0.3 and is +0.56. A2 against E0B in K was predicted at about +0.8 on bias and is
+  -4.35. The share above the 99th percentile contradicts its prediction with no tested explanation,
+  so audit trigger 2 fires, and the audit covers it.
 
 ## Data bugs found and how they were corrected
 
 - **Twilight irradiance.** The night-time check on the 15-minute CAMS inputs failed for
   elevations between -3 and -2 degrees, where irradiance is up to 0.0304 W/m² across the six farms.
-  The check threshold
-  moved to -3 degrees, and the largest value of each farm is recorded in `checks.json`.
+  We relaxed the check to elevations below -3 degrees, which is not a correction of the data, and
+  recorded the largest value of each farm in `checks.json`.
 - **No other input bug was found.** The look-ahead, training-row, 15-minute alignment, and
   known-answer checks all passed on the first full run.
 
 ## What the next experiment should answer
 
-Does A2 with a spread correction (for example a lead-dependent widening of the mixture components)
-keep its bias gain and pass the CRPS harm guard? The inputs of the network trained on past weather
+**Does A2 with wider forecast ranges keep its bias gain and pass the CRPS harm guard?** A correction
+could widen the ranges more at long leads. The inputs of the network trained on past weather
 hold no ensemble spread or lead time, which may be why its bands are too narrow; this was not
 tested. A test of the network with
 the five ensemble-spread columns of experiment 792's 18-input network, trained on past weather, is
-the first design to try. A comparison with E0B in a further November-like month is also needed,
-because one month decided the order of A2 and E0B.
+one design to try. A comparison with E0B in a further month would help, because one month, November
+2026, set the order of A2 and E0B.
 
 ## What was not done
 
 - **The mean forecast was not scored.** Only the median and the quantiles are scored, so the share
   of
   the bias gain that comes from the shape of the forecast distribution is not separated.
-- **No audit yet.** The audit that the disagreement between CRPS and the error contrast triggers
-  follows this page.
+- **No audit yet.** The audit that the disagreement between CRPS and the error contrast triggers has
+  not run.
 - **No second confirmatory month.** K is one month, so a verdict of `supported` could not have
   rested on it alone.
 
@@ -514,7 +520,7 @@ labelled post hoc and reported after the registered one.
 ## Method
 
 - **Architecture.** The network is experiment 745's mixture-density network: two hidden layers of 64
-  units, 3 Gaussian components around the physics-lite power, and 11 quantiles.
+  units, three Gaussian components around the physics-lite power, and 11 quantiles.
 - **Architecture (inputs).** The 11 columns are irradiance, 2 m temperature, 10 m wind speed,
   relative humidity, precipitation, surface pressure, the physics-lite power, the Faiman cell
   temperature, the sun's elevation, and the sine and cosine of its azimuth.
@@ -524,19 +530,22 @@ labelled post hoc and reported after the registered one.
   to 319) of two families (E0 and the network trained on analysis weather for A2), so 320 fits, plus
   the 160 fits of E0S and two known-answer fits. All fits took 2.5 GPU-process-hours, of which about
   2.3 were the main fits.
-- **Training weather.** E0 trains on ENS ensemble means. A2 trains on 15-minute CAMS irradiance
-  averaged to the half-hour and ERA5 temperature, wind, dew point, pressure, and precipitation.
+- **Training weather.** E0 trains on ENS ensemble means. A2 trains on estimates of past weather
+  (analysis weather): 15-minute CAMS irradiance averaged to the half-hour and ERA5 temperature,
+  wind, dew point, pressure, and precipitation.
 - **Measurement.** Scored rows are the daylight half-hours (sun at least 5 degrees up) of the six
   farms on 00 UTC runs at leads 12 to 347.5 hours, and truth is the farm's observed power in points
-  of its effective capacity. The 14 months hold 680,326 scored rows and the 14 months with November
+  of its effective capacity. The 14 months hold 680,326 scored rows and the 14 months plus November
   2026 hold 706,499. Intervals resample four origin blocks per month with 20,000
-  resamples, widened by sqrt(4/3), at 97.5% for deciding contrasts and 95% elsewhere.
-- **Verdict.** The mapping of the plan decides, with the no-harm condition of 2026-12-13 for the
-  mean absolute error. The bias bar is 1.0 point and the no-harm limit is -0.20 points.
+  resamples, widened by the square root of 4/3, at 97.5% for deciding contrasts and 95% elsewhere.
+- **Verdict.** The registered verdict mapping above decides. `supported` needs the mean absolute
+  error contrast (E0 minus A2) at no less than -0.20 points, a rule fixed on 2026-12-13 before any
+  fit. The bias bar is 1.0 point and the no-harm limit is -0.20 points.
 
 ## Files
 
-- `ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/e00795_common.py`:
+- `e00795_common.py` in the experiment's code folder,
+  `ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/`:
   paths, constants, and the bars.
 - `e00795_fetch_cams15.py` and `e00795_validate_cams15.py`: fetch the 15-minute CAMS extension and
   validate it against hourly CAMS.
@@ -549,4 +558,5 @@ labelled post hoc and reported after the registered one.
 - Data (never committed):
   `data/ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/`
   holds `inputs/`, `fits/`, `models/`, `scores/`, `checks.json`, `time_log.csv`, and `review/`.
-  Experiment 792's (extra ENS weather inputs) tables and experiment 791's analysis tables are read.
+  The experiment reads the tables of experiment 792 (extra ENS weather inputs) and the analysis
+  tables of experiment 791.
