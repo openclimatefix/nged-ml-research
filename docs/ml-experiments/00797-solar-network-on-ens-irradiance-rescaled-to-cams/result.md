@@ -112,8 +112,9 @@ take_home_message: >-
   the forecast ranges honest, which the network trained on CAMS and ERA5 did not. A simple
   correction that rescales the forecast by recent observed power does as well on bias without any
   CAMS data, so the extra data feed is not justified by bias alone, and the rescaled network's
-  median is slightly less accurate. The verdict is partly supported.
-production_status: candidate
+  median is slightly less accurate. The verdict is partly supported. We do not recommend E0C for
+  production, because the cheaper E0B ties it on bias with no new data.
+production_status: not-for-production
 adopted_in: none
 advice:
   - >-
@@ -227,7 +228,8 @@ mean absolute error limit and the requirement that E0C beat E0B.
 | E0CB | 2.33 (1.39 to 3.29) | 2.34 (1.42 to 3.17) | 2.33 (0.68 to 3.98) | 3.60 (2.83 to 4.43) | 4.11 (3.10 to 5.20) | 0.15 (0.02 to 0.28) |
 
 Each cell is the point estimate and its 95% interval, from 20,000 resamples of the four origin
-blocks of each month, without the inflation that the contrasts below carry.
+blocks of each month, with the same inflation (by the square root of 4/3) that the contrasts below
+carry.
 
 **Registered contrasts** (positive favours E0C except where the row says otherwise; each of the
 first four rows carries the interval inflated by the square root of 4/3, with the uninflated
@@ -255,7 +257,8 @@ interval beside it):
   +2.25), and all 10 seeds are positive (+0.90 to +2.57).
 - **Mean absolute error.** MAE(E0) - MAE(E0C) is -0.28 on D (-0.68 to +0.03), below the registered
   limit of -0.20, so E0C's median is slightly less accurate than E0's. Every farm left out (-0.35 to
-  -0.24) and every seed (-0.41 to -0.20) is also at or beyond the limit.
+  -0.24) and 9 of the 10 seeds (-0.41 to -0.21) are also at or beyond the limit; seed 313 is at
+  -0.199.
 - **Harm guard.** The CRPS of E0C is +0.03 above E0's over Y (-0.04 to +0.10) and +0.00 over Y10
   (-0.08 to +0.08), so the guard passes. Against A2, E0C's CRPS is lower by 0.53 over Y (0.40 to
   0.67) and inside90 is higher by 17.9 points (17.0 to 18.9).
@@ -279,9 +282,20 @@ interval beside it):
 | E0C passes the guard but E0B ties it on bias | Holds on bias (+0.03). A power-based correction needs no CAMS, but over the 14 months it has worse tails than E0C (CRPS +0.26, share above q99 4.2% against 1.1%), so "prefer E0B" is right for the autumn bias and wrong for the whole year |
 | E0C and A2 tie on bias, E0C better on CRPS | Holds: A2's B on D is 1.69 against E0C's 3.41 (A2 minus E0C -1.72, interval -3.62 to +1.12, a tie), and E0C's CRPS is 0.53 lower over Y. A2's MAE of the median is lower (-0.38 over Y, interval -0.59 to -0.16; -0.59 on D), so the two scores point in different directions |
 
-The registered verdict mapping is in the front matter's decision rule and the plan; the pre-fit
-decision of 2026-12-13 (manager) requires E0C to beat E0B for `supported`, and the mapping test
-covers a tie.
+**Verdict mapping, written before any fit.** The first matching row applies.
+
+| Verdict | Condition |
+|---|---|
+| `invalid` | Leakage: a training or forecast row's rho reads CAMS valid less than 2 days before its run, or an ENS run at or after its run; a training row after the cutoff |
+| `inconclusive` | A control fails (a look-ahead assertion, the rho = 1 known-answer refit), fewer than 3 non-empty blocks in a scored month, fewer than 3 finished seeds at a refit, or the stop line reached before every deciding fit exists |
+| `refuted` | The D bias contrast is a loss (interval wholly below zero) |
+| `supported` | The D bias contrast is a gain of at least 1.0 points; the D MAE contrast is at least -0.20; the harm guard passes; the bias contrast is positive in both autumns; the K bias contrast is not a loss; E0C beats E0B on the D bias contrast (the 95% inflated interval of B(E0B) minus B(E0C) lies above zero; a tie gives `partly supported`, a rule fixed on 2026-12-13 before any fit); the D bias contrast is positive in at least 8 of 10 seeds |
+| `small gain` | Every condition of `supported` except the 1.0 bar |
+| `partly supported` | A gain on the D bias contrast, another condition of `supported` fails, and K is not a loss; the page names each failed condition |
+| `not supported` | The D bias contrast is not a gain, or a D gain is contradicted by a loss on the K bias contrast |
+
+The conditions that failed are the MAE limit (-0.28 against -0.20) and the E0B requirement (+0.03,
+-0.86 to +0.52), so the row is `partly supported`.
 
 ## Figures
 
@@ -294,9 +308,10 @@ monthly means move by up to 0.21 between neighbouring months in the plotted band
 
 ![Error of the median by origin month for E0C, E0, E0B, and A2](error-by-month.svg)
 
-**E0C moves the monthly error towards zero in 12 of the 14 months.** The exceptions are January and
-April 2026. In September and October of year 2 the mean error moves from
--7.21 and -9.75 points for E0 to -6.55 and -4.81 for E0C.
+**E0C moves the monthly error towards zero in 12 of the 14 months.** (In the chart, Y1 and Y2 are
+the first and second year of origins, so Jan Y1 is January 2026.) The exceptions are January and
+April 2026. In September and October of year 2 the mean error moves from -7.21 and -9.75 points for
+E0 to -6.55 and -4.81 for E0C.
 
 ![Reliability diagram](reliability.svg)
 
@@ -338,14 +353,29 @@ for each arm; the vertical line marks the stored epoch.
   0.157, in the second half of April 2024, when a window holds only 2 to 3 days of rows; after May
   2024 the largest step is 0.065 (January 2025). No step of the size that a unit or timestamp error
   would cause appears in the series.
+- **Long-lead rho follows recent sunshine.** Over the 210 month-by-lead-day cells, E0C's shift in
+  mean error correlates with rho at r = 0.52, so E0C can move the bias in either direction in a
+  month whose weather departs from the previous four weeks, as in January and April 2026. The D gain
+  does not rest on it, because rho is nearly flat across lead days in both autumns (audit finding
+  5).
+- **November under-forecast.** E0's November under-forecast is already present at lead day 1, where
+  rho is 0.99, so the ENS-to-CAMS irradiance level is not its cause (audit finding 6).
+- **Why A2's CRPS loses while its MAE wins.** Over Y, the CRPS of A2 minus E0C rises from 0.01 at
+  lead day 1 to 0.85 at day 14, while the MAE gap stays between -0.20 and -0.45. That pattern fits
+  narrow bands (audit finding 4); the cause is untested.
 - **The caveat of the review.** At long leads, rho swings between 0.70 and 1.30 with the weather
   regime, so E0C partly follows cloudiness and not only the drift between the two products
   ([experiment 794](../00794-surface-irradiance-drift-of-ens-and-cams/result.md) gave the caution).
   The plan accepted the risk, and the year 1 interval that includes zero is consistent with it.
 - **Seed-split null.** E0C's seeds 310 to 314 against 315 to 319 differ by +0.41 on B (97.5%
   interval -0.34 to +0.82), so seed noise at five seeds is about 0.4 points.
-- **Per seed.** 10 of 10 seeds have a positive bias contrast on D, and 10 of 10 have a MAE contrast
-  at or below -0.20.
+- **Audit.** The manager's audit (findings in the private file
+  `data/ml-experiments/briefs/797_audit_2026-12-13.md`) reproduced every point estimate and found no
+  leakage; the window of rho ends 52.5 to 57.0 hours before each run. It found three page errors
+  (the arm-table caption, the per-seed MAE count, and the missing verdict mapping), all corrected
+  here.
+- **Per seed.** 10 of 10 seeds have a positive bias contrast on D, and 9 of 10 have a MAE contrast
+  at or below -0.20 (seed 313 is at -0.199).
 - **Leave one farm out.** Six of six farms keep a positive bias contrast (+1.84 to +2.25) and a MAE
   contrast of -0.35 to -0.24.
 - **The median minus the mean forecast.** The figures are pooled over the six farms (the figure is
@@ -390,6 +420,9 @@ for each arm; the vertical line marks the stored epoch.
 - **A new daily data feed.** E0C needs the 15-minute CAMS irradiance at the production solar farms
   about 2 days behind real time, a new data source, which needs the maintainer's approval of CAMS as
   a production input.
+- **Two untested conditions on CAMS.** Nobody has checked that the 15-minute CAMS irradiance
+  arrives before the forecast is issued (the window ends the evening three days before each run), or
+  that its near-real-time values equal the archive used here.
 - **rho computed per run.** One ratio per lead-day band (14 per run), from the previous 30 days to
   2 days of ENS irradiance and CAMS irradiance at the six farms' daylight half-hours.
 - **The design.** The network here has 11 inputs; production's solar network has 18.
