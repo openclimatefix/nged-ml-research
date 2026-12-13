@@ -47,8 +47,8 @@ prediction: >-
   against 88% to 89% for E0 and 68% to 71% for A2. (6) The control contrast on D, E0B minus E0C, is
   +1.1 (-1.0 to +3.0), and its CRPS contrast over Y is +0.1 (-0.1 to +0.3). (7) The per-autumn
   contrasts are +1.4 (-1 to +3) in year 1 and +5.4 (+2 to +7) in year 2, and 9 of 10 seeds are
-  positive. (8) On K (November 2026) the built table gives rho of about 0.92 at lead days 7 and 14 and
-  about 0.99 at lead day 1, so E0C scales long leads down in a month where E0 already
+  positive. (8) On K (November 2026) the built table gives rho of about 0.92 at lead days 7 and 14
+  and about 0.99 at lead day 1, so E0C scales long leads down in a month where E0 already
   under-forecasts: the bias contrast is 0.0 (-1.5 to +1.5), a loss on K is a real risk, and the
   CRPS contrast E0C minus E0 is 0.0 (-0.2 to +0.2). (9) CRPS(A2) minus CRPS(E0C)
   over Y is +0.5 (+0.2 to +0.8). (10) Verdict: `supported` or `partly supported`, the latter most
@@ -66,15 +66,15 @@ decision_rule: >-
   bias contrast on D, B(E0) minus B(E0C), with a bar of 1.0 points of capacity on the point
   estimate, plus an interval above zero. The bar is experiment 795's: E0C adds a daily input to
   forecast time, the 15-minute CAMS irradiance at the farms about 2 days behind real time, so its
-  gain has to be large enough to justify a new production data source. No-harm limit on the mean absolute error:
-  its contrast on D, MAE(E0) minus MAE(E0C), has a point estimate of at least -0.20 points. Harm guard
-  (95%): CRPS(E0C) minus CRPS(E0) over Y and over Y10 fails if either interval lies wholly above
-  zero. Control (95%): the bias contrast on D and the CRPS contrast over Y of E0B against E0C; E0C has
-  to beat E0B on the bias contrast for `supported` (pre-fit decision of 2026-12-13, manager).
-  Band comparison (95%): CRPS(A2) minus CRPS(E0C) over Y, and inside90 of each. Confirmatory (95%):
-  the bias contrast and CRPS(E0C) minus CRPS(E0) on K. Per-autumn reading (95%): the mean over the
-  autumn's two months of |E(E0, m)| minus |E(E0C, m)|. Per-seed reading: the D bias contrast of seed
-  k of E0C against seed k of E0, k = 310 to 319.
+  gain has to be large enough to justify a new production data source. No-harm limit on the mean
+  absolute error: its contrast on D, MAE(E0) minus MAE(E0C), has a point estimate of at least -0.20
+  points. Harm guard (95%): CRPS(E0C) minus CRPS(E0) over Y and over Y10 fails if either interval
+  lies wholly above zero. Control (95%): the bias contrast on D and the CRPS contrast over Y of E0B
+  against E0C; E0C has to beat E0B on the bias contrast for `supported` (pre-fit decision of
+  2026-12-13, manager). Band comparison (95%): CRPS(A2) minus CRPS(E0C) over Y, and inside90 of
+  each. Confirmatory (95%): the bias contrast and CRPS(E0C) minus CRPS(E0) on K. Per-autumn reading
+  (95%): the mean over the autumn's two months of |E(E0, m)| minus |E(E0C, m)|. Per-seed reading:
+  the D bias contrast of seed k of E0C against seed k of E0, k = 310 to 319.
 benchmark: >-
   Arm E0 (experiment 795's stored 11-input network trained and fed on ENS, seeds 310 to 319), arm A2
   (experiment 795's stored network trained on CAMS and ERA5 and fed ENS, the reference for the
@@ -119,8 +119,8 @@ adopted_in: none
 advice:
   - >-
     Compare any new level correction of the solar network with the trailing 28-day power correction
-    (arm E0B) on the same rows, because E0B matches E0C's bias gain and needs no new data (D contrast
-    +0.03, -0.86 to +0.52).
+    (arm E0B) on the same rows, because E0B matches E0C's bias gain and needs no new data (D
+  contrast +0.03, -0.86 to +0.52).
   - >-
     Score a trailing power correction on the whole year and on the 99th percentile tail, not on the
     autumn alone, because E0B's CRPS over 14 months is 0.26 points above E0C's (Y control contrast).
