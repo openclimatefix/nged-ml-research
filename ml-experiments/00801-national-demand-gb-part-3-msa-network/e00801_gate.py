@@ -11,8 +11,12 @@ the sha256 of every Python file directly in this folder: the body that `python e
 hashes` prints, and the body that `ml-experiments/gate_record.py record` writes (its `fingerprint`
 command prints the sha256 that a reviewer's verdict file names). A phase refuses, with exit code
 `EXIT_GATE`, if a marker is missing or any hash differs from the file on disk now, including a file
-that is new or gone. The files of experiments 713 and 799 that 801 imports are not hashed here;
-each is covered by its own experiment's gate. A `--smoke` run skips the gate and writes only under
+that is new or gone. The marker does not list the files of experiments 799, 778, 713, 559, and 397 that 801 imports.
+The gate compares each with the sha256 in `PINNED_IMPORT_HASHES`, the hash of that file at commit
+66ce4d657 (the pin the plan names), and refuses the phase on any difference. The code fingerprint
+that a chain's `done.json` records covers those files too, so an edit to one of them, such as an
+edit that experiment 799's open pull request makes, turns every finished chain foreign.
+A `--smoke` run skips the gate and writes only under
 `--smoke-dir`, a folder under `.claude/scratch/`, so a smoke run on the CPU needs no marker.
 
 A script given test months refuses every month from `sealed_from_month` onwards unless it is given
@@ -47,6 +51,7 @@ from e00799_gate import (
     write_atomic,
 )
 from e00799_settings import EXPERIMENT_SLUG as REFERENCE_SLUG
+from e00801_paths import experiment_folders
 from e00801_settings import APPROVAL_FILE, SETTINGS_BY_NAME, MsaSettings
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -73,6 +78,25 @@ EXIT_STOP_LINE: Final[int] = 8
 EXIT_PHASE_REFUSED: Final[int] = 9
 
 
+PINNED_IMPORT_HASHES: Final[dict[str, str]] = {
+    "e00799_chain.py": "5e9effb214a09b2143e9b14f2f3f8f310415fbe609271226578d9e7938eb8f99",
+    "e00799_gate.py": "93fd5113cf4bd716cd3cafe3381456acc9bbf71348b624e743953c7b1cf275ac",
+    "e00799_launch.py": "9cb75d256ce7461a32bdd524a473401f51b64312e6dfc240074e8f02cfa7b1c0",
+    "e00799_lookahead.py": "72fb02a2573679cb4dcf6cf71741f02849c20338e30478207607035061d2a904",
+    "e00799_model.py": "1e32a142a7bf87f521772b3c6a02c4248a180d410f62b9bfbb977ca867087b31",
+    "e00799_paths.py": "1b7780047cabd1d049bb1acf3163a1318da619176c734a5b947683acd92e1276",
+    "e00799_score.py": "ae66d2b2ba311991b788e8729cb93afaa52c4d495513fe9cf2c3747044a6c2a4",
+    "e00799_settings.py": "f1fa6ab4e08e4a731896e0fa57d8ab3e1f7bce5fd0bd4e593b42d6946e3433af",
+    "e00799_train.py": "473304dae32a8cb8ae6dcd5c92d21cb04f65159f4b809fec607b0881c95124d5",
+    "e00799_world.py": "b934626c1d3e820da54c99982c6228b1145f6a276ee2be16f0a7c17070e0dac2",
+    "e00778_gate.py": "84983cf6fd2c8311d25362e2fe90b9d875dd5e6461e28597a1fb43346a9f6982",
+    "e00713_model.py": "acf90439fd7cff92f45b6f9a05f0f23e1056a08bbf0bd61cafb1cae1e87d1e9b",
+    "e00559_model.py": "c1c4c97768b66c80e99a8532970bf9ba333625d0dc901b4e5f597fb1a7075f9b",
+    "e00397_models.py": "c93170a7cd0d1c1859f8ce91bf3bac4345899db538e1a3041a366c01c6eb265f",
+}
+"""The sha256 of each imported file of experiments 799, 778, 713, 559, and 397 at commit 66ce4d657."""
+
+
 class GateError(RuntimeError):
     """A review marker is missing, or a script changed after the review it records."""
 
@@ -95,6 +119,41 @@ def script_hashes(*, code_dir: Path = CODE_DIR) -> dict[str, str]:
     }
 
 
+def imported_hashes(*, folders: list[Path] | None = None) -> dict[str, str]:
+    """Return the sha256 of each file in `PINNED_IMPORT_HASHES` as it is on disk now.
+
+    Args:
+        folders: The experiment folders to search; `e00801_paths.experiment_folders()` by default.
+
+    Returns:
+        The hashes by file name; a file that is not found is left out.
+    """
+    folders = experiment_folders() if folders is None else folders
+    found: dict[str, str] = {}
+    for name in PINNED_IMPORT_HASHES:
+        for folder in folders:
+            path = folder / name
+            if path.is_file():
+                found[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+                break
+    return found
+
+
+def changed_imports(*, imported: dict[str, str] | None = None) -> list[str]:
+    """Return the imported files whose hash differs from the pin, or that are missing.
+
+    Args:
+        imported: The hashes now; `imported_hashes()` by default.
+
+    Returns:
+        The file names, sorted.
+    """
+    imported = imported_hashes() if imported is None else imported
+    return sorted(
+        name for name, pinned in PINNED_IMPORT_HASHES.items() if imported.get(name) != pinned
+    )
+
+
 def fingerprint(*, hashes: dict[str, str]) -> str:
     """Return the sha256 of the canonical JSON of the hashes, as `gate_record.fingerprint` does.
 
@@ -108,8 +167,18 @@ def fingerprint(*, hashes: dict[str, str]) -> str:
 
 
 def code_fingerprint() -> str:
-    """Return one sha256 that stands for the hash of every script in the code folder now."""
-    return fingerprint(hashes=script_hashes())
+    """Return one sha256 that stands for every script in the code folder and every imported file.
+
+    The hashes of the imported files enter under the key `imported/<name>`, so the fingerprint
+    differs from the one a reviewer's verdict names (`gate_record.fingerprint`, which covers this
+    folder's scripts alone).
+    """
+    return fingerprint(
+        hashes={
+            **script_hashes(),
+            **{f"imported/{name}": digest for name, digest in imported_hashes().items()},
+        }
+    )
 
 
 def chain_fingerprint(*, folder: Path) -> str | None:
@@ -189,10 +258,14 @@ def require_markers(*, settings: MsaSettings, code_dir: Path = CODE_DIR) -> None
         code_dir: The code folder whose scripts the markers must record.
 
     Raises:
-        GateError: If a marker is missing or unreadable, or a file's hash differs, or a file is
-            new or gone.
+        GateError: If an imported file differs from its pinned hash, or a marker is missing or
+            unreadable, or a file's hash differs, or a file is new or gone.
     """
     now = script_hashes(code_dir=code_dir)
+    edited = changed_imports()
+    if edited:
+        msg = f"imported files differ from the pinned commit 66ce4d657: {edited}"
+        raise GateError(msg)
     for marker in MARKERS:
         path = experiment_dir(settings=settings) / "review" / f"{marker}.json"
         if not path.is_file():

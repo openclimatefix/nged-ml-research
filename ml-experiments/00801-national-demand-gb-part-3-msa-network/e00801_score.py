@@ -64,13 +64,14 @@ from e00799_score import (
     quantile_losses,
     read_chain,
     regional_chain_losses,
+    require_joined_rows,
     regional_table,
     scored_national_rows,
     slice_table,
     temperature_deciles,
     write_json,
 )
-from e00799_settings import C1_FACTOR, NATIONAL_SERIES_ID, SECONDARY_LEVEL
+from e00799_settings import NATIONAL_SERIES_ID, SECONDARY_LEVEL
 from e00799_world import source_dir
 from e00801_gate import (
     EXIT_GATE,
@@ -81,6 +82,7 @@ from e00801_gate import (
     reference_root,
 )
 from e00801_settings import (
+    C1_FACTOR,
     CONTRAST_LEVEL,
     MAIN_ARM,
     SCREEN_FAILED_CHAIN_SHARE,
@@ -99,6 +101,8 @@ ORIGIN: Final[str] = "09utc"
 VerdictType = Literal["supported", "small gain", "partly supported", "refuted", "inconclusive"]
 PENDING: Final[dict[str, str]] = {"pending": "the chains of Q and K on every development month"}
 """What C2 and C3 hold while the comparison phase has not run."""
+PENDING_CHAINS: Final[dict[str, str]] = {"pending": "a finished chain of each of the two arms"}
+"""What an interim contrast holds when an arm has no finished chain."""
 
 
 def chain_losses(
@@ -156,6 +160,7 @@ def gather(
     source: Path,
     benchmarks: bool,
     regional: bool = False,
+    skip_unfinished: bool = False,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Read the chains one month at a time, keep their losses, and add K1 and the benchmarks.
 
@@ -167,6 +172,9 @@ def gather(
         source: Experiment 793's data folder.
         benchmarks: Whether to add K1 (read from experiment 799's folder) and the benchmarks.
         regional: Whether to read the GSP groups' forecasts of M and K1 too.
+        skip_unfinished: Whether to leave out a chain of this experiment that has no `done.json`
+            (it failed or has not run), instead of raising. The screen scorer sets it, because
+            the futility gate counts such chains. K1's chains are always required.
 
     Returns:
         The national per-row losses of every system, with `iso_week`, and the GSP groups' per-row
@@ -186,6 +194,15 @@ def gather(
     for month in months:
         for arm, folder, seeds in reads:
             for seed in seeds:
+                if (
+                    skip_unfinished
+                    and arm != K1
+                    and not (
+                        chain_dir(root=folder, arm=arm, month=month, seed=seed) / "done.json"
+                    ).exists()
+                ):
+                    print(f"Skipped the unfinished chain {arm} {month} s{seed}.", flush=True)
+                    continue
                 national_frames.append(
                     chain_losses(
                         settings=settings,
@@ -317,23 +334,26 @@ def screen_failures(*, settings: MsaSettings, root: Path) -> tuple[int, int]:
 
 
 def futility_gate(
-    *, m_mae_mw: float, k1_mae_mw: float, failed_chains: int, total_chains: int
+    *, m_mae_mw: float | None, k1_mae_mw: float, failed_chains: int, total_chains: int
 ) -> dict[str, Any]:
     """Decide whether stage B may start: M must be near K1, and few chains may fail.
 
     Args:
-        m_mae_mw: M's mean MAE over the screen months, MW.
+        m_mae_mw: M's mean MAE over the screen months, MW, or None if no chain of M finished.
         k1_mae_mw: K1's mean MAE over the same months, MW.
         failed_chains: Stage A's chains that failed or did not finish.
         total_chains: Stage A's chains.
 
     Returns:
-        `advance`, `reasons`, `m_over_k1_mae`, and `failed_share`.
+        `advance`, `reasons`, `m_over_k1_mae` (None where no chain of M finished), and
+        `failed_share`.
     """
-    ratio = m_mae_mw / k1_mae_mw
+    ratio = None if m_mae_mw is None else m_mae_mw / k1_mae_mw
     share = failed_chains / total_chains if total_chains else 1.0
     reasons = []
-    if ratio > SCREEN_RATIO_LIMIT:
+    if m_mae_mw is None:
+        reasons.append("no chain of M finished on the screen months")
+    elif ratio is not None and ratio > SCREEN_RATIO_LIMIT:
         reasons.append(
             f"M's screen MAE is {ratio:.3f} times K1's, above the limit {SCREEN_RATIO_LIMIT}"
         )
@@ -361,7 +381,12 @@ def interim_against_m(*, losses: pl.DataFrame, arms: list[str]) -> dict[str, dic
         Arm mapped to its contrast.
     """
     results = {}
+    present = set(losses["system"].unique().to_list())
     for arm in arms:
+        if arm not in present or MAIN_ARM not in present:
+            results[arm] = dict(PENDING_CHAINS)
+            print(f"interim {arm}: no finished chain of {arm} or of {MAIN_ARM} to compare.")
+            continue
         result = contrast(
             losses=losses,
             origin=ORIGIN,
@@ -386,12 +411,13 @@ def score_screen(*, settings: MsaSettings, root: Path, source: Path) -> None:
         months=months,
         source=source,
         benchmarks=True,
+        skip_unfinished=True,
     )
     table = metrics(rows=losses)
     mae = {row["system"]: row["mae_mw"] for row in table.iter_rows(named=True)}
     failed, total = screen_failures(settings=settings, root=root)
     decision = futility_gate(
-        m_mae_mw=mae[MAIN_ARM], k1_mae_mw=mae[K1], failed_chains=failed, total_chains=total
+        m_mae_mw=mae.get(MAIN_ARM), k1_mae_mw=mae[K1], failed_chains=failed, total_chains=total
     )
     payload = {
         "interim": True,
@@ -406,8 +432,9 @@ def score_screen(*, settings: MsaSettings, root: Path, source: Path) -> None:
         ),
     }
     print(table)
+    ratio = decision["m_over_k1_mae"]
     print(
-        f"Interim screen: M MAE / K1 MAE = {decision['m_over_k1_mae']:.3f}; "
+        f"Interim screen: M MAE / K1 MAE = {'n/a' if ratio is None else f'{ratio:.3f}'}; "
         f"advance = {decision['advance']}; {decision['reasons']}"
     )
     write_json(path=root / "scores" / "screen.json", payload=payload)
@@ -458,6 +485,7 @@ def score_final(*, settings: MsaSettings, root: Path, source: Path) -> None:
             level=CONTRAST_LEVEL,
             block="month",
             reference_factor=factor,
+            sensitivities=True,
         )
 
     results: dict[str, dict[str, Any]] = {
@@ -530,13 +558,21 @@ def score_validation(*, settings: MsaSettings, root: Path, source: Path) -> None
         source=source, origin=ORIGIN, months=list(settings.base.country.dev_months)
     )
     frames = []
+    scored_times = rows["time"]
     for arm in arms:
+        forecasts = read_chain(
+            settings=settings.base, root=root, arm=arm, month=month, seed=0, kind="val"
+        )
         frame = chain_losses(
             settings=settings, root=root, arm=arm, month=month, seed=0, kind="val", rows=rows
         )
-        if frame.height == 0:
-            msg = f"validation {arm}: the join with the scored rows is empty"
-            raise RuntimeError(msg)
+        require_joined_rows(
+            joined=frame.height,
+            expected=forecasts.filter(
+                (pl.col("series_id") == NATIONAL_SERIES_ID) & pl.col("time").is_in(scored_times)
+            ).height,
+            label=f"validation {arm}",
+        )
         frames.append(frame)
     losses = pl.concat(frames, how="diagonal_relaxed").with_columns(
         iso_week=pl.col("local_date").dt.strftime("%G-W%V")
