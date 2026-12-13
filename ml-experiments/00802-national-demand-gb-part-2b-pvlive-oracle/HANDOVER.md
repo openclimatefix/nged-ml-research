@@ -1,6 +1,22 @@
 # Experiment 802: handover
 
-- State: plan written (`docs/ml-experiments/00802-.../result.md`, status planned), pushed on branch
-  `ml-exp-pvlive-oracle-gb-part-2b`, which is based on experiment 799's branch (799 is unmerged).
-- Blocker found: PV_Live national and 14 licence areas are not on disk; plan includes a download.
-- Next: Opus plan review, then manager records review markers; no GPU work before then.
+## State (2026-12-13)
+
+- Plan accepted by the manager; branch `ml-exp-pvlive-oracle-gb-part-2b`, rebased on main after
+  experiment 799 merged (PR 538).
+- PV_Live downloaded and validated: `data/ml-experiments/00802-.../inputs/pv_live/` (15 areas,
+  2020-10-01 to 2026-05-31, 0 missing half-hours, no duplicates, no night values at 22:00 to 02:59
+  UTC, June peak at 12:00 UTC, sum of 14 areas over national 1.025 median); `validation.json`
+  beside it. Licence read from PV_Live's page: CC BY 4.0.
+- Code written and unit-tested (28 CPU tests), ruff and ty clean. A CPU smoke of each arm
+  (`--smoke --max-epochs 1 --limit-days 40`) ran under `.claude/scratch/e00802_smoke`; no GPU used.
+- `e00802_lookahead.py --smoke` passed on the real rows (only the PV pair is post-origin).
+
+## Next
+
+1. Manager runs the Opus code review and fixed-code review, then records `code_review` and
+   `fixed_code_review` markers (body: `python e00802_gate.py hashes`, hashes both folders).
+2. Real look-ahead run (no `--smoke`) writes `lookahead/pv_live.json`; GPU smoke
+   (`e00802_launch.py smoke --smoke`), then the `smoke_review` marker.
+3. Stage A (`e00802_launch.py A`), `e00802_score.py --mode screen`, then stage B and
+   `--mode final`.

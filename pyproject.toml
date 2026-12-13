@@ -681,6 +681,7 @@ include = [
     "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/analysis/*.py",
     "ml-experiments/00779-national-demand-france-part-2-k1-network/*.py",
     "ml-experiments/00799-national-demand-gb-part-2-k1-network/*.py",
+    "ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/*.py",
     "ml-experiments/00780-national-demand-france-part-3-msa-network/*.py",
     "ml-experiments/00781-national-demand-france-part-4-summation-network/*.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_cap_scores.py",
@@ -1153,6 +1154,7 @@ unsupported-operator = "ignore"
 include = [
     "ml-experiments/00799-national-demand-gb-part-2-k1-network/e00799_chain.py",
     "ml-experiments/00799-national-demand-gb-part-2-k1-network/test_e00799_code.py",
+    "ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/e00802_chain.py",
 ]
 
 [tool.ty.overrides.rules]

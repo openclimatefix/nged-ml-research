@@ -281,11 +281,14 @@ collegial.
 
 ## Files
 
-- `ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/` (planned):
-  `e00802_fetch_pv_live.py`
-  (the download), `e00802_inputs.py` (the oracle columns, the noise, and the shuffle), the chain
-  and launcher wrappers around experiment 799's, `e00802_score.py` (contrasts, share, slices), and
-  the report scripts.
+- `ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/` (written): `e00802_fetch_pv_live.py`
+  downloads PV_Live's 15 areas, and `e00802_validate_pv_live.py` runs the data-validation checks on
+  the download. `e00802_settings.py` holds the arms, stages, and verdict lines, `e00802_paths.py`
+  and `e00802_gate.py` the import folders and review markers, and `e00802_inputs.py` the oracle
+  columns, the placebo shuffle, and the look-ahead audit. `e00802_lookahead.py` runs that audit on
+  the real rows. `e00802_chain.py` fits one chain, `e00802_launch.py` runs a stage, and
+  `e00802_score.py` scores the screen and the full window. `test_e00802_code.py` holds the CPU
+  tests.
 - `ml-experiments/00799-national-demand-gb-part-2-k1-network/` (imported, not edited): the world
   builder, network, chain, launcher, scorer, and look-ahead script of [experiment
   799](../00799-national-demand-gb-part-2-k1-network/result.md).

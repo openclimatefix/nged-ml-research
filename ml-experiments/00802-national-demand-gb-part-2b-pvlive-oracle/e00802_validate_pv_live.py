@@ -39,7 +39,7 @@ def main() -> int:
         AFTER,
         interval="30m",
         closed="left",
-        time_unit=frame.schema["time"].time_unit,  # ty: ignore[unresolved-attribute]
+        time_unit="us",
         time_zone="UTC",
         eager=True,
     )
@@ -107,7 +107,7 @@ def main() -> int:
     }
     median_ratio = float(joined.select((pl.col("groups") / pl.col("national")).median()).item())
     result["sum_of_groups_over_national_median"] = median_ratio
-    result["groups_per_time_min"] = int(groups["n"].min())  # ty: ignore[invalid-argument-type]
+    result["groups_per_time_min"] = int(groups.select(pl.col("n").min()).item())
     stuck = (
         frame.filter(pl.col("area") == "GB")
         .sort("time")
