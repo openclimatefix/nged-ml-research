@@ -7,6 +7,7 @@
 | Id | Question | Priority | Waits for | State |
 |---|---|---|---|---|
 | 799 | Does K1, trained on Great Britain and its 14 grid supply point groups, forecast next-day national demand better than the additive model with a Kalman filter by at least 2%? | High (GB series) | GB ERA5 and CAMS tables for the pre-trained arms (stages D1 and D2) | Stages A to C finished: small gain over the additive model, behind NESO; D1 and D2 not run, see experiment 799 |
+| 802 | If K1 is given the solar generation that actually happened (an oracle), how much of its gap to NESO's forecast of next-day national demand closes? | Medium (diagnostic) | Experiment 799; a PV_Live download for the national series and 14 licence areas | Planned |
 | 426 | Is a graph network over the Primaries, a bulk supply point forecast built from the Primaries beneath it, or neighbour-based outlier spotting worth a fit, compared with simple neighbour statistics? | Low (end of the weekend programme) | Nothing | Finished: not supported, see experiment 426 |
 | 475 | Does the first-release recipe beat the pooled plain network of experiment 415 at the two bulk and two grid supply points? | Medium | Experiment 470 (optional) | Finished: not supported, see experiment 475 |
 | 525 | Does a 0/1 metering-type input (signed MW or apparent power in MVA) improve the lag-free demand network, compared with a constant column and with the 37-input L-Ww? | Medium | Experiments 519 and 522 | Finished: not supported, see experiment 525 |
