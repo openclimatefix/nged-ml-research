@@ -36,8 +36,12 @@ import polars as pl
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 _LOG: Final[logging.Logger] = logging.getLogger("e00789_build_weighted")
 
-ERA5_OUTPUT: Final[Path] = common.TABLES_DIR / "era5_population_weighted.parquet"
-CAMS_OUTPUT: Final[Path] = common.TABLES_DIR / "cams15_population_weighted.parquet"
+ERA5_OUTPUT: Final[Path] = (
+    common.TABLES_DIR / f"era5_population_weighted{common.OUTPUT_SUFFIX}.parquet"
+)
+CAMS_OUTPUT: Final[Path] = (
+    common.TABLES_DIR / f"cams15_population_weighted{common.OUTPUT_SUFFIX}.parquet"
+)
 J_PER_M2_TO_W_PER_M2: Final[float] = 1 / 3600
 """ERA5's hourly accumulations are J per square metre over the hour; divided by 3,600 s, W/m²."""
 M_TO_MM: Final[float] = 1000.0
@@ -94,6 +98,12 @@ def build_era5() -> None:
         tables[variable] = pl.concat(
             [_weighted_chunk(path=p, weights=weights, variable=variable) for p in paths]
         ).sort("series_id", "time")
+        duplicated = tables[variable].select(pl.struct("series_id", "time").is_duplicated().sum())
+        if duplicated.item():
+            msg = (
+                f"{variable}: {duplicated.item()} duplicated series-hours; overlapping chunk files?"
+            )
+            raise ValueError(msg)
         _LOG.info("%s: %d rows from %d chunk files", variable, tables[variable].height, len(paths))
     table = tables["t2m"].rename({"expver": "expver_instant"})
     for variable, frame in tables.items():

@@ -97,15 +97,21 @@ class PointChunk(NamedTuple):
 
 
 def date_chunks() -> list[tuple[datetime.date, datetime.date]]:
-    """Return `(first, last)` for each block of `CHUNK_YEARS` calendar years, up to `LAST_DATE`."""
+    """Return `(first, last)` for each download block of calendar years, up to `LAST_DATE`.
+
+    The blocks of 2015 onwards are the same whatever `FIRST_DATE` is, so an extension to earlier
+    years adds one block (`FIRST_DATE` to 2014-12-31) and leaves the others' raw files valid.
+    """
     chunks = []
-    year = common.FIRST_DATE.year
+    year = 2015
     while year <= common.LAST_DATE.year:
         last_year = min(year + CHUNK_YEARS - 1, common.LAST_DATE.year)
-        first = max(datetime.date(year, 1, 1), common.FIRST_DATE)
-        last = min(datetime.date(last_year, 12, 31), common.LAST_DATE)
-        chunks.append((first, last))
+        chunks.append(
+            (datetime.date(year, 1, 1), min(datetime.date(last_year, 12, 31), common.LAST_DATE))
+        )
         year = last_year + 1
+    if common.FIRST_DATE < datetime.date(2015, 1, 1):
+        chunks.insert(0, (common.FIRST_DATE, datetime.date(2014, 12, 31)))
     return chunks
 
 

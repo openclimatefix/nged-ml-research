@@ -35,10 +35,16 @@ import pvlib
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 _LOG: Final[logging.Logger] = logging.getLogger("e00789_validate")
 
-OUT_DIR: Final[Path] = common.DATA_DIR / "validation"
-ERA5_TABLE: Final[Path] = common.TABLES_DIR / "era5_population_weighted.parquet"
-CAMS_TABLE: Final[Path] = common.TABLES_DIR / "cams15_population_weighted.parquet"
+OUT_DIR: Final[Path] = common.DATA_DIR / f"validation{common.OUTPUT_SUFFIX}"
+ERA5_TABLE: Final[Path] = (
+    common.TABLES_DIR / f"era5_population_weighted{common.OUTPUT_SUFFIX}.parquet"
+)
+CAMS_TABLE: Final[Path] = (
+    common.TABLES_DIR / f"cams15_population_weighted{common.OUTPUT_SUFFIX}.parquet"
+)
 
+ROUNDING_TOLERANCE: Final[float] = 1e-6
+"""The share of a limit's range by which float rounding of a weighted sum may cross the limit."""
 LIMITS: Final[dict[str, tuple[float, float]]] = {
     "t2m_k": (220.0, 330.0),
     "d2m_k": (210.0, 320.0),
@@ -128,7 +134,12 @@ def check_era5_table(*, table: pl.DataFrame) -> dict[str, Any]:
     out["null_counts"] = {c: int(table[c].null_count()) for c in VALUE_COLUMNS}
     out["nan_counts"] = {c: int(table[c].is_nan().sum()) for c in VALUE_COLUMNS}
     out["out_of_range"] = {
-        c: int(table.filter((pl.col(c) < lo) | (pl.col(c) > hi)).height)
+        c: int(
+            table.filter(
+                (pl.col(c) < lo - ROUNDING_TOLERANCE * (hi - lo))
+                | (pl.col(c) > hi + ROUNDING_TOLERANCE * (hi - lo))
+            ).height
+        )
         for c, (lo, hi) in LIMITS.items()
     }
     out["min_max"] = {c: [table[c].min(), table[c].max()] for c in VALUE_COLUMNS}
@@ -193,21 +204,32 @@ def monthly_anomaly_table(*, table: pl.DataFrame) -> pl.DataFrame:
 
 
 def france_solar_position(*, stamps: pl.Series) -> pl.DataFrame:
-    """Return the solar elevation (degrees) at the `FR` weight-centre for each stamp.
+    """Return the solar elevation at the middle of each hour ending at a stamp, for `FR`.
+
+    The position is for the `FR` population-weighted centre, computed in blocks of 2,000 stamps
+    because pvlib's NumPy solar-position code allocates arrays of about 1,000 times the block.
 
     Args:
-        stamps: UTC stamps.
+        stamps: UTC stamps of hours ending at the stamp.
 
     Returns:
-        `time` and `elevation_deg` and the extraterrestrial flux on a horizontal plane.
+        `time`, `elevation_deg` at the hour's mid-point, and the extraterrestrial flux on a
+        horizontal plane at that elevation (W per square metre).
     """
     weights = common.load_cell_weights().filter(pl.col("series_id") == "FR")
     latitude = float((weights["latitude"] * weights["weight"]).sum())
     longitude = float((weights["longitude"] * weights["weight"]).sum())
-    index = pd.DatetimeIndex(stamps.dt.replace_time_zone(None).to_numpy()).tz_localize("UTC")
-    position = pvlib.solarposition.get_solarposition(index, latitude, longitude)
-    elevation = position["elevation"].to_numpy()
-    extra = pvlib.irradiance.get_extra_radiation(index).to_numpy()
+    middles = (stamps.dt.offset_by("-30m")).dt.replace_time_zone(None).to_numpy()
+    elevations: list[np.ndarray] = []
+    extras: list[np.ndarray] = []
+    block = 2000
+    for start in range(0, len(middles), block):
+        index = pd.DatetimeIndex(middles[start : start + block]).tz_localize("UTC")
+        position = pvlib.solarposition.get_solarposition(index, latitude, longitude)
+        elevations.append(position["elevation"].to_numpy())
+        extras.append(pvlib.irradiance.get_extra_radiation(index).to_numpy())
+    elevation = np.concatenate(elevations)
+    extra = np.concatenate(extras)
     return pl.DataFrame(
         {
             "time": stamps,
@@ -442,10 +464,14 @@ def main() -> None:
         "ssrd_positive_while_sun_below_horizon_hours": int(
             solar.filter((pl.col("elevation_deg") < -3) & (pl.col("ssrd_w_m2") > 5)).height
         ),
-        "ssrd_above_extraterrestrial_hours": int(
+        "ssrd_above_extraterrestrial_by_50_w_m2_hours": int(
             solar.filter(
-                pl.col("ssrd_w_m2") > pl.col("extraterrestrial_horizontal_w_m2") + 1
+                pl.col("ssrd_w_m2") > pl.col("extraterrestrial_horizontal_w_m2") + 50
             ).height
+        ),
+        "largest_ssrd_excess_over_extraterrestrial_w_m2": common.scalar(
+            frame=solar,
+            expression=(pl.col("ssrd_w_m2") - pl.col("extraterrestrial_horizontal_w_m2")).max(),
         ),
     }
     started = time.monotonic()

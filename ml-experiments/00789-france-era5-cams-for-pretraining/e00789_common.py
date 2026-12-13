@@ -10,6 +10,7 @@ the 13 series (`FR` and the 12 regions by INSEE code), the share of the series' 
 """
 
 import datetime
+import os
 from pathlib import Path
 from typing import Final
 
@@ -20,7 +21,7 @@ EXPERIMENT_FOLDER: Final[str] = "00789-france-era5-cams-for-pretraining"
 DATA_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / EXPERIMENT_FOLDER
 ERA5_DIR: Final[Path] = DATA_DIR / "era5"
 CAMS_DIR: Final[Path] = DATA_DIR / "cams15"
-TABLES_DIR: Final[Path] = DATA_DIR / "tables"
+TABLES_DIR: Final[Path] = DATA_DIR / "tables"  # the file names carry `OUTPUT_SUFFIX`
 SCRATCH_DIR: Final[Path] = DATA_DIR / "_scratch"
 """Staging for downloaded archives. On a real disk, never `/tmp`, which is tmpfs."""
 
@@ -32,7 +33,14 @@ STATIONS_HOURLY_PATH: Final[Path] = (
     ML_EXPERIMENTS_DATA_DIR / EXPERIMENT_778_FOLDER / "tables" / "stations_hourly.parquet"
 )
 
-FIRST_DATE: Final[datetime.date] = datetime.date(2015, 1, 1)
+FIRST_DATE: Final[datetime.date] = datetime.date.fromisoformat(
+    os.environ.get("E00789_FIRST_DATE", "2015-01-01")
+)
+"""The first day downloaded and validated. The environment variable `E00789_FIRST_DATE` sets an
+earlier start (the 2012 extension), and then every table and report carries `OUTPUT_SUFFIX`."""
+OUTPUT_SUFFIX: Final[str] = "" if FIRST_DATE.year == 2015 else f"_from_{FIRST_DATE.year}"
+"""Appended to the name of every table and of the validation folder, so an extended run never
+overwrites the 2015 tables."""
 LAST_DATE: Final[datetime.date] = datetime.date(2026, 12, 6)
 """The newest day the CDS constraints list for ERA5 single levels on 2026-12-12 (lag of 6 days)."""
 
