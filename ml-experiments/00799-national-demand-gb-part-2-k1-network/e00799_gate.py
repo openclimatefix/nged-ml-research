@@ -39,6 +39,9 @@ from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 MarkerType = Literal["code_review", "fixed_code_review", "smoke_review"]
 MARKERS: Final[tuple[MarkerType, ...]] = ("code_review", "fixed_code_review", "smoke_review")
+D1_MARKERS: Final[tuple[str, ...]] = ("d1_code_review", "d1_fixed_code_review", "d1_smoke_review")
+"""The markers of stage D1 (`K1-P` and its controls). Each records the hash of every script in this
+folder, the D1 scripts included, so a D1 stage refuses until its own three reviews have passed."""
 
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 """The experiment's code folder, whose Python files every marker hashes."""
@@ -130,17 +133,18 @@ def input_tables(*, settings: RunSettings) -> Path:
     return ML_EXPERIMENTS_DATA_DIR / settings.input_slug / "tables"
 
 
-def require_markers(*, settings: RunSettings) -> None:
+def require_markers(*, settings: RunSettings, markers: tuple[str, ...] = MARKERS) -> None:
     """Refuse to continue unless every marker exists and records every script as it is now.
 
     Args:
         settings: The run settings, which name the experiment's data folder.
+        markers: The marker names; `MARKERS` for stages A to E and `D1_MARKERS` for stage D1.
 
     Raises:
         GateError: If a marker is missing, or a file's hash differs, or a file is new or gone.
     """
     now = script_hashes()
-    for marker in MARKERS:
+    for marker in markers:
         path = experiment_dir(settings=settings) / "review" / f"{marker}.json"
         if not path.exists():
             msg = f"review marker {path} is missing; this phase waits for its review"
@@ -152,7 +156,7 @@ def require_markers(*, settings: RunSettings) -> None:
         if changed:
             msg = f"scripts changed since the review recorded in {path}: {changed}"
             raise GateError(msg)
-    print(f"Review markers {list(MARKERS)} found; {len(now)} script hashes match.", flush=True)
+    print(f"Review markers {list(markers)} found; {len(now)} script hashes match.", flush=True)
 
 
 def output_root(*, settings: RunSettings, smoke: bool, smoke_dir: Path = SMOKE_DIR) -> Path:
@@ -177,7 +181,13 @@ def output_root(*, settings: RunSettings, smoke: bool, smoke_dir: Path = SMOKE_D
     return root
 
 
-def gate_or_smoke(*, settings: RunSettings, smoke: bool, smoke_dir: Path = SMOKE_DIR) -> Path:
+def gate_or_smoke(
+    *,
+    settings: RunSettings,
+    smoke: bool,
+    smoke_dir: Path = SMOKE_DIR,
+    markers: tuple[str, ...] = MARKERS,
+) -> Path:
     """Check the gate of a real run, and return the folder the phase writes under.
 
     A refused real run exits with `EXIT_GATE`.
@@ -186,13 +196,14 @@ def gate_or_smoke(*, settings: RunSettings, smoke: bool, smoke_dir: Path = SMOKE
         settings: The run settings.
         smoke: Whether this is a smoke run, which skips the gate.
         smoke_dir: The smoke run's folder.
+        markers: The marker names a real run needs (`MARKERS` or `D1_MARKERS`).
 
     Returns:
         The output folder.
     """
     if not smoke:
         try:
-            require_markers(settings=settings)
+            require_markers(settings=settings, markers=markers)
         except GateError as error:
             print(f"Refused: {error}", file=sys.stderr, flush=True)
             sys.exit(EXIT_GATE)

@@ -34,6 +34,11 @@ The `smoke` stage runs one chain of every arm on the first screen month, one epo
 `--smoke-dir`, and forecasts the held-out rows only. A smoke run's time log stays in the smoke
 folder, so it never counts towards a stop line.
 
+**The D1 phases** (`D1smoke`, `D1ctl`, `D1rerun`, `D1a` to `D1e`; see `e00799_d1_settings`) run
+`e00799_d1_chain.py`, need the three D1 markers (`e00799_gate.D1_MARKERS`) and the clean look-ahead
+reports, and write `scores/d1_stage_<phase>_done.json` when every chain finished. A stage's stop
+line counts the hours of the stages in `D1_STOP_LINE_COUNTS`.
+
 Usage:
 
 ```bash
@@ -55,12 +60,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal
 
+from e00799_d1_settings import (
+    D1_SETTINGS_BY_NAME,
+    D1_STAGES,
+    D1_STOP_LINE_COUNTS,
+    plan_jobs_d1,
+)
 from e00799_gate import (
     CODE_DIR,
+    D1_MARKERS,
     EXIT_CHAIN_FAILED,
     EXIT_GPU_BUSY,
     EXIT_PHASE_REFUSED,
     EXIT_STOP_LINE,
+    MARKERS,
     add_common_arguments,
     chain_dir,
     chain_finished,
@@ -82,8 +95,27 @@ from e00799_settings import (
     plan_jobs,
 )
 
-LaunchPhaseType = Literal["A", "B", "E", "smoke"]
-LAUNCH_PHASES: Final[tuple[LaunchPhaseType, ...]] = ("A", "B", "E", "smoke")
+LaunchPhaseType = Literal[
+    "A", "B", "E", "smoke", "D1smoke", "D1ctl", "D1rerun", "D1a", "D1b", "D1c", "D1d", "D1e"
+]
+LAUNCH_PHASES: Final[tuple[LaunchPhaseType, ...]] = (
+    "A",
+    "B",
+    "E",
+    "smoke",
+    "D1smoke",
+    "D1ctl",
+    "D1rerun",
+    "D1a",
+    "D1b",
+    "D1c",
+    "D1d",
+    "D1e",
+)
+D1_PHASES: Final[frozenset[str]] = frozenset(
+    {"D1smoke", "D1ctl", "D1rerun", "D1a", "D1b", "D1c", "D1d", "D1e"}
+)
+"""The phases of stage D1, which run `e00799_d1_chain.py` and need the D1 markers."""
 MAX_WORKERS: Final[int] = 2
 """The plan allows two chains at a time while experiment 798 runs; the default is one."""
 MAX_OTHER_GPU_PROCESSES: Final[int] = 2
@@ -279,7 +311,7 @@ def stage_of(*, phase: LaunchPhaseType) -> Stage | None:
     Returns:
         The stage.
     """
-    return next((stage for stage in STAGES if stage.name == phase), None)
+    return next((stage for stage in (*STAGES, *D1_STAGES) if stage.name == phase), None)
 
 
 def stop_line_reached(*, log_path: Path, phase: LaunchPhaseType, extra_hours: float) -> str | None:
@@ -302,7 +334,8 @@ def stop_line_reached(*, log_path: Path, phase: LaunchPhaseType, extra_hours: fl
             f"{part:.2f} GPU-process-hours reach the part's stop line of {PART_STOP_LINE_GPU_HOURS}"
         )
     if stage is not None:
-        own = logged_gpu_hours(log_path=log_path, phase=phase) + extra_hours
+        counted = D1_STOP_LINE_COUNTS.get(phase, (phase,))
+        own = sum(logged_gpu_hours(log_path=log_path, phase=name) for name in counted) + extra_hours
         if own >= stage.stop_line_gpu_hours:
             line = stage.stop_line_gpu_hours
             return f"{own:.2f} GPU-process-hours reach stage {phase}'s stop line of {line}"
@@ -343,6 +376,8 @@ def phase_jobs(*, settings: RunSettings, phase: LaunchPhaseType) -> list[Job]:
         month = settings.country.screen_months[0]
         return [Job(phase="A", arm=arm.name, month=month, seed=0) for arm in settings.arms]
     planned: StageType = phase
+    if phase in D1_PHASES:
+        return plan_jobs_d1(settings=settings, phase=planned)
     return plan_jobs(settings=settings, phase=planned)
 
 
@@ -365,6 +400,11 @@ def lookahead_problem(*, root: Path) -> str | None:
     return None
 
 
+def stage_done_path(*, root: Path, phase: str) -> Path:
+    """Return the file that records that every chain of a D1 stage finished."""
+    return root / "scores" / f"d1_stage_{phase}_done.json"
+
+
 def refuse_phase(*, root: Path, phase: LaunchPhaseType, smoke: bool = False) -> str | None:
     """Return why a phase may not start yet, or None.
 
@@ -379,7 +419,8 @@ def refuse_phase(*, root: Path, phase: LaunchPhaseType, smoke: bool = False) -> 
     stage = stage_of(phase=phase)
     if stage is not None and not stage.ready:
         return f"stage {phase} is not ready: {stage.starts_when}"
-    problem = lookahead_problem(root=root) if phase in {"A", "B", "E"} and not smoke else None
+    needs_reports = phase in {"A", "B", "E"} or phase in D1_PHASES
+    problem = lookahead_problem(root=root) if needs_reports and not smoke else None
     if problem is not None:
         return problem
     if phase == "B":
@@ -413,7 +454,7 @@ def chain_command(
     """
     command = [
         sys.executable,
-        str(CODE_DIR / "e00799_chain.py"),
+        str(CODE_DIR / ("e00799_d1_chain.py" if job.phase in D1_PHASES else "e00799_chain.py")),
         f"--arm={job.arm}",
         f"--month={job.month}",
         f"--seed={job.seed}",
@@ -576,6 +617,11 @@ def run_phase(
             path=root / "scores" / "stage_b_done.json",
             text=json.dumps({"chains": len(jobs), "finished_utc": ended.isoformat()}),
         )
+    if phase in D1_PHASES and phase != "D1smoke" and not unfinished and not args.smoke:
+        write_atomic(
+            path=stage_done_path(root=root, phase=phase),
+            text=json.dumps({"chains": len(jobs), "finished_utc": ended.isoformat()}),
+        )
     print(f"Phase {phase} ended: {failed} failed chains; {hours:.2f} GPU-process-hours logged.")
     return launcher_exit_code(failed=failed, stopped=stopped)
 
@@ -679,14 +725,20 @@ def main() -> None:
     parser.add_argument("--gpu-share-gb", type=float, required=True, help="the slot's GPU memory")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
-    settings = SETTINGS_BY_NAME[args.country]
-    if args.phase == "smoke" and not args.smoke:
-        print("Refused: the smoke phase needs --smoke.", file=sys.stderr)
+    on_d1 = args.phase in D1_PHASES
+    settings = (D1_SETTINGS_BY_NAME if on_d1 else SETTINGS_BY_NAME)[args.country]
+    if args.phase in {"smoke", "D1smoke"} and not args.smoke:
+        print(f"Refused: the {args.phase} phase needs --smoke.", file=sys.stderr)
         sys.exit(EXIT_PHASE_REFUSED)
     if not 1 <= args.workers <= MAX_WORKERS:
         print(f"Refused: --workers must be 1 to {MAX_WORKERS}.", file=sys.stderr)
         sys.exit(EXIT_PHASE_REFUSED)
-    root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
+    root = gate_or_smoke(
+        settings=settings,
+        smoke=args.smoke,
+        smoke_dir=args.smoke_dir,
+        markers=D1_MARKERS if on_d1 else MARKERS,
+    )
     jobs = phase_jobs(settings=settings, phase=args.phase)
     check_months(settings=settings, months=sorted({job.month for job in jobs}), sealed=args.sealed)
     if (

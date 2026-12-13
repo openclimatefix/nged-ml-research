@@ -25,7 +25,7 @@ import polars as pl
 from e00778_settings import FRANCE, CountryAdapters, CountrySettings, Origin, SourcePaths
 
 ArmKindType = Literal["main", "twin", "control"]
-StageType = Literal["A", "B", "E"]
+StageType = Literal["A", "B", "E", "D1smoke", "D1ctl", "D1rerun", "D1a", "D1b", "D1c", "D1d", "D1e"]
 StepNameType = Literal["ens", "finetune"]
 RowsType = Literal["ens_all", "ens_recent"]
 LagSourceType = Literal["vintage", "live"]
