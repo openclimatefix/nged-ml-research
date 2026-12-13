@@ -164,7 +164,7 @@ def day_type_prior() -> torch.Tensor:
 class GridAxialBlock(m713.AxialBlock):
     """Experiment 713's axial block, with key masks for missing columns and missing rows."""
 
-    def forward(
+    def forward_grid(
         self, x: torch.Tensor, *, row_exists: torch.Tensor, col_exists: torch.Tensor
     ) -> torch.Tensor:
         """Return `x` (B, R, C, 64) after the block.
@@ -330,7 +330,7 @@ class BritishMsaNet(nn.Module):
                     across.record = {}
                     recorded.append((f"across_{i}", across))
         for block in self.blocks:
-            x = block(x, row_exists=row_exists, col_exists=col_exists)
+            x = block.forward_grid(x, row_exists=row_exists, col_exists=col_exists)
         h0, base_value, spread, no_history, alpha = self._readout(x, inp)
         out = self.head(
             torch.cat([h0, base_value[..., None], spread[..., None], no_history[..., None]], dim=-1)

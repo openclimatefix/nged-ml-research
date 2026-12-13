@@ -290,7 +290,7 @@ def comparison_approved(*, root: Path) -> bool:
         return False
     try:
         return bool(json.loads(path.read_text()).get("approved", False))
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return False
 
 

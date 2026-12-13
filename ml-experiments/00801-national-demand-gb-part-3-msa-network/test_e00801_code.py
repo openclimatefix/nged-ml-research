@@ -7,6 +7,7 @@ import test where `torch` is absent.
 
 import ast
 import importlib
+import importlib.util
 import json
 import sys
 from pathlib import Path

@@ -189,7 +189,7 @@ class VintageIndex:
             .with_columns(rank=pl.int_range(pl.len()).over("series_id", "hour"))
         )
         n_hours = last_hour - first_hour + 1
-        n_runs = int(rows["rank"].max() or 0) + 1 if rows.height else 1
+        n_runs = int(rows["rank"].to_numpy().max()) + 1 if rows.height else 1
         published = np.full((len(series_ids), n_hours, n_runs), NO_SECOND, dtype=np.int64)
         value = np.full((len(series_ids), n_hours, n_runs), np.nan, dtype=np.float32)
         if rows.height:
@@ -835,7 +835,9 @@ def build_world(
     )
     weather_columns = ens_means_columns()
     days = per_day_table(ens_rows=ens_rows, axis=axis)
-    max_lead = int(ens_means["lead_hours"].cast(pl.Int64).max() or 0)
+    max_lead = (
+        int(ens_means["lead_hours"].cast(pl.Int64).to_numpy().max()) if ens_means.height else 0
+    )
     own, own_pair, own_run, row1, row1_pair, row1_run = history_weather(
         grid=grid,
         ens=ens_means,
@@ -1463,8 +1465,8 @@ def build_frames(
         settings=base,
         tables=tables,
         source=source_dir(settings=base),
-        first=rows["time"].min(),
-        last=rows["time"].max(),
+        first=rows.select(pl.col("time").min()).item(),
+        last=rows.select(pl.col("time").max()).item(),
     )
     rows = with_calendar(rows=rows, grid=grid)
     cutoff = training_cutoff_time(month=month)
