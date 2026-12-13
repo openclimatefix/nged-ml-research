@@ -404,5 +404,37 @@ while `GK` and the same fold on ERA5 weather missed by under 1.1 GW. The floor a
 training, update, and test rows alike, before the clamp, and the saved predictions flag each
 floored row in `solar_floored`. The 1 W/m² threshold was chosen after seeing the March fold. Each
 fold also refuses a local hour where the mean absolute gap between `G` and `GK` exceeds 5 GW, a
-check on the pipeline rather than on forecast skill. The floored-row counts by local hour are
-tabled below once the smoke folds have run.
+check on the pipeline rather than on forecast skill.
+
+**The floor zeroes only twilight hours in the 09:00 UTC smoke folds of 2025, a post hoc table.**
+Every floored row is, by construction, between 0 and 1 W/m², against a midday value of about 100
+to 800 W/m². At local hours 09 to 15 the floor zeroes no row in any fold, and at hour 08 one
+January test row. The rows it zeroes sit at the winter dawn and dusk hours (07 and 16 to 20) and
+the summer night and early-morning hours (22 to 05). Each fold holds about 3,000 training rows per
+local hour, and the floor zeroes 4.3% of the training rows at hours 06 to 18. Against the same
+January, April, and July folds without the floor, the forecasts of `G` and `GK` at hours 08 to 15
+change by at most 0.005 MW at all three origins. At the 08:00 UTC origin, hours 01 to 03
+moved by 290 to 450 MW mean absolute, and the mean absolute error of `G` there fell from 700 to
+740 MW to 580 to 610 MW. On the March 2025 fold, the error of `G` at hours 00 to 02 is now 515 to
+610 MW, against 580 to 670 MW on ERA5 weather. Counts of floored rows per local hour (hours with
+none omitted; the smoke folds at 09:00 UTC):
+
+| Local hour | Training rows (Jan / Mar / Mar ERA5 / Apr / Jul) | Update rows | Test rows |
+|---:|---|---|---|
+| 00 | 0 / 4 / 0 / 4 / 3 | 0 / 32 / 0 / 3 / 9 | 0 / 29 / 0 / 2 / 6 |
+| 01 | 0 / 4 / 0 / 4 / 4 | 0 / 32 / 0 / 8 / 13 | 0 / 29 / 0 / 7 / 13 |
+| 02 | 0 / 4 / 0 / 4 / 4 | 0 / 32 / 0 / 8 / 13 | 0 / 29 / 0 / 7 / 13 |
+| 03 | 313 / 313 / 313 / 317 / 342 | 0 / 10 / 0 / 8 / 32 | 0 / 10 / 0 / 7 / 29 |
+| 04 | 743 / 743 / 743 / 747 / 791 | 0 / 11 / 0 / 2 / 34 | 0 / 11 / 0 / 0 / 31 |
+| 05 | 321 / 321 / 321 / 329 / 344 | 0 / 11 / 9 / 4 / 0 | 0 / 11 / 9 / 2 / 0 |
+| 06 | 291 / 291 / 294 / 300 / 301 | 0 / 8 / 7 / 1 / 0 | 0 / 8 / 4 / 0 / 0 |
+| 07 | 412 / 429 / 429 / 429 / 429 | 32 / 0 / 0 / 0 / 0 | 29 / 0 / 0 / 0 / 0 |
+| 08 | 0 / 0 / 0 / 0 / 0 | 1 / 0 / 0 / 0 / 0 | 1 / 0 / 0 / 0 / 0 |
+| 16 | 522 / 539 / 539 / 539 / 539 | 23 / 0 / 0 / 0 / 0 | 20 / 0 / 0 / 0 / 0 |
+| 17 | 156 / 178 / 177 / 177 / 177 | 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 |
+| 18 | 270 / 270 / 270 / 287 / 287 | 12 / 8 / 17 / 0 / 0 | 12 / 8 / 17 / 0 / 0 |
+| 19 | 112 / 112 / 112 / 112 / 112 | 12 / 8 / 0 / 0 / 0 | 12 / 8 / 0 / 0 / 0 |
+| 20 | 312 / 312 / 312 / 312 / 332 | 12 / 8 / 1 / 5 / 0 | 12 / 8 / 1 / 5 / 0 |
+| 21 | 499 / 499 / 499 / 499 / 531 | 0 / 1 / 0 / 0 / 0 | 0 / 1 / 0 / 0 / 0 |
+| 22 | 455 / 455 / 455 / 455 / 488 | 0 / 1 / 0 / 2 / 34 | 0 / 1 / 0 / 2 / 31 |
+| 23 | 0 / 0 / 0 / 0 / 4 | 0 / 1 / 0 / 2 / 9 | 0 / 1 / 0 / 2 / 6 |
