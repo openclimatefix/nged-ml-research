@@ -2,8 +2,8 @@
 
 Every number is a mean over the six metered solar farms in percent or points of the stored
 effective capacity. No farm is named and no calendar date is drawn: months carry "Y1" or "Y2", and
-the example forecasts count days from the run, with farm labels drawn privately (shuffled, never
-stored).
+the example forecasts count days from the run, and carry no farm label and no month (the page
+says which period each panel is drawn from).
 
 1. **Reliability diagram** over Y: the share of observations below each quantile, four arms.
 2. **Inside90 by lead-day band** in D and in Y10, four arms.
@@ -55,9 +55,9 @@ REFERENCE_COLOUR: Final[str] = "#333333"
 SOLID: Final[list[int]] = [1, 0]
 DASHED: Final[list[int]] = [5, 4]
 EXAMPLES: Final[tuple[tuple[str, str], ...]] = (
-    ("2025-10-01", "October, first autumn"),
-    ("2026-10-01", "October, second autumn"),
-    ("2026-11-01", "November 2026"),
+    ("2025-10-01", "Panel 1"),
+    ("2026-10-01", "Panel 2"),
+    ("2026-11-01", "Panel 3"),
 )
 WITH_K: Final[bool] = "--with-k" in sys.argv
 """Draw the November 2026 panel and factor rows only after `facts_confirm.json` exists."""
@@ -360,10 +360,9 @@ def example_panel(*, data: pl.DataFrame, title: str) -> alt.Chart:
 def figure_examples() -> alt.TopLevelMixin:
     """Draw the example forecasts of E0, A2, A2W, and A2S in three periods."""
     seeds = e795.finished_seeds(families=("E0", "A2"))
-    labels = secrets.SystemRandom().sample(range(1, 7), 3)
     panels = []
     shown = EXAMPLES if WITH_K else EXAMPLES[:2]
-    for (month, name), label in zip(shown, labels, strict=False):
+    for month, name in shown:
         refit = datetime.combine(date.fromisoformat(month), datetime.min.time(), tzinfo=UTC)
         tables = {
             "E0": e795.served(family="E0", refit=refit, seeds=seeds),
@@ -372,14 +371,14 @@ def figure_examples() -> alt.TopLevelMixin:
             "A2S": arms_module.load_arm(arm="A2S", refit=refit),
         }
         data = example_run(month=month, arms_tables=tables)
-        panels.append(example_panel(data=data, title=f"{name}: farm {label}"))
+        panels.append(example_panel(data=data, title=name))
     return (
         alt.vconcat(*panels)  # ty: ignore[invalid-explicit-return]
         .properties(
             title=alt.TitleParams(
                 "Example forecasts of four arms against observed power",
                 subtitle=[
-                    "One random run and farm per period. Daylight half-hours only; day 1 is the",
+                    "One random run and farm per panel. Daylight half-hours only; day 1 is the",
                     "day of the run. Solid: medians and observed power; dashed: 5% and 95%.",
                 ],
             )
