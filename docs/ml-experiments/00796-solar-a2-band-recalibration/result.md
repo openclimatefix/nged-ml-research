@@ -2,7 +2,8 @@
 id: "00796"
 slug: solar-a2-band-recalibration
 title: >-
-  Can the forecast ranges of the solar network trained on CAMS and ERA5 and fed ENS (arm A2) be
+  Can the forecast ranges of the solar neural network trained on CAMS and ERA5 and fed ENS (arm
+  A2) be
   recalibrated so that its CRPS is no worse than the ENS-trained network's (arm E0), with A2's
   median
   and autumn bias gain unchanged?
@@ -14,7 +15,8 @@ kind: other
 date: 2026-12-13
 size: >-
   Anything else, light tier. (1) Stores private Parquet tables of recalibrated quantiles per refit
-  and a facts file; fits no network and uses no GPU (0 GPU-process-hours; about 1 CPU-process-hour
+  and a facts file; fits no neural network and uses no GPU (0 GPU-process-hours; about 1 CPU-
+  process-hour
   planned). (2) Two candidate designs test the hypothesis (a borrowed band shape, A2W, and a
   trailing spread scaling, A2S); both are fixed here before any number is computed. (3) Spans
   code from experiments 666, 788, 792, and 795, imported unchanged. (4) Touches no serving path, no
@@ -88,11 +90,12 @@ lessons: >-
   because the two halves scale separately and so also shift a band around a biased median. A2S
   leaves A2's November 2026 bias of 6.0 points in place, where E0B is at 1.7.
 take_home_message: >-
-  The solar network trained on past-weather estimates forecasts the middle of the power range better
-  than the ensemble-trained network but states ranges that are too narrow. Widening those ranges by
-  how wrong the network was over the last 28 days brings its probabilistic score back to the
-  ensemble-trained network's level, to within 0.05 points of capacity on the score, so the network's
-  median can be used with widened ranges. The ranges are slightly too wide (93% of observations
+  The solar neural network trained on past-weather estimates forecasts the middle of the power range
+  better than the ensemble-trained neural network but states ranges that are too narrow. Widening
+  those ranges by how wrong the neural network was over the last 28 days brings its probabilistic
+  score back to the ensemble-trained neural network's level, to within 0.05 points of capacity on
+  the score, so the median of the neural network trained on past-weather estimates can be used with
+  widened ranges. The ranges are slightly too wide (93% of observations
   fall inside a band meant to hold 90%), and the result could not rule out a loss of 0.17 points,
   so it is a candidate and not a settled gain.
 production_status: candidate
@@ -101,51 +104,55 @@ advice:
   - >-
     Give A2's median recalibrated bands by scaling its offsets from the median with factors learned
     from A2's own trailing 28 days (lower and upper half, 14 lead-day bands), not by borrowing
-    the ENS-trained network's band shape (A2S against A2W over Y).
+    the ENS-trained neural network's band shape (A2S against A2W over Y).
   - >-
     Before porting A2S, compare it with the trailing 28-day bias correction of the ENS-trained
-    network on both bias and CRPS: A2S has the lower CRPS over Y (-0.24, interval -0.40 to -0.09),
-    but in November 2026 A2S keeps A2's bias of 6.0 points where E0B has 1.7 (the K block).
+    neural network on both bias and CRPS: A2S has the lower CRPS over Y (-0.24, interval -0.40 to
+    -0.09), but in November 2026 A2S keeps A2's bias of 6.0 points where E0B has 1.7 (the K block).
   - >-
     Expect wider factors at long leads: A2S's mean factor grows from 1.5 (lower half) and 1.3
     (upper half) at 12 to 36 hours to about 2.2 and 1.7 at 12 to 14 days (the A2S factors figure).
   - >-
-    Do not test a scaling on the ensemble-trained network expecting a gain over the 14 months: the
-    same scaling changes E0's CRPS by +0.006 (E0R over Y), so the spread of E0 is already about
-    right there.
+    Do not test a scaling on the ensemble-trained neural network expecting a gain over the 14
+    months: the same scaling changes E0's CRPS by +0.006 (E0R over Y), so the spread of E0 is
+    already about right there.
 ---
 
 We asked whether the forecast ranges of a solar neural network can be repaired after the fact,
 without refitting. The network is arm A2 of [experiment
 795](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md): it trains on
 estimates of past weather (CAMS, the Copernicus Atmosphere Monitoring Service's satellite-derived
-irradiance, and ERA5, the European Centre for Medium-Range Weather Forecasts' (ECMWF's) reanalysis of
+irradiance, and ERA5, the European Centre for Medium-Range Weather Forecasts' (ECMWF's) reanalysis
+of
 past weather) and is fed ENS, ECMWF's 51-member ensemble forecast, when it forecasts. Its median has
 a smaller autumn bias than the median of arm E0, the same network trained on ENS. Its forecast
 ranges (the 11 quantiles from the 1st to the 99th percentile of power) are too narrow, so its
 continuous ranked probability score (CRPS, a score for the whole forecast range; smaller is better)
-is 0.56 points of capacity worse than E0's. We kept A2's median and rebuilt the ranges two ways, from
+is 0.56 points of capacity worse than E0's. We kept A2's median and rebuilt the ranges two ways,
+from
 the quantiles stored by experiment 795. **Scaling A2's ranges by factors learned from A2's own last
 28 days of errors (A2S) brings the CRPS back to within 0.045 points of E0's, but the interval is too
 wide to call the result non-inferior, so the verdict is `partly supported`.** Borrowing E0's range
 shape (A2W) does not work.
 
-**Every block except K was scored before for A2 and E0, and the idea of widening A2's ranges comes
-from that result.** The two candidates and every setting (window, grid, bands, margin) were fixed in
-the plan before any A2W or A2S number existed, and nothing changed after the first score. Block K
-(runs of November 2026) is fresh for A2W and A2S only. The page keeps the registered verdict mapping
-and does not read the numbers differently after the fact.
+**Every block except K was scored before for A2 and E0.** The idea of widening A2's ranges comes
+from that earlier score. The two candidates and every setting (window, grid, bands, margin) were
+fixed in the plan before any A2W or A2S number existed, and nothing changed after the first score.
+Block K (runs of November 2026) is fresh for A2W and A2S only. The page keeps the registered verdict
+mapping and does not read the numbers differently after the fact.
 
 ## Verdict
 
-The score is the daylight CRPS (twice the mean pinball loss over the 11 quantile levels) in points of
+The score is the daylight CRPS (twice the mean pinball loss over the 11 quantile levels) in points
+of
 stored effective capacity, over the daylight half-hours (sun at least 5 degrees up) of the six
 metered solar farms, on 00 UTC runs at leads of 12 to 347.5 hours. The arms:
 
 - **E0:** trained and fed on ENS (experiment 795's control).
 - **A2:** trained on CAMS and ERA5, fed ENS (experiment 795's reference).
 - **A2W:** A2's median with E0's offsets from E0's median, row by row (no parameters).
-- **A2S:** A2 with its offsets from the median multiplied by a factor for the lower half (q01 to q40)
+- **A2S:** A2 with its offsets from the median multiplied by a factor for the lower half (q01 to
+  q40)
   and one for the upper half (q60 to q99), found for each run and each of 14 lead-day bands from
   A2's
   pinball losses over the 27 whole days ending one day before the run's origin.
@@ -200,20 +207,22 @@ above q99 (over 2.5%), and H over D is +0.223 (over the margin).
 **Predictions against results.** A2S: H over Y predicted +0.05 (-0.15 to +0.25), found +0.045; Y10
 predicted +0.05, found +0.068; D predicted +0.10, found -0.012; K predicted -0.10, found +0.079; all
 inside their ranges. Inside90 was predicted at 86% to 90% and came out at 93.4%, and above q99
-was predicted at about 1.5% and came out at 0.76%: A2S's ranges are slightly too wide, and that
-contradicts the prediction too. A2W: H over Y predicted -0.15 (-0.35 to +0.05), found +0.122; Y10
+was predicted at about 1.5% and came out at 0.76%: A2S's ranges are slightly too wide. Both of these
+results
+contradict the prediction. A2W: H over Y predicted -0.15 (-0.35 to +0.05), found +0.122; Y10
 predicted -0.15, found +0.081; D predicted -0.10, found +0.223; K predicted -0.20, found +0.014;
 inside90 predicted 87% to 89%, found 84.7%; above q99 predicted about 2%, found 3.0%; predicted
 verdict `supported`, found `not supported`. A2S's predicted verdict (`partly supported` or
 `supported`) held. In Y10, inside90 is 93.3% and above q99 0.74% for A2S, and 85.7% and 3.7% for
 A2W, so the calibration pattern is the same outside the autumn months.
 
-**The experiment's verdict is `partly supported`, with A2S as the best arm.** Sign case: A2S
-passes Y as a point estimate and fails only on the interval, A2W fails Y, D, and both calibration
-conditions. That is the case "A2S supported, A2W not", read with the weaker verdict: E0's band is
-shaped around E0's own median and does not fit A2's, whose errors have a different shape (the
-reliability figure shows A2W's lowest quantiles too high: 4.8% of observations lie below q01 and
-7.5% below q05). E0R changes E0's CRPS by +0.006 (-0.039 to +0.056), whereas A2S lowers A2's
+**The experiment's verdict is `partly supported`, with A2S as the best arm.** The plan's sign-case
+table (below) reads the outcome as follows. A2S passes Y as a point estimate and fails only on the
+interval. A2W fails Y, D, and both calibration conditions. This pattern is the case "A2S supported,
+A2W not", read with the weaker verdict: E0's
+band is shaped around E0's own median and does not fit A2's, whose errors have a different shape
+(the reliability figure shows A2W's lowest quantiles too high: 4.8% of observations lie below q01
+and 7.5% below q05). E0R changes E0's CRPS by +0.006 (-0.039 to +0.056), whereas A2S lowers A2's
 CRPS by 0.515, so the scaling machinery does not earn the gain by itself.
 
 **Sign-case table, filled in.**
@@ -255,7 +264,7 @@ and carries no farm label.
   795's B, MAE, and CRPS over D and Y to 0.001 points (all 18 values, differences below 1e-5). A
   synthetic check (forecasts of spread 1 against 200,000 observations of spread 2) returns the
   factor
-  2.00 on both sides, and a small check of `band_swap` keeps A2's median and moves E0's offsets
+  2.00 on both sides. A small check of `band_swap` keeps A2's median and moves E0's offsets
   around it.
 - **Median and B equalities.** The largest difference between A2's median and the median of A2W or
   A2S over all rows is 0.0 MW, and B and MAE of A2W and A2S equal A2's exactly in every block.
@@ -264,10 +273,12 @@ and carries no farm label.
   construction: the median is A2's, which is better, and the bands are not fully repaired.
 - **Seed-split null.** A2W built from seeds 310 to 314 against A2W built from seeds 315 to 319
   differ by +0.008 CRPS over Y (95% interval -0.005 to +0.021).
-- **E0R and A2W-B.** E0R minus E0 is +0.006 (-0.039 to +0.056). A2W-B (A2W times A2's trailing ratio)
+- **E0R and A2W-B.** E0R minus E0 is +0.006 (-0.039 to +0.056). A2W-B (A2W times A2's trailing
+  ratio)
   is 0.343 worse than E0 (0.183 to 0.508): bias correction and borrowed bands do not combine.
-- **Bootstrap seed.** The draws use RNG seed 796 (asserted in the code), not experiment 795's seed
-  of 795; the 14-month rows (680,326) match experiment 795's, plus 26,173 rows for K.
+- **Bootstrap seed.** The draws use random-number-generator (RNG) seed 796 (asserted in the code),
+  not experiment 795's seed of 795. The 14-month rows (680,326) match experiment 795's, plus 26,173
+  rows for K.
 - **Row floor and grid.** The window held about 3,100 to 3,350 rows in every band for the origins
   of 2025-09 (at least 1,923 for any scored pair), because the stored forecasts start on
   2025-08-01 and the window needs only 27 days. The 133 (run, band) pairs under 200 rows (2.0% of
@@ -290,15 +301,20 @@ and carries no farm label.
   that
   the bands fit both autumns. K's +0.079 is an ordinary month: the monthly H of A2S over Y ranges
   from -0.41 to +0.51.
-- **The margin and the interval.** The upper half of the deciding interval (0.12 points) is wider
-  than the margin (0.10), so `supported` needed a point estimate of about -0.02 or lower: A2S would
+- **The margin and the interval.** The distance from the point estimate to the upper bound of the
+  deciding interval
+  (0.12 points) is wider than the margin (0.10), so `supported` needed a point estimate of about
+  -0.02 or lower: A2S would
   have had to beat E0. `partly supported` here means "consistent with near-equality, and not shown
   non-inferior".
-- **Triggers that fired.** Trigger 2 (a result contradicts its prediction): A2W's CRPS contrast was
+- **Audit triggers that fired** (the project's list of conditions that call for an audit).
+  Trigger 2 (a result contradicts its prediction): A2W's CRPS contrast was
   predicted at -0.15 and came out at +0.122, and A2S's inside90 was predicted at 86% to 90% and
   came out at 93.4%; the explanation above (E0's band shape fits E0's
   biased median, not A2's) is read from the reliability figure and was not tested by a further run.
-  Trigger 3 (CRPS and MAE contrasts disagree): triaged above. Trigger 7 (a later design depends on
+  Trigger 3 (the contrasts on CRPS and on the error of the median point in different
+  directions): triaged in the bullet on the error of the median above. Trigger 7 (a later design
+  depends on
   this result): the manager's audit, listed in the pull request.
 - **Disclosed departures.** A failed look-ahead check makes the whole experiment `inconclusive` in
   the code, not only A2S `invalid` as the plan says; no check failed. The window is 27 whole
@@ -307,40 +323,45 @@ and carries no farm label.
 ## Data bugs found and how they were corrected
 
 The first light-tier review found one defect before any real row was scored: `band_swap` named the
-column `q50_donor` twice, which raises a `DuplicateError`. The fix removed the extra column and added
-a known-answer check of `band_swap`. No data bug was found in the stored tables or the observed power:
-the 18 known-answer values, the equality of B and MAE, and the row counts all matched experiment 795.
+column `q50_donor` twice, which raises a `DuplicateError`. The fix removed the extra column and
+added
+a known-answer check of `band_swap`. No data bug was found in the stored tables or the observed
+power:
+the 18 known-answer values, the equality of B and MAE, and the row counts all matched experiment
+795.
 
 ## What a production version would need
 
 - **A2S:** A2's stored forecasts and the observed power of the last 28 days at forecast time, with
   telemetry up to 11:30 UTC on the day before the origin, and the factors recomputed for each run
   and lead-day band. A cold start needs about six weeks of A2 forecasts, because the long-lead bands
-  reach back about 43 days; a window under 200 rows falls back to A2's raw bands, which put 70% of
+  reach back about 43 days. A window under 200 rows falls back to A2's raw bands, which put 70% of
   observations inside the 5% to 95% band, so production needs a different fallback. A2S needs no
-  second network. The CAMS and ERA5 training
+  second neural network. The CAMS and ERA5 training
   tables of experiment 795 are needed for A2 either way.
-- **A2W:** A2 and E0 trained at every refit (two networks), which A2W's result does not justify.
+- **A2W:** A2 and E0 trained at every refit (two neural networks), which A2W's result does not
+  justify.
 - **Open reading for a port:** over Y, A2S has a lower CRPS than E0B (-0.24, -0.40 to -0.09) and a
   lower bias statistic (B 2.11 against 2.60; over D, 1.69 against 3.44). In November 2026 the point
   estimates of the CRPS are equal (6.73 and 6.71; no interval was computed for that contrast), but
   A2S keeps A2's bias (B 6.0 points against E0B's 1.7). A port choice between A2S and E0B therefore
-  depends on how the November bias is read: it is one month.
+  depends on how the November bias is read, and that bias comes from one month.
 
 ## What was not done
 
-No network was refitted and no ENS-spread input was tested. No prospective month after November 2026
-was scored. The margin of +0.10 was kept as the manager set it; a margin of zero would read
-`not supported`, because the point estimate (+0.045) is not below zero.
+No neural network was refitted and no ENS-spread input was tested. No prospective month after
+November 2026 was scored. The margin of +0.10 was kept as the manager set it; a margin of zero would
+read `not supported`, because the point estimate (+0.045) is not below zero.
 
 ## Method
 
 **Architecture and arms.**
 
 - The arms are built from experiment 795's seed-averaged quantile tables (seeds 310 to 319, 16
-  monthly refits from 2025-08-01 to 2026-11-01), sorted by `e00795_score.served`. No network is
-  fitted.
-- A2W: `q_k = q50(A2) + (q_k(E0) - q50(E0))`, sorted, clipped to 0 and the new capacity; mixture mean
+  monthly refits from 2025-08-01 to 2026-11-01), sorted by `e00795_score.served`. No neural
+  network is fitted.
+- A2W: `q_k = q50(A2) + (q_k(E0) - q50(E0))`, sorted, clipped to 0 and the new capacity; mixture
+  mean
   `q50(A2) + (mean(E0) - q50(E0))`.
 - A2S: factors `s_lo` (q01 to q40) and `s_hi` (q60 to q99) from the grid 0.50 to 4.00 in steps of
   0.05 minimise the summed pinball loss in points of capacity of the five quantiles (after clipping)
@@ -350,8 +371,9 @@ was scored. The margin of +0.10 was kept as the manager set it; a margin of zero
   unchanged. The loss is computed once per row and grid value and summed by day, band, and side.
 - E0R applies A2S's procedure to E0. A2W-B multiplies A2W by experiment 795's trailing ratio of A2.
 
-**Training regime.** None: no network is fitted, and 0 GPU-process-hours and about 1.5 CPU-minutes
-(one process, cores 20 to 25) were used. The stored networks are experiment 795's.
+**Training regime.** None: no neural network is fitted, and 0 GPU-process-hours and about 1.5
+CPU-minutes (one process) were used. The stored neural networks are experiment
+795's.
 
 **Measurement.**
 
@@ -368,23 +390,25 @@ was scored. The margin of +0.10 was kept as the manager set it; a margin of zero
 
 - `ml-experiments/00796-solar-a2-band-recalibration/e00796_common.py`: paths, seeds, blocks, margin,
   grid, and window constants; failure record to this experiment's folder.
-- `e00796_arms.py`: builds A2W, A2S, E0R, A2W-B, and the seed halves of A2W (the fast factor search).
+- `e00796_arms.py`: builds A2W, A2S, E0R, A2W-B, and the seed halves of A2W (the fast factor
+  search).
 - `e00796_score.py`: scores the arms with the registered contrasts and the verdict mapping
   (`--part dev`, `--part confirm`).
 - `e00796_checks.py`: verdict-mapping cases, the synthetic known answer, the `band_swap` check, and
   the brute-force look-ahead check.
-- `e00796_phases.sh`: the launcher (capped systemd scopes, `taskset -c 20-25`, the review gate, the
-  CPU-hour stop line).
+- `e00796_phases.sh`: the launcher (capped memory scopes, the review gate, the CPU-hour stop line).
 - `post/e00796_charts.py`: the four figures.
 - Read: experiment 795's stored quantile tables
   `data/ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/fits/{E0,A2}/`
   and `scores/facts_dev.json`, and experiment 792's input tables under
   `data/ml-experiments/00792-solar-network-extra-ens-weather-inputs/inputs/`.
-- Written: `data/ml-experiments/00796-solar-a2-band-recalibration/` with `arms/<arm>/refit=*.parquet`,
+- Written: `data/ml-experiments/00796-solar-a2-band-recalibration/` with
+  `arms/<arm>/refit=*.parquet`,
   `arms/factors_A2S.parquet`, `arms/factors_E0R.parquet`, `scores/facts_dev.json`,
   `scores/facts_confirm.json`, `checks.json` (private), `time_log.csv`, `review/`, and
   `HANDOVER.md`.
-- Committed beside this page: `facts_dev.json` and `facts_confirm.json` (aggregates), and the four SVG
+- Committed beside this page: `facts_dev.json` and `facts_confirm.json` (aggregates), and the four
+  SVG
   figures.
 - Reused code, unchanged: experiments 666, 745, 788, 791, 792, and
   [795](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md).
