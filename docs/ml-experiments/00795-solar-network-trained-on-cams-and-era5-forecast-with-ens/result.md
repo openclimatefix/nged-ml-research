@@ -129,7 +129,7 @@ lessons: >-
   get too narrow: the share of observations above the 99th percentile is 5.9% for A2 against 1.6%
   for E0. A trailing 28-day correction of E0 gets about half of the bias gain without any new
   training data, and in November 2026 its point estimate beats A2 on bias (the interval includes
-  zero). The first autumn shows no bias gain,
+  zero). The first autumn shows no clear bias gain,
   because A2 over-forecasts by 2.1 points there.
 take_home_message: >-
   Training the solar forecast on estimates of past weather instead of past ensemble forecasts
@@ -234,7 +234,10 @@ median, and CRPS the continuous ranked probability score. Intervals are in
 | E0S: E0 trained on leads under 36 hours | 6.18 | 15.25 | 8.13 | 7.23 | 2.89% | 7.86 | 7.12 |
 
 A well-calibrated forecast has 1% of observations above its 99th percentile. A2's share is 5.85% in
-D and 15.55% in K, so its upper ranges are too low. The month-by-half-hour climatology has a mean
+D and 15.55% in K, so its upper ranges are too low. Its lower ranges are too high as well: 15.1% of
+its observations lie below q05 in D, where 5% is ideal. The share inside the 5% to 95% range is 68%
+to 71% for A2 against 88% to 89% for E0 (audit). The
+month-by-half-hour climatology has a mean
 absolute error of 16.29 points on the same rows.
 
 ## Checks
@@ -249,8 +252,10 @@ absolute error of 16.29 points on the same rows.
   over the 14 months (the MAE of A2 is 0.31 points lower, interval 0.07 to 0.55, while CRPS is 0.56
   points higher).
 - **Triggers.** Trigger 3 (a quantile-score contrast and an error contrast that disagree) and
-  trigger 2 (a result that contradicts its prediction with no tested explanation, here the share
-  above the 99th percentile) fired. The audit has not run, so this list links no audit report.
+  trigger 2 (a result that contradicts its prediction, here the share above the 99th percentile)
+  fired. The audit report is `data/ml-experiments/briefs/795_audit_2026-12-13.md` in the private
+  data folder. It rebuilt every headline number independently from the stored quantile tables, found
+  no leakage, and overturned nothing.
   Trigger 1 (a failed control), trigger 4 (leaving one farm out flips a sign), and trigger 5 (a
   nested arm beating the arm that contains it, or a null control moving the score) did not fire.
   Trigger 6 (a headline interval twice as wide or half as wide as a sister experiment's) and trigger
@@ -273,14 +278,30 @@ absolute error of 16.29 points on the same rows.
   line up with the sun's elevation at a shift of 0
   half-hours.
 - **Predictions that held.** The plan predicted `partly supported` through the harm guard failing,
-  and that is what happened. The predicted bias contrast in D (about +1.5) came out at +3.77. The
+  and that is what happened. The predicted bias contrast in D (+3.0, interval +1.0 to +4.5) came out
+  at +3.77. The
   predicted MAE contrast in D (+0.4, interval -0.2 to +1.2) came out at +0.31, and the per-autumn
   bias contrasts (+0.4 and +6.5) came out at +0.35 and +7.19.
-- **Predictions that missed.** The share of observations above the 99th percentile for A2 was
+- **Predictions that missed or held only partly.** The share of observations above the 99th
+  percentile for A2 was
   predicted at about 2% and is 5.85% in D and 15.55% in K. The CRPS harm over 14 months was
-  predicted at +0.3 and is +0.56. A2 against E0B in K was predicted at about +0.8 on bias and is
-  -4.35. The share above the 99th percentile contradicts its prediction with no tested explanation,
-  so audit trigger 2 fires, and the audit covers it.
+  predicted at +0.3 (interval -0.2 to +1.0) and is +0.56, inside that interval. A2 against E0B on
+  bias was predicted at +0.8 (interval -1 to +3), without naming a block. It held in D (+1.74) and
+  is -4.35 in K. Only the share above the 99th percentile is a clear miss. The audit found the
+  explanation: the bands of A2 are too narrow across the whole distribution, not only at q99.
+
+- **Where the bias gain comes from.** About 95% of the bias gain comes from the second autumn.
+  Leaving out one month at a time leaves a bias contrast of +2.5 to +5.2, and leaving out one farm
+  at a time leaves +3.0 to +4.9, so neither one month nor one farm carries the gain.
+- **Lead.** The gain at leads of days 0 and 1 is +0.68 points, a post hoc reading.
+- **Bands.** A2's 5% to 95% range holds 68% to 71% of observations against 88% to 89% for E0, so
+  the bands are too narrow across the whole distribution. The median level of A2 is a candidate to
+  carry over, and A2's bands are not.
+- **November 2026.** The share above the 99th percentile of 15.55% for A2 is a regime, because E0's
+  share is 4.8% in that month as well.
+- **Scope of the no-harm rule.** The rule that the mean absolute error need only do no harm was
+  written knowing experiment 791's result for the same months, and the autumn block D repeats
+  experiment 791's.
 
 ## Data bugs found and how they were corrected
 
@@ -306,8 +327,7 @@ one design to try. A comparison with E0B in a further month would help, because 
 - **The mean forecast was not scored.** Only the median and the quantiles are scored, so the share
   of
   the bias gain that comes from the shape of the forecast distribution is not separated.
-- **No audit yet.** The audit that the disagreement between CRPS and the error contrast triggers has
-  not run.
+
 - **No second confirmatory month.** K is one month, so a verdict of `supported` could not have
   rested on it alone.
 
@@ -535,8 +555,9 @@ labelled post hoc and reported after the registered one.
   wind, dew point, pressure, and precipitation.
 - **Measurement.** Scored rows are the daylight half-hours (sun at least 5 degrees up) of the six
   farms on 00 UTC runs at leads 12 to 347.5 hours, and truth is the farm's observed power in points
-  of its effective capacity. The 14 months hold 680,326 scored rows and the 14 months plus November
-  2026 hold 706,499. Intervals resample four origin blocks per month with 20,000
+  of its effective capacity. The 14 origin months of block Y hold 680,326 scored rows, and the 15
+  origin months with November 2026 hold 706,499. Intervals resample four origin blocks per month
+  with 20,000
   resamples, widened by the square root of 4/3, at 97.5% for deciding contrasts and 95% elsewhere.
 - **Verdict.** The registered verdict mapping above decides. `supported` needs the mean absolute
   error contrast (E0 minus A2) at no less than -0.20 points, a rule fixed on 2026-12-13 before any

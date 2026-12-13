@@ -22,9 +22,10 @@ imports, the input files, and the options. `--known-answer` runs two fits instea
 2025-09-01 with seed 300, A2 on experiment 791's hourly-CAMS tables, into `known_answer/`.
 
 Jobs are the (refit, family, seed) triples in a fixed order; `--worker k --workers n` runs every
-n-th job from the k-th. Each job appends a line to `time_log.csv`. A process stops before its next
-fit once its fits have taken `--budget-seconds`, with exit code 8; any failure writes a record to
-`failures/` and exits with code 3.
+n-th job from the k-th. Each job appends a line to `time_log.csv`, and each process appends a
+`process worker k` line with its wall time when it ends. A process stops before its next fit once
+its wall time, data loading included, has reached `--budget-seconds`, with exit code 8; any failure
+writes a record to `failures/` and exits with code 3.
 
     PYTHONPATH=<folders of experiments 666, 742, 745, 791, and 795> \
         OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=12G -p MemorySwapMax=0 \
@@ -395,6 +396,7 @@ def main() -> None:
         fit_end = time.time()
         history |= {
             "seconds": fit_end - fit_started,
+            # For family E0S this counts the rows before the short-lead filter.
             "train_rows": train.height,
             "target_rows": target.height,
             "last_train_time": f"{last_train}",

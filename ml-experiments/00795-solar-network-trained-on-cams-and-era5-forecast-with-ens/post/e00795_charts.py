@@ -16,6 +16,7 @@ the example forecast counts days from the run.
 """
 
 import json
+import secrets
 import subprocess
 from pathlib import Path
 from typing import Any, Final
@@ -46,8 +47,10 @@ ARM_COLOURS: Final[dict[str, str]] = {
 ZERO_RULE: Final[dict[str, object]] = {"color": "#333333", "strokeWidth": 1}
 ZERO_DASH: Final[list[int]] = [4, 3]
 TRUTH_COLOUR: Final[str] = "#333333"
-EXAMPLE_MONTH_START: Final[str] = "2026-10-01"
-EXAMPLE_FARM: Final[str] = "A"
+MAX_DRAWS: Final[int] = 200
+MIN_OBSERVED_SHARE: Final[float] = 0.95
+EXAMPLE_REFIT: Final[str] = "2026-10-01"
+"""The refit whose runs the example is drawn from; the run and the farm are drawn unseeded."""
 HORIZON_DAYS: Final[int] = 14
 
 
@@ -85,7 +88,7 @@ def zero_rule(*, orient: str = "y") -> alt.Chart:
     """Return the dashed zero reference rule."""
     return (
         alt.Chart(pl.DataFrame({"v": [0.0]}))
-        .mark_rule(**ZERO_RULE, strokeDash=ZERO_DASH)  # ty: ignore[invalid-argument-type]
+        .mark_rule(aria=False, **ZERO_RULE, strokeDash=ZERO_DASH)  # ty: ignore[invalid-argument-type]
         .encode(**{orient: "v:Q"})  # ty: ignore[missing-attribute]
     )
 
@@ -110,12 +113,12 @@ def figure_error_by_month(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
     x = alt.X("month:N", sort=order, title="Origin month", axis=alt.Axis(labelAngle=-45))
     bars = (
         alt.Chart(data)
-        .mark_rule(strokeWidth=2)
+        .mark_rule(aria=False, strokeWidth=2)
         .encode(x=x, y="low:Q", y2="high:Q", color=colour, xOffset="arm:N")  # ty: ignore[missing-attribute]
     )
     dots = (
         alt.Chart(data)
-        .mark_point(filled=True, size=36)
+        .mark_point(aria=False, filled=True, size=36)
         .encode(  # ty: ignore[missing-attribute]
             x=x,
             y=alt.Y("error:Q", title="Error of the median (points of capacity; positive is high)"),
@@ -173,14 +176,14 @@ def figure_contrasts(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
         sub = data.filter(pl.col("metric") == title)
         bars = (
             alt.Chart(sub)
-            .mark_rule(strokeWidth=2, color=ocf.DATA_BLUE)
+            .mark_rule(aria=False, strokeWidth=2, color=ocf.DATA_BLUE)
             .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("comparison:N", sort=order, title=None), x="low:Q", x2="high:Q"
             )
         )
         dots = (
             alt.Chart(sub)
-            .mark_point(filled=True, size=70, color=ocf.DATA_BLUE)
+            .mark_point(aria=False, filled=True, size=70, color=ocf.DATA_BLUE)
             .encode(  # ty: ignore[missing-attribute]
                 y=alt.Y("comparison:N", sort=order, title=None),
                 x=alt.X("point:Q", title=title),
@@ -232,7 +235,7 @@ def figure_lead_bands(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
     for autumn in data["autumn"].unique(maintain_order=True).to_list():
         lines = (
             alt.Chart(data.filter(pl.col("autumn") == autumn))
-            .mark_line(point=True)
+            .mark_line(aria=False, point=True)
             .encode(  # ty: ignore[missing-attribute]
                 x=alt.X(
                     "day:Q", title="Lead (days after the run)", axis=alt.Axis(values=[0, 7, 14])
@@ -288,7 +291,7 @@ def figure_loss(*, root: Path) -> alt.TopLevelMixin:
     )
     lines = (
         alt.Chart(data)
-        .mark_line()
+        .mark_line(aria=False)
         .encode(  # ty: ignore[missing-attribute]
             x=alt.X("epoch:Q", title="Epoch"),
             y=alt.Y(
@@ -302,7 +305,7 @@ def figure_loss(*, root: Path) -> alt.TopLevelMixin:
     )
     best = (
         alt.Chart(data.filter(pl.col("set") == "validation").unique(subset=["arm"]))
-        .mark_rule(strokeWidth=1, opacity=0.6)
+        .mark_rule(aria=False, strokeWidth=1, opacity=0.6)
         .encode(x="best:Q", color=colour)  # ty: ignore[missing-attribute]
     )
     return (
@@ -323,31 +326,45 @@ def figure_loss(*, root: Path) -> alt.TopLevelMixin:
 
 
 def example_rows(*, root: Path) -> pl.DataFrame:
-    """Return one run's quantiles for E0 and A2 at one farm, with the observed power."""
+    """Return one run's quantiles for E0 and A2 at one farm, with the observed power.
+
+    The farm and the run are drawn without a seed and never printed or stored, so the example
+    cannot be traced to a farm or a day. The returned frame holds no timestamp.
+    """
     frames = []
     for family in ("E0", "A2"):
-        table = pl.read_parquet(root / "fits" / family / "refit=2026-10-01_seed=310.parquet")
+        table = pl.read_parquet(root / "fits" / family / f"refit={EXAMPLE_REFIT}_seed=310.parquet")
         frames.append(
-            table.filter(pl.col("series") == EXAMPLE_FARM)
-            .with_columns(arm=pl.lit(family))
-            .select("arm", "time_series_id", "init_time", "time", "new_mw", "q05", "q50", "q95")
+            table.with_columns(arm=pl.lit(family)).select(
+                "arm",
+                "series",
+                "time_series_id",
+                "init_time",
+                "time",
+                "new_mw",
+                "q05",
+                "q50",
+                "q95",
+            )
         )
     both = pl.concat(frames)
-    first = both["init_time"].min()
     observed = (
         e788.observed_power()
         .rename({"valid_time": "time"})
         .with_columns(pl.col("time_series_id").cast(pl.Int32))
     )
-    run = both.filter(pl.col("init_time") == first)
-    truth = (
-        run.select("time", "time_series_id")
-        .unique()
-        .join(observed, on=["time", "time_series_id"], how="inner")
-    )
-    return run.join(truth.select("time", "actual").unique(), on="time", how="left").with_columns(
-        hours=(pl.col("time") - pl.col("init_time")).dt.total_minutes() / 60.0
-    )
+    farms = sorted(both["series"].unique().to_list())
+    runs = sorted(both["init_time"].unique().to_list())
+    for _ in range(MAX_DRAWS):
+        farm, init = secrets.choice(farms), secrets.choice(runs)
+        run = both.filter((pl.col("series") == farm) & (pl.col("init_time") == init))
+        joined = run.join(observed, on=["time", "time_series_id"], how="left")
+        if float(joined["actual"].is_not_null().to_numpy().mean()) >= MIN_OBSERVED_SHARE:
+            return joined.with_columns(
+                hours=(pl.col("time") - pl.col("init_time")).dt.total_minutes() / 60.0
+            ).drop("time", "init_time", "series", "time_series_id")
+    msg = "no example run with observed power found"
+    raise RuntimeError(msg)
 
 
 def forecast_panel(*, data: pl.DataFrame, domain: list[float], title: alt.TitleParams) -> alt.Chart:
@@ -367,12 +384,12 @@ def forecast_panel(*, data: pl.DataFrame, domain: list[float], title: alt.TitleP
     )
     band = (
         alt.Chart(data)
-        .mark_area(opacity=0.2, clip=True)
+        .mark_area(aria=False, opacity=0.2, clip=True)
         .encode(x=x, y="lo:Q", y2="hi:Q", color=colour)  # ty: ignore[missing-attribute]
     )
     median = (
         alt.Chart(data)
-        .mark_line(strokeWidth=1.5, clip=True)
+        .mark_line(aria=False, strokeWidth=1.5, clip=True)
         .encode(  # ty: ignore[missing-attribute]
             x=x, y=alt.Y("q50p:Q", title="Power (% of capacity)"), color=colour
         )
@@ -384,7 +401,7 @@ def forecast_panel(*, data: pl.DataFrame, domain: list[float], title: alt.TitleP
     )
     truth = (
         alt.Chart(observed)
-        .mark_line(strokeWidth=1.2, clip=True)
+        .mark_line(aria=False, strokeWidth=1.2, clip=True)
         .encode(x=x, y="q50p:Q", color=colour)  # ty: ignore[missing-attribute]
     )
     return (band + median + truth).properties(width=PLOT_WIDTH, height=190, title=title)
@@ -406,7 +423,7 @@ def figure_example(*, root: Path) -> alt.TopLevelMixin:
         title=alt.TitleParams(
             "Day-ahead forecast, the second day of one run",
             subtitle=[
-                "One of the six farms, one run in October of the second year. Black line:",
+                "One of the six farms, one run, drawn at random. Black line:",
                 "observed power. Daylight hours (04 to 20 UTC) only.",
             ],
         ),
