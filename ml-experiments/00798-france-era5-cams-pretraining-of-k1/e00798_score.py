@@ -7,6 +7,8 @@ the three seeds.
 
 Modes (`--mode`):
 
+- `hour_profile`: the mean ERA5-or-CAMS minus ENS difference per weather column and UTC hour on
+  the overlap, which needs no chain. Writes `scores/era5_minus_ens.parquet`.
 - `control_check`: re-fits of K1 on the first screen month, all three seeds, against the stored
   chains. The check passes if the 3-seed mean MAE is within 25 MW of the stored value and each new
   seed lies within the stored seeds' range widened by 25 MW. Writes `scores/control_check.json`.
@@ -28,6 +30,7 @@ that stopped at their epoch limit in each step.
 
 import argparse
 import json
+import os
 from datetime import date
 from pathlib import Path
 from typing import Final
@@ -35,7 +38,9 @@ from typing import Final
 import numpy as np
 import polars as pl
 from e00779_score import (
+    MEDIAN_COLUMN,
     N_RESAMPLES,
+    QUANTILE_COLUMNS,
     chain_losses,
     contrast,
     metrics,
@@ -71,7 +76,7 @@ from e00798_settings import (
 )
 from e00798_world import ENS_COLUMN_MAP, local_midnight_utc, read_hourly_weather
 
-MODES: Final[tuple[str, ...]] = ("control_check", "stage_a", "final")
+MODES: Final[tuple[str, ...]] = ("hour_profile", "control_check", "stage_a", "final")
 CONTRAST_LEVEL: Final[float] = 98.75
 """Bonferroni across four contrasts: 100 - 5 / 4."""
 THRESHOLD_MW: Final[float] = 17.0
@@ -273,14 +278,52 @@ def failed_chain_share(*, root: Path, jobs: list) -> float:
 
 
 def score_stage_a(*, root: Path, national: pl.DataFrame) -> None:
-    """Score the screen months (interim) and write the advance decision."""
+    """Score the screen months (interim) and write the advance decision.
+
+    Only K1 and the finished chains of `p` enter the futility gate, so an unfinished or failed
+    chain of `p`, the placebo, or `l` does not stop the scorer; it counts towards the failure share.
+    """
     months = list(FRANCE_798.country.screen_months)
-    share = failed_chain_share(root=root, jobs=plan_jobs_798(settings=FRANCE_798, phase="stage_a"))
-    losses = read_all(root=root, months=months, national=national)
-    mae = {
-        row["system"]: float(row["mae_mw"]) for row in metrics(rows=losses).iter_rows(named=True)
-    }
-    excess = mae["p"] - mae[K1_ARM]
+    jobs = plan_jobs_798(settings=FRANCE_798, phase="stage_a")
+    share = failed_chain_share(root=root, jobs=jobs)
+    finished_p = [
+        job
+        for job in jobs
+        if job.arm == "p"
+        and (
+            chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed) / "done.json"
+        ).exists()
+    ]
+    k1_settings, k1_root = k1_location(root=root)
+    frames = [
+        read_losses(
+            settings=k1_settings,
+            root=k1_root,
+            arm=K1_ARM,
+            months=months,
+            seeds=FRANCE_798.seeds,
+            national=national,
+        )
+    ]
+    frames += [
+        chain_losses(
+            settings=FRANCE_798,
+            root=root,
+            arm=job.arm,
+            month=job.month,
+            seed=job.seed,
+            kind="test",
+            national=national,
+        )
+        for job in finished_p
+    ]
+    losses = pl.concat(frames)
+    # each arm's MAE: the mean over months of the mean over that month's finished seeds
+    per_month = losses.group_by("system", "month").agg(mae=pl.col("ae").mean())
+    mae = dict(per_month.group_by("system").agg(pl.col("mae").mean()).iter_rows())
+    p_months = {job.month for job in finished_p}
+    complete = p_months == set(months)
+    excess = mae["p"] - mae[K1_ARM] if "p" in mae else None
     payload = {
         "interim": True,
         "months": months,
@@ -288,7 +331,12 @@ def score_stage_a(*, root: Path, national: pl.DataFrame) -> None:
         "p_minus_k1_mw": excess,
         "futility_limit_mw": STAGE_A_FUTILITY_MW,
         "failed_chain_share": share,
-        "advance": excess <= STAGE_A_FUTILITY_MW and share <= STAGE_A_FAILURE_SHARE,
+        "finished_p_chains": len(finished_p),
+        "p_months_covered": sorted(p_months),
+        "advance": complete
+        and excess is not None
+        and excess <= STAGE_A_FUTILITY_MW
+        and share <= STAGE_A_FAILURE_SHARE,
     }
     print(payload)
     write_json(path=root / "scores" / "stage_a.json", payload=payload)
@@ -331,8 +379,7 @@ def decide(*, c1: dict, c2: dict, c3: dict, c4: dict, placebo_k1: dict) -> dict[
         `placebo_worse_than_k1` (the estimate is above zero, so C3 overstates the weather link).
     """
     lo1, hi1 = wide_bounds(result=c1)
-    _, hi2 = wide_bounds(result=c2)
-    lo2, _ = wide_bounds(result=c2)
+    lo2, hi2 = wide_bounds(result=c2)
     _, hi3 = wide_bounds(result=c3)
     _, hi4 = wide_bounds(result=c4)
     lo_placebo, _ = wide_bounds(result=placebo_k1)
@@ -402,7 +449,7 @@ def initial_validation_losses(*, root: Path, months: list[str]) -> pl.DataFrame:
     Returns:
         Columns `arm`, `month`, `seed`, and `initial_val`.
     """
-    k1_settings, k1_root = k1_location(root=root)
+    _, k1_root = k1_location(root=root)
     rows = []
     for arm in (K1_ARM, *NEW_ARMS):
         base = k1_root if arm == K1_ARM else root
@@ -419,7 +466,6 @@ def initial_validation_losses(*, root: Path, months: list[str]) -> pl.DataFrame:
                         "initial_val": summary["steps"][index]["initial_val"],
                     }
                 )
-    del k1_settings
     return pl.DataFrame(rows)
 
 
@@ -458,6 +504,38 @@ def epoch_limit_shares(*, root: Path, months: list[str]) -> pl.DataFrame:
         .group_by("arm", "step_index", "step")
         .agg(chains=pl.len(), epoch_limit_share=pl.col("limit").mean())
         .sort("arm", "step_index")
+    )
+
+
+def write_parquet_atomic(*, frame: pl.DataFrame, path: Path) -> None:
+    """Write a Parquet file through a temporary name, then rename it into place."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    frame.write_parquet(temporary)
+    temporary.replace(path)
+
+
+def median_minus_mean_forecast(*, losses: pl.DataFrame) -> pl.DataFrame:
+    """Return, per arm, the median forecast minus the mean of the 11 quantiles, and its error.
+
+    The network emits 11 quantiles and no mean, so the mean forecast is the mean of the 11 quantile
+    columns. The table is for the national series, the only series that `losses` holds.
+
+    Args:
+        losses: The per-row losses.
+
+    Returns:
+        Columns `system`, `median_minus_mean_mw`, `mae_median_mw`, and `mae_mean_of_quantiles_mw`.
+    """
+    mean_forecast = pl.mean_horizontal(*QUANTILE_COLUMNS)
+    return (
+        losses.group_by("system")
+        .agg(
+            median_minus_mean_mw=(pl.col(MEDIAN_COLUMN) - mean_forecast).mean(),
+            mae_median_mw=(pl.col(MEDIAN_COLUMN) - pl.col("actual_mw")).abs().mean(),
+            mae_mean_of_quantiles_mw=(mean_forecast - pl.col("actual_mw")).abs().mean(),
+        )
+        .sort("system")
     )
 
 
@@ -533,20 +611,21 @@ def score_final(*, settings: RunSettings, root: Path, national: pl.DataFrame) ->
     )
     scores = root / "scores"
     monthly = monthly_mae(losses=losses)
-    monthly.write_parquet(scores / "monthly_mae.parquet")
     table = metrics(rows=losses)
     cold = metrics(rows=losses.filter(slice_masks(settings=settings, rows=losses)[COLDEST_SLICE]))
-    table.write_parquet(scores / "metrics.parquet")
-    cold.write_parquet(scores / "coldest_tenth.parquet")
-    initial_validation_losses(root=root, months=months).write_parquet(
-        scores / "initial_val.parquet"
-    )
-    epoch_limit_shares(root=root, months=months).write_parquet(
-        scores / "epoch_limit_shares.parquet"
-    )
-    era5_minus_ens(
-        settings=settings, first_fold_day=date.fromisoformat(f"{months[0]}-01")
-    ).write_parquet(scores / "era5_minus_ens.parquet")
+    tables = {
+        "monthly_mae": monthly,
+        "metrics": table,
+        "coldest_tenth": cold,
+        "initial_val": initial_validation_losses(root=root, months=months),
+        "epoch_limit_shares": epoch_limit_shares(root=root, months=months),
+        "median_minus_mean": median_minus_mean_forecast(losses=losses),
+        "era5_minus_ens": era5_minus_ens(
+            settings=settings, first_fold_day=date.fromisoformat(f"{months[0]}-01")
+        ),
+    }
+    for name, frame in tables.items():
+        write_parquet_atomic(frame=frame, path=scores / f"{name}.parquet")
     for name, result in results.items():
         print(
             f"{name}: {result['estimate']:.1f} MW, {CONTRAST_LEVEL}% bootstrap "
@@ -577,6 +656,16 @@ def main() -> None:
     settings = SETTINGS_BY_NAME_798[args.country]
     root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
     (root / "scores").mkdir(parents=True, exist_ok=True)
+    if args.mode == "hour_profile":
+        first_dev_month = settings.country.dev_months[0]
+        check_months(settings=settings, months=[first_dev_month], sealed=args.sealed)
+        write_parquet_atomic(
+            frame=era5_minus_ens(
+                settings=settings, first_fold_day=date.fromisoformat(f"{first_dev_month}-01")
+            ),
+            path=root / "scores" / "era5_minus_ens.parquet",
+        )
+        return
     months = {
         "control_check": settings.country.screen_months[:1],
         "stage_a": settings.country.screen_months,

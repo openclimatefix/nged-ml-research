@@ -7,7 +7,7 @@ are missing. The `torch` test skips where torch is missing, as in CI.
 """
 
 import sys
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +28,7 @@ from e00798_settings import (
     FIRST_DEMAND_DAY,
     FIRST_WEATHER_DAY,
     FRANCE_798,
+    SOURCE_BY_ARM,
     STEP_ERA5_PRETRAIN,
     STEPS_BY_ARM,
     is_pretraining,
@@ -50,6 +51,7 @@ from e00798_world import (
     full_iso_years,
     history_frame,
     latest_times,
+    local_midnight_utc,
     read_hourly_weather,
     select_rows_798,
     step0_layout,
@@ -117,7 +119,7 @@ def build_synthetic(
 ) -> tuple[Step0Rows, Layout, pl.DataFrame]:
     """Assemble both arms' step-0 frames on synthetic rows, optionally nulling one temperature."""
     cutoff = step0_cutoff(month=month)
-    end = datetime.combine(cutoff, datetime.min.time())
+    end = local_midnight_utc(country=COUNTRY, day=cutoff)
     weather = synthetic_weather(end=end)
     if drop_hour is not None:
         weather = weather.with_columns(
@@ -314,7 +316,7 @@ def test_step0_look_ahead_guard() -> None:
     """The latest weather hour and the latest demand hour of step 0 are before the cut-off."""
     month = "2018-07"
     rows, layout, _ = build_synthetic(month=month)
-    cutoff = datetime.combine(rows.cutoff, datetime.min.time())
+    cutoff = local_midnight_utc(country=COUNTRY, day=rows.cutoff)
     for frame in rows.frames.values():
         train, held = select_rows_798(
             settings=FRANCE_798, frame=frame, step=STEP_ERA5_PRETRAIN, month=month, layout=layout
@@ -427,6 +429,88 @@ def test_a_derangement_needs_two_years() -> None:
         assert all(year != donor for year, donor in mapping.items())
 
 
+def test_k1_and_l_take_779s_code_path() -> None:
+    """K1 and L read 779's layouts and rows, freeze knots after step 0, and never pre-train."""
+    from e00779_settings import FRANCE_779
+    from e00779_world import layout_for
+
+    k1_779 = FRANCE_779.arm(name="k1")
+    for name in ("k1", "l"):
+        assert SOURCE_BY_ARM[name] == "ens"
+        assert knot_freeze_index(steps=STEPS_BY_ARM[name]) == 0
+        for step in STEPS_BY_ARM[name]:
+            assert not is_pretraining(step=step)
+            assert step0_layout(settings=FRANCE_798, arm=ARM[name], step=step) == layout_for(
+                settings=FRANCE_779, arm=k1_779, step=step
+            )
+
+
+def test_an_ens_step_selects_the_same_rows_as_779() -> None:
+    """`select_rows_798` on an ENS step is experiment 779's `select_rows`, row for row."""
+    from e00779_world import select_rows
+
+    rows, layout, _ = build_synthetic(month=MONTH)
+    frame = rows.frames["era5"].with_columns(
+        actual_filled=pl.lit(value=False), **{column: pl.lit(1.0) for column in layout.features}
+    )
+    for step in STEPS_BY_ARM["k1"]:
+        ours = select_rows_798(
+            settings=FRANCE_798, frame=frame, step=step, month=MONTH, layout=layout
+        )
+        theirs = select_rows(
+            settings=FRANCE_798, frame=frame, step=step, month=MONTH, layout=layout
+        )
+        for mine, other in zip(ours, theirs, strict=True):
+            assert mine.equals(other)
+
+
+def test_instantaneous_era5_hours_average_their_bounding_stamps(tmp_path: Path) -> None:
+    """Hour `t` is the mean of stamps `t` and `t + 1 h`, and the cut-off stamp is never used."""
+    stamps = pl.datetime_range(
+        datetime(2018, 1, 1), datetime(2018, 1, 1, 6), interval="1h", eager=True
+    ).dt.replace_time_zone("UTC")
+    era5 = pl.DataFrame(
+        {
+            "series_id": "FR",
+            "time": stamps,
+            "expver_instant": ["0001"] * (len(stamps) - 1) + ["0005"],
+        }
+    ).with_columns(
+        **{
+            column: pl.Series(np.arange(len(stamps), dtype=float) * 2 + base)
+            for column, base in (
+                ("t2m_k", 280.0),
+                ("d2m_k", 270.0),
+                ("t925_k", 275.0),
+                ("u10_m_s", 1.0),
+                ("v10_m_s", 1.0),
+                ("inversion_k", 1.0),
+                ("strd_w_m2", 300.0),
+                ("tp_mm", 0.1),
+            )
+        }
+    )
+    era5_path = tmp_path / "era5.parquet"
+    cams_path = tmp_path / "cams.parquet"
+    era5.write_parquet(era5_path)
+    cams_times = pl.datetime_range(
+        datetime(2018, 1, 1, 0, 15), datetime(2018, 1, 1, 6), interval="15m", eager=True
+    ).dt.replace_time_zone("UTC")
+    pl.DataFrame({"series_id": "FR", "time": cams_times, "ghi_w_m2": 100.0}).write_parquet(
+        cams_path
+    )
+    end = datetime(2018, 1, 1, 4)
+    weather = read_hourly_weather(
+        country=COUNTRY, end=end, sealed=False, era5_path=era5_path, cams_path=cams_path
+    ).filter(pl.col("series_id") == "FR")
+    temperature = dict(weather.select("time", "temperature_2m_mean").iter_rows())
+    # stamps t and t + 1 h hold 280 + 2i and 282 + 2i: their mean minus 273.15
+    assert temperature[datetime(2018, 1, 1, 1)] == pytest.approx(281.0 + 2 - 273.15)
+    assert temperature[datetime(2018, 1, 1, 2)] == pytest.approx(281.0 + 4 - 273.15)
+    assert temperature[datetime(2018, 1, 1, 3)] is None
+    assert weather["time"].max() == datetime(2018, 1, 1, 3)
+
+
 # ---------------------------------------------------------------------------------------------
 # Real tables
 # ---------------------------------------------------------------------------------------------
@@ -434,19 +518,21 @@ def test_a_derangement_needs_two_years() -> None:
 
 @pytest.mark.skipif(not DATA_PRESENT, reason="experiment 789's tables are not on this machine")
 def test_a_known_era5_hour_lands_on_the_same_naive_utc_hour_as_the_station_row() -> None:
-    """ERA5 2 m temperature at a stamp keeps its UTC hour, and follows 778's station temperature."""
+    """Hour `t` is the mean of ERA5 2 m temperature at stamps `t` and `t + 1 h`, in UTC."""
     from e00779_gate import input_tables
 
     era5 = pl.read_parquet(ERA5_PATH).filter(
         (pl.col("series_id") == "FR") & (pl.col("time").dt.year() == 2022)
     )
     stamp = datetime(2022, 2, 10, 12)
-    raw = era5.filter(pl.col("time") == pl.lit(stamp).dt.replace_time_zone("UTC"))["t2m_k"].item()
+    stamps = [stamp.replace(tzinfo=UTC), (stamp + timedelta(hours=1)).replace(tzinfo=UTC)]
+    raw = era5.filter(pl.col("time").is_in(stamps))["t2m_k"].mean()
     weather = read_hourly_weather(country=COUNTRY, end=datetime(2022, 4, 1), sealed=False).filter(
         (pl.col("series_id") == "FR") & (pl.col("time") >= datetime(2022, 1, 1))
     )
     assert weather["time"].dtype == pl.Datetime("us")
     mapped = weather.filter(pl.col("time") == stamp)["temperature_2m_mean"].item()
+    assert isinstance(raw, float)
     assert mapped == pytest.approx(raw - 273.15)
     stations = pl.read_parquet(
         input_tables(settings=FRANCE_798) / "stations_hourly.parquet"

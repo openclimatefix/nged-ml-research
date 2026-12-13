@@ -18,6 +18,8 @@ station columns:
   week and weekday of a donor ISO year. The history columns are computed once on the donor year's
   own continuous path and then moved to the demand date, hour by hour from local midnight. The
   calendar columns and the demand lags stay those of the demand date.
+  The first, partial ISO year is a recipient only and never donates weather, because it has no full
+  warm-up.
 - **Equal rows:** a demand day on which either arm has a null feature is flagged unusable in both
   arms, so `select_rows_798` gives the two arms the same rows.
 """
@@ -49,7 +51,6 @@ from e00779_world import (
     station_frame,
 )
 from e00798_settings import (
-    ARMS_798,
     FIRST_DEMAND_DAY,
     FIRST_WEATHER_DAY,
     STEP_ERA5_PRETRAIN,
@@ -69,6 +70,11 @@ GRID_MARGIN_DAYS: Final[int] = 9
 CAMS_STEPS_PER_HOUR: Final[int] = 4
 """A CAMS hour is the mean of four 15-minute values, stamped at the ends of the steps."""
 KELVIN: Final[float] = 273.15
+ERA5T_FIRST: Final[datetime] = datetime(2026, 10, 1)  # noqa: DTZ001 - naive UTC, as in 779
+"""The first naive UTC hour of ERA5T in experiment 789's table (its `expver_instant` is `0005`
+from here on and `0001` before), which no fold's cut-off reaches."""
+ERA5_FINAL_EXPVER: Final[str] = "0001"
+"""Experiment 789's `expver_instant` of the final ERA5 release."""
 READ_MARGIN_HOURS: Final[int] = 3
 """A table is read this many hours past the cut-off, so a shifted label is not lost at the edge."""
 STATION_COLUMNS: Final[tuple[str, ...]] = ("station_temperature_c", "station_dew_point_c")
@@ -96,6 +102,10 @@ class ColumnSource:
             An instantaneous ERA5 value keeps its stamp as the label.
         clip_at_zero: Whether a negative value is set to zero, as experiment 778 does to
             precipitation.
+        mean_of_bounding_stamps: Whether the hour labelled `t` takes the mean of the instantaneous
+            stamps `t` and `t + 1 h`, which matches experiment 778's mean of the half-hour
+            midpoints `t + 15 min` and `t + 45 min`. The stamp at the cut-off instant itself is
+            never used, so the last hour before the cut-off is null.
     """
 
     table: Literal["era5", "cams"]
@@ -104,32 +114,38 @@ class ColumnSource:
     offset: float = 0.0
     label_shift_hours: int = 0
     clip_at_zero: bool = False
+    mean_of_bounding_stamps: bool = False
 
 
-# TODO gate (hour convention, gate 4): the label shifts below follow experiment 789's docstring
-# (accumulated fields cover the hour ending at the stamp, instantaneous fields are at the stamp)
-# and experiment 778's start-of-hour labels. An ENS hourly row is the mean of two half-hour
-# values, so an instantaneous ERA5 value at the stamp sits half an hour earlier than the ENS row
-# it matches. The hour-of-day profile comparison of ERA5 and the ENS day-1 means on the overlap
-# decides whether any entry needs another shift; change `label_shift_hours` here, nowhere else.
-# TODO gate (gate 2): that ERA5's `tp_mm` covers the hour ending at its stamp rests on experiment
-# 789's docstring, not on code in this repository.
+# The label shifts follow experiment 789's docstring (accumulated fields cover the hour ending at
+# the stamp) and experiment 778's start-of-hour labels. An ENS hourly row is the mean of two
+# half-hour values, so each instantaneous ERA5 variable takes the mean of its stamps at `t` and
+# `t + 1 h` (gate 4: the 2 m temperature misfit to the ENS 08:00 UTC values on the overlap is
+# 0.581 K with the mean, against 0.685 K with the stamp alone).
 ENS_COLUMN_MAP: Final[dict[str, ColumnSource]] = {
-    "temperature_2m_mean": ColumnSource(table="era5", column="t2m_k", offset=-KELVIN),
-    "dew_point_temperature_2m_mean": ColumnSource(table="era5", column="d2m_k", offset=-KELVIN),
+    "temperature_2m_mean": ColumnSource(
+        table="era5", column="t2m_k", offset=-KELVIN, mean_of_bounding_stamps=True
+    ),
+    "dew_point_temperature_2m_mean": ColumnSource(
+        table="era5", column="d2m_k", offset=-KELVIN, mean_of_bounding_stamps=True
+    ),
     "downward_short_wave_radiation_flux_surface_mean": ColumnSource(
         table="cams", column="ghi_w_m2", label_shift_hours=-1
     ),
     "downward_long_wave_radiation_flux_surface_mean": ColumnSource(
         table="era5", column="strd_w_m2", label_shift_hours=-1
     ),
-    "wind_u_10m_mean": ColumnSource(table="era5", column="u10_m_s"),
-    "wind_v_10m_mean": ColumnSource(table="era5", column="v10_m_s"),
+    "wind_u_10m_mean": ColumnSource(table="era5", column="u10_m_s", mean_of_bounding_stamps=True),
+    "wind_v_10m_mean": ColumnSource(table="era5", column="v10_m_s", mean_of_bounding_stamps=True),
     "precipitation_surface_mean": ColumnSource(
         table="era5", column="tp_mm", label_shift_hours=-1, clip_at_zero=True
     ),
-    "temperature_925hpa_mean": ColumnSource(table="era5", column="t925_k", offset=-KELVIN),
-    "t925_minus_t2m_mean": ColumnSource(table="era5", column="inversion_k"),
+    "temperature_925hpa_mean": ColumnSource(
+        table="era5", column="t925_k", offset=-KELVIN, mean_of_bounding_stamps=True
+    ),
+    "t925_minus_t2m_mean": ColumnSource(
+        table="era5", column="inversion_k", mean_of_bounding_stamps=True
+    ),
 }
 """K1's 9 weather means, each with its source and unit conversion. The ENS units are `°C` for the
 temperatures, `m/s` for the wind, `W/m²` for the radiation, and `mm/h` for precipitation
@@ -254,7 +270,11 @@ def read_hourly_weather(
     era5 = (
         pl.scan_parquet(era5_path)
         .with_columns(naive_utc().alias("time"))
-        .filter(before_sealed(country=country, sealed=sealed) & (pl.col("time") < limit))
+        .filter(
+            before_sealed(country=country, sealed=sealed)
+            & (pl.col("time") < limit)
+            & (pl.col("expver_instant") == ERA5_FINAL_EXPVER)
+        )
         .collect()
     )
     tables = {
@@ -263,10 +283,19 @@ def read_hourly_weather(
     }
     merged: pl.DataFrame | None = None
     for name, source in ENS_COLUMN_MAP.items():
-        value = pl.col(source.column) * source.scale + source.offset
+        table = tables[source.table].sort("series_id", "time")
+        raw = pl.col(source.column)
+        if source.mean_of_bounding_stamps:
+            following = pl.col("time").shift(-1).over("series_id")
+            raw = (
+                pl.when((following == pl.col("time") + pl.duration(hours=1)) & (following < end))
+                .then((raw + raw.shift(-1).over("series_id")) / 2)
+                .otherwise(None)
+            )
+        value = raw * source.scale + source.offset
         if source.clip_at_zero:
             value = value.clip(lower_bound=0.0)
-        piece = tables[source.table].select(
+        piece = table.select(
             "series_id",
             time=pl.col("time") + pl.duration(hours=source.label_shift_hours),
             **{name: value},
@@ -738,7 +767,7 @@ def build_step0(*, settings: RunSettings, month: str, sealed: bool) -> Step0Rows
         weather=weather,
         history=history,
         month=month,
-        layout=step0_layout(settings=settings, arm=ARMS_798[2], step=STEP_ERA5_PRETRAIN),
+        layout=step0_layout(settings=settings, arm=settings.arm(name="p"), step=STEP_ERA5_PRETRAIN),
     )
 
 

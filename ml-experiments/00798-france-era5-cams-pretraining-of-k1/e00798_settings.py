@@ -1,8 +1,8 @@
 """Experiment 798: the arms, the recipes, the phases, and the stop line, as data.
 
-Experiment 798 asks whether pre-training K1 (experiment 779's network for French national demand)
-on ERA5 and CAMS weather lowers its error. It reuses experiment 779's `RunSettings`, `Step`, and
-`Arm`, and adds four arms:
+Experiment 798 asks whether pre-training K1 (experiment 779's neural network for French national
+demand) on ERA5 and CAMS weather lowers its error. It reuses experiment 779's `RunSettings`,
+`Step`, and `Arm`, and adds four arms:
 
 - `k1`: K1's two steps, `STEP_ENS` then `STEP_FINETUNE`. Experiment 798 reads K1's stored chains
   from experiment 779's folder and re-fits only one fold of three seeds as a control check.

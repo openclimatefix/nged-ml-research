@@ -2,8 +2,8 @@
 
 Experiment 779's gate (`e00779_gate`) supplies the exit codes, the chain folder names, the staging
 cleanup, and the sealed-month check. This module repeats only what depends on the folder of the
-scripts: the hash of every Python file in the 798 folder, the three review markers
-(`code_review`, `fixed_code_review`, `smoke_review`), and the default smoke folder.
+scripts: the hash of every Python file in the 798 folder and the folders it imports, the three
+review markers (`code_review`, `fixed_code_review`, `smoke_review`), and the default smoke folder.
 
 Each marker is `review/<marker>.json` in the experiment's data folder and holds the body that
 `python e00798_gate.py hashes` prints. The manager writes it, never the worker, once the review has
@@ -38,6 +38,7 @@ from e00779_gate import (
 )
 from e00779_gate import MARKERS as MARKERS_779
 from e00779_settings import RunSettings
+from e00798_paths import experiment_folders
 from e00798_settings import SETTINGS_BY_NAME_798
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -58,7 +59,7 @@ __all__ = [
 
 MARKERS: Final = MARKERS_779
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
-"""The experiment's code folder, whose Python files every marker hashes."""
+"""The experiment's code folder, whose Python files every marker hashes with the imported ones."""
 SCRATCH_DIR: Final[Path] = CODE_DIR.parents[1] / ".claude" / "scratch"
 SMOKE_DIR: Final[Path] = SCRATCH_DIR / "e00798_smoke"
 """Where a `--smoke` run writes by default."""
@@ -67,10 +68,16 @@ STORED_K1_SLUG: Final[str] = "00779-national-demand-france-part-2-k1-network"
 
 
 def script_hashes() -> dict[str, str]:
-    """Return the sha256 of every Python file in the 798 code folder, by file name."""
+    """Return the sha256 of every Python file in the 798 folder and the folders it imports.
+
+    Returns:
+        The hashes, keyed by `<folder name>/<file name>`, so that an edit to a module of
+        experiment 778 or 779 that the chain imports also invalidates the review markers.
+    """
     return {
-        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in sorted(CODE_DIR.glob("*.py"))
+        f"{folder.name}/{path.name}": hashlib.sha256(path.read_bytes()).hexdigest()
+        for folder in experiment_folders()
+        for path in sorted(folder.glob("*.py"))
     }
 
 

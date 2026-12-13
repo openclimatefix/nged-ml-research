@@ -4,8 +4,8 @@ The chain is experiment 779's `run_chain` with three changes, so that arms `p` a
 run a step 0 on ERA5 and CAMS rows:
 
 - step 0 reads the frame of `e00798_world.build_step0` (the ERA5 frame for `p`, the donor-year
-  frame for `placebo`) and has no mixer columns, and the network's `pretraining` flag is true in
-  step 0 only;
+  frame for `placebo`) and has no mixer columns, and the neural network's `pretraining` flag is true
+  in step 0 only;
 - the old monthly knots freeze after the ENS step (`e00798_settings.knot_freeze_index`), which is
   step index 1 for `p` and `placebo` and index 0 for `k1` and `l`;
 - `summary.json` also records the torch version, the git commit, whether each step stopped at its
@@ -40,6 +40,7 @@ from e00779_model import FranceK1, Widths
 from e00779_settings import Arm, RunSettings
 from e00779_train import StepResult, Tensors, train_step
 from e00779_world import (
+    OriginError,
     Standardiser,
     build_arrays,
     expected_table,
@@ -69,10 +70,12 @@ from e00798_settings import (
     steps_for,
 )
 from e00798_world import (
+    ERA5T_FIRST,
     FRAME_KINDS,
     Step0Rows,
     build_step0,
     latest_times,
+    local_midnight_utc,
     select_rows_798,
     step0_layout,
 )
@@ -174,6 +177,15 @@ def run_chain(  # noqa: PLR0915 - one function holds the chain state, as in 779
         held_rows = _limit(rows=held_rows, limit_days=limit_days)
         if step.rows == "era5":
             weather_time, demand_time = latest_times(rows=pl.concat([train_rows, held_rows]))
+            limit = local_midnight_utc(country=country, day=step0_cutoff(month=month))
+            print(
+                f"{arm.name} {month} step 0: cut-off {limit} UTC, latest weather {weather_time}, "
+                f"latest demand {demand_time}, ERA5T starts {ERA5T_FIRST}",
+                flush=True,
+            )
+            if not (weather_time < limit and demand_time < limit and weather_time < ERA5T_FIRST):
+                msg = f"step 0 of {arm.name} {month} reads past the cut-off {limit}"
+                raise OriginError(msg)
             latest = {
                 "latest_weather_time": str(weather_time),
                 "latest_demand_time": str(demand_time),

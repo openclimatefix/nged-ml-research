@@ -84,6 +84,8 @@ from e00798_settings import (
     plan_jobs_798,
 )
 
+REPORT_GPU_HOURS: Final[float] = 6.5
+"""The GPU-process-hours at which the run rules ask for a report to the manager."""
 LAUNCH_PHASES: Final[tuple[Phase798Type, ...]] = (
     "smoke",
     "control_check",
@@ -274,12 +276,20 @@ def _loop(
     on_gpu = args.device.startswith("cuda")
     env = os.environ | {"PYTHONPATH": pythonpath()} | SINGLE_THREAD_ENV
     stopped = False
+    reported = False
     while queue or running:
         for chain in [chain for chain in running if chain.process.poll() is not None]:
             running.remove(chain)
             append_log(log_path=log_path, running=chain, phase=phase, device=args.device)
         elapsed = sum((datetime.now(tz=UTC) - chain.started).total_seconds() for chain in running)
         used = logged_gpu_hours(log_path=log_path) + (elapsed / SECONDS_PER_HOUR if on_gpu else 0)
+        if on_gpu and used >= REPORT_GPU_HOURS and not reported:
+            print(
+                f"Report to the manager now: {used:.2f} GPU-process-hours used, past the "
+                f"{REPORT_GPU_HOURS} hour mark.",
+                flush=True,
+            )
+            reported = True
         if on_gpu and used >= settings.stop_line_gpu_hours and queue:
             print(f"Stop line: {used:.2f} GPU-process-hours used; no new chain starts.", flush=True)
             queue.clear()
@@ -345,6 +355,9 @@ def main() -> None:
             f"Refused: {args.workers} workers; at most {MAX_GPU_PROCESSES} chains share the GPU.",
             file=sys.stderr,
         )
+        sys.exit(EXIT_PHASE_REFUSED)
+    if args.device.startswith("cuda") and not args.smoke and args.cpus is None:
+        print("Refused: a CUDA phase needs --cpus, the manager's CPU cores.", file=sys.stderr)
         sys.exit(EXIT_PHASE_REFUSED)
     root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
     jobs = plan_jobs_798(settings=settings, phase=args.phase)
