@@ -207,6 +207,12 @@ target.
   the two distances, h, is the registered detectable bar: criterion (a) needs C1 above max(1.0,
   h). The value of h and the predicted verdict that follows are committed to this page before
   phase 3 starts, and the phases script checks for that commit.
+- **Registered h.** The pre-fit measurement on experiment 795's stored tables (written to
+  `scores/facts_power_check.json` on 2026-12-13) gives distances from the point estimate to the
+  lower bound of 0.91 for E0 minus E0B and 0.96 for E0 minus E0S, so h is 0.96 and criterion (a)
+  needs C1 above 1.0. The point predictions give `partly supported`.
+
+  Registered before phase 3: h = 0.96 points; predicted verdict: `partly supported`.
 - **Look-ahead.** Every fit row has a valid time before the stopping window and a run before the
   refit. Every scored row's ENS inputs come from its own 00 UTC run at or before the origin and
   equal the 11 ENS columns of experiment 792's table byte for byte. The 28-day window of the
