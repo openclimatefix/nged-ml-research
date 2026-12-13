@@ -62,6 +62,10 @@ plan is `docs/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and
   December 2021.
 - The ENS reduction drops a member with a missing value from every variable of its run (one
   member of one run, 5 September 2024), recorded in `dropped_members`; approved by the manager.
+- Resume rule (the manager, 2026-12-13): `e00793_gam.py` skips any fold whose
+  `fits/<fold>.parquet` exists, without checking it. Empty `fits/` after any `.py` change, and run
+  real folds only from a clean `fits/`. At the start of the real run write the marker fingerprint
+  to `fits/RUN_FINGERPRINT.txt`, and check it matches before any resume.
 - The GAM clamps each local hour's forecast `solar` to its training range (working decision
   2026-12-13, after the April 2025 smoke folds blew up at local hour 23); approved by the manager.
   Counts go in result.md; any daylight-hour clamp goes to the manager before continuing.
