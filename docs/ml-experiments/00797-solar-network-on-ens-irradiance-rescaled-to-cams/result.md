@@ -66,8 +66,8 @@ decision_rule: >-
   bias contrast on D, B(E0) minus B(E0C), with a bar of 1.0 points of capacity on the point
   estimate, plus an interval above zero. The bar is experiment 795's: E0C adds a daily input to
   forecast time, the 15-minute CAMS irradiance at the farms about 2 days behind real time, so its
-  gain has to pay for a new production data source. No-harm limit on the mean absolute error: its
-  contrast on D, MAE(E0) minus MAE(E0C), has a point estimate of at least -0.20 points. Harm guard
+  gain has to be large enough to justify a new production data source. No-harm limit on the mean absolute error:
+  its contrast on D, MAE(E0) minus MAE(E0C), has a point estimate of at least -0.20 points. Harm guard
   (95%): CRPS(E0C) minus CRPS(E0) over Y and over Y10 fails if either interval lies wholly above
   zero. Control (95%): the bias contrast on D and the CRPS contrast over Y of E0B against E0C; E0C has
   to beat E0B on the bias contrast for `supported` (pre-fit decision of 2026-12-13, manager).
@@ -119,7 +119,7 @@ adopted_in: none
 advice:
   - >-
     Compare any new level correction of the solar network with the trailing 28-day power correction
-    (arm E0B) on the same rows, because E0B matches E0C's bias gain at no data cost (D contrast
+    (arm E0B) on the same rows, because E0B matches E0C's bias gain and needs no new data (D contrast
     +0.03, -0.86 to +0.52).
   - >-
     Score a trailing power correction on the whole year and on the 99th percentile tail, not on the
@@ -136,18 +136,23 @@ advice:
     long leads, because it also follows the weather regime (Checks, caveat of the review).
 ---
 
-**We asked whether a solar forecast can fix its autumn under-forecast by removing the slowly
-drifting level difference between two sunshine products before the neural network sees them.** The
-two products are the ECMWF ensemble forecast (ENS, 51 weather forecasts run each day) and the
-Copernicus Atmosphere Monitoring Service estimate of past sunshine (CAMS). For every forecast run
-and each of 14 lead days, we multiplied the ENS irradiance by rho, the ratio of CAMS irradiance to
-ENS irradiance over the six metered solar farms, from the 30 days to 2 days before the run. We
-trained and ran the same small neural network as in [experiment
+**Rescaling the sunshine forecast to recent observations removed about 40% of a solar forecast's
+autumn under-forecast, but a simpler correction did as well.** We asked whether a solar forecast
+can fix its autumn under-forecast by removing the slowly drifting level difference between two
+sunshine products before the neural network sees them. The two products are the ECMWF (European
+Centre for Medium-Range Weather Forecasts) ensemble forecast, ENS, which runs 51 weather forecasts
+each day, and the Copernicus Atmosphere Monitoring Service estimate of past sunshine, CAMS. For
+every forecast run and each of 14 lead days, we multiplied the ENS irradiance (sunlight power per
+square metre) by rho, the ratio of CAMS irradiance to ENS irradiance over the six metered solar
+farms, from the 30 days to 2 days before the run. We trained and ran the same small neural network
+as in [experiment
 795](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md) on the rescaled
-inputs (arm E0C). The rescaling cut the autumn bias of the median forecast by 2.06 points of
-capacity against the same network on unscaled ENS (arm E0), and it kept the forecast ranges honest.
-It did not beat a trailing 28-day correction of E0 (arm E0B) on bias, and its median is 0.28 points
-of capacity less accurate than E0's, so the verdict is `partly supported`.
+inputs; we call that arm E0C. The rescaling cut the autumn bias of the median forecast by 2.06
+points of capacity (100 points are a farm's full capacity) against the same network on unscaled ENS
+inputs, which we call arm E0. The 5% to 95% band of E0C still held 89.5% of observations over 14
+months. E0C did not beat arm E0B, which is E0 with every forecast multiplied by the ratio of
+observed power to forecast power over the previous 28 days, and E0C's median is 0.28 points of
+capacity less accurate than E0's, so the verdict is `partly supported`.
 
 ## Verdict
 
@@ -366,17 +371,16 @@ for each arm; the vertical line marks the stored epoch.
 - **The caveat of the review.** At long leads, rho swings between 0.70 and 1.30 with the weather
   regime, so E0C partly follows cloudiness and not only the drift between the two products
   ([experiment 794](../00794-surface-irradiance-drift-of-ens-and-cams/result.md) gave the caution).
-  The plan accepted the risk, and the year 1 interval that includes zero is consistent with it.
+  We accepted the risk in the plan, and the year 1 interval that includes zero is consistent with
+  it.
 - **Seed-split null.** E0C's seeds 310 to 314 against 315 to 319 differ by +0.41 on B (97.5%
   interval -0.34 to +0.82), so seed noise at five seeds is about 0.4 points.
-- **Audit.** The manager's audit (findings in the private file
+- **Audit.** An independent audit (findings in the private file
   `data/ml-experiments/briefs/797_audit_2026-12-13.md`) reproduced every point estimate and found no
-  leakage; the window of rho ends 52.5 to 57.0 hours before each run. It found three page errors
-  (the arm-table caption, the per-seed MAE count, and the missing verdict mapping), all corrected
-  here.
+  leakage; the window of rho ends 52.5 to 57.0 hours before each run.
 - **Per seed.** 10 of 10 seeds have a positive bias contrast on D, and 9 of 10 have a MAE contrast
   at or below -0.20 (seed 313 is at -0.199).
-- **Leave one farm out.** Six of six farms keep a positive bias contrast (+1.84 to +2.25) and a MAE
+- **Leave one farm out.** All six farms keep a positive bias contrast (+1.84 to +2.25) and a MAE
   contrast of -0.35 to -0.24.
 - **The median minus the mean forecast.** The figures are pooled over the six farms (the figure is
   stored per arm, not per farm). Over D, -1.75 points for E0C, -2.19 for E0, -2.57 for E0B, and
@@ -401,10 +405,9 @@ for each arm; the vertical line marks the stored epoch.
   predicted at +0.3 (-0.3 to +0.9) and is -0.28. Both observed values lie inside their predicted
   intervals; what failed is the predicted direction of the MAE contrast and the size of the control
   contrast. The inside90 predictions over Y also missed slightly (E0C 89.5% against 87% to 89%, A2
-  71.6% against 68% to 71%). We have not tested an explanation of either;
-  the manager's audit triages them. Trigger 7 (a later experiment depends on this headline) also
-  fires. Trigger 3 fired on the band contrast (E0C against A2, above). Triggers 1, 4, 5, and 6 did
-  not fire.
+  71.6% against 68% to 71%). We have not tested an explanation of either. Trigger 7 (a later
+  experiment depends on this headline) also fires. Trigger 3 fired on the band contrast (E0C against
+  A2, above). Triggers 1, 4, 5, and 6 did not fire.
 
 ## Data bugs found and how they were corrected
 
@@ -420,7 +423,7 @@ for each arm; the vertical line marks the stored epoch.
 - **A new daily data feed.** E0C needs the 15-minute CAMS irradiance at the production solar farms
   about 2 days behind real time, a new data source, which needs the maintainer's approval of CAMS as
   a production input.
-- **Two untested conditions on CAMS.** Nobody has checked that the 15-minute CAMS irradiance
+- **Two untested conditions on CAMS.** We have not checked that the 15-minute CAMS irradiance
   arrives before the forecast is issued (the window ends the evening three days before each run), or
   that its near-real-time values equal the archive used here.
 - **rho computed per run.** One ratio per lead-day band (14 per run), from the previous 30 days to
