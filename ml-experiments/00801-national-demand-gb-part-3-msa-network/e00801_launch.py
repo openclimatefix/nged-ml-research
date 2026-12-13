@@ -15,7 +15,9 @@ starts:
 
 - more than `MAX_OTHER_GPU_PROCESSES` other processes hold the GPU (`nvidia-smi
   --query-compute-apps` lists them): exit `EXIT_GPU_BUSY`;
-- the look-ahead report `lookahead/09utc.json` is missing: exit `EXIT_PHASE_REFUSED`;
+- the look-ahead report `lookahead/09utc.json` is missing, covers only part of the development
+  window (`--limit-months`), or was written before the last edit to the world, the settings, or
+  the look-ahead script: exit `EXIT_PHASE_REFUSED`;
 - the stage needs an earlier result that is missing: `main` needs `scores/screen.json` with
   `advance` true (the futility gate of the screen), and `comparison` needs the manager's approval
   file (`e00801_settings.APPROVAL_FILE`); exit `EXIT_PHASE_REFUSED`;
@@ -33,7 +35,8 @@ and traceback that the chain stored in its `s<seed>.failure.json`. Each stage al
 the launcher exit `EXIT_CHAIN_FAILED` (6) once every chain has ended; the busy-GPU exit code is 7.
 
 The `smoke` stage runs one chain of every arm on the first screen month, one epoch per step, under
-`--smoke-dir`, and forecasts the held-out rows only. A smoke run's time log stays in the smoke
+`--smoke-dir`. Each smoke chain takes the test-month path on its held-out validation rows and never
+reads the test month (`e00801_chain.smoke_test_rows`). A smoke run's time log stays in the smoke
 folder, so it never counts towards a stop line.
 
 Usage:
@@ -69,6 +72,7 @@ from e00801_gate import (
     check_months,
     comparison_approved,
     gate_or_smoke,
+    lookahead_fingerprint,
 )
 from e00801_paths import pythonpath
 from e00801_settings import (
@@ -372,6 +376,10 @@ def lookahead_problem(*, root: Path) -> str | None:
         report = json.loads(path.read_text())
         if report.get("violations") or report.get("violation"):
             return f"{path} records a look-ahead violation"
+        if report.get("limit_months") is not None or "limit_months" not in report:
+            return f"{path} covers only part of the development window (--limit-months)"
+        if report.get("fingerprint") != lookahead_fingerprint():
+            return f"{path} was written under other code; rerun e00801_lookahead.py"
     return None
 
 
@@ -665,6 +673,9 @@ def _loop(
         while queue and len(running) < (args.workers if measured else 1):
             job = queue.pop(0)
             remove_stale_staging(root=root, arm=job.arm, month=job.month, seed=job.seed)
+            failure_path(root=root, arm=job.arm, month=job.month, seed=job.seed).unlink(
+                missing_ok=True
+            )
             chain_log = root / "logs" / "chains" / f"{job.arm}_{job.month}_s{job.seed}.log"
             chain_log.parent.mkdir(parents=True, exist_ok=True)
             command = chain_command(

@@ -11,13 +11,13 @@ the sha256 of every Python file directly in this folder: the body that `python e
 hashes` prints, and the body that `ml-experiments/gate_record.py record` writes (its `fingerprint`
 command prints the sha256 that a reviewer's verdict file names). A phase refuses, with exit code
 `EXIT_GATE`, if a marker is missing or any hash differs from the file on disk now, including a file
-that is new or gone. The marker does not list the files of experiments 799, 778, 713, 559, and 397 that 801 imports.
-The gate compares each with the sha256 in `PINNED_IMPORT_HASHES`, the hash of that file at commit
-66ce4d657 (the pin the plan names), and refuses the phase on any difference. The code fingerprint
-that a chain's `done.json` records covers those files too, so an edit to one of them, such as an
-edit that experiment 799's open pull request makes, turns every finished chain foreign.
-A `--smoke` run skips the gate and writes only under
-`--smoke-dir`, a folder under `.claude/scratch/`, so a smoke run on the CPU needs no marker.
+that is new or gone. The marker does not list the files of experiments 799, 778, 713, 559, and
+397 that 801 imports. The gate compares each with the sha256 in `PINNED_IMPORT_HASHES`, the hash
+of that file at commit 66ce4d657 (the pin the plan names), and refuses the phase on any difference.
+The code fingerprint that a chain's `done.json` records covers those files too, so an edit to one
+of them, such as an edit that experiment 799's open pull request makes, turns every finished chain
+foreign. A `--smoke` run skips the gate and writes only under `--smoke-dir`, a folder under
+`.claude/scratch/`, so a smoke run on the CPU needs no marker.
 
 A script given test months refuses every month from `sealed_from_month` onwards unless it is given
 `--sealed`, also with `EXIT_GATE`.
@@ -94,7 +94,7 @@ PINNED_IMPORT_HASHES: Final[dict[str, str]] = {
     "e00559_model.py": "c1c4c97768b66c80e99a8532970bf9ba333625d0dc901b4e5f597fb1a7075f9b",
     "e00397_models.py": "c93170a7cd0d1c1859f8ce91bf3bac4345899db538e1a3041a366c01c6eb265f",
 }
-"""The sha256 of each imported file of experiments 799, 778, 713, 559, and 397 at commit 66ce4d657."""
+"""The sha256 of each imported file (experiments 799, 778, 713, 559, 397) at commit 66ce4d657."""
 
 
 class GateError(RuntimeError):
@@ -176,6 +176,32 @@ def code_fingerprint() -> str:
     return fingerprint(
         hashes={
             **script_hashes(),
+            **{f"imported/{name}": digest for name, digest in imported_hashes().items()},
+        }
+    )
+
+
+LOOKAHEAD_FILES: Final[tuple[str, ...]] = (
+    "e00801_lookahead.py",
+    "e00801_settings.py",
+    "e00801_world.py",
+)
+"""The scripts of this folder whose edit makes a look-ahead report stale."""
+
+
+def lookahead_fingerprint() -> str:
+    """Return the sha256 that a look-ahead report records, over the files it exercises.
+
+    The fingerprint covers `LOOKAHEAD_FILES` and the pinned imported files, and no other script,
+    so an edit to the trainer, the scorer, or a test leaves a report valid.
+
+    Returns:
+        The fingerprint.
+    """
+    hashes = script_hashes()
+    return fingerprint(
+        hashes={
+            **{name: hashes[name] for name in LOOKAHEAD_FILES},
             **{f"imported/{name}": digest for name, digest in imported_hashes().items()},
         }
     )

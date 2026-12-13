@@ -27,13 +27,16 @@ over every ENS day up to the end of the last development month, on the real tabl
   of every day on or after the target day, is replaced by 10^9 in a copy of the world. The history
   inputs (`history_inputs`) of every sample of that day must be unchanged.
 - **The placebo window.** Every drawn placebo age lies in 16 to 366 days before the target day,
-  ages 1 and 7 sit in rows 1 and 7 of arm `q`, and no placebo row is a lockdown day.
+  ages 1 and 7 sit in rows 1 and 7 of arm `q`, and no drawn placebo row is a lockdown day, a day
+  with incomplete weather, or a day with a demand token still unpublished at the sample's origin.
 
 It also prints the distribution of the first fully visible history row, for the national series
-and for the GSP groups, because a GSP group's newest settlement runs are published about 2 days
-after the settlement day, so its newest rows are partly hidden. The script prints one example
-sample and writes `lookahead/09utc.json` under the output root. Any failure raises and exits
-non-zero.
+and for the GSP groups, because a GSP group's settlement runs arrive 3.1 days or more after the
+hour (median 5.7 days), so its newest rows are partly hidden. The script prints one example
+sample and writes `lookahead/09utc.json` under the output root. The file records `limit_months`
+(none for the full range) and `lookahead_fingerprint` of the gate, which the launcher compares with
+the code on disk: a partial run, or a run before an edit to the world, the settings, or this
+script, does not clear a stage. Any failure raises and exits non-zero.
 
 Usage: `python e00801_lookahead.py [--smoke] [--limit-months 3]`; `--limit-months` keeps only the
 first months, for a quick run.
@@ -59,7 +62,13 @@ from e00799_world import (
     vintage_lookup,
     violation_counts,
 )
-from e00801_gate import add_common_arguments, input_tables, output_root, reference_root
+from e00801_gate import (
+    add_common_arguments,
+    input_tables,
+    lookahead_fingerprint,
+    output_root,
+    reference_root,
+)
 from e00801_settings import KEPT_PLACEBO_AGES, SETTINGS_BY_NAME, HistoryDrawType, MsaSettings
 from e00801_world import (
     NO_HOUR,
@@ -172,15 +181,17 @@ def check_placebo_window(
     world: World,
     ages: np.ndarray,
     series: np.ndarray,
+    day: np.ndarray,
     draw: HistoryDrawType,
 ) -> int:
-    """Check the placebo window, the kept rows, and that no drawn row is a lockdown day.
+    """Check the placebo window, the kept rows, and that no drawn row is an unusable day.
 
     Args:
         settings: The run settings.
         world: The world.
         ages: (N, 14) the ages of one draw, -1 where absent.
         series: (N,) each sample's series index.
+        day: (N,) each sample's target day number.
         draw: The draw.
 
     Returns:
@@ -188,7 +199,8 @@ def check_placebo_window(
 
     Raises:
         AssertionError: If an age lies outside the window, a kept row moved, an age repeats, or a
-            drawn day is a lockdown day or lacks a complete row.
+            drawn day is a lockdown day, has incomplete weather, or had a demand token still
+            unpublished at the sample's origin.
     """
     if draw == "recent":
         if not (ages == np.arange(1, 15)[None]).all():
@@ -207,6 +219,21 @@ def check_placebo_window(
     ):
         msg = f"placebo ages {values.min()} to {values.max()} leave the window"
         raise AssertionError(msg)
+    drawn_at = drawn & (ages >= 0)
+    sample, row = np.nonzero(drawn_at)
+    history_day = day[sample] - ages[sample, row]
+    unusable = {
+        "a lockdown day": world.lockdown[history_day],
+        "a day with incomplete weather": ~world.own_weather_ok()[series[sample], history_day],
+        "a day with a demand token unpublished at the origin": (
+            world.demand_complete_second[series[sample], history_day]
+            > world.origin_hour[day[sample]] * SECONDS_PER_HOUR
+        ),
+    }
+    for label, mask in unusable.items():
+        if mask.any():
+            msg = f"{int(mask.sum())} drawn placebo rows are {label}"
+            raise AssertionError(msg)
     repeats = sum(len(row[row >= 0]) != len(np.unique(row[row >= 0])) for row in ages)
     if repeats:
         msg = f"{repeats} samples draw an age twice"
@@ -482,7 +509,7 @@ def check_all(*, settings: MsaSettings, root: Path, limit_months: int | None) ->
     for draw in DRAWS:
         ages = history_ages(settings=settings, world=world, draw=draw, series=series, day=day)
         counts[f"{draw}_placebo_ages"] = check_placebo_window(
-            settings=settings, world=world, ages=ages, series=series, draw=draw
+            settings=settings, world=world, ages=ages, series=series, day=day, draw=draw
         )
         index = history_index(world=world, series=series, day=day, ages=ages)
         checked = assert_history_known(world=world, series=series, day=day, index=index)
@@ -525,7 +552,16 @@ def main() -> None:
     report = check_all(settings=settings, root=root, limit_months=args.limit_months)
     write_atomic(
         path=root / "lookahead" / f"{settings.origin.name}.json",
-        text=json.dumps({"origin": settings.origin.name, **report}, indent=1) + "\n",
+        text=json.dumps(
+            {
+                "origin": settings.origin.name,
+                "limit_months": args.limit_months,
+                "fingerprint": lookahead_fingerprint(),
+                **report,
+            },
+            indent=1,
+        )
+        + "\n",
     )
     print("Look-ahead check passed.", flush=True)
 
