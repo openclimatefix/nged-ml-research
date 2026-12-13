@@ -54,8 +54,8 @@ from e00799_score import (
 )
 from e00799_settings import (
     ARMS,
-    CONTROL_ARMS,
     CONTRAST_LEVEL,
+    CONTROL_ARMS,
     DAY_OF_YEAR_COLUMNS,
     DECEMBER_2022,
     EMBEDDED_FORECAST_COLUMNS,
