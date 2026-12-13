@@ -64,8 +64,8 @@ from e00799_score import (
     quantile_losses,
     read_chain,
     regional_chain_losses,
-    require_joined_rows,
     regional_table,
+    require_joined_rows,
     scored_national_rows,
     slice_table,
     temperature_deciles,
@@ -101,8 +101,8 @@ ORIGIN: Final[str] = "09utc"
 VerdictType = Literal["supported", "small gain", "partly supported", "refuted", "inconclusive"]
 PENDING: Final[dict[str, str]] = {"pending": "the chains of Q and K on every development month"}
 """What C2 and C3 hold while the comparison phase has not run."""
-PENDING_CHAINS: Final[dict[str, str]] = {"pending": "a finished chain of each of the two arms"}
-"""What an interim contrast holds when an arm has no finished chain."""
+PENDING_CHAINS: Final[dict[str, str]] = {"pending": "a month and seed finished by both arms"}
+"""What an interim contrast holds when the two arms share no finished chain."""
 
 
 def chain_losses(
@@ -370,6 +370,34 @@ def futility_gate(
     }
 
 
+def paired_chains(*, losses: pl.DataFrame, treatment: str, reference: str) -> pl.DataFrame:
+    """Return the two systems' rows of the months in which every seed finished on both sides.
+
+    A contrast pairs seed `s` of month `m` of one system with the same seed and month of the other,
+    and `studies.bootstrap` stacks the seeds, so every seed needs the same months. A month in
+    which a chain failed on either side leaves out, and the interim contrast reads the other months.
+
+    Args:
+        losses: The per-row losses.
+        treatment: The treatment system.
+        reference: The reference system.
+
+    Returns:
+        The rows of both systems in the months where both finished every seed.
+    """
+    both = losses.filter(pl.col("system").is_in([treatment, reference]))
+    n_seeds = both["seed"].n_unique()
+    complete = (
+        both.group_by("system", "month")
+        .agg(seeds=pl.col("seed").n_unique())
+        .filter(pl.col("seeds") == n_seeds)
+        .group_by("month")
+        .agg(systems=pl.col("system").n_unique())
+        .filter(pl.col("systems") == 2)
+    )
+    return both.join(complete.select("month"), on="month", how="semi")
+
+
 def interim_against_m(*, losses: pl.DataFrame, arms: list[str]) -> dict[str, dict[str, Any]]:
     """Return each arm against M at 95%, resampling ISO weeks, and print each contrast.
 
@@ -381,14 +409,14 @@ def interim_against_m(*, losses: pl.DataFrame, arms: list[str]) -> dict[str, dic
         Arm mapped to its contrast.
     """
     results = {}
-    present = set(losses["system"].unique().to_list())
     for arm in arms:
-        if arm not in present or MAIN_ARM not in present:
+        shared = paired_chains(losses=losses, treatment=arm, reference=MAIN_ARM)
+        if shared.is_empty():
             results[arm] = dict(PENDING_CHAINS)
-            print(f"interim {arm}: no finished chain of {arm} or of {MAIN_ARM} to compare.")
+            print(f"interim {arm}: no month and seed has a finished chain of both {arm} and M.")
             continue
         result = contrast(
-            losses=losses,
+            losses=shared,
             origin=ORIGIN,
             treatment=arm,
             reference=MAIN_ARM,

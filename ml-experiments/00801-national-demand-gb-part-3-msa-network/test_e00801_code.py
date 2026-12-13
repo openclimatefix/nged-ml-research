@@ -126,9 +126,52 @@ def test_the_gate_advances_only_near_k1_with_few_failures() -> None:
     failing = futility_gate(m_mae_mw=1000.0, k1_mae_mw=1000.0, failed_chains=2, total_chains=36)
     assert not failing["advance"]
     assert failing["failed_share"] == pytest.approx(2 / 36)
+    nothing = futility_gate(m_mae_mw=None, k1_mae_mw=1000.0, failed_chains=36, total_chains=36)
+    assert not nothing["advance"]
+    assert nothing["m_over_k1_mae"] is None
+    assert len(nothing["reasons"]) == 2
 
 
 # --- the gate -----------------------------------------------------------------------------------
+
+
+def test_the_gate_has_a_pinned_hash_for_every_imported_file_and_each_matches_the_disk() -> None:
+    """The imported files of experiments 799, 778, 713, 559, and 397 equal the pinned commit."""
+    assert e00801_gate.changed_imports() == []
+    assert len(e00801_gate.PINNED_IMPORT_HASHES) == 14
+    assert all(name.startswith("e00799_") for name in list(e00801_gate.PINNED_IMPORT_HASHES)[:10])
+    found = e00801_gate.imported_hashes()
+    assert found == e00801_gate.PINNED_IMPORT_HASHES
+
+
+def test_an_edited_or_missing_imported_file_is_found_and_changes_the_chain_fingerprint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """One changed byte in an imported file refuses the phase and turns finished chains foreign."""
+    original = dict(e00801_gate.imported_hashes())
+    edited = {**original, "e00799_world.py": "0" * 64}
+    assert e00801_gate.changed_imports(imported=edited) == ["e00799_world.py"]
+    missing = {name: digest for name, digest in original.items() if name != "e00799_score.py"}
+    assert e00801_gate.changed_imports(imported=missing) == ["e00799_score.py"]
+    before = e00801_gate.code_fingerprint()
+    monkeypatch.setattr(e00801_gate, "imported_hashes", lambda **_: edited)
+    assert e00801_gate.code_fingerprint() != before
+    monkeypatch.setattr(e00801_gate, "ML_EXPERIMENTS_DATA_DIR", tmp_path)
+    code = tmp_path / "code"
+    code.mkdir()
+    (code / "a.py").write_text("x = 1\n")
+    folder = e00801_gate.experiment_dir(settings=GB_801) / "review"
+    folder.mkdir(parents=True)
+    body = json.dumps({"scripts": e00801_gate.script_hashes(code_dir=code)})
+    for marker in e00801_gate.MARKERS:
+        (folder / f"{marker}.json").write_text(body)
+    with pytest.raises(e00801_gate.GateError, match=r"e00799_world\.py"):
+        e00801_gate.require_markers(settings=GB_801, code_dir=code)
+    monkeypatch.undo()
+    folder = tmp_path / "chains" / "m" / "2025-01" / "s0"
+    folder.mkdir(parents=True)
+    (folder / "done.json").write_text(json.dumps({"fingerprint": "stale"}))
+    assert e00801_gate.foreign_chains(root=tmp_path) == {"chains/m/2025-01/s0": "stale"}
 
 
 def test_exit_codes_are_distinct_and_nonzero() -> None:
@@ -251,7 +294,7 @@ def test_phases_are_refused_until_their_gate(tmp_path: Path) -> None:
     assert "09utc.json" in (e00801_launch.refuse_phase(root=tmp_path, phase="screen") or "")
     report = tmp_path / "lookahead" / "09utc.json"
     report.parent.mkdir()
-    report.write_text(json.dumps({"violations": 0}))
+    report.write_text(json.dumps(lookahead_report()))
     assert e00801_launch.refuse_phase(root=tmp_path, phase="screen") is None
     assert "screen.json" in (e00801_launch.refuse_phase(root=tmp_path, phase="main") or "")
     screen = tmp_path / "scores" / "screen.json"
@@ -265,8 +308,49 @@ def test_phases_are_refused_until_their_gate(tmp_path: Path) -> None:
     approval.parent.mkdir()
     approval.write_text(json.dumps({"approved": True}))
     assert e00801_launch.refuse_phase(root=tmp_path, phase="comparison") is None
-    report.write_text(json.dumps({"violations": 3}))
+    report.write_text(json.dumps(lookahead_report(violations=3)))
     assert "violation" in (e00801_launch.refuse_phase(root=tmp_path, phase="comparison") or "")
+
+
+def lookahead_report(**changes: object) -> dict[str, object]:
+    """Return a clean look-ahead report of the full window under the current code."""
+    return {
+        "violations": 0,
+        "limit_months": None,
+        "fingerprint": e00801_gate.lookahead_fingerprint(),
+        **changes,
+    }
+
+
+def test_a_partial_or_stale_lookahead_report_does_not_clear_a_stage(tmp_path: Path) -> None:
+    """A report of `--limit-months`, a report with no such field, and a stale one are refused."""
+    report = tmp_path / "lookahead" / "09utc.json"
+    report.parent.mkdir()
+    for changes, wanted in (
+        ({"limit_months": 1}, "part of the development window"),
+        ({"fingerprint": "0" * 64}, "other code"),
+        ({"fingerprint": None}, "other code"),
+    ):
+        report.write_text(json.dumps(lookahead_report(**changes)))
+        assert wanted in (e00801_launch.refuse_phase(root=tmp_path, phase="screen") or "")
+    old = lookahead_report()
+    del old["limit_months"]
+    report.write_text(json.dumps(old))
+    assert "part of" in (e00801_launch.refuse_phase(root=tmp_path, phase="screen") or "")
+    report.write_text(json.dumps(lookahead_report()))
+    assert e00801_launch.refuse_phase(root=tmp_path, phase="screen") is None
+
+
+def test_the_lookahead_fingerprint_covers_the_world_and_the_imports_but_not_the_scorer() -> None:
+    """Only the world, the settings, the look-ahead script, and the pinned imports invalidate it."""
+    assert set(e00801_gate.LOOKAHEAD_FILES) == {
+        "e00801_lookahead.py",
+        "e00801_settings.py",
+        "e00801_world.py",
+    }
+    now = e00801_gate.lookahead_fingerprint()
+    assert now == e00801_gate.lookahead_fingerprint()
+    assert now != e00801_gate.code_fingerprint()
 
 
 def test_fits_starting_line() -> None:
