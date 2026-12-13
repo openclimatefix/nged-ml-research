@@ -49,37 +49,24 @@ import sys
 import time
 import traceback
 from dataclasses import asdict, dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
 import numpy as np
 import polars as pl
 import torch
-from e00778_gate import month_bounds
 from e00799_gate import chain_dir, failure_path, remove_stale_staging, write_atomic
 from e00799_settings import NATIONAL_SERIES_ID, QUANTILE_LEVELS
 from e00799_world import (
-    INPUT_ARCHIVES,
     Layout,
     Standardiser,
     TargetScale,
-    apply_training_targets,
-    assert_known_at_origin,
-    assert_targets_known_at_cutoff,
-    bank_holiday_sets,
-    build_grid,
     fit_target_scale,
     layout_for,
-    read_rows,
-    read_vintages,
-    sealed_start,
     select_rows,
-    source_dir,
     step_standardiser,
     test_rows,
-    training_cutoff_time,
-    with_calendar,
 )
 from e00801_gate import (
     EXIT_CHAIN_FAILED,
@@ -89,26 +76,22 @@ from e00801_gate import (
     check_months,
     code_fingerprint,
     gate_or_smoke,
-    input_tables,
-    reference_root,
 )
 from e00801_model import BritishMsaNet, GridWidths, parameter_count
 from e00801_settings import SETTINGS_BY_NAME, MsaArm, MsaSettings
 from e00801_train import Forecast, SampleTensors, Source, StepResult, forecast, train_step
 from e00801_world import (
-    ENS_MEANS_FILE,
     HistoryIndex,
     Samples,
     World,
     assert_history_known,
+    build_frames,
     build_world,
     first_fully_visible_row,
     history_ages,
     history_index,
-    read_ens_means,
     samples_from_rows,
     standard_arrays,
-    with_column_index,
 )
 
 QUANTILE_COLUMNS: Final[tuple[str, ...]] = tuple(
@@ -125,82 +108,6 @@ def _limit(*, rows: pl.DataFrame, limit_days: int | None) -> pl.DataFrame:
     if newest is None:
         return rows
     return rows.filter(pl.col("local_date") > pl.lit(newest) - pl.duration(days=limit_days))
-
-
-@dataclass
-class Frames:
-    """The tables of one chain's fold, read once.
-
-    Attributes:
-        grid: The date-time grid of every series and hour, with `column`.
-        ens: The rows, with `column`, the date-time columns, and each training target as of the
-            fold's training cutoff.
-        vintages: Experiment 799's vintages table.
-        ens_means: The hourly ENS means that the history weather reads.
-        commit: Experiment 793's ENS commit times.
-        holidays: The bank-holiday dates by nation.
-    """
-
-    grid: pl.DataFrame
-    ens: pl.DataFrame
-    vintages: pl.DataFrame
-    ens_means: pl.DataFrame
-    commit: pl.DataFrame
-    holidays: dict[str, set[date]]
-
-
-def build_frames(
-    *, settings: MsaSettings, arm: MsaArm, month: str, root: Path, sealed: bool
-) -> Frames:
-    """Read the rows of the arm's origin up to the end of the test month, with the fold's targets.
-
-    Args:
-        settings: The run settings.
-        arm: The arm.
-        month: The test month.
-        root: The output root, whose `tables/` holds the ENS-means cache.
-        sealed: Whether `--sealed` was given; otherwise no sealed row is read.
-
-    Returns:
-        The tables. Experiment 799's origin and training-target checks have passed on the rows.
-    """
-    base = settings.base
-    origin = settings.origin
-    tables = input_tables(settings=settings)
-    reference = reference_root()
-    last_day = month_bounds(month=month)[1]
-    rows = read_rows(settings=base, root=reference, origin=origin, sealed=sealed).filter(
-        pl.col("local_date") <= last_day
-    )
-    assert_known_at_origin(settings=base, origin=origin, frame=rows)
-    grid = build_grid(
-        settings=base,
-        tables=tables,
-        source=source_dir(settings=base),
-        first=rows["time"].min(),
-        last=rows["time"].max(),
-    )
-    rows = with_calendar(rows=rows, grid=grid)
-    cutoff = training_cutoff_time(month=month)
-    vintages = read_vintages(root=reference)
-    rows = apply_training_targets(frame=rows, vintages=vintages, cutoff=cutoff)
-    assert_targets_known_at_cutoff(frame=rows, cutoff=cutoff)
-    grid = with_column_index(frame=grid)
-    columns = grid.select("series_id", "time", "column")
-    return Frames(
-        grid=grid,
-        ens=rows.join(columns, on=["series_id", "time"], how="left"),
-        vintages=vintages,
-        ens_means=read_ens_means(
-            tables=tables,
-            cache=root / "tables" / ENS_MEANS_FILE,
-            first_sealed=None if sealed else sealed_start(settings=base),
-        ),
-        commit=pl.read_parquet(tables / "ens_commit_times.parquet"),
-        holidays=bank_holiday_sets(
-            path=source_dir(settings=base) / INPUT_ARCHIVES["bank_holidays"]
-        ),
-    )
 
 
 def checked_samples(
