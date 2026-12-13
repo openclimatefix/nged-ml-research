@@ -54,6 +54,7 @@ from e00799_score import (
 )
 from e00799_settings import (
     ARMS,
+    CONTROL_ARMS,
     CONTRAST_LEVEL,
     DAY_OF_YEAR_COLUMNS,
     DECEMBER_2022,
@@ -975,4 +976,9 @@ def test_the_controls_scorer_runs_end_to_end_on_the_stage_a_chains(tmp_path: Pat
     (tmp_path / "chains").symlink_to(chains, target_is_directory=True)
     score_controls(settings=GB_799, root=tmp_path, source=real)
     controls = json.loads((tmp_path / "scores" / "controls.json").read_text())["controls"]
-    assert {"no-doy", "no-925hpa", "no-history", "no-capacity", "neso-embedded"} <= set(controls)
+    assert set(CONTROL_ARMS) <= set(controls)
+    for control in CONTROL_ARMS:
+        result = controls[control]
+        assert result["blocks"] > 0
+        for key in ("treatment_mean", "reference_mean", "regional_mae_change_share"):
+            assert math.isfinite(result[key]), (control, key)
