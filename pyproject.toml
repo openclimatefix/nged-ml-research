@@ -680,6 +680,7 @@ include = [
     "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/*.py",
     "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/analysis/*.py",
     "ml-experiments/00779-national-demand-france-part-2-k1-network/*.py",
+    "ml-experiments/00799-national-demand-gb-part-2-k1-network/*.py",
     "ml-experiments/00780-national-demand-france-part-3-msa-network/*.py",
     "ml-experiments/00781-national-demand-france-part-4-summation-network/*.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_cap_scores.py",
@@ -1144,6 +1145,18 @@ include = [
 ]
 
 [tool.ty.overrides.rules]
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+# Experiment 799's review markers hash these two files, so a `# ty: ignore` comment would void them.
+# Polars types `Series.max()` as a wide union, which `ty` rejects as an argument and as an operand.
+include = [
+    "ml-experiments/00799-national-demand-gb-part-2-k1-network/e00799_chain.py",
+    "ml-experiments/00799-national-demand-gb-part-2-k1-network/test_e00799_code.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 unsupported-operator = "ignore"
 
 [tool.ty.rules]
