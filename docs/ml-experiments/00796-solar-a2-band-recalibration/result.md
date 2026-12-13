@@ -75,7 +75,8 @@ headline: >-
   +0.10 margin as a point estimate but not as an interval.
 lessons: >-
   A2's CRPS harm is almost entirely a width problem: a scaling of the offsets from the median, with
-  no change to the median, gets A2 to E0's level (A2S minus E0 +0.045). E0's own band shape does not
+  no change to the median, brings A2 to within 0.05 of E0 (A2S minus E0 +0.045, upper bound
+  +0.166). E0's own band shape does not
   fit A2's median (A2W minus E0 +0.122, with 84.7% of observations inside the 5% to 95% band), so
   the borrowed shape is worse than the trailing scaling. The same scaling leaves E0's CRPS
   unchanged (+0.006), so the gain belongs to A2's bands being too narrow, not to the scaling
@@ -84,9 +85,10 @@ take_home_message: >-
   The solar network trained on past-weather estimates forecasts the middle of the power range better
   than the ensemble-trained network but states ranges that are too narrow. Widening those ranges by
   how wrong the network was over the last 28 days brings its probabilistic score back to the
-  ensemble-trained network's level, to within a margin of about 0.2 points of capacity, so the
-  network's median can be used with calibrated ranges. The result could not rule out a loss of
-  0.17 points, so it is a candidate and not a settled gain.
+  ensemble-trained network's level, to within 0.05 points of capacity on the score, so the network's
+  median can be used with widened ranges. The ranges are slightly too wide (93% of observations
+  fall inside a band meant to hold 90%), and the result could not rule out a loss of 0.17 points,
+  so it is a candidate and not a settled gain.
 production_status: candidate
 adopted_in: none
 advice:
@@ -102,8 +104,9 @@ advice:
     Expect wider factors at long leads: A2S's mean factor grows from 1.5 (lower half) and 1.3
     (upper half) at 12 to 36 hours to about 2.2 and 1.7 at 12 to 14 days (the A2S factors figure).
   - >-
-    Do not test a scaling on the ensemble-trained network expecting a gain: the same scaling changes
-    E0's CRPS by +0.006 (E0R), so the spread of E0 is already about right.
+    Do not test a scaling on the ensemble-trained network expecting a gain over the 14 months: the
+    same scaling changes E0's CRPS by +0.006 (E0R over Y), so the spread of E0 is already about
+    right there.
 ---
 
 We asked whether the forecast ranges of a solar neural network can be repaired after the fact,
@@ -186,13 +189,35 @@ above +0.10.
 bound (-0.027) is not above the margin. Inside90 is 84.7% (under 85%), 3.0% of observations lie
 above q99 (over 2.5%), and H over D is +0.223 (over the margin).
 
+**Predictions against results.** A2S: H over Y predicted +0.05 (-0.15 to +0.25), found +0.045; Y10
+predicted +0.05, found +0.068; D predicted +0.10, found -0.012; K predicted -0.10, found +0.079; all
+inside their ranges. Inside90 was predicted at 86% to 90% and came out at 93.4%, and above q99
+was predicted at about 1.5% and came out at 0.76%: A2S's ranges are slightly too wide, and that
+contradicts the prediction too. A2W: H over Y predicted -0.15 (-0.35 to +0.05), found +0.122; Y10
+predicted -0.15, found +0.081; D predicted -0.10, found +0.223; K predicted -0.20, found +0.014;
+inside90 predicted 87% to 89%, found 84.7%; above q99 predicted about 2%, found 3.0%; predicted
+verdict `supported`, found `not supported`. A2S's predicted verdict (`partly supported` or
+`supported`) held. In Y10, inside90 is 93.3% and above q99 0.74% for A2S, and 85.7% and 3.7% for
+A2W, so the calibration pattern is the same outside the autumn months.
+
 **The experiment's verdict is `partly supported`, with A2S as the best arm.** Sign case: A2S
 passes Y as a point estimate and fails only on the interval, A2W fails Y, D, and both calibration
 conditions. That is the case "A2S supported, A2W not", read with the weaker verdict: E0's band is
 shaped around E0's own median and does not fit A2's, whose errors have a different shape (the
 reliability figure shows A2W's lowest quantiles too high: 4.8% of observations lie below q01 and
-7.5% below q05). E0R changes E0's CRPS by +0.006 (-0.039 to +0.056), whereas A2S lowers A2's CRPS by 0.515,
+7.5% below q05). E0R changes E0's CRPS by +0.006 (-0.039 to +0.056), whereas A2S lowers A2's
+CRPS by 0.515,
 so the scaling machinery does not earn the gain by itself.
+
+**Sign-case table, filled in.**
+
+| Case | Observed? | Reading |
+|---|---|---|
+| A2W and A2S both supported | No | Not applicable |
+| A2W supported, A2S not | No | Not applicable |
+| A2S supported, A2W not | Partly: A2S is `partly supported` | E0's band shape fits E0's median, not A2's |
+| Both pass Y but fail D | No | A2W fails Y; A2S passes D |
+| E0R improves on E0 by as much as A2S improves on A2 | No | E0R +0.006; A2S -0.515 |
 
 ## Figures
 
@@ -206,8 +231,9 @@ so the scaling machinery does not earn the gain by itself.
 
 ## Checks
 
-- **Look-ahead.** For 45 example runs and bands of A2S and 15 of E0R (one run per origin month,
-  bands 0, 6, and 13), the window was rebuilt from the stored rows with explicit filters. Every
+- **Look-ahead.** For 45 example (run, band) pairs of A2S and 15 of E0R (one run per origin month;
+  bands 0, 6, and 13 for A2S, band 0 for E0R), the window was rebuilt from the stored rows with
+  explicit filters. Every
   window row had a valid time before the origin minus one day and a run before the origin, the row
   counts equalled the stored counts, and the stored factor reached the brute-force minimum loss to
   1e-9. The independence is partial: the brute force reuses the same code that joins observed power
@@ -220,7 +246,7 @@ so the scaling machinery does not earn the gain by itself.
   around it.
 - **Median and B equalities.** The largest difference between A2's median and the median of A2W or
   A2S over all rows is 0.0 MW, and B and MAE of A2W and A2S equal A2's exactly in every block.
-- **Error of the median beside the CRPS contrast.** E0 minus A2S on MAE over Y is +0.32 points in
+- **Error of the median beside the CRPS contrast.** E0 minus A2S on MAE over Y is +0.31 points in
   A2S's favour, while the CRPS contrast is +0.045 against A2S. The two disagree in direction by
   construction: the median is A2's, which is better, and the bands are not fully repaired.
 - **Seed-split null.** A2W built from seeds 310 to 314 against A2W built from seeds 315 to 319
@@ -231,10 +257,14 @@ so the scaling machinery does not earn the gain by itself.
   of 795; the 14-month rows (680,326) match experiment 795's, plus 26,173 rows for K.
 - **Row floor and grid.** The window held about 3,100 to 3,350 rows in every band for the origins of
   2025-09, because the stored forecasts start on 2025-08-01 and the window needs only 27 days. 2.0%
-  of the (run, band) pairs fell under 200 rows and took factor 1.0. 3.2% of the A2S factors sit at
-  the grid's upper end of 4.00 and none at 0.50.
+  of the (run, band) pairs fell under 200 rows and took factor 1.0. 3.2% of the (run, band) pairs
+  have a
+  lower-half or upper-half A2S factor at the grid's upper end of 4.00, and none at 0.50. The pairs
+  under the row floor are mostly the long-lead bands of the first runs, where few stored forecasts
+  exist yet.
 - **Triggers that fired.** Trigger 2 (a result contradicts its prediction): A2W's CRPS contrast was
-  predicted at -0.15 and came out at +0.122; the explanation above (E0's band shape fits E0's
+  predicted at -0.15 and came out at +0.122, and A2S's inside90 was predicted at 86% to 90% and
+  came out at 93.4%; the explanation above (E0's band shape fits E0's
   biased median, not A2's) is read from the reliability figure and was not tested by a further run.
   Trigger 3 (CRPS and MAE contrasts disagree): triaged above. Trigger 7 (a later design depends on
   this result): the manager's audit, listed in the pull request.
@@ -255,9 +285,11 @@ the 18 known-answer values, the equality of B and MAE, and the row counts all ma
   factors recomputed for each run and lead-day band. No second network. The CAMS and ERA5 training
   tables of experiment 795 are needed for A2 either way.
 - **A2W:** A2 and E0 trained at every refit (two networks), which A2W's result does not justify.
-- **Open reading for a port:** A2S has a lower CRPS than E0B over Y (-0.24, -0.40 to -0.09), and the
-  same CRPS as E0B in November 2026 (+0.02), but in November 2026 A2S keeps A2's bias (B 6.0 points
-  against E0B's 1.7). A port choice between A2S and E0B depends on the weight put on bias.
+- **Open reading for a port:** over Y, A2S has a lower CRPS than E0B (-0.24, -0.40 to -0.09) and a
+  lower bias statistic (B 2.11 against 2.60; over D, 1.69 against 3.44). In November 2026 the point
+  estimates of the CRPS are equal (6.73 and 6.71; no interval was computed for that contrast), but
+  A2S keeps A2's bias (B 6.0 points against E0B's 1.7). A port choice between A2S and E0B therefore
+  depends on how the November bias is read: it is one month.
 
 ## What was not done
 

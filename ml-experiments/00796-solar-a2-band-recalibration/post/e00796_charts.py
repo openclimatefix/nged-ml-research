@@ -9,7 +9,8 @@ stored).
 2. **Inside90 by lead-day band** in D and in Y10, four arms.
 3. **A2S factors** by lead-day band and origin month.
 4. **Example forecasts**: medians and 5% to 95% band edges of E0, A2, A2W, and A2S at one farm, in
-   the first autumn, the second autumn, and November 2026.
+   the first autumn and the second autumn, and with `--with-k` (after the confirmatory score) in
+   November 2026.
 
     .venv/bin/python ml-experiments/00796-*/post/e00796_charts.py
 """

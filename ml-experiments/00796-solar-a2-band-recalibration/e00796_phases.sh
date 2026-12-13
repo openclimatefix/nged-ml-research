@@ -5,7 +5,8 @@
 #   ml-experiments/00796-*/e00796_phases.sh hash                  # print the code hash for the review
 #   ml-experiments/00796-*/e00796_phases.sh [--smoke] [phase ...]
 #
-# The phases, in order: smoke, arms, checks, score_dev, charts, score_confirm.
+# The phases, in order: smoke, arms, checks, score_dev, charts, score_confirm, charts_k (the charts
+# again with the November 2026 panel, after facts_confirm.json exists).
 #
 # Light tier (CPU only, no model is fitted, 0 GPU-process-hours): no markers. A phase on real rows
 # needs review/light_tier_review.md to end in `PASS` and to hold the line `code_sha256: <hash>`
