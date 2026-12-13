@@ -600,11 +600,10 @@ def test_a_worker_dies_when_its_launcher_is_killed(tmp_path: Path) -> None:
         except ProcessLookupError:
             return
         # The orphaned `sleep` is reparented; a zombie still answers `os.kill`, so check its state.
-        state = (
-            Path(f"/proc/{worker}/stat").read_text().split()[2]
-            if Path(f"/proc/{worker}/stat").exists()
-            else "X"
-        )
+        try:
+            state = Path(f"/proc/{worker}/stat").read_text().split()[2]
+        except FileNotFoundError, ProcessLookupError:
+            state = "X"  # the process was reaped between the `os.kill` check and the read
         if state in ("Z", "X"):
             return
         time.sleep(0.1)

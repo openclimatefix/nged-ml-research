@@ -637,6 +637,17 @@ join by 30 minutes earlier weakens the correlation between hourly power and irra
 ([experiment 103](00103-differentiable-physics-1-data-look/result.md), figure 10). Applies to
 experiments and production.
 
+**Average the two 15-minute CAMS rows that end in a half-hour, and multiply a 15-minute energy by 4
+to get watts per square metre (medium confidence, provisional).** A 15-minute CAMS timestamp marks
+the end of its quarter-hour, and the product's values are energy in watt-hours per square metre.
+The half-hour ending at `t` takes the mean of the rows stamped `t - 15 min` and `t`. The rebuilt
+analysis inputs have no night-time irradiance and line up with the sun's elevation at a shift of 0
+half-hours. Irradiance up to 0.03 W/m² remains at sun elevations between -3 and -2 degrees, so a
+night-time check needs a threshold below -3 degrees
+([experiment 795](00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md)).
+Applies to experiments and production. The entry is provisional until the experiment has had its
+reviews.
+
 **Do not shift power timestamps: the `time` column of the cleaned power table marks the end of the
 half-hour (high confidence that no 30-minute error exists).** Power timestamps show no 30-minute
 error on either side of NGED's fix of 2026-03-26 08:30 UTC, and the ingest's correction of the
@@ -1627,3 +1638,12 @@ rebuild of the same runs gave 1,620 daylight training rows whose `actual` went f
 value, with every input column equal to within 1e-6. A merge that keeps the stored `actual` leaves
 those rows without a target ([the refit write-up, experiment
 785](00785-solar-release-refit-2026-12/result.md)).
+
+**Group irradiance windows by clear-sky index before comparing a weather product's bias between two
+years (provisional; moderate confidence).** *Applies to: experiments.* At 10 Met Office radiation
+stations in April to October, the ECMWF ensemble's day-ahead irradiance is about 80 W/m2 too bright
+below a clear-sky index of 0.4 and about 47 W/m2 too dark at 0.8 or more. A sunnier 2025 therefore
+lowered the ensemble's raw bias by 11.1 W/m2, of which 11.7 came from the cloudiness mix and 0.1
+from a
+change within a cloudiness group ([the surface-irradiance write-up, experiment
+794](00794-surface-irradiance-drift-of-ens-and-cams/result.md)).
