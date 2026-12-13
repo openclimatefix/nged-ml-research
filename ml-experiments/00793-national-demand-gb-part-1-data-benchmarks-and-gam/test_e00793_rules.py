@@ -1856,11 +1856,17 @@ class _StopAtFit(Exception):
     """Raised by the fake `fit_and_filter` once it has captured its arguments."""
 
 
-def _fold_rows(*, days: list[date], solar: list[float]) -> pl.DataFrame:
-    """Two local hours per day (3, all-zero training solar; 12, varying) with every feature."""
+def _fold_rows(
+    *, days: list[date], solar: list[float], night: list[float] | None = None
+) -> pl.DataFrame:
+    """Two local hours per day (3, night solar, zero by default; 12, varying), every feature.
+
+    The capacity equals the scale, so `solar` equals the short-wave radiation in W/m².
+    """
+    night = night or [0.0]
     rows = []
     for k, day in enumerate(days):
-        for hour, value in ((3, 0.0), (12, solar[k % len(solar)])):
+        for hour, value in ((3, night[k % len(night)]), (12, solar[k % len(solar)])):
             stamp = datetime.combine(day, datetime.min.time()) + timedelta(hours=hour)
             rows.append(
                 {
@@ -1954,6 +1960,49 @@ def test_the_solar_floor_zeroes_a_near_degenerate_night_hour():
     forecast = gam.effect_matrix(model=model, rows=held).sum(axis=1)
     at_zero = gam.effect_matrix(model=model, rows=tests.with_columns(solar=0.0)).sum(axis=1)
     np.testing.assert_array_equal(forecast, at_zero)
+
+
+def test_the_solar_floor_converts_solar_back_to_radiation_with_the_capacity():
+    capacity = 20_000.0
+    per_w_m2 = capacity / GB_793.solar_capacity_scale_mw
+    rows = pl.DataFrame(
+        {
+            "local_hour": [6, 6, 6],
+            "solar": [0.0, 0.9 * per_w_m2, 1.1 * per_w_m2],
+            "solar_capacity_mw": [capacity] * 3,
+        }
+    )
+    floored = gam.floor_solar(rows=rows)
+    assert floored["solar"].to_list() == [0.0, 0.0, 1.1 * per_w_m2]
+    assert floored["solar_floored"].to_list() == [False, True, False]
+
+
+def test_run_fold_floors_training_and_test_rows_before_the_clamp(monkeypatch, tmp_path):
+    fold = gam.GbFold(origin=GB_793.headline, month="2025-04", weather="ens")
+    train_days = [date(2025, 3, 1) + timedelta(days=k) for k in range(10)]
+    measured = _fold_rows(days=train_days, solar=[1.0, 5.0, 9.0], night=[0.3, 0.5])
+    tests = _fold_rows(days=[date(2025, 4, 1)], solar=[4.0], night=[0.8])
+    monkeypatch.setattr(gam, "gb_features", lambda **_: measured)
+    monkeypatch.setattr(gam, "forecast_rows", lambda **_: tests)
+    monkeypatch.setattr(gam, "check_weather_fill", lambda **_: 0)
+    monkeypatch.setattr(gam, "target_cutoff", lambda **_: datetime(2025, 3, 20))
+    captured = {}
+
+    def fake_fit(**kwargs: object) -> Never:
+        captured.update(kwargs)
+        raise _StopAtFit
+
+    monkeypatch.setattr(gam, "fit_and_filter", fake_fit)
+    with pytest.raises(_StopAtFit):
+        gam.run_fold(tables=tmp_path, fold=fold, out_dir=tmp_path)
+    training = captured["training"]
+    assert training.filter(pl.col("local_hour") == 3)["solar"].unique().to_list() == [0.0]
+    assert training.filter(pl.col("local_hour") == 12)["solar"].min() == 1.0
+    night = captured["tests"].filter(pl.col("local_hour") == 3)
+    assert night["solar_floored"].to_list() == [True]
+    assert night["solar"].to_list() == [0.0]
+    day = captured["tests"].filter(pl.col("local_hour") == 12)
+    assert day["solar"].to_list() == [4.0]
 
 
 def test_the_hourly_gap_guard_refuses_a_gam_hidden_by_the_filter():
