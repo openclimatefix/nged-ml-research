@@ -115,7 +115,7 @@ fitted.
   310 to 314 against 315 to 319, both A2 and E0 split the same way).
 
 **One deliberate difference from E0B's window.** E0B's window is inclusive at both ends, so it holds
-two extra half-hours at 12:00 UTC compared with 27 whole days; A2S uses 27 whole days so that its
+one extra half-hour at 12:00 UTC compared with 27 whole days; A2S uses 27 whole days so that its
 window is a whole number of days (the brief's fast form needs it). The deviation is disclosed and
 affects the window of both candidates equally.
 
@@ -161,6 +161,14 @@ construction and is not re-tested.
   blocks of each month, 20,000 resamples, one set of draws for every arm, each draw's deviation
   inflated by the square root of 4/3, the uninflated interval printed beside it.
 
+**Partial windows at the start.** For origins in 2025-09, the stored forecasts begin on 2025-08-01,
+so the window of a long-lead band holds fewer rows (those bands may fall under 200 rows and take
+factor 1.0). The write-up discloses this.
+
+**Port advice.** The supporting contrast against E0B (CRPS of x minus CRPS of E0B over Y) enters the
+port advice as follows: a candidate that passes but does not beat E0B on CRPS over Y is reported as
+such, because E0B is the production-ready alternative without new data.
+
 ## Weather and errors at origin time only
 
 - Every scored row's quantiles come from the stored table of its own refit month.
@@ -169,8 +177,10 @@ construction and is not re-tested.
   brute force from the stored rows with explicit time filters, asserts they equal the fast form's, and
   records the first and last valid time, the row count, and the factors.
 - A2W reads only E0's and A2's quantiles of the same row keys, never observed power.
-- A synthetic known answer: forecasts from a normal distribution of spread 1 against observations of
-  spread 2 give the factor 2 on both sides.
+- A synthetic known answer: forecasts from a normal distribution of spread 1 against 200,000
+  observations of spread 2 give the factor 2 on both sides, within 0.05. The brute-force check
+  compares the loss at the fast form's factor with the brute-force minimum loss (tolerance 1e-9
+  relative), not the factors, and the lead band is computed in integer minutes.
 - Known answers against experiment 795: rebuilding E0, A2, and E0B reproduces `facts_dev.json` B,
   MAE, and CRPS for D and Y to 0.001 points.
 
