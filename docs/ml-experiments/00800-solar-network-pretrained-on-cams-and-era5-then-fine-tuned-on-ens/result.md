@@ -111,8 +111,9 @@ verdict: not supported
 best_arm: >-
   F (A2 fine-tuned on ENS), the registered subject: mean absolute monthly error of the median 5.21
   points of capacity over the four autumn months, against 5.46 for E0, the same network trained and
-  fed on ENS, and 1.69 for A2, which is not fine-tuned. No arm of this experiment beat E0B (3.44)
-  on bias, and the best arm of this experiment on bias is MFB (3.41).
+  fed on ENS, and 1.69 for A2, which is not fine-tuned. No arm of this experiment beat E0B (3.44) by
+  more than 0.03 points on bias: the lowest bias of any arm of this experiment is MFB's 3.41, and
+  E0B minus MFB is +0.02 (95% interval -0.59 to +0.14).
 headline: >-
   Fine-tuning the solar network pre-trained on CAMS and ERA5 on ENS forecasts gives a bias only
   0.25 points of capacity smaller than the ENS-trained network's (97.5% interval -0.24 to +0.72,
@@ -127,12 +128,13 @@ lessons: >-
   over 14 months, MAE 0.21 lower) where A2's are too narrow (above the 99th percentile in 5.85% of
   observations).
 take_home_message: >-
-  Training the solar forecast on estimates of past weather and then retraining it for a few epochs
-  on ensemble forecasts gives back almost all of the autumn under-forecast, so the forecast ends
-  up about as biased as the network trained on ensemble forecasts alone (5.2 against 5.5 points of
-  capacity). The better route to a smaller autumn bias is to leave the past-weather network's
-  median alone and repair its ranges, or to correct the ensemble-trained forecast by its last 28
-  days of error.
+  In the one fine-tune setting tested (every weight, learning rate 2e-4, at most 8 epochs),
+  retraining the solar forecast on ensemble forecasts after training it on estimates of past
+  weather gave back almost all of the autumn under-forecast, so the forecast ended up about as
+  biased as the network trained on ensemble forecasts alone (5.2 against 5.5 points of capacity).
+  The two forecasts in this experiment with a smaller bias were the past-weather network without a
+  fine-tune, whose ranges are too narrow, and the ensemble-trained forecast corrected by its last
+  28 days of error.
 production_status: not-for-production
 adopted_in: none
 advice:
@@ -152,9 +154,9 @@ advice:
     ran all 8 epochs, the settings were fixed in the plan, and no setting was varied (loss
     histories).
   - >-
-    Prefer widening the ranges of the past-weather network (experiment 796) to fine-tuning it,
-    because the widening keeps its median, while the fine-tune gives up the median's bias gain (A2
-    minus F on bias -3.52 in D).
+    Prefer widening the ranges of the past-weather network (experiment 796) to the fine-tune tested
+    here, because the widening keeps its median, while this fine-tune gives up the median's bias
+    gain (A2 minus F on bias -3.52 in D).
   - >-
     Expect the November 2026 under-forecast whatever the training: B in K is 7.9 to 8.8 for E0, F,
     E0F, M, and MF without a correction, and 0.9 to 1.7 with it (results table).
@@ -191,12 +193,13 @@ estimates of past weather, undoes the benefit of the past-weather training.** Th
 network's mean error stays within 1.2 points of the ENS-trained network's at every lead day of
 both autumns. The network trained on both kinds of rows at once (arm M), and then fine-tuned (arm
 MF), also ends up with a bias statistic within 0.3 points of the ENS-trained network's.
-The autumn under-forecast of ENS-trained solar networks therefore has to be removed after the
-forecast is made, with a correction such as the trailing 28-day ratio, or by keeping the
-past-weather network's median and repairing its too-narrow ranges, which
-[experiment 796](../00796-solar-a2-band-recalibration/result.md) tested. The next experiment should
-test a gentler second stage that cannot move the median, as "What the next experiment should
-answer" describes.
+This holds for the settings tested: one fine-tune of every weight at a learning rate of 2e-4 for at
+most 8 epochs with patience 2, and one design of a network trained on both kinds of rows. The
+forecasts of this experiment with a smaller autumn bias are those with the trailing 28-day
+correction (about 3.4 to 3.7) and A2, the past-weather network without a fine-tune, whose ranges
+are too narrow. [Experiment 796](../00796-solar-a2-band-recalibration/result.md) tested widening
+A2's ranges. A gentler second stage that cannot move the median is untested, and the next
+experiment could test it, as "What the next experiment should answer" describes.
 
 ## Verdict, and how the registered rule maps the result
 
@@ -256,6 +259,25 @@ stored forecasts, scored again here against the same rows.
 | MF: M fine-tuned on ENS | 5.58 | 15.18 | 7.87 | 7.09 | 1.42% | 8.12 | 6.67 |
 | MFB: MF with the correction | 3.41 | 15.13 | 7.97 | 7.45 | 1.76% | 1.50 | 6.72 |
 
+**Normalised MAE of the median.** The MAE columns on this page are the normalised MAE of the
+median: each farm's absolute error is divided by that farm's stored effective capacity and given in
+points of capacity (1 point is 1% of capacity). The table gives the MAE of the median for every arm
+over the four autumn months (D), the 14 origin months (Y), and November 2026 (K).
+
+| Arm | MAE in D | MAE over Y | MAE in K |
+|---|---|---|---|
+| E0 | 15.27 | 13.69 | 12.63 |
+| E0B | 15.12 | 13.86 | 12.59 |
+| A2 | 14.96 | 13.37 | 12.51 |
+| F | 15.05 | 13.47 | 12.54 |
+| FB | 14.94 | 13.62 | 12.84 |
+| E0F | 15.30 | 13.73 | 12.63 |
+| E0FB | 15.16 | 13.89 | 12.65 |
+| M | 15.25 | 13.59 | 12.51 |
+| MB | 15.21 | 13.79 | 12.87 |
+| MF | 15.18 | 13.68 | 12.59 |
+| MFB | 15.13 | 13.85 | 12.89 |
+
 A well-calibrated forecast has 1% of observations above its 99th percentile (the "Above q99"
 column). The month-by-half-hour climatology has a MAE of 16.29 points on the same rows (16.75 in
 the four autumn months). In D the MAE of F is 0.21 points lower than E0's (97.5% interval +0.00 to
@@ -267,17 +289,20 @@ contrast, because the registered rule uses them only as no-harm limits, which F 
 ![Error of the median by origin month](error-by-month.svg)
 
 *Figure 1: The monthly mean error of the median forecast of each arm, with 95% intervals, in two
-panels: E0, E0B, A2, F, and E0F above, and E0, F, M, and MF below.*
+panels with a colour key each: E0, E0B, A2, F, and E0F in panel 1, and E0, F, M, and MF in panel
+2. The two panels reuse some colours for different arms.*
 
 ![Contrasts between arms](contrasts.svg)
 
-*Figure 2: The registered deciding contrasts (blue) and the other contrasts (sky blue) show that F
-differs from E0 by less than 1 point on bias in D, and that E0B beats F on bias by more than 1.*
+*Figure 2: Contrasts with a 97.5% interval (blue: the three registered deciding contrasts C1, C2,
+and C8, A2 minus F in D, and the two November 2026 rows) and with a 95% interval (sky blue) show
+that F differs from E0 by less than 1 point on bias in D, and that E0B beats F on bias by more than
+1.*
 
 ![Error by lead day in each autumn](error-by-lead-day.svg)
 
-*Figure 3: At every lead day of both autumns F stays within 1.2 points of E0, and A2 sits 2 to 8
-points above E0.*
+*Figure 3: At every lead day of both autumns F stays within 1.2 points of E0, and A2 sits 2.3 to
+8.2 points above E0.*
 
 ![Training and stopping-window loss](training-loss.svg)
 
@@ -318,7 +343,8 @@ change in the shape of the forecast distribution. The values below are pooled ov
 | MFB | -2.55 | -4.27 |
 
 **The MAE of the median beside every quantile-score contrast.** All contrasts are comparator minus
-subject, with 97.5% intervals for the three registered contrasts and 95% for the others. A
+subject. The intervals are 97.5% for C1, C2, and C8, for A2 minus F in D (the bias limit against
+A2), and for C1 and C8 on K, and 95% for every other row. A
 disagreement of sign between the MAE and the CRPS appears for A2 minus F and nowhere else among the
 contrasts that carry a conclusion.
 
@@ -451,8 +477,8 @@ mapping governs.
   months F's mean error is slightly more negative than E0's, although B favours F by +0.16, because
   B takes absolute monthly values.
 - **K, restricted to valid times from 2026-11-15.** The mean error of the median is -7.41 for E0,
-  -7.28 for F, -7.61 for E0F, -6.54 for M, -6.69 for MF, and -5.24 for A2. The corrected arms are
-  between -0.65 and +0.37, and E0B is -0.55.
+  -7.28 for F, -7.61 for E0F, -6.54 for M, -6.69 for MF, and -5.24 for A2. The corrected arms of
+  this experiment are between -0.65 and +0.37, E0B is -0.55, and A2B is -3.64.
 - **Lead days.** In the second autumn F's mean error is 0.69 to 1.17 points less negative than
   E0's at every lead day. In the first autumn it is 0.08 to 0.45 points more negative. E0F is
   within 0.27 points of E0 at every lead day in both autumns. A2's mean error is above E0's by 2.27
@@ -472,9 +498,10 @@ F's fine-tune always helps on ENS rows, by at least 0.157, because the A2 state 
 ENS input (median epoch-0 loss -0.72). The E0F and MF fine-tunes start from networks that trained
 on ENS rows already, so the forced first epoch left 61 of the 160 E0F states and 79 of the 160 MF
 states worse than their starting state, by at most 0.027 and 0.041. In F, 59 of 160 fine-tunes ran
-all 8 epochs, 21 of them kept epoch 8, and the cap, not the patience, ended the run in those 59.
-M, which trains for 20 epochs, kept epoch 5 at the median, with the stored epoch between 1 and 20
-(16 fits at epoch 1, 2 at epoch 20).
+all 8 epochs, 21 of them kept epoch 8, and the cap ended the run in those 59 (patience would also
+have stopped 13 of them at epoch 8, since their best epoch was 6). M, which trains for 20 epochs,
+kept epoch 5 at the median, with the stored epoch between 1 and 20 (16 fits at epoch 1, 2 at epoch
+20).
 
 **The seed set, `last_train_time`, and a limitation of MF's histories.** All 10 seeds (310 to 319)
 finished at every one of the 16 refits for every arm, so every number above uses the same 10 seeds.
@@ -495,12 +522,35 @@ and real input files in a scratch folder, and the smoke review passed it.
 1.82, MF 0.19), against a plan of 3.15, a warning line of 4, and a stop line of 5. The fine-tune
 settings (learning rate 2e-4, at most 8 epochs, patience 2) were fixed in the plan and not tuned.
 
+**Peak memory.** The fit log lines record the largest host (CPU) memory and the largest GPU memory
+of each process. The maxima over the 160 fits of each family are below. The scoring runs (D and K
+for both groups) did not record their memory, so the scorer's peak was not measured. The plan
+expected under 8 GB.
+
+| Family | Peak host memory | Peak GPU memory |
+|---|---|---|
+| F | 3.8 GB | 2.05 GB |
+| E0F | 3.8 GB | 2.05 GB |
+| M | 4.4 GB | 2.34 GB |
+| MF | 3.9 GB | 2.34 GB |
+
 ## Data bugs found and how they were detected and corrected
 
-**No input bug was found beyond the one in experiment 795's list.** The checks of this experiment
-(look-ahead rows against experiment 792's table, with a largest difference of 0.0; fit rows against
-the stopping window, per refit; known-answer reloads; the table-key check, whose 2,904 ratio
-rows of F and E0F all passed the window test) all passed. Two run-time incidents were not data bugs.
+**One input bug is inherited from experiment 795, and this experiment found no new one.** The
+inherited bug is in the 15-minute CAMS inputs. The night-time check on them failed for sun
+elevations between -3 and -2 degrees, where the irradiance is up to 0.0304 W/m² across the six
+farms. Experiment 795 detected it with that check, and corrected nothing: it relaxed the check to
+elevations below -3 degrees and recorded each farm's largest value in its `checks.json`. This
+experiment reuses those inputs unchanged, so the bug is in A2's pre-training rows (the start of F)
+and in the analysis rows that M trains on.
+
+**The checks of this experiment all passed, and one of them was not run for two arms.** The checks
+were the look-ahead rows against experiment 792's table (largest difference 0.0), the fit rows
+against the stopping window per refit, the known-answer reloads, and the table-key check, whose
+2,904 ratio rows of F and E0F all passed the 28-day correction-window test. The table-key check of
+the 28-day window was not run for M and MF (`checks.json` records "not run"), so the window of the
+corrected arms MB and MFB was not checked row by row. Those two arms use the same correction code
+as FB and E0FB. Two run-time incidents were not data bugs.
 The first launch of the F and E0F fits was refused because the GPU held 3 compute processes, and
 no fit had started (exit code 75). The first launch of the K scoring exited with code 1 because the
 copy of the D facts that the scorer requires was not yet committed (the copy command had a wrong
@@ -532,6 +582,10 @@ plan and 59 of the 160 F fine-tunes ran to the cap of 8 epochs.
   have rested on it alone, and K shares weather with D's October 2026 origins.
 - **No lead-day figure for M and MF in D.** The development facts hold lead-day errors for E0, A2,
   F, and E0F only. Lead-day errors of M and MF are stored for K.
+- **The latency of the metered power was not measured.** The 28-day correction assumes that the
+  metered power of each half-hour is available 1 day later, as in experiment 795. The power
+  comes from NGED's metered data in the private data store, and neither experiment measured how
+  long after a half-hour that store holds its value. A production version has to confirm that delay.
 - **The latency of ERA5 was not addressed.** The 1-day refit gap suits CAMS but not final ERA5,
   which arrives about 5 days late, so a production version would use a 5-day gap or ERA5T (the
   preliminary release).
@@ -835,14 +889,16 @@ for h in the phase list, and fixes the sign wording, the K scoring wording, and 
 
 - **CAMS solar radiation time series**, from the Copernicus Atmosphere Monitoring Service's
   [Atmosphere Data Store](https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries),
-  at 15-minute resolution, under the Copernicus licence. The method is
+  at 15-minute resolution, under the [Copernicus
+  licence](https://www.copernicus.eu/en/access-data/copyright-and-licences). The method is
   [Qu et al. (2017)](https://doi.org/10.1127/metz/2016/0781).
 - **ERA5 hourly data on single levels**, from the Copernicus Climate Change Service
   ([Hersbach et al. (2020)](https://doi.org/10.1002/qj.3803), [dataset
-  DOI](https://doi.org/10.24381/cds.adbb2d47)), under the Copernicus licence.
+  DOI](https://doi.org/10.24381/cds.adbb2d47)), under the [Copernicus
+  licence](https://www.copernicus.eu/en/access-data/copyright-and-licences).
 - **ECMWF ensemble forecasts (ENS)**, from the
   [ECMWF open data](https://www.ecmwf.int/en/forecasts/datasets/open-data) service, under
-  ECMWF's open data licence (CC BY 4.0).
+  ECMWF's open data licence, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **The metered solar farms' power** is NGED data held in the private data store. It appears here
   only as aggregates over the six farms and in one anonymised example.
 - **AdamW**, the optimiser, is that of [Loshchilov and Hutter
@@ -895,7 +951,8 @@ experiments [791](../00791-solar-network-trained-on-cams-and-era5-autumn-bias/re
   Pre-training added no days of history: A2's rows are the same farm half-hours as E0's, with
   analysis weather in place of the forecast.
 - **Fit cost.** The fits took 2.71 GPU-process-hours. The plan set one GPU process with one BLAS
-  thread, under `systemd-run --user` with an 8 GB memory cap on cores 26 to 31.
+  thread, under `systemd-run --user` with an 8 GB memory cap on cores 26 to 31 (the plan registered
+`MemoryMax=12G`, and the phases script set 8 GB).
 - **Measurement.** The scored rows are the daylight half-hours (sun at least 5 degrees up) of the
   six metered solar farms on 00 UTC runs at leads of 12 to 347.5 hours, and the truth is each
   farm's observed power in points of its effective capacity. Block Y holds 680,326 rows and the 15
