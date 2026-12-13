@@ -98,12 +98,14 @@ headline: >-
   points, interval -0.86 to 0.52), and the mean absolute error of the median is 0.28 points worse.
 lessons: >-
   Rescaling ENS irradiance by a trailing CAMS ratio removes about 40% of the autumn bias of the
-  ENS-trained network and keeps its calibrated bands (88.7% of observations between q05 and q95,
-  against 68.9% for the network trained on CAMS and ERA5). A power-based trailing correction of the
-  same network removes as much bias without any CAMS input, but its tails are worse over the 14
+  ENS-trained network and keeps its calibrated bands (89.5% of observations between q05 and q95
+  over the 14 months, against 71.6% for the network trained on CAMS and ERA5).
+  A power-based trailing correction of the same network removes as much bias without any CAMS
+  input, but its tails are worse over the 14
   months (CRPS 0.26 points higher than E0C, interval 0.11 to 0.41, and 4.2% of observations above
-  q99 against 1.1%). In November 2026 all arms except E0B still under-forecast by 6 to 9 points,
-  so a level correction does not remove the whole bias.
+  q99 against 1.1%). In November 2026 E0, E0C, and A2 still under-forecast by 6 to 9 points,
+  so rescaling the ENS irradiance does not remove the whole bias. E0B's November bias is small, but
+  its bands there are too wide (98.4% of observations inside q05 to q95).
 take_home_message: >-
   Telling the solar forecast how far the ENS sunshine forecast has recently drifted from the CAMS
   estimate cuts the autumn under-forecast by about 2 points of capacity (from 5.5 to 3.4) and keeps
@@ -126,24 +128,25 @@ advice:
     because training on weather without forecast error narrowed the bands (inside90 of 71.6% for A2
     against 89.5% for E0C, Y band comparison).
   - >-
-    Expect a level correction to leave a large November under-forecast (6 to 9 points for E0, E0C,
-    and A2), and look for a cause that is not the ENS-to-CAMS level (K block).
+    Expect a rescaling of the ENS irradiance to leave a large November under-forecast (6 to 9
+    points for E0, E0C, and A2), and look for a cause that is not the ENS-to-CAMS level (K block).
   - >-
     Do not read the rescaling ratio rho as a product drift where it swings between 0.70 and 1.30 at
-    long leads, because it also follows the weather regime (Checks, input check).
+    long leads, because it also follows the weather regime (Checks, caveat of the review).
 ---
 
-**We asked whether a solar forecast can fix its autumn under-forecast by removing the slowly drifting
-level difference between two sunshine products before the neural network sees them.** The two
-products are the ECMWF ensemble forecast (ENS, 51 weather forecasts run each day) and the Copernicus
-Atmosphere Monitoring Service estimate of past sunshine (CAMS). For every forecast run and each of 14
-lead days, we multiplied the ENS irradiance by rho, the ratio of CAMS irradiance to ENS irradiance
-over the six metered solar farms, from the 30 days to 2 days before the run. We trained and ran the
-same small neural network as in [experiment 795](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md)
-on the rescaled inputs (arm E0C). The rescaling cut the autumn bias of the median forecast by 2.06
-points of capacity against the same network on unscaled ENS (arm E0), and it kept the forecast
-ranges honest. It did not beat a trailing 28-day correction of E0 (arm E0B) on bias, and its median
-is 0.28 points of capacity less accurate than E0's, so the verdict is `partly supported`.
+**We asked whether a solar forecast can fix its autumn under-forecast by removing the slowly
+drifting level difference between two sunshine products before the neural network sees them.** The
+two products are the ECMWF ensemble forecast (ENS, 51 weather forecasts run each day) and the
+Copernicus Atmosphere Monitoring Service estimate of past sunshine (CAMS). For every forecast run
+and each of 14 lead days, we multiplied the ENS irradiance by rho, the ratio of CAMS irradiance to
+ENS irradiance over the six metered solar farms, from the 30 days to 2 days before the run. We
+trained and ran the same small neural network as in [experiment
+795](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md) on the rescaled
+inputs (arm E0C). The rescaling cut the autumn bias of the median forecast by 2.06 points of
+capacity against the same network on unscaled ENS (arm E0), and it kept the forecast ranges honest.
+It did not beat a trailing 28-day correction of E0 (arm E0B) on bias, and its median is 0.28 points
+of capacity less accurate than E0's, so the verdict is `partly supported`.
 
 ## Verdict
 
@@ -156,10 +159,13 @@ mean absolute error limit and the requirement that E0C beat E0B.
 - **E0C** is the 11-input network of experiment 795, trained and run on ENS inputs whose irradiance
   (and the two columns derived from it) is multiplied by rho, with seeds 310 to 319.
 - **E0** is the same network on unscaled ENS inputs, the control (experiment 795's stored fits).
-- **A2** is the network trained on CAMS and ERA5 weather and run on ENS, the reference for the bands.
-- **E0B** is E0 with every forecast multiplied by the ratio of observed power to E0's median over the
-  previous 28 days, the control for a level effect. **E0CB** is the same correction applied to E0C
-  (descriptive).
+- **A2** is the network trained on CAMS and ERA5 weather and run on ENS, the reference for the
+  bands.
+- **E0B** is E0 with every quantile multiplied by the ratio of observed power to E0's median over
+  the previous 28 days, computed per farm and per run from daylight half-hours (sun at least 5
+  degrees up) in a window that ends at least 1 day before the origin, with a minimum row count and a
+  clip; rho, by contrast, is pooled over the six farms. E0B is the control for a level effect.
+  **E0CB** is the same correction applied to E0C (descriptive).
 - **The bias statistic B** is the mean over a block's origin months of the absolute monthly mean
   error of the median, in points of the stored effective capacity (100 points are the capacity). It
   is zero for a forecast that is right on average in every month. **MAE** is the mean absolute error
@@ -259,18 +265,19 @@ interval beside it):
 - **Per autumn.** The bias contrast is +1.31 in year 1 (-0.58 to +2.39) and +2.80 in year 2 (+1.26
   to +4.36); both are positive.
 - **Confirmatory month.** On K, B(E0) - B(E0C) is +0.86 (+0.06 to +1.84), not a loss, and E0C's CRPS
-  is 0.19 lower than E0's (-0.39 to -0.02). All arms except E0B still under-forecast by 6 to 9
-  points in K.
+  is 0.19 lower than E0's (-0.39 to -0.02). E0, E0C, and A2 still under-forecast by 6 to 9
+  points in K (B of 8.63, 7.77, and 6.01); E0CB is at 4.88 and E0B at 1.65, though E0B's bands in K
+  are too wide (98.4% inside q05 to q95, 0.00% above q99).
 
 **Sign cases of the plan, filled in.**
 
 | Case | Reading |
 |---|---|
-| E0C beats E0 on bias and passes the CRPS guard | Holds: B falls by 2.06 and the guard passes. Rescaling the level of the inputs, not the missing forecast error, accounts for about 40% of E0's autumn bias, and the rest is not a level difference between ENS and CAMS |
+| E0C beats E0 on bias and passes the CRPS guard | Holds: B falls by 2.06 and the guard passes. Rescaling the level of the inputs accounts for about 40% of E0's autumn bias. We did not test why the rest remains: a level difference that a pooled, lagged rho misses and the weather-regime effect in the caveat of the review are both possible |
 | E0C ties E0 on bias | Does not hold |
 | E0C beats E0 in year 2 and loses in year 1 | Does not hold: both autumns gain, but the year 1 interval includes zero (+1.31, -0.58 to +2.39), so year 1 alone does not exclude a tie |
 | E0C passes the guard but E0B ties it on bias | Holds on bias (+0.03). A power-based correction needs no CAMS, but over the 14 months it has worse tails than E0C (CRPS +0.26, share above q99 4.2% against 1.1%), so "prefer E0B" is right for the autumn bias and wrong for the whole year |
-| E0C and A2 tie on bias, E0C better on CRPS | Does not hold: A2's B on D is 1.69 against E0C's 3.41 (A2 minus E0C -1.72, interval -3.62 to +1.12), and E0C's CRPS is 0.53 lower |
+| E0C and A2 tie on bias, E0C better on CRPS | Holds: A2's B on D is 1.69 against E0C's 3.41 (A2 minus E0C -1.72, interval -3.62 to +1.12, a tie), and E0C's CRPS is 0.53 lower over Y. A2's MAE of the median is lower (-0.38 over Y, interval -0.59 to -0.16; -0.59 on D), so the two scores point in different directions |
 
 The registered verdict mapping is in the front matter's decision rule and the plan; the pre-fit
 decision of 2026-12-13 (manager) requires E0C to beat E0B for `supported`, and the mapping test
@@ -282,19 +289,20 @@ covers a tie.
 
 **rho follows a drift and a weather regime together.** Year 1 (September and October 2025) has rho
 near 0.94 at lead day 1 and year 2 (2026) near 1.00, against 0.92 in the same months of 2024. The
-monthly means move by up to 0.15 between neighbouring months, and 40 of the 13,447 run-bands with a
-full window reach a clip limit of 0.70 or 1.30.
+monthly means move by up to 0.21 between neighbouring months in the plotted bands, and 40 of the
+13,447 run-bands with a full window reach a clip limit of 0.70 or 1.30.
 
 ![Error of the median by origin month for E0C, E0, E0B, and A2](error-by-month.svg)
 
-**E0C moves the monthly error towards zero in 12 of the 14 months.** The exceptions are January and April
-2026. In September and October of year 2 the mean error moves from -7.21
-and -9.75 points for E0 to -6.55 and -4.81 for E0C.
+**E0C moves the monthly error towards zero in 12 of the 14 months.** The exceptions are two months
+of year 1 (January and April 2026). In September and October of year 2 the mean error moves from
+-7.21 and -9.75 points for E0 to -6.55 and -4.81 for E0C.
 
 ![Reliability diagram](reliability.svg)
 
-**E0C keeps the bands of E0, and A2 does not.** At the 5% quantile the observed share is 0.047 for
-E0C, 0.046 for E0, and 0.131 for A2. At the 95% quantile it is 0.946, 0.940, and 0.843.
+**E0C keeps the bands of E0, and A2 does not.** Over the 14 months, at the 5% quantile the observed
+share is 0.047 for E0C, 0.046 for E0, and 0.131 for A2. At the 95% quantile it is 0.946, 0.940, and
+0.843.
 
 ![One run at one farm in each autumn and in November](example-forecast.svg)
 
@@ -304,24 +312,27 @@ and never stored.
 
 ![Training and validation loss of E0C and E0](training-loss.svg)
 
+**The plot shows the training and validation loss of E0C and E0.** It shows one refit and seed 310
+for each arm; the vertical line marks the stored epoch.
+
 ## Checks
 
-- **Look-ahead, every row.** Over every row of all six farms: each row's ENS inputs come from its own
-  00 UTC run, `lead_hours` equals the valid time minus the run and lies in 12 to 347.5, the eight
-  columns other than `ghi_mean`, `pl_mean`, and `cell_mean` equal experiment 792's, and the three
-  rescaled columns equal the formulas to within 1.4e-14. Every training row of every refit has a
-  valid time before the refit minus 1 day and a run before the refit.
-- **Look-ahead, rho.** The window of rho(R, d) reads valid times from 30 days to 2 days before R, and
-  every ENS run it reads is before R. A second implementation, a plain row filter over the raw
-  tables, reproduces rho and its row counts for 40 random runs to 3.5e-13. One example, for the first
-  run of the first autumn month, lead 12 hours, lead day 1: the weather comes from that run; the
-  window's first CAMS valid time is 29 days 18.5 hours before the run and its last is 2 days 5.5
+- **Look-ahead, every row.** Over every row of all six farms: each row's ENS inputs come from its
+  own 00 UTC run, `lead_hours` equals the valid time minus the run and lies in 12 to 347.5, the
+  eight columns other than `ghi_mean`, `pl_mean`, and `cell_mean` equal experiment 792's, and the
+  three rescaled columns equal the formulas to within 1.4e-14. Every training row of every refit has
+  a valid time before the refit minus 1 day and a run before the refit.
+- **Look-ahead, rho.** The window of rho(R, d) reads valid times from 30 days to 2 days before R,
+  and every ENS run it reads is before R. A second implementation, a plain row filter over the raw
+  tables, reproduces rho and its row counts for 40 random runs to 3.5e-13. One example, for the
+  first run of the first autumn month, lead 12 hours, lead day 1: the weather comes from that run;
+  the window's first CAMS valid time is 29 days 18.5 hours before the run and its last is 2 days 5.5
   hours before the run.
 - **The rho = 1 known-answer fit.** E0C's pipeline with rho forced to 1.0, refit 2025-09-01, seed
   310, reproduces experiment 795's stored E0 table: same 61,032 row keys, mean error difference 0.0
   points, largest row difference 0.0 points.
 - **Input check.** rho has 971 runs by 14 bands with no gap and no null; 13,447 of the 13,594
-  run-bands have a window of at least 200 rows, and the 147 in the first 11 runs (April 2024) take
+  run-bands have a window of at least 200 rows, and the 147 in the first 17 runs (April 2024) take
   rho = 1.0. rho is at a clip limit in 40 run-bands. Its largest day-to-day step is
   0.157, in the second half of April 2024, when a window holds only 2 to 3 days of rows; after May
   2024 the largest step is 0.065 (January 2025). No step of the size that a unit or timestamp error
@@ -330,27 +341,37 @@ and never stored.
   regime, so E0C partly follows cloudiness and not only the drift between the two products
   ([experiment 794](../00794-surface-irradiance-drift-of-ens-and-cams/result.md) gave the caution).
   The plan accepted the risk, and the year 1 interval that includes zero is consistent with it.
-- **Seed-split null.** E0C's seeds 310 to 314 against 315 to 319 differ by +0.41 on B (97.5% interval
-  -0.34 to +0.82), so seed noise at five seeds is about 0.4 points.
+- **Seed-split null.** E0C's seeds 310 to 314 against 315 to 319 differ by +0.41 on B (97.5%
+  interval -0.34 to +0.82), so seed noise at five seeds is about 0.4 points.
 - **Per seed.** 10 of 10 seeds have a positive bias contrast on D, and 10 of 10 have a MAE contrast
   at or below -0.20.
 - **Leave one farm out.** Six of six farms keep a positive bias contrast (+1.84 to +2.25) and a MAE
   contrast of -0.35 to -0.24.
-- **The median minus the mean forecast.** Over D, -1.75 points for E0C, -2.19 for E0, -2.57 for E0B,
-  and -0.07 for A2. Over the harm-guard block Y the figures are -0.30, -0.34, -0.60, and +0.24.
-- **Error of the median beside the quantile score.** The contrast on the MAE (-0.28 on D) and the
-  contrast on the CRPS (-0.09 on D) point the same way, and so do both on Y and on K.
+- **The median minus the mean forecast.** Pooled over the six farms (the figure is stored per arm,
+  not per farm). Over D, -1.75 points for E0C, -2.19 for E0, -2.57 for E0B, and -0.07 for A2. Over
+  the harm-guard block Y the figures are -0.30, -0.34, -0.60, and +0.24.
+- **Error of the median beside the quantile score.** For E0C against E0, the contrast on the MAE
+  (-0.28 on D) and the contrast on the CRPS (-0.09 on D) point the same way, and so do both on Y and
+  on K. For E0C against E0B, E0B's MAE of the median is 0.43 lower on D (-0.67 to -0.19, E0B better)
+  while E0C's CRPS is lower over Y, so these two scores also disagree. For E0C against A2, CRPS
+  favours E0C (+0.53 over Y) while the MAE of the median favours A2 (-0.38 over Y, -0.59 on D), so
+  the two scores disagree on the band contrast.
 - **Intervals.** The deciding interval is +0.57 to +3.11 inflated and +0.77 to +2.97 uninflated; the
   other inflated and uninflated intervals are in the contrast table.
 - **Climatology.** The month-by-half-hour climatology has a MAE of 16.29 points over the 14 months
   and 16.75 in the autumn months; E0C's MAE over D is 15.55.
-- **Two look-ahead assertions carry no message.** If one of them had failed, the verdict would read
-  `inconclusive` and not `invalid`, and no gain verdict would be possible.
+- **Two look-ahead assertions carry no message** (the CAMS-lag check on the last full rho window
+  and the lag check of the example forecast; both passed). If one of them had failed, the verdict
+  would read `inconclusive` and not `invalid`, and no gain verdict would be possible.
 - **Triggers that fired.** Trigger 2 (a result contradicts its prediction): the control contrast
   E0B minus E0C was predicted at +1.1 (-1.0 to +3.0) and is +0.03, and the MAE contrast was
-  predicted at +0.3 (-0.3 to +0.9) and is -0.28. We have not tested an explanation of either;
+  predicted at +0.3 (-0.3 to +0.9) and is -0.28. Both observed values lie inside their predicted
+  intervals; what failed is the predicted direction of the MAE contrast and the size of the control
+  contrast. The inside90 predictions over Y also missed slightly (E0C 89.5% against 87% to 89%, A2
+  71.6% against 68% to 71%). We have not tested an explanation of either;
   the manager's audit triages them. Trigger 7 (a later experiment depends on this headline) also
-  fires. Triggers 1, 3, 4, 5, and 6 did not fire.
+  fires. Trigger 3 fired on the band contrast (E0C against A2, above). Triggers 1, 4, 5, and 6 did
+  not fire.
 
 ## Data bugs found and how they were corrected
 
@@ -402,8 +423,8 @@ and never stored.
   power over the capacity scale of experiment 666 (the 99.9th percentile of the 730 days before each
   refit).
 - AdamW, negative log-likelihood, 20 epochs, early stopping on the 61 days before the one-day gap,
-  seeds 310 to 319, 16 monthly refits from 2025-08-01 to 2026-11-01, each forecasting the runs of its
-  own month. 160 fits and one known-answer fit took 0.98 GPU-process-hours on 2 processes.
+  seeds 310 to 319, 16 monthly refits from 2025-08-01 to 2026-11-01, each forecasting the runs of
+  its own month. 160 fits and one known-answer fit took 0.98 GPU-process-hours on 2 processes.
 - E0 and A2 are experiment 795's stored fits (A2 trained on 15-minute CAMS and ERA5), E0B and E0CB
   multiply every quantile by the trailing 28-day ratio of observed to forecast power.
 
@@ -421,20 +442,29 @@ and never stored.
 
 - `ml-experiments/00797-solar-network-on-ens-irradiance-rescaled-to-cams/e00797_common.py`: paths,
   seeds, refits, rho's constants, and the failure guard.
-- `e00797_inputs.py`: builds the rescaled input tables and `rho.parquet` from experiment 792's tables
-  and the 15-minute CAMS.
+- `e00797_inputs.py`: builds the rescaled input tables and `rho.parquet` from experiment 792's
+  tables and the 15-minute CAMS.
 - `e00797_solar_fit.py`: the monthly fit driver (workers, budget, claim, time log).
 - `e00797_checks.py`: the look-ahead assertions, input checks, known-answer comparison, and verdict
   test.
 - `e00797_score.py`: the scorer for both blocks and the verdict mapping.
 - `e00797_phases.sh`: the launcher with the marker checks, GPU guard, and scopes.
-- `post/e00797_charts.py`, `post/e00797_report.py`, `post/e00797_tables.py`: the figures, the printed
-  report of every quoted number, and the markdown tables.
+- `post/e00797_charts.py`, `post/e00797_report.py`, `post/e00797_tables.py`: the figures, the
+  printed report of every quoted number, and the markdown tables.
 - `facts_dev.json` (beside this page): the development facts; `facts_confirm.json` stays in the data
   folder.
-- Data under `data/ml-experiments/00797-solar-network-on-ens-irradiance-rescaled-to-cams/`: `inputs/`
-  (read and written: six tables and `rho.parquet`), `fits/E0C/` (written: 160 quantile tables and
-  loss histories), `models/E0C/` (written: network states), `known_answer/` (written), `scores/`
-  (written: the facts files), `checks.json`, `time_log.csv`, `review/` (markers).
-- Experiment 795's `fits/E0` and `fits/A2` (read only), experiment 792's input tables, the 15-minute
-  CAMS files of experiment 795, and the code of experiments 666, 742, 745, 788, 791, 792, and 795.
+- Data under `data/ml-experiments/00797-solar-network-on-ens-irradiance-rescaled-to-cams/`:
+  `inputs/` (read and written: six tables and `rho.parquet`), `fits/E0C/` (written: 160 quantile
+  tables and loss histories), `models/E0C/` (written: network states), `known_answer/` (written),
+  `scores/` (written: the facts files), `checks.json`, `time_log.csv`, `printed_report.txt` (the
+  output of `post/e00797_report.py`), `run_log.txt` and `logs/` (launcher and worker logs),
+  `review/` (markers), and `HANDOVER.md`. `inputs/rho.parquet` holds `init_time`, `band`, `rho`,
+  `rows`, `first_valid`, and `last_valid`; each of the six input tables holds experiment 792's
+  columns with `ghi_mean`, `pl_mean`, and `cell_mean` rescaled; each `fits/E0C/` table holds the 11
+  quantile columns per row key.
+- Experiment 795's `fits/E0` and `fits/A2` (read only; see its
+  [write-up](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md)) under
+  `data/ml-experiments/00795-*/`, experiment 792's input tables (see its
+  [write-up](../00792-solar-network-extra-ens-weather-inputs/result.md)) under
+  `data/ml-experiments/00792-*/`, the 15-minute CAMS files of experiment 795, and the code of
+  experiments 666, 742, 745, 788, 791, 792, and 795.

@@ -24,6 +24,7 @@ from typing import Any, Final
 
 import altair as alt
 import e00666_common as common
+import e00775_charts as e775
 import e00788_decompose as e788
 import e00795_common as p795
 import e00797_common as paths
@@ -66,6 +67,9 @@ EXAMPLE_REFITS: Final[dict[str, str]] = {
 """The refit whose runs each example panel is drawn from; the run and the farm are unseeded."""
 QUANTILE_LEVELS: Final[dict[str, float]] = {q: int(q[1:]) / 100.0 for q in common.QUANTILES}
 HORIZON_DAYS: Final[int] = 14
+KEY_DASH: Final[tuple[int, ...]] = tuple(ZERO_DASH)
+BAND_OPACITY: Final[float] = 0.15
+LOSS_BEST_OPACITY: Final[float] = 0.6
 
 
 def save(*, chart: alt.TopLevelMixin, name: str) -> None:
@@ -87,6 +91,12 @@ def short_month(*, month: str) -> str:
     month_number = int(month[5:7])
     cycle = 1 if (year, month_number) < (2026, 9) else 2
     return f"{names[month_number - 1]} Y{cycle}"
+
+
+def with_key(*, body: alt.LayerChart, key: alt.LayerChart) -> alt.TopLevelMixin:
+    """Stack the key of marks above the plot and strip the view border."""
+    stacked = alt.vconcat(key.properties(width=PLOT_WIDTH), body, spacing=4)
+    return stacked.configure_view(stroke=None)  # ty: ignore[invalid-explicit-return]  # upstream ty bug astral-sh/ty#2520
 
 
 def zero_rule(*, orient: str = "y") -> alt.Chart:
@@ -115,7 +125,7 @@ def figure_rho() -> alt.TopLevelMixin:
         scale=alt.Scale(
             domain=[f"Lead day {b}" for b in BAND_COLOURS], range=list(BAND_COLOURS.values())
         ),
-        legend=alt.Legend(title="Line: monthly mean of rho", orient="top"),
+        legend=alt.Legend(title="Colour: lead day", orient="top"),
     )
     lines = (
         alt.Chart(rho)
@@ -129,7 +139,21 @@ def figure_rho() -> alt.TopLevelMixin:
     one = alt.Chart(pl.DataFrame({"v": [1.0]})).mark_rule(
         aria=False, color="#333333", strokeDash=ZERO_DASH
     )
-    return (
+    key = e775.key_row(
+        rows=[
+            [
+                e775.Glyph(kind="dotline", label="Monthly mean of rho", colour=ocf.DATA_BLUE),
+                e775.Glyph(
+                    kind="line",
+                    label="rho = 1: no rescaling",
+                    colour=TRUTH_COLOUR,
+                    dash=KEY_DASH,
+                    stroke=1,
+                ),
+            ]
+        ]
+    )
+    body = (
         (lines + one.encode(y="v:Q"))  # ty: ignore[missing-attribute]
         .properties(
             width=PLOT_WIDTH,
@@ -142,8 +166,8 @@ def figure_rho() -> alt.TopLevelMixin:
                 ],
             ),
         )
-        .configure_view(stroke=None)
     )
+    return with_key(body=body, key=key)
 
 
 def arm_colour(*, title: str, arms: list[str]) -> alt.Color:
@@ -172,7 +196,7 @@ def figure_error_by_month(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
     ]
     data = pl.DataFrame(rows)
     order = data.filter(pl.col("arm") == ARM_NAMES["E0"])["month"].to_list()
-    colour = arm_colour(title="Dot: mean error; bar: 95% interval", arms=arms)
+    colour = arm_colour(title="Colour: arm", arms=arms)
     x = alt.X("month:N", sort=order, title="Origin month", axis=alt.Axis(labelAngle=-45))
     bars = (
         alt.Chart(data)
@@ -189,21 +213,29 @@ def figure_error_by_month(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
             xOffset="arm:N",
         )
     )
-    return (
-        (bars + dots + zero_rule())
-        .properties(
-            width=PLOT_WIDTH,
-            height=280,
-            title=alt.TitleParams(
-                "Error of the solar median by origin month, four arms",
-                subtitle=[
-                    "Daylight half-hours at the six metered solar farms, all leads. Dashed line:",
-                    "zero error. Y1 and Y2 are the first and second year of origins.",
-                ],
-            ),
-        )
-        .configure_view(stroke=None)
+    key = e775.key_row(
+        rows=[
+            [
+                e775.Glyph(kind="dot", label="Mean error", colour=TRUTH_COLOUR, size=36),
+                e775.Glyph(kind="vline", label="95% interval", colour=TRUTH_COLOUR),
+                e775.Glyph(
+                    kind="line", label="Zero error", colour=TRUTH_COLOUR, dash=KEY_DASH, stroke=1
+                ),
+            ]
+        ]
     )
+    body = (bars + dots + zero_rule()).properties(
+        width=PLOT_WIDTH,
+        height=280,
+        title=alt.TitleParams(
+            "Error of the solar median by origin month, four arms",
+            subtitle=[
+                "Daylight half-hours at the six metered solar farms, all leads. Dashed line:",
+                "zero error. Y1 and Y2 are the first and second year of origins.",
+            ],
+        ),
+    )
+    return with_key(body=body, key=key)
 
 
 def figure_reliability(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
@@ -215,7 +247,7 @@ def figure_reliability(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
         for q, share in facts["reliability_Y"][arm].items()
     ]
     data = pl.DataFrame(rows)
-    colour = arm_colour(title="Line: observed share at or below each quantile", arms=arms)
+    colour = arm_colour(title="Colour: arm", arms=arms)
     lines = (
         alt.Chart(data)
         .mark_line(aria=False, point=True)
@@ -232,28 +264,44 @@ def figure_reliability(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
         .mark_line(aria=False, color="#333333", strokeDash=ZERO_DASH)
         .encode(x="x:Q", y="y:Q")  # ty: ignore[missing-attribute]
     )
-    return (
-        (lines + diagonal)
-        .properties(
-            width=PLOT_WIDTH,
-            height=300,
-            title=alt.TitleParams(
-                "Reliability of the solar quantiles over the 14 scored months",
-                subtitle=[
-                    "Daylight half-hours at the six farms. Dashed diagonal: a perfectly calibrated",
-                    "forecast. Below the diagonal, observations are too high for the quantile.",
-                ],
-            ),
-        )
-        .configure_view(stroke=None)
+    key = e775.key_row(
+        rows=[
+            [
+                e775.Glyph(
+                    kind="dotline",
+                    label="Observed share at or below each quantile",
+                    colour=TRUTH_COLOUR,
+                ),
+                e775.Glyph(
+                    kind="line",
+                    label="Perfect calibration",
+                    colour=TRUTH_COLOUR,
+                    dash=KEY_DASH,
+                    stroke=1,
+                ),
+            ]
+        ]
     )
+    body = (lines + diagonal).properties(
+        width=PLOT_WIDTH,
+        height=300,
+        title=alt.TitleParams(
+            "Reliability of the solar quantiles over the 14 scored months",
+            subtitle=[
+                "Daylight half-hours at the six farms. Dashed diagonal: a perfectly calibrated",
+                "forecast. Below the diagonal, observations are too high for the quantile.",
+            ],
+        ),
+    )
+    return with_key(body=body, key=key)
 
 
-def example_rows(*, root: Path, refit: str) -> pl.DataFrame:
+def example_rows(*, root: Path, refit: str, used: set[str]) -> pl.DataFrame:
     """Return one run's quantiles for E0C, E0, and A2 at one farm, with the observed power.
 
     The farm and the run are drawn without a seed and never printed or stored, so the example
-    cannot be traced to a farm or a day. The returned frame holds no timestamp.
+    cannot be traced to a farm or a day. The returned frame holds no timestamp. The drawn farm is
+    added to `used`, and a farm in `used` is never drawn again, so no two panels share a farm.
     """
     frames = []
     for family, folder in (("E0C", root), ("E0", p795.REAL_DIR), ("A2", p795.REAL_DIR)):
@@ -277,13 +325,14 @@ def example_rows(*, root: Path, refit: str) -> pl.DataFrame:
         .rename({"valid_time": "time"})
         .with_columns(pl.col("time_series_id").cast(pl.Int32))
     )
-    farms = sorted(both["series"].unique().to_list())
+    farms = sorted(set(both["series"].unique().to_list()) - used)
     runs = sorted(both["init_time"].unique().to_list())
     for _ in range(MAX_DRAWS):
         farm, init = secrets.choice(farms), secrets.choice(runs)
         run = both.filter((pl.col("series") == farm) & (pl.col("init_time") == init))
         joined = run.join(observed, on=["time", "time_series_id"], how="left")
         if float(joined["actual"].is_not_null().to_numpy().mean()) >= MIN_OBSERVED_SHARE:
+            used.add(farm)
             return joined.with_columns(
                 hours=(pl.col("time") - pl.col("init_time")).dt.total_minutes() / 60.0
             ).drop("time", "init_time", "series", "time_series_id")
@@ -296,10 +345,8 @@ def forecast_panel(*, data: pl.DataFrame, title: str) -> alt.Chart:
     arms = ["E0C", "E0", "A2"]
     colour = alt.Color(
         "arm:N",
-        scale=alt.Scale(
-            domain=[*arms, "Observed"], range=[*[ARM_COLOURS[a] for a in arms], TRUTH_COLOUR]
-        ),
-        legend=alt.Legend(title="Line: median; band: 5% to 95%", orient="top"),
+        scale=alt.Scale(domain=arms, range=[ARM_COLOURS[a] for a in arms]),
+        legend=None,
     )
     x = alt.X(
         "day:Q",
@@ -308,7 +355,7 @@ def forecast_panel(*, data: pl.DataFrame, title: str) -> alt.Chart:
     )
     band = (
         alt.Chart(data)
-        .mark_area(aria=False, opacity=0.15, clip=True)
+        .mark_area(aria=False, opacity=BAND_OPACITY, clip=True)
         .encode(x=x, y="lo:Q", y2="hi:Q", color=colour)  # ty: ignore[missing-attribute]
     )
     median = (
@@ -319,12 +366,12 @@ def forecast_panel(*, data: pl.DataFrame, title: str) -> alt.Chart:
     observed = (
         data.filter(pl.col("arm") == "E0")
         .drop_nulls("actualp")
-        .with_columns(arm=pl.lit("Observed"), q50p=pl.col("actualp"))
+        .with_columns(q50p=pl.col("actualp"))
     )
     truth = (
         alt.Chart(observed)
         .mark_line(aria=False, strokeWidth=1.2, clip=True)
-        .encode(x=x, y="q50p:Q", color=colour)  # ty: ignore[missing-attribute]
+        .encode(x=x, y="q50p:Q", color=alt.value(TRUTH_COLOUR))  # ty: ignore[missing-attribute]
     )
     return (band + median + truth).properties(width=PLOT_WIDTH, height=170, title=title)
 
@@ -332,8 +379,9 @@ def forecast_panel(*, data: pl.DataFrame, title: str) -> alt.Chart:
 def figure_example(*, root: Path) -> alt.TopLevelMixin:
     """Draw the 14-day horizon of one run at one farm in each autumn and in November."""
     panels = []
+    used: set[str] = set()
     for title, refit in EXAMPLE_REFITS.items():
-        rows = example_rows(root=root, refit=refit)
+        rows = example_rows(root=root, refit=refit, used=used)
         data = rows.with_columns(
             day=pl.col("hours") / 24.0,
             lo=100.0 * pl.col("q05") / pl.col("new_mw"),
@@ -342,14 +390,35 @@ def figure_example(*, root: Path) -> alt.TopLevelMixin:
             actualp=100.0 * pl.col("actual"),
         )
         panels.append(forecast_panel(data=data, title=title))
+    arms = ["E0C", "E0", "A2"]
+    key = e775.key_row(
+        rows=[
+            [
+                e775.Glyph(kind="line", label=ARM_NAMES[arm], colour=ARM_COLOURS[arm], stroke=2)
+                for arm in arms[:2]
+            ],
+            [
+                e775.Glyph(kind="line", label=ARM_NAMES["A2"], colour=ARM_COLOURS["A2"], stroke=2),
+                e775.Glyph(kind="line", label="Observed power", colour=TRUTH_COLOUR, stroke=2),
+            ],
+            [
+                e775.Glyph(
+                    kind="swatch",
+                    label="5% to 95% band, drawn in the arm's colour",
+                    colour=TRUTH_COLOUR,
+                    opacity=BAND_OPACITY,
+                )
+            ],
+        ]
+    )
     return (
-        alt.vconcat(*panels)  # ty: ignore[invalid-explicit-return]  # upstream ty bug astral-sh/ty#2520
+        alt.vconcat(key.properties(width=PLOT_WIDTH), *panels)  # ty: ignore[invalid-explicit-return]  # upstream ty bug astral-sh/ty#2520
         .properties(
             title=alt.TitleParams(
                 "One run at one farm in each autumn and in November",
                 subtitle=[
-                    "Each panel draws a different farm and run at random. Black line: observed",
-                    "power. Daylight half-hours only, so each day is a separate arch.",
+                    "Each panel draws a different farm and run at random. Colour lines: medians.",
+                    "Daylight half-hours only, so each day is a separate arch.",
                 ],
             )
         )
@@ -376,7 +445,7 @@ def figure_loss(*, root: Path) -> alt.TopLevelMixin:
                 for i, value in enumerate(history[key])
             )
     data = pl.DataFrame(rows)
-    colour = arm_colour(title="Line: loss", arms=["E0C", "E0"])
+    colour = arm_colour(title="Colour: arm", arms=["E0C", "E0"])
     dash = alt.StrokeDash(
         "set:N",
         scale=alt.Scale(domain=["training", "validation"], range=[[1, 0], [5, 4]]),
@@ -398,24 +467,33 @@ def figure_loss(*, root: Path) -> alt.TopLevelMixin:
     )
     best = (
         alt.Chart(data.filter(pl.col("set") == "validation").unique(subset=["arm"]))
-        .mark_rule(aria=False, strokeWidth=1, opacity=0.6)
+        .mark_rule(aria=False, strokeWidth=1, opacity=LOSS_BEST_OPACITY)
         .encode(x="best:Q", color=colour)  # ty: ignore[missing-attribute]
     )
-    return (
-        (lines + best)
-        .properties(
-            width=PLOT_WIDTH,
-            height=240,
-            title=alt.TitleParams(
-                "Training and validation loss, one fit per arm",
-                subtitle=[
-                    "Refit of the first September origin month, seed 310. The thin vertical line",
-                    "marks the epoch of the stored network.",
-                ],
-            ),
-        )
-        .configure_view(stroke=None)
+    key = e775.key_row(
+        rows=[
+            [
+                e775.Glyph(
+                    kind="vline",
+                    label="Epoch of the stored network",
+                    colour=TRUTH_COLOUR,
+                    stroke=1,
+                )
+            ]
+        ]
     )
+    body = (lines + best).properties(
+        width=PLOT_WIDTH,
+        height=240,
+        title=alt.TitleParams(
+            "Training and validation loss, one fit per arm",
+            subtitle=[
+                "Refit of the first September origin month, seed 310. The thin vertical line",
+                "marks the epoch of the stored network.",
+            ],
+        ),
+    )
+    return with_key(body=body, key=key)
 
 
 def main() -> None:
