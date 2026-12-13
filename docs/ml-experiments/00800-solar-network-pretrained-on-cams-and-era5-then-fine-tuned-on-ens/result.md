@@ -23,7 +23,8 @@ size: >-
   edits, but the fine-tune loop (load a stored state, fresh AdamW at 2e-4, patience), the
   two-source design matrix of arm M, and the source-flag column are new code, and the code review
   is told so. (4) Touches no serving path, no degradation rule, and no production package. (5)
-  Changes no contract. Reviews: a fresh Opus review of this plan (round 1 failed, round 2 pending),
+  Changes no contract. Reviews: a fresh Opus review of this plan (rounds 1 and 2 failed, round 3 checked
+  the fixes),
   of the reused code (a diff against the reviewed commit), and of the write-up; the full tier
   (markers `code_review`, `smoke_review`, and `fixed_code_review`, recorded by the manager); the
   manager's audit; and a Sonnet prose review.
@@ -42,59 +43,60 @@ hypothesis: >-
 prediction: >-
   Written before any fit. B(arm, block) is the mean over the block's origin months of the absolute
   monthly mean error of the median, in points of capacity (experiment 795's statistic). Every
-  contrast is written comparator minus F, so a positive value favours F. From experiment 795,
-  block D: B(E0) 5.46, B(E0B) 3.44, B(A2) 1.69; block K: B(E0) 8.63, B(E0B) 1.65, B(A2) 6.01. (1)
-  The fine-tune pulls the network back toward E0: B(F, D) is 3.5 (2.0 to 5.0). So the contrast E0
-  minus F on bias in D is +2.0 (0 to +3.5), A2 minus F is -1.8 (-3.0 to -0.5), and E0B minus F is
-  -0.1 (-1.5 to +1.5). (2) E0 minus F on the mean absolute error (MAE) in D is +0.2 (-0.3 to
-  +0.6), because experiments 275 and 430 found a gain of 0.55% and a loss of 0.30% for the same
-  step on the older backtest. (3) E0 minus F on CRPS over Y is -0.1 (-0.3 to +0.1), and A2 minus F
-  on CRPS over Y is +0.4 (+0.2 to +0.6), because the fine-tune widens the bands. (4) The extra-
-  stage control E0F keeps most of E0's bias: B(E0F, D) is 5.0 (3.5 to 6.5), so E0F minus F on bias
-  in D is +1.5 (0 to +3.0). (5) B(FB, D) is 2.4 (1.2 to 3.6), a gain of about 1.1 over F. (6) B(M,
-  D) is 4.5 (3.0 to 6.0), so E0 minus M on bias is +1.0 (-0.5 to +2.5), and MF is within 0.5
-  points of F on bias. (7) Per autumn (S_y = M(F, y) minus M(E0, y), y the autumn), E0 minus F on
-  bias is +0.5 (-1.5 to +2) in autumn 2025 and +3.5 (+0.5 to +5.5) in autumn 2026. (8) On K, the
-  blind block for F, FB, E0F, E0FB, M, MB, MF, and MFB (the reference arms' K scores are already
-  published): B(F, K) is 7.0 (4.5 to 9.5), B(FB, K) is 3.0 (0.5 to 6.0), B(E0F, K) is 8.0 (6.0 to
-  10.0), and E0 minus F on bias in K is +1.5 (-1 to +4). (9) Predicted verdict, which follows from
-  the point predictions: criterion (b) of the decision rule fails (A2 minus F on bias is -1.8,
-  under the -1.0 limit), criterion (a) is about even (+2.0 against an interval half-width that the
-  pre-fit measurement of the design section fixes), so the verdict is `partly supported` if
-  criterion (a) holds and `not supported` otherwise, and the cap by E0B applies if E0B minus F
+  contrast is written comparator minus subject (F, FB, M, or MF), so a positive value favours the
+  subject. From experiment 795, block D: B(E0) 5.46, B(E0B) 3.44, B(A2) 1.69; block K: B(E0) 8.63,
+  B(E0B) 1.65, B(A2) 6.01. (1) The fine-tune pulls the network back toward E0: B(F, D) is 3.5 (2.0
+  to 5.0). So the contrast E0 minus F on bias in D is +2.0 (0 to +3.5), A2 minus F is -1.8 (-3.0
+  to -0.5), and E0B minus F is -0.1 (-1.5 to +1.5). (2) E0 minus F on the mean absolute error
+  (MAE) in D is +0.2 (-0.3 to +0.6), because experiments 275 and 430 found a gain of 0.55% and a
+  loss of 0.30% for the same step on the older backtest. (3) E0 minus F on CRPS over Y is -0.1
+  (-0.3 to +0.1), and A2 minus F on CRPS over Y is +0.4 (+0.2 to +0.6), because the fine-tune
+  widens the bands. (4) The extra- stage control E0F keeps most of E0's bias: B(E0F, D) is 5.0
+  (3.5 to 6.5), so E0F minus F on bias in D is +1.5 (0 to +3.0). (5) B(FB, D) is 2.4 (1.2 to 3.6),
+  a gain of about 1.1 over F. (6) B(M, D) is 4.5 (3.0 to 6.0), so E0 minus M on bias is +1.0 (-0.5
+  to +2.5), and MF is within 0.5 points of F on bias. (7) Per autumn (S_y = M(F, y) minus M(E0,
+  y), y the autumn), E0 minus F on bias is +0.5 (-1.5 to +2) in autumn 2025 and +3.5 (+0.5 to
+  +5.5) in autumn 2026. (8) On K, the blind block for F, FB, E0F, E0FB, M, MB, MF, and MFB (the
+  reference arms' K scores are already published): B(F, K) is 7.0 (4.5 to 9.5), B(FB, K) is 3.0
+  (0.5 to 6.0), B(E0F, K) is 8.0 (6.0 to 10.0), and E0 minus F on bias in K is +1.5 (-1 to +4).
+  (9) Predicted verdict, which follows from the point predictions: criterion (b) of the decision
+  rule fails (A2 minus F on bias is -1.8, under the -1.0 limit), criterion (a) is about even (+2.0
+  against max(1.0, h), with h fixed by the pre-fit measurement of the design section), so the
+  verdict is `partly supported` if criterion (a) holds, `small gain` otherwise if C1's interval
+  excludes zero, and `not supported` if it does not, and the cap by E0B applies if E0B minus F
   falls below zero with its interval.
 decision_rule: >-
   Written before any fit. The rows, blocks, bootstrap, inflation, 28-day correction, and harm
   guards are experiment 795's: daylight half-hours (sun at least 5 degrees up) of the six metered
   solar farms on 00 UTC runs, leads 12 to 347.5 hours, refit age 0, origin months 2025-09 to
-  2026-11. D holds 2025-09, 2025-10, 2026-09, and 2026-10; K is 2026-11, scored once after the D
-  facts are committed; Y is the 14 origin months 2025-09 to 2026-10 without the 2026-06-17 to
-  2026-06-30 origins. Intervals resample four origin blocks per month, 20,000 resamples, seed 800,
-  one set of draws for every arm, with deviations inflated by the square root of 4/3 (the
-  uninflated interval is printed beside). Every contrast is written comparator minus subject (F,
-  FB, M, or MF), so a positive value favours the subject on all three metrics: bias B, MAE of the
-  median, and CRPS. S_y and the signed differences are diagnostics of direction, written subject
-  minus comparator, and decide nothing. Deciding contrasts, at 97.5% (the inflated interval): C1
-  bias E0 minus F on D; C2 CRPS A2 minus F on Y; C8 bias E0B minus F on D. No-harm limits, on
-  point estimates (at least -0.20 points unless stated): MAE E0 minus F on D and on Y; CRPS E0
-  minus F on Y and on the 10 months of Y outside D; bias A2 minus F on D at least -1.0 point.
-  Reference contrasts, at 95%: A2B minus FB, E0B minus FB, F minus FB (what the correction adds),
-  F minus MF, E0 minus M, E0F minus F, E0FB minus FB, and the per-autumn bias contrasts. Criterion
-  (a): C1 is above max(1.0, h), where h is the registered detectable bar of the design section,
-  with its interval excluding zero, and the no-harm limits against E0 hold. Criterion (b): C2 is
-  at least +0.20 with its interval excluding zero, and the bias limit against A2 holds.
-  Confirmatory condition: C1 on K is at least zero in point estimate. A K loss is C1 on K with its
-  97.5% interval wholly below zero. Further conditions of `supported`: E0 minus F on bias is
-  positive in both autumns (point estimates) and in at least 80% of the seeds finished for both F
-  and E0 at every refit (8 of 10 when all finish); E0F minus F on bias in D is at least +0.5. C8
-  is a non-inferiority cap, not a gain condition. Its 97.5% level matches C1 and C2, because
-  `partly supported` needs either of two contrasts (two at 97.5% hold the family at 95%), and
-  `supported` needs all three (an intersection, which needs no correction). Smallest gain worth
-  porting is 1.0 point of capacity on bias, because the fine-tuned network adds a second training
-  stage and two data sources to the production retrain. The MAE has one role, the no-harm limit
-  above, and the CRPS two, the limit against E0 and the gain of criterion (b). Post hoc readings
-  are labelled and reported after the registered ones, and no arm, threshold, month, or row filter
-  changes after a block's first score.
+  2026-11. D holds 2025-09, 2025-10, 2026-09, and 2026-10; K is 2026-11, and each arm's K is
+  scored once, after that arm's D facts are committed; Y is the 14 origin months 2025-09 to
+  2026-10 without the 2026-06-17 to 2026-06-30 origins. Intervals resample four origin blocks per
+  month, 20,000 resamples, seed 800, one set of draws for every arm, with deviations inflated by
+  the square root of 4/3 (the uninflated interval is printed beside). Every contrast is written
+  comparator minus subject (F, FB, M, or MF), so a positive value favours the subject on all three
+  metrics: bias B, MAE of the median, and CRPS. S_y and the signed differences are diagnostics of
+  direction, written subject minus comparator, and decide nothing. Deciding contrasts, at 97.5%
+  (the inflated interval): C1 bias E0 minus F on D; C2 CRPS A2 minus F on Y; C8 bias E0B minus F
+  on D. No-harm limits, on point estimates (at least -0.20 points unless stated): MAE E0 minus F
+  on D and on Y; CRPS E0 minus F on Y and on the 10 months of Y outside D; bias A2 minus F on D at
+  least -1.0 point. Reference contrasts, at 95%: A2B minus FB, E0B minus FB, F minus FB (what the
+  correction adds), F minus MF, E0 minus M, E0F minus F, E0FB minus FB, and the per-autumn bias
+  contrasts. Criterion (a): C1 is above max(1.0, h), where h is the registered detectable bar of
+  the design section, with its interval excluding zero, and the no-harm limits against E0 hold.
+  Criterion (b): C2 is at least +0.20 with its interval excluding zero, and the bias limit against
+  A2 holds. Confirmatory condition: C1 on K is at least zero in point estimate. A K loss is C1 on
+  K with its 97.5% interval wholly below zero. Further conditions of `supported`: E0 minus F on
+  bias is positive in both autumns (point estimates) and in at least 80% of the seeds finished for
+  both F and E0 at every refit (8 of 10 when all finish); E0F minus F on bias in D is at least
+  +0.5. C8 is a non-inferiority cap, not a gain condition. Its 97.5% level matches C1 and C2,
+  because `partly supported` needs either of two contrasts (two at 97.5% hold the family at 95%),
+  and `supported` needs all three (an intersection, which needs no correction). Smallest gain
+  worth porting is 1.0 point of capacity on bias, because the fine-tuned network adds a second
+  training stage and two data sources to the production retrain. The MAE has one role, the no-harm
+  limit above, and the CRPS two, the limit against E0 and the gain of criterion (b). Post hoc
+  readings are labelled and reported after the registered ones, and no arm, threshold, month, or
+  row filter changes after a block's first score.
 benchmark: >-
   Arm E0 (11-input network trained and fed on ENS), E0B, A2, and A2B, all read from experiment
   795's stored forecasts (seeds 310 to 319, refits 2025-08-01 to 2026-11-01), and a
@@ -199,12 +201,12 @@ target.
   controls of the two reference families, and the verdict machinery are imported from the
   experiment 795 folder, and the new code adds the fits, the arms' names, and the contrasts.
 - **Expected interval widths.** Before any fit, the registered bootstrap (seed 800, inflated,
-  97.5%) on experiment 795's stored tables gives, for E0 minus E0B and for E0 minus E0S on the D bias
-  contrast (stand-ins for E0 minus F), the distance from the point estimate to the lower bound of
-  the inflated 97.5% interval, written to `scores/facts_power_check.json`. The larger of the two
-  distances, h, is the registered detectable bar: criterion (a) needs C1 above max(1.0, h). The
-  value of h and the predicted verdict that follows are committed to this page before phase 3
-  starts, and the phases script checks for that commit.
+  97.5%) on experiment 795's stored tables gives, for E0 minus E0B and for E0 minus E0S on the D
+  bias contrast (stand-ins for E0 minus F), the distance from the point estimate to the lower
+  bound of the inflated 97.5% interval, written to `scores/facts_power_check.json`. The larger of
+  the two distances, h, is the registered detectable bar: criterion (a) needs C1 above max(1.0,
+  h). The value of h and the predicted verdict that follows are committed to this page before
+  phase 3 starts, and the phases script checks for that commit.
 - **Look-ahead.** Every fit row has a valid time before the stopping window and a run before the
   refit. Every scored row's ENS inputs come from its own 00 UTC run at or before the origin and
   equal the 11 ENS columns of experiment 792's table byte for byte. The 28-day window of the
@@ -246,37 +248,41 @@ target.
 ## Phases, stop lines, and verdict mapping
 
 - **Phases, in order:** (1) the pre-fit interval-width measurement and the known-answer reloads of
-  the A2 and E0 states; (2) the smoke test (one epoch per arm on the real device, scratch folder);
-  (3) F and E0F; (4) scoring D for F, FB, E0F, and E0FB, and committing the D facts; (5) scoring K
-  once for F, FB, E0F, and E0FB, and committing the K facts; (6) M, then MF; (7) scoring D, then K,
-  for M, MB, MF, and MFB. Scoring is CPU work and runs even when the GPU stop line has been
-  reached. Each phase checks its review marker. If
-  the stop line is reached after phase 3 has finished, M and MF are reported as not run and the
+  the A2 and E0 states, then commit h and the predicted verdict to this page (the phases script
+  refuses phase 3 unless `h_committed.json` in the review folder names a commit that git shows
+  contains a non-null h in this page); (2) the smoke test (one epoch per arm on the real device,
+  scratch folder); (3) F and E0F; (4) scoring D for F, FB, E0F, and E0FB, and committing the D
+  facts; (5) scoring K once for F, FB, E0F, and E0FB, and committing the K facts; (6) M, then MF;
+  (7) scoring D, committing the D facts, then K, for M, MB, MF, and MFB. Scoring is CPU work and
+  runs even when the GPU stop line has been reached. Each phase checks its review marker. If the
+  stop line is reached after phase 3 has finished, M and MF are reported as not run and the
   verdict stands on F.
 - **Verdict mapping (first match):**
     - (a0) `invalid`: leakage is found in any number the verdict uses, after scoring (a fit row
       inside its stopping window, or a scored input or correction window after the origin, found by
-      the checks or by review).
+      the checks or by review). Leakage found only in M or MF rows marks those arms invalid, and the
+      verdict stands on F.
     - (a) `inconclusive`: a known-answer control fails, a look-ahead assertion stops the run before
       any block is scored, fewer than 8 of 10 seeds finish for F or E0F at any refit, or the stop
       line is reached before F and E0F finish.
     - (b) `refuted`: E0 minus F on bias in D and E0 minus F on CRPS over Y both have their 95%
       intervals wholly below zero.
-    - (b2) `not supported`: a K loss (C1 on K with its 97.5% interval wholly below zero) after a
-      gain on D, also when criterion (a) or (b) holds on D, as in experiment 795.
+    - (b2) `not supported`: a K loss (C1 on K with its 97.5% interval wholly below zero) when
+      criterion (a), criterion (b), or the condition of (e) holds, as in experiment 795.
     - (c) `supported`: criteria (a) and (b), the confirmatory condition, and the further
       conditions of the decision rule all hold, and C8's interval does not lie wholly below zero.
-    - (d) `partly supported`: criterion (a) or criterion (b) holds. Two cases apply first. First, if
-      criterion (a) holds but E0F minus F on bias in D is under +0.5, the verdict is `partly
-      supported` only when criterion (b) also holds, and otherwise `not supported`, and the verdict
-      sentence says the gain over E0 comes from the second training stage, not from the
-      pre-training. E0F minus F on bias in D with its 95% interval wholly below zero gives `not
-      supported` in every case. Second, if C8's interval lies wholly below zero, the verdict is
-      at most `partly supported`, the sentence says a trailing bias correction of E0 gets as much,
-      and `production_status` stays `not-for-production`. C8 is printed for K as well.
+    - (d2) `not supported`, the E0F control: first, criterion (a) holds, E0F minus F on bias in D is
+      under +0.5, and criterion (b) fails; or second, E0F minus F on bias in D has its 95% interval
+      wholly below zero while criterion (a), criterion (b), or the condition of (e) holds. The
+      verdict sentence says the gain over E0 comes from the second training stage, not from the
+      pre-training. (d2) overrides (d) and (e) and does not override (a0), (a), (b), or (b2).
+    - (d) `partly supported`: criterion (a) or criterion (b) holds. If C8's interval lies wholly
+      below zero, the verdict is at most `partly supported`, the sentence says a trailing bias
+      correction of E0 gets as much, and `production_status` stays `not-for-production`. C8 is
+      printed for K as well.
     - (e) `small gain`: E0 minus F on bias is positive with an interval that excludes zero but is
-      under 1.0 point, with no harm. Because (d) matches first, (e) is reachable only when neither
-      criterion holds.
+      not above max(1.0, h), with no harm. Because (d) matches first, (e) is reachable only when
+      neither criterion holds.
     - (f) `not supported`: otherwise.
 - **The correction and the flag are reported, not decided.** The reference contrasts answer whether
   a trailing correction adds to the fine-tuned network and compare the routes. A finding on any of
@@ -306,9 +312,9 @@ target.
   known-answer and smoke fits. The plan is 3.2, warn the manager at 4 and stop at 5. One GPU
   process on the cores the manager assigns, with one BLAS thread, under `systemd-run --user` with
   `MemoryMax=12G`, using `.venv/bin/python` and `taskset`, on torch 2.15.0.
-- **CPU.** About 2 CPU-process-hours for the checks and the scoring; warn at 3 and stop at 4. Scoring
-  streams one refit at a time with an expected peak under 8 GB (about 700,000 rows per arm, 11
-  quantiles, seeds read one at a time).
+- **CPU.** About 2 CPU-process-hours for the checks and the scoring; warn at 3 and stop at 4.
+  Scoring streams one refit at a time with an expected peak under 8 GB (about 700,000 rows per
+  arm, 11 quantiles, seeds read one at a time).
 
 ## Method
 
@@ -317,18 +323,19 @@ bullets of the "Arms" and "Design" sections above, restated for the arm that car
 
 ## Files
 
-- Code (to be added): `ml-experiments/00800-solar-network-pretrained-on-cams-and-era5-then-fine-tuned-on-ens/`,
-  which holds the fit driver, the checks, the scorer for the new arms, the phases script with its
-  review gates, and the charts, importing the folders of experiments 666, 742, 745, 791, 792, and
-  795.
+- Code (to be added): `ml-experiments/00800-solar-network-pretrained-on-cams-and-era5-then-fine-
+  tuned-on-ens/`, which holds the fit driver, the checks, the scorer for the new arms, the phases
+  script with its review gates, and the charts, importing the folders of experiments 666, 742,
+  745, 791, 792, and 795.
 - Figures (to be added, beside this page): `error-by-month.svg`, `contrasts.svg`,
   `error-by-lead-day.svg`, `training-loss.svg` (A2's pre-training curve and F's fine-tune curve on
   one epoch axis with both stored epochs marked), and `example-forecast.svg`, plus `facts_dev.json`
   and `facts_confirm.json`.
-- Data (never committed): `data/ml-experiments/00800-solar-network-pretrained-on-cams-and-era5-then-fine-tuned-on-ens/`
-  will hold `fits/`, `models/`, `scores/`, `checks.json`, `time_log.csv`, and `review/`. The
-  experiment reads the stored states and forecasts of experiment 795 under
-  `data/ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/`.
+- Data (never committed): `data/ml-experiments/00800-solar-network-pretrained-on-cams-and-
+  era5-then-fine-tuned-on-ens/` will hold `fits/`, `models/`, `scores/`, `checks.json`,
+  `time_log.csv`, and `review/`. The experiment reads the stored states and forecasts of
+  experiment 795 under `data/ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-
+  with-ens/`.
 
 ## Review history
 
@@ -338,8 +345,8 @@ history, and its registered prediction and decision rule follow, verbatim.
 
 - **Blocking findings, all applied above.** The extra-training-stage control E0F was optional and
   is now mandatory. The fit rows of F, M, and MF now end before the stopping window. The decision
-  rule had sign errors, an unnamed block, and a verdict-deciding contrast at the reference level, and
-  now uses one convention. F was never compared with E0B, and C8 now caps the verdict.
+  rule had sign errors, an unnamed block, and a verdict-deciding contrast at the reference level,
+  and now uses one convention. F was never compared with E0B, and C8 now caps the verdict.
 - **Should-fix items and nits, all applied above,** except that the placebo stays optional, as the
   manager's brief says.
 
@@ -387,3 +394,10 @@ over the case table; a K loss after a gain on D gives `not supported`; the E0F c
 supported` unless criterion (b) holds; `refuted` names its blocks; the hypothesis claims a bias no
 larger than E0B's; the detectable bar h is registered before phase 3; K is scored for F, FB, E0F,
 and E0FB straight after the D facts; and the per-seed, sign, and K-prediction nits.
+
+**2026-12-13, round 3: the Opus diff-only re-check found all 11 round-2 items resolved and 1 new
+blocker, now applied.** Verdict (e) `small gain` reads "not above max(1.0, h)", so a larger
+significant gain cannot get a worse verdict than a smaller one. The same round names the two E0F
+outcomes as (d2), defines the K-loss condition of (b2) by criterion (a), criterion (b), or the
+condition of (e), adds the verdict for leakage found only in M or MF rows, names the commit gate
+for h in the phase list, and fixes the sign wording, the K scoring wording, and the front matter.
