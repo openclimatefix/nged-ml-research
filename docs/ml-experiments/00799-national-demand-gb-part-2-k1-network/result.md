@@ -679,7 +679,7 @@ The bullets describe K1 and then the differences of the other arms.
 - **`e00799_lookahead.py`:** the row-by-row look-ahead test.
 - **`e00799_score.py`:** scores every arm one fold at a time, builds K1-L, and writes the contrasts,
   the verdict, the slices, the controls, and the screen.
-- **`e00799_report.py`:** prints every number on this page and draws the six figures.
+- **`report/e00799_report.py`:** prints every number on this page and draws the six figures.
 - **`test_e00799_code.py`:** CPU tests of the code above.
 - **Read:** the tables, benchmarks, and fits of experiment 793 under
   `data/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/`, and the network
