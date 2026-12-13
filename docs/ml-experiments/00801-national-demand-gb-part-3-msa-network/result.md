@@ -177,8 +177,8 @@ The slices are the whole window, summer months (June to August), winter weekdays
 holidays, England and Wales bank holidays, the Christmas period (24 December to 2 January), the
 evening peak (17:00 to 18:00 local time), the coldest tenth of target days, and the sunniest tenth of
 summer middays, with experiment 799's slice definitions. Experiment 780 found `M` ahead of K1 in
-summer and behind it on ordinary winter weekdays, so the page reads the slices as point estimates with no intervals and
-labels them exploratory.
+summer and behind it on ordinary winter weekdays, so the page reads the slices as point estimates
+with no intervals and labels them exploratory.
 
 ### Stages, stop lines, and GPU-process-hours
 
@@ -273,7 +273,8 @@ The experiment follows the `ml-experiment` skill's standing practices, with thes
 - **Per-phase time log** with each job's device, start, and end, summed into GPU-process-hours after
   each phase. A "fits starting" line goes to the manager before each stage.
 - **Calendar memorisation:** the date-time encoder reads the day of year, as K1 does. A control
-  without the day-of-year columns (seed 0, screen months) is not run, because experiment 780's control cleared its audit and K1 reads the same columns.
+  without the day-of-year columns (seed 0, screen months) is not run, because experiment 780's
+  control cleared its audit and K1 reads the same columns.
 - **The climatology row and the debiased NESO row** come from experiment 799's benchmarks.
 - **Tails and cost:** the page gives q01, q05, q95, and q99 coverage and pinball loss. The avoidable-curtailment
   cost does not apply to national demand.
@@ -282,9 +283,10 @@ The experiment follows the `ml-experiment` skill's standing practices, with thes
 - **Prior advice followed:** experiment 713 (score the read-out without attention before crediting
   attention), experiment 778 (compare with the operator's debiased forecast), and experiment 780
   (set no threshold finer than the interval can resolve, keep the recent days in the grid, state
-  which MAE a comparison uses, report band widths, and fix slices in advance). **Departures:** experiment 780's advice to let the
-  fine-tune keep its starting state when no epoch improves is not applied, because K1's stored
-  forecasts were fitted under the current rule, so the page records the share instead.
+  which MAE a comparison uses, report band widths, and fix slices in advance). **Departures:**
+  experiment 780's advice to let the fine-tune keep its starting state when no epoch improves is not
+  applied, because K1's stored forecasts were fitted under the current rule, so the page records the
+  share instead.
 
 ### The write-up
 
