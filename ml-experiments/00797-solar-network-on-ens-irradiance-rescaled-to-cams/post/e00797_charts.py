@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import altair as alt
+import e00666_common as common
 import e00788_decompose as e788
 import e00795_common as p795
 import e00797_common as paths
@@ -63,17 +64,7 @@ EXAMPLE_REFITS: Final[dict[str, str]] = {
     "November 2026 (confirmatory month)": "2026-11-01",
 }
 """The refit whose runs each example panel is drawn from; the run and the farm are unseeded."""
-QUANTILE_LEVELS: Final[dict[str, float]] = {
-    "q01": 0.01,
-    "q05": 0.05,
-    "q10": 0.10,
-    "q25": 0.25,
-    "q50": 0.50,
-    "q75": 0.75,
-    "q90": 0.90,
-    "q95": 0.95,
-    "q99": 0.99,
-}
+QUANTILE_LEVELS: Final[dict[str, float]] = {q: int(q[1:]) / 100.0 for q in common.QUANTILES}
 HORIZON_DAYS: Final[int] = 14
 
 
