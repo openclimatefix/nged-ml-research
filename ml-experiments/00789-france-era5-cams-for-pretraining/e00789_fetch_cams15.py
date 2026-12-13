@@ -110,7 +110,7 @@ def date_chunks() -> list[tuple[datetime.date, datetime.date]]:
             (datetime.date(year, 1, 1), min(datetime.date(last_year, 12, 31), common.LAST_DATE))
         )
         year = last_year + 1
-    if common.FIRST_DATE < datetime.date(2015, 1, 1):
+    if datetime.date(2015, 1, 1) > common.FIRST_DATE:
         chunks.insert(0, (common.FIRST_DATE, datetime.date(2014, 12, 31)))
     return chunks
 
