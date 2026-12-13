@@ -85,9 +85,9 @@ from e00799_settings import (
 LaunchPhaseType = Literal["A", "B", "E", "smoke"]
 LAUNCH_PHASES: Final[tuple[LaunchPhaseType, ...]] = ("A", "B", "E", "smoke")
 MAX_WORKERS: Final[int] = 2
+"""The plan allows two chains at a time while experiment 798 runs; the default is one."""
 MAX_OTHER_GPU_PROCESSES: Final[int] = 2
 """The most compute processes of other experiments the launcher tolerates on the GPU."""
-"""The plan allows two chains at a time while experiment 798 runs; the default is one."""
 ESTIMATE_OVERRUN_FACTOR: Final[float] = 2.0
 """The first chain of a stage may take this many times its estimated GPU-process-hours."""
 SECONDS_PER_HOUR: Final[float] = 3600.0
