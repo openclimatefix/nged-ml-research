@@ -24,6 +24,10 @@ from typing import Final
 import e00795_common as p795
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
+SMOKE: Final[bool] = "E00796_DATA_DIR" in os.environ
+if SMOKE:
+    # The smoke test reads the first two refits only; `ArmSource` reads `e00795_common.REFITS`.
+    setattr(p795, "REFITS", p795.REFITS[:2])  # noqa: B010 - the attribute is Final for `ty`
 REFITS: Final[tuple[datetime, ...]] = p795.REFITS
 ORIGIN_MONTHS: Final[tuple[date, ...]] = p795.ORIGIN_MONTHS
 D_MONTHS: Final[tuple[date, ...]] = p795.D_MONTHS
@@ -38,7 +42,6 @@ Y10_MONTHS: Final[tuple[date, ...]] = tuple(m for m in Y_MONTHS if m not in D_MO
 """The 10 months of Y outside the four autumn months of D."""
 
 SLUG: Final[str] = "00796-solar-a2-band-recalibration"
-SMOKE: Final[bool] = "E00796_DATA_DIR" in os.environ
 REAL_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / SLUG
 DATA_DIR: Final[Path] = Path(os.environ["E00796_DATA_DIR"]) if SMOKE else REAL_DIR
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
@@ -51,9 +54,7 @@ REVIEW_DIR: Final[Path] = REAL_DIR / "review"
 """Review verdict files always live in the real folder, also in a smoke test."""
 TIME_LOG_PATH: Final[Path] = DATA_DIR / "time_log.csv"
 CHECKS_PATH: Final[Path] = DATA_DIR / "checks.json"
-FACTS_795_DEV: Final[Path] = (
-    p795.REAL_DIR / "scores" / "facts_dev.json"
-)
+FACTS_795_DEV: Final[Path] = p795.REAL_DIR / "scores" / "facts_dev.json"
 """Experiment 795's committed development facts, for the known-answer check."""
 
 FAILURE_EXIT_CODE: Final[int] = 3

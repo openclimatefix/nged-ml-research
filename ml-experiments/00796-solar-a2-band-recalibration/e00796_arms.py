@@ -5,7 +5,8 @@ r"""Build the recalibrated arms of experiment 796 from experiment 795's stored q
   `s_lo(R, d)` (`s_hi(R, d)`), found for run R and lead-day band d from the stored forecasts and
   observed power of the 27 whole 12:00-to-12:00 UTC days that end 1 day before R's origin (origin =
   R + 12 h). The pinball loss of a stored row at a grid value does not depend on the origin, so the
-  loss is computed once per row and grid value, summed by (valid day, band), and cumulated over days.
+  loss is computed once per row and grid value, summed by (valid day, band), and cumulated over
+  days.
 - **A2W-B** is A2W multiplied by experiment 795's trailing bias ratio of A2.
 - **A2Wa** and **A2Wb** are A2W built from seeds 310 to 314 and from seeds 315 to 319 (the null).
 
@@ -103,8 +104,9 @@ def daylight_rows(*, tables: list[pl.DataFrame]) -> pl.DataFrame:
             init_day=days_since_epoch(column="init_time"),
         )
     )
-    assert rows["band"].min() >= 0, "a stored forecast has a lead under 12 hours"  # ty: ignore[unsupported-operator]
-    assert rows["band"].max() < paths.N_BANDS, "a stored forecast has a lead of 348 hours or more"  # ty: ignore[unsupported-operator]
+    bands = rows["band"].to_numpy()
+    assert bands.min() >= 0, "a stored forecast has a lead under 12 hours"
+    assert bands.max() < paths.N_BANDS, "a stored forecast has a lead of 348 hours or more"
     assert np.isfinite(rows["y"].to_numpy()).all(), "an observation is not finite"
     return rows
 
@@ -243,9 +245,10 @@ def band_swap(*, base: pl.DataFrame, donor: pl.DataFrame) -> pl.DataFrame:
         msg = "the base and donor tables hold different capacities"
         raise ValueError(msg)
     q50 = joined["q50"].to_numpy()
-    offsets = joined.select([f"{q}_donor" for q in common.QUANTILES]).to_numpy() - joined[
-        "q50_donor"
-    ].to_numpy()[:, None]
+    offsets = (
+        joined.select([f"{q}_donor" for q in common.QUANTILES]).to_numpy()
+        - joined["q50_donor"].to_numpy()[:, None]
+    )
     values = np.clip(q50[:, None] + offsets, 0.0, joined["new_mw"].to_numpy()[:, None])
     values = np.sort(values, axis=1)
     mean = q50 + joined["mean_donor"].to_numpy() - joined["q50_donor"].to_numpy()
@@ -284,19 +287,26 @@ def load_arm(*, arm: str, refit: datetime) -> pl.DataFrame:
 def build(*, seeds: list[int]) -> dict[str, dict[datetime, pl.DataFrame]]:
     """Build every derived arm for every refit, and write the factors of A2S and E0R."""
     source = e795.ArmSource(seeds=seeds, with_e0s=False)
-    refits = list(paths.p795.REFITS)
+    refits = list(p795.REFITS)
     scales = {}
     for family, name in (("A2", "A2S"), ("E0", "E0R")):
         rows = daylight_rows(tables=list(source.tables[family].values()))
         run_days = sorted(
-            {int(d) for t in source.tables[family].values() for d in
-             t.select(days_since_epoch(column="init_time").alias("d"))["d"].unique().to_list()}
+            {
+                int(d)
+                for t in source.tables[family].values()
+                for d in t.select(days_since_epoch(column="init_time").alias("d"))["d"]
+                .unique()
+                .to_list()
+            }
         )
         scales[name] = factors(cubes=loss_cubes(rows=rows), run_days=run_days)
         scales[name].write_parquet(_ensure(paths.ARM_DIR / f"factors_{name}.parquet"))
         print(f"{name}: factors for {len(run_days)} runs", flush=True)
     tables: dict[str, dict[datetime, pl.DataFrame]] = {
-        "A2W": {r: band_swap(base=source.tables["A2"][r], donor=source.tables["E0"][r]) for r in refits},
+        "A2W": {
+            r: band_swap(base=source.tables["A2"][r], donor=source.tables["E0"][r]) for r in refits
+        },
         "A2S": {r: rescale(table=source.tables["A2"][r], scales=scales["A2S"]) for r in refits},
         "E0R": {r: rescale(table=source.tables["E0"][r], scales=scales["E0R"]) for r in refits},
     }
