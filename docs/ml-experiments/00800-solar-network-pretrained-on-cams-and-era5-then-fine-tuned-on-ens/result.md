@@ -111,9 +111,10 @@ verdict: not supported
 best_arm: >-
   F (A2 fine-tuned on ENS), the registered subject: mean absolute monthly error of the median 5.21
   points of capacity over the four autumn months, against 5.46 for E0, the same network trained and
-  fed on ENS, and 1.69 for A2, which is not fine-tuned. No arm of this experiment beat E0B (3.44) by
-  more than 0.03 points on bias: the lowest bias of any arm of this experiment is MFB's 3.41, and
-  E0B minus MFB is +0.02 (95% interval -0.59 to +0.14).
+  fed on ENS, and 1.69 for A2, which is not fine-tuned. No arm of this experiment beat E0B by
+  more than 0.03 points on the bias statistic B (E0B's 3.44 minus the lowest of any arm, MFB's
+  3.41), while the paired contrast E0B minus MFB, which averages the monthly differences, is +0.02
+  (95% interval -0.59 to +0.14).
 headline: >-
   Fine-tuning the solar network pre-trained on CAMS and ERA5 on ENS forecasts gives a bias only
   0.25 points of capacity smaller than the ENS-trained network's (97.5% interval -0.24 to +0.72,
@@ -169,13 +170,13 @@ ranges of a network trained on ensemble weather forecasts.** The estimates of pa
 irradiance from satellite images) and ERA5 (the reanalysis of past weather of the European Centre
 for Medium-Range Weather Forecasts, ECMWF). The ensemble forecast is ENS, ECMWF's 51-member
 forecast. We trained the network on the estimates of past weather first, then trained it for at most
-8 more epochs on ENS forecasts (the fine-tune, a technique with a long history in machine learning
-that [experiments 275](../00275-metered-farm-long-history-neural-head/result.md) and
+8 more epochs on ENS forecasts (the fine-tune, which [experiments
+275](../00275-metered-farm-long-history-neural-head/result.md) and
 [430](../00430-unified-forecaster-solar-and-pretraining-ablations/result.md) had tried on an older
-backtest). Each month from 2025-08 to 2026-11 we refitted every network with 10 random seeds, and
+backtest). Each month from 2025-08 to 2026-11 we refitted every network with 10 random seeds. We
 scored the six metered solar farms on September and October of 2025 and 2026 (the four autumn
-months), on 14 origin months in all, and on November 2026. One point of capacity is 1% of a farm's
-effective capacity.
+months), on 14 origin months in all (an origin month is the month in which a forecast is made), and
+on November 2026. One point of capacity is 1% of a farm's effective capacity.
 
 **The second training stage brought back almost all of the autumn under-forecast, so the
 experiment did not support the idea.** The fine-tuned network (arm F) has a mean absolute monthly
@@ -188,23 +189,37 @@ for production.
 
 ## Take-home message
 
-**Training a solar network on ENS forecasts for a few epochs, even after a long training on
-estimates of past weather, undoes the benefit of the past-weather training.** The fine-tuned
-network's mean error stays within 1.2 points of the ENS-trained network's at every lead day of
-both autumns. The network trained on both kinds of rows at once (arm M), and then fine-tuned (arm
-MF), also ends up with a bias statistic within 0.3 points of the ENS-trained network's.
-This holds for the settings tested: one fine-tune of every weight at a learning rate of 2e-4 for at
-most 8 epochs with patience 2, and one design of a network trained on both kinds of rows. The
+**Training a solar forecast neural network on ENS forecasts for a few epochs, even after a long
+training on estimates of past weather, undoes the benefit of the past-weather training.** The
+fine-tuned network's mean error stays within 1.2 points of the ENS-trained network's at every lead
+day of both autumns. The network trained on both kinds of rows at once (arm M), and then fine-tuned
+(arm MF), also ends up with a bias statistic within 0.3 points of the ENS-trained network's. The
+finding holds for the settings tested: one fine-tune of every weight at a learning rate of 2e-4 for
+at most 8 epochs with patience 2, and one design of a network trained on both kinds of rows. The
 forecasts of this experiment with a smaller autumn bias are those with the trailing 28-day
-correction (about 3.4 to 3.7) and A2, the past-weather network without a fine-tune, whose ranges
-are too narrow. [Experiment 796](../00796-solar-a2-band-recalibration/result.md) tested widening
-A2's ranges. A gentler second stage that cannot move the median is untested, and the next
-experiment could test it, as "What the next experiment should answer" describes.
+correction (about 3.4 to 3.7) and A2, the past-weather network without a fine-tune, whose ranges are
+too narrow. [Experiment 796](../00796-solar-a2-band-recalibration/result.md) tested widening A2's
+ranges. A gentler second stage that cannot move the median is untested. The section "What the next
+experiment should answer" describes designs that would test a gentler second stage.
 
 ## Verdict, and how the registered rule maps the result
 
 **The verdict is `not supported` by rule (f), the last line of the registered verdict mapping, and
-every earlier rule fails for a stated reason.** The "Terms" paragraph below defines the contrasts.
+every earlier rule fails for a stated reason.**
+
+**Terms.** B is the bias statistic of experiment 795: the mean over a block's origin months of the
+absolute monthly mean error of the median forecast, in points of capacity. Block D is the four
+autumn months, block K is November 2026 (scored once per arm, after that arm's D facts were
+committed), and block Y is the 14 origin months from 2025-09 to 2026-10 without the data gap of
+[experiment 788](../00788-solar-autumn-bias-decomposition/result.md). MAE is the mean absolute error
+of the median forecast, and CRPS is the continuous ranked probability score, which rewards
+well-calibrated forecast ranges (smaller is better). Every contrast is written comparator minus
+subject, so a positive value favours the second-named arm. C1 is E0 minus F on bias in D, C2 is A2
+minus F on CRPS over Y, and C8 is E0B minus F on bias in D. The bar h is the detectable difference
+measured before any fit, 0.96 points. FB, E0FB, MB, and MFB are the arms with the trailing 28-day
+correction of experiment 795, and A2B is A2 with the same correction. All intervals are inflated by
+the square root of 4/3, as registered, and the facts files print the uninflated intervals beside the
+inflated intervals.
 
 - **Rule (a0), `invalid`:** no leakage was found. The look-ahead checks found no fit row inside a
   stopping window and no scored input from after the origin.
@@ -223,18 +238,6 @@ every earlier rule fails for a stated reason.** The "Terms" paragraph below defi
   criterion (b) holds, and E0F minus F on bias in D has no 95% interval wholly below zero.
 - **Rule (e), `small gain`:** not met, because C1's interval (-0.24 to +0.72) includes zero.
 - **Rule (f), `not supported`:** met.
-
-**Terms.** B is the bias statistic of experiment 795: the mean over a block's origin months of the
-absolute monthly mean error of the median forecast, in points of capacity. Block D is the four
-autumn months, block K is November 2026 (scored once per arm, after that arm's D facts were
-committed), and block Y is the 14 origin months from 2025-09 to 2026-10 without the data gap of
-[experiment 788](../00788-solar-autumn-bias-decomposition/result.md). MAE is the mean absolute
-error of the median forecast, and CRPS is the continuous ranked probability score, which rewards
-well-calibrated forecast ranges (smaller is better). Every contrast is written comparator minus
-subject, so a positive value favours the second-named arm. C1 is E0 minus F on bias in D, C2 is A2
-minus F on CRPS over Y, and C8 is E0B minus F on bias in D. FB, E0FB, MB, and MFB are the arms with
-the trailing 28-day correction of experiment 795. All intervals are inflated by the square root of
-4/3, as registered, and the facts files print the uninflated intervals beside them.
 
 ## Results by arm
 
@@ -278,11 +281,13 @@ over the four autumn months (D), the 14 origin months (Y), and November 2026 (K)
 | MF | 15.18 | 13.68 | 12.59 |
 | MFB | 15.13 | 13.85 | 12.89 |
 
-A well-calibrated forecast has 1% of observations above its 99th percentile (the "Above q99"
-column). The month-by-half-hour climatology has a MAE of 16.29 points on the same rows (16.75 in
-the four autumn months). In D the MAE of F is 0.21 points lower than E0's (97.5% interval +0.00 to
-+0.42), and the CRPS of F is 0.05 points lower over Y (+0.01 to +0.09). Neither is a decided
-contrast, because the registered rule uses them only as no-harm limits, which F passes.
+**Every arm beats the climatology by more than 1 point of MAE in D and over Y, and F passes both
+no-harm limits against E0.** A well-calibrated forecast has 1% of observations above its 99th
+percentile (the "Above q99" column). The month-by-half-hour climatology has a MAE of 16.29 points on
+the same rows (16.75 in the four autumn months). In D the MAE of F is 0.21 points lower than E0's
+(97.5% interval +0.00 to +0.42), and the CRPS of F is 0.05 points lower over Y (+0.01 to +0.09).
+Neither contrast decides the verdict, because the registered rule uses the MAE and CRPS contrasts
+against E0 only as no-harm limits, which F passes.
 
 ## Figures
 
@@ -324,8 +329,8 @@ with seeds of both signs.*
 ## Checks
 
 **Median minus mean forecast.** The median of E0 sits 2.19 points below its own mean forecast in D
-and 3.28 in K, against 0.07 and 0.61 for A2, so part of any bias difference on the median is a
-change in the shape of the forecast distribution. The values below are pooled over the six farms
+and 3.28 in K, against 0.07 and 0.61 for A2. Part of any bias difference on the median is therefore
+a change in the shape of the forecast distribution. The values below are pooled over the six farms
 (the per-farm figure was not computed).
 
 | Arm | D | K |
@@ -365,8 +370,9 @@ contrasts that carry a conclusion.
 
 **Tails.** The pinball losses of the four tail quantiles in D are in the table below. The 99th
 percentile of A2 has 5.85% of observations above it (15.55% in K), against 0.89% for F and 1.55%
-for E0, so the fine-tune restores E0's upper range, slightly wider (0.89% above) than a calibrated
-range, while E0's own range is slightly too narrow (1.55%).
+for E0, The fine-tune therefore restores E0's upper range. F's upper range is slightly wider than a
+calibrated range would be (0.89% of observations above q99, against 1%), and E0's own upper range is
+slightly too narrow (1.55%).
 
 | Arm | q01 | q05 | q95 | q99 |
 |---|---|---|---|---|
@@ -377,8 +383,8 @@ range, while E0's own range is slightly too narrow (1.55%).
 | M | 0.32 | 1.51 | 1.66 | 0.38 |
 | MF | 0.32 | 1.51 | 1.65 | 0.38 |
 
-**Which audit triggers fired.** Two fired, and the manager's audit, which has not yet run, will
-examine both. Reasoning for each trigger:
+**Which audit triggers fired.** Two fired. The manager's audit, which has not yet run, will examine
+both fired triggers. Reasoning for each trigger:
 
 - **Trigger 1 (a control fails): did not fire.** The known-answer reload of the A2 state (for F)
   and of the E0 state (for E0F), at learning rate 0 and weight decay 0, reproduced experiment 795's
@@ -389,14 +395,14 @@ examine both. Reasoning for each trigger:
   session proposes an explanation and has not tested it beyond the checks below: eight epochs at a
   learning rate of 2e-4 on ENS rows move the A2 state most of the way to the solution that ENS
   training reaches. The evidence is that F's stopping loss on ENS rows starts at a median of -0.72
-  (epoch 0) and the fine-tune lowers it by 0.34 at the median, that E0F (E0 given the same
+  (epoch 0) and the fine-tune lowers that loss by 0.34 at the median, that E0F (E0 given the same
   fine-tune) stays within 0.41 points of F on bias, and that the lead-day error of F stays within
   1.2 points of E0's at every lead day.
 - **Trigger 3 (the quantile score and the MAE disagree): fired for A2 minus F.** The MAE contrast
   is -0.10 (A2's MAE is lower) and the CRPS contrast is +0.68 in D and +0.61 over Y (A2's CRPS is
-  higher). The same disagreement was found for A2 against E0 in experiment 795, and it follows from
-  the too-narrow ranges of A2. For C1, C8, E0F minus F, E0 minus M or MF, and F minus MF, the MAE
-  and the CRPS agree in direction or have intervals that include zero.
+  higher). The same disagreement was found for A2 against E0 in experiment 795. The disagreement
+  follows from the too-narrow ranges of A2. For C1, C8, E0F minus F, E0 minus M or MF, and F minus
+  MF, the MAE and the CRPS agree in direction or have intervals that include zero.
 - **Trigger 4 (leaving one farm out flips a contrast): did not fire.** Leaving one farm out of C1
   leaves a contrast of +0.23 to +0.31 with 6 of 6 farms positive, and leaving one out of C2 leaves
   +0.58 to +0.65 with 6 of 6 positive.
@@ -405,19 +411,22 @@ examine both. Reasoning for each trigger:
   in D (5.62 against 5.46), its MAE 0.03 above and its CRPS 0.02 above. A paired interval for E0F
   minus E0 was not registered, so the half-width comparison could not be made. The seed-split null
   of F (seeds 310 to 314 against 315 to 319) is -0.10 on bias in D (interval -0.23 to +0.03) and
-  +0.02 over Y (-0.07 to +0.27), so the null stays null.
+  +0.02 on bias over Y (-0.07 to +0.27). Both intervals include zero, so the seed-split control
+  finds no difference between the two halves of the seeds, as it should.
 - **Trigger 6 (an interval more than twice or less than half as wide as a sister experiment's):
   borderline, and not assessed as fired.** C1's 97.5% interval reaches 0.49 points below the point
-  estimate, and the pre-fit stand-in contrasts E0 minus E0B and E0 minus E0S reached 0.91 and 0.96,
-  so C1's interval is 51% of the registered h. The comparison is not like for like, because F is a
-  close copy of E0, which makes the paired contrast tight.
-- **Trigger 7 (a later design depends on this result): not assessed.** The manager decides.
+  estimate. The pre-fit stand-in contrasts E0 minus E0B and E0 minus E0S (E0S is experiment 795's E0
+  trained on leads under 36 hours) reached 0.91 and 0.96, so C1's interval is 51% of the registered
+  h. The comparison is not like for like, because F's forecasts are close to E0's, which makes the
+  paired contrast tight.
+- **Trigger 7 (a later design depends on this result): not assessed.** The manager decides whether a
+  later design depends on this result.
 
 **Registered h and the predicted verdict.** The registered h is 0.96 points, so the bar for
 criterion (a) is max(1.0, 0.96) = 1.0. The predicted verdict was `partly supported`, and the actual
-verdict is `not supported`. The prediction itself said `not supported` would follow if C1's
-interval included zero, which it does, but the point predictions had C1 at +2.0 and so predicted
-`partly supported`.
+verdict is `not supported`. The registered prediction did say that `not supported` would follow if
+C1's interval included zero, and C1's interval does include zero. The point predictions, however,
+had C1 at +2.0, and so predicted `partly supported`.
 
 **Predictions (1) to (9), one by one.** Ranges in brackets are the registered ranges.
 
@@ -426,14 +435,14 @@ interval included zero, which it does, but the point predictions had C1 at +2.0 
   range), A2 minus F is -3.52 (registered -1.8, -3.0 to -0.5, outside), and E0B minus F is -1.78
   (registered -0.1, -1.5 to +1.5, outside). The fine-tune pulled the network back to E0 much more
   completely than predicted.
-- **(2) MAE E0 minus F: came true.** It is +0.21 (registered +0.2, -0.3 to +0.6).
+- **(2) MAE E0 minus F: came true.** The contrast is +0.21 (registered +0.2, -0.3 to +0.6).
 - **(3) CRPS: half came true.** E0 minus F over Y is +0.05 (registered -0.1, -0.3 to +0.1, so
   inside the range with the opposite sign), and A2 minus F over Y is +0.61 (registered +0.4, +0.2
   to +0.6, just above the range).
 - **(4) The control E0F keeps most of E0's bias: came true on its level.** B(E0F, D) is 5.62
   (registered 5.0, 3.5 to 6.5). E0F minus F is +0.41 (registered +1.5, 0 to +3.0, inside the range).
-- **(5) B(FB, D): came true at the top of the range.** It is 3.59 (registered 2.4, 1.2 to 3.6), and
-  the gain the correction adds to F is 1.62 (registered about 1.1).
+- **(5) B(FB, D): came true at the top of the range.** B(FB, D) is 3.59 (registered 2.4, 1.2 to
+  3.6), and the gain the correction adds to F is 1.62 (registered about 1.1).
 - **(6) B(M, D) and MF against F: came true.** B(M, D) is 5.71 (registered 4.5, 3.0 to 6.0), E0
   minus M is -0.24 (registered +1.0, -0.5 to +2.5), and MF is 0.37 points above F on bias (within
   the registered 0.5).
@@ -458,35 +467,36 @@ the shifts of the two autumns have opposite signs.
 | E0 minus MF | -0.92 (-1.45 to -0.42) | +0.69 (+0.48 to +0.85) |
 
 The mean error of the median, M(arm, y), is -2.44 for E0 and -2.73 for F in autumn 2025, and -8.48
-for E0 and -7.70 for F in autumn 2026. The opposite-sign case table, with A2 replaced by F, reads:
-F is closer to zero than E0 in autumn 2026 only; S_y is -0.28 and +0.79, so the two shifts have
-opposite signs, which the rule says changes nothing; F's sign does not differ from E0's in either
-autumn. The effect row is "gain in one autumn only", which blocks `supported`, and the verdict
-mapping governs.
+for E0 and -7.70 for F in autumn 2026. The registered plan reads the per-autumn result through a
+table of cases, written for A2 and applied here with F in place of A2. F is closer to zero than E0
+in autumn 2026 only. S_y is -0.28 and +0.79, so the two shifts have opposite signs, which by the
+registered rule changes nothing. F's sign does not differ from E0's in either autumn. The effect row
+is "gain in one autumn only", which blocks `supported`, and the verdict mapping governs.
 
 - **Per-seed readings.** The E0 minus F bias contrast in D is positive in 7 of the 10 seeds (range
-  -0.40 to +0.77), against the 8 of 10 that `supported` needed. It is positive in 3 of 10 seeds
-  for E0 minus M and in 2 of 10 for E0 minus MF.
+  -0.40 to +0.77), against the 8 of 10 that `supported` needed. The bias contrast is positive in 3
+  of 10 seeds for E0 minus M and in 2 of 10 for E0 minus MF.
 - **Leave one farm out (counts and ranges only).** C1 stays between +0.23 and +0.31 and C2 between
   +0.58 and +0.65, with 6 of 6 farms positive for both.
 - **Seed-split null.** F's seeds 310 to 314 against 315 to 319 differ by -0.10 on bias in D
   (-0.23 to +0.03), by -0.01 on MAE (-0.07 to +0.06), and by +0.02 on bias over Y (-0.07 to +0.27).
 - **The signed error difference beside every B contrast.** The signed difference is F's mean error
-  minus E0's. In D it is +0.25 (-0.23 to +0.72), the same as C1 on B, because the monthly errors
-  of both arms are negative in every D month. Over Y it is -0.23 (-0.49 to +0.00), so over the 14
-  months F's mean error is slightly more negative than E0's, although B favours F by +0.16, because
-  B takes absolute monthly values.
+  minus E0's. In D the signed difference is +0.25 (-0.23 to +0.72), the same as C1 on B, because the
+  monthly errors of both arms are negative in every D month. Over Y the signed difference is -0.23
+  (-0.49 to +0.00), so over the 14 months F's mean error is slightly more negative than E0's. B over
+  Y still favours F, by +0.16, because B takes the absolute value of each monthly mean error.
 - **K, restricted to valid times from 2026-11-15.** The mean error of the median is -7.41 for E0,
   -7.28 for F, -7.61 for E0F, -6.54 for M, -6.69 for MF, and -5.24 for A2. The corrected arms of
   this experiment are between -0.65 and +0.37, E0B is -0.55, and A2B is -3.64.
 - **Lead days.** In the second autumn F's mean error is 0.69 to 1.17 points less negative than
-  E0's at every lead day. In the first autumn it is 0.08 to 0.45 points more negative. E0F is
-  within 0.27 points of E0 at every lead day in both autumns. A2's mean error is above E0's by 2.27
-  to 6.57 points (first autumn) and by 4.12 to 8.24 points (second autumn).
+  E0's at every lead day. In the first autumn F's mean error is 0.08 to 0.45 points more negative
+  than E0's. E0F is within 0.27 points of E0 at every lead day in both autumns. A2's mean error is
+  above E0's by 2.27 to 6.57 points (first autumn) and by 4.12 to 8.24 points (second autumn).
 
 **How often the kept epoch beats the starting state.** Each fine-tune takes at least one epoch, so
-the stored state need not beat epoch 0, the starting network's loss on the stopping window. The
-loss is the negative log-likelihood on ENS rows of the stopping window (lower is better).
+the stored state can be worse than the starting network. In the table, epoch 0 is the starting
+network's loss on the stopping window. The loss is the negative log-likelihood on ENS rows of the
+stopping window (lower is better).
 
 | Family | Fits | Stored epoch beats epoch 0 | Median gain over epoch 0 | Stored epoch is the cap of 8 |
 |---|---|---|---|---|
@@ -497,20 +507,21 @@ loss is the negative log-likelihood on ENS rows of the stopping window (lower is
 F's fine-tune always helps on ENS rows, by at least 0.157, because the A2 state has never seen an
 ENS input (median epoch-0 loss -0.72). The E0F and MF fine-tunes start from networks that trained
 on ENS rows already, so the forced first epoch left 61 of the 160 E0F states and 79 of the 160 MF
-states worse than their starting state, by at most 0.027 and 0.041. In F, 59 of 160 fine-tunes ran
-all 8 epochs, 21 of them kept epoch 8, and the cap ended the run in those 59 (patience would also
-have stopped 13 of them at epoch 8, since their best epoch was 6). M, which trains for 20 epochs,
-kept epoch 5 at the median, with the stored epoch between 1 and 20 (16 fits at epoch 1, 2 at epoch
-20).
+states worse than their starting state, by at most 0.027 and 0.041.
+
+**The cap of 8 epochs ended 59 of the 160 F fine-tunes.** Of those 59 fine-tunes, 21 kept epoch 8.
+Patience would also have stopped 13 of the 59 at epoch 8, because their best epoch was 6. M, which
+trains for 20 epochs, kept epoch 5 at the median, with the stored epoch between 1 and 20 (16 fits at
+epoch 1, 2 at epoch 20).
 
 **The seed set, `last_train_time`, and a limitation of MF's histories.** All 10 seeds (310 to 319)
 finished at every one of the 16 refits for every arm, so every number above uses the same 10 seeds.
 The `last_train_time` field of each loss history is the last valid time before the cut (the refit
-minus 1 day), so the field includes the stopping window and does not mark the end of the fit rows,
-which stop before the window starts. MF's histories do not name the M state that each MF
+minus 1 day). The field therefore includes the stopping window, and does not mark the end of the fit
+rows, which stop before the window starts. MF's histories do not name the M state that each MF
 fine-tune started from. The check that MF's epoch-0 stopping loss equals the M fit's stored-epoch
-stopping loss for the same refit and seed holds in 160 of 160 fits, which suggests that the right
-state was loaded without proving it.
+stopping loss for the same refit and seed holds in 160 of 160 fits. The match suggests, without
+proving, that each MF fine-tune loaded the right M state.
 
 **The stand-in dry run and the smoke test.** A scratch dry run of the whole deciding path, with
 experiment 795's stored E0S and A2 tables standing in for the fitted arms, wrote all four facts
@@ -539,36 +550,38 @@ expected under 8 GB.
 **One input bug is inherited from experiment 795, and this experiment found no new one.** The
 inherited bug is in the 15-minute CAMS inputs. The night-time check on them failed for sun
 elevations between -3 and -2 degrees, where the irradiance is up to 0.0304 W/m² across the six
-farms. Experiment 795 detected it with that check, and corrected nothing: it relaxed the check to
-elevations below -3 degrees and recorded each farm's largest value in its `checks.json`. This
-experiment reuses those inputs unchanged, so the bug is in A2's pre-training rows (the start of F)
-and in the analysis rows that M trains on.
+farms. Experiment 795 detected the bug with that check, and corrected nothing: experiment 795
+relaxed the check to elevations below -3 degrees and recorded each farm's largest value in its
+`checks.json`. This experiment reuses those inputs unchanged, so the bug is in A2's pre-training
+rows (the start of F) and in the analysis rows that M trains on.
 
 **The checks of this experiment all passed, and one of them was not run for two arms.** The checks
 were the look-ahead rows against experiment 792's table (largest difference 0.0), the fit rows
 against the stopping window per refit, the known-answer reloads, and the table-key check, whose
-2,904 ratio rows of F and E0F all passed the 28-day correction-window test. The table-key check of
-the 28-day window was not run for M and MF (`checks.json` records "not run"), so the window of the
-corrected arms MB and MFB was not checked row by row. Those two arms use the same correction code
-as FB and E0FB. Two run-time incidents were not data bugs.
-The first launch of the F and E0F fits was refused because the GPU held 3 compute processes, and
-no fit had started (exit code 75). The first launch of the K scoring exited with code 1 because the
-copy of the D facts that the scorer requires was not yet committed (the copy command had a wrong
-path), and the scorer refuses to score K without it. After the D facts were committed, the second
-launch scored K once. Two code reviews found bugs in the scoring and phase code before any fit (see
-"Review history"), and the fixed code produced every number on this page.
+2,904 rows of the correction ratio for F and E0F all passed the 28-day correction-window test. The
+table-key check of the 28-day window was not run for M and MF (`checks.json` records "not run"), so
+the window of the corrected arms MB and MFB was not checked row by row. Those two arms use the same
+correction code as FB and E0FB.
+
+**Two run-time incidents stopped a launch, and neither was a data bug.** The first launch of the F
+and E0F fits was refused before any fit had started, because the GPU already held 3 compute
+processes (exit code 75). The first launch of the K scoring exited with code 1 because the copy of
+the D facts that the scorer requires was not yet committed (the copy command had a wrong path), and
+the scorer refuses to score K without it. After the D facts were committed, the second launch scored
+K once. Two code reviews found bugs in the scoring and phase code before any fit (see "Review
+history"), and the fixed code produced every number on this page.
 
 ## What the next experiment should answer
 
-**Can a second training stage that cannot move the median keep the past-weather network's bias
-gain and still give it the ranges of the ENS-trained network?** The fine-tune here changed every
-weight, and the stored fine-tuned network ended close to E0. One design is to freeze the first
-layers of the A2 state and the mixture means, and to fit only the widths of the mixture's Gaussian
-components on ENS rows. This is untested. A cheaper design is the one of
-[experiment 796](../00796-solar-a2-band-recalibration/result.md), which widens A2's ranges by a
-trailing 28-day spread scaling and leaves A2's median unchanged. A gentler fine-tune of all weights
-(a lower learning rate or fewer epochs) is untested as well, because the settings were fixed in the
-plan and 59 of the 160 F fine-tunes ran to the cap of 8 epochs.
+**Can a second training stage that cannot move the median keep the past-weather network's bias gain
+and still give it the ranges of the ENS-trained network?** The fine-tune here changed every weight,
+and the stored fine-tuned network ended close to E0. One design is to freeze the first layers of the
+A2 state and the mixture means, and to fit only the widths of the mixture's Gaussian components on
+ENS rows. The freezing design is untested. [Experiment
+796](../00796-solar-a2-band-recalibration/result.md) tested a simpler design, which widens A2's
+ranges by a trailing 28-day spread scaling and leaves A2's median unchanged. A gentler fine-tune of
+all weights (a lower learning rate or fewer epochs) is untested as well, because the settings were
+fixed in the plan and 59 of the 160 F fine-tunes ran to the cap of 8 epochs.
 
 ## What was not done
 
@@ -583,12 +596,13 @@ plan and 59 of the 160 F fine-tunes ran to the cap of 8 epochs.
 - **No lead-day figure for M and MF in D.** The development facts hold lead-day errors for E0, A2,
   F, and E0F only. Lead-day errors of M and MF are stored for K.
 - **The latency of the metered power was not measured.** The 28-day correction assumes that the
-  metered power of each half-hour is available 1 day later, as in experiment 795. The power
-  comes from NGED's metered data in the private data store, and neither experiment measured how
-  long after a half-hour that store holds its value. A production version has to confirm that delay.
+  metered power of each half-hour is available 1 day later, as in experiment 795. The power comes
+  from the metered data of National Grid Electricity Distribution (NGED) in the private data store.
+  Neither experiment measured how long after a half-hour the store holds the half-hour's value. A
+  production version has to confirm that delay.
 - **The latency of ERA5 was not addressed.** The 1-day refit gap suits CAMS but not final ERA5,
-  which arrives about 5 days late, so a production version would use a 5-day gap or ERA5T (the
-  preliminary release).
+  which arrives about 5 days late. A production version would therefore use a 5-day gap or ERA5T
+  (the preliminary release of ERA5).
 
 ## Review history
 
@@ -600,8 +614,8 @@ finding (block K could never be scored after the D facts were committed through 
 check, because the check compared bytes) and 2 should-fix findings (the phases script's hash
 constant sat in a file that every fit's stamp hashes, and four guards had no failing test). The
 fixed-code review passed, recording the marker `fixed_code_review`, and the smoke review passed,
-recording `smoke_review`. The write-up review, the manager's audit, and the prose review had not
-yet run when this page was written.
+recording `smoke_review`. The write-up review, the manager's audit, and the prose review have not
+yet run.
 
 ## Plan as registered before any fit
 
@@ -888,10 +902,11 @@ for h in the phase list, and fixes the sign wording, the K scoring wording, and 
 ## Sources and licences
 
 - **CAMS solar radiation time series**, from the Copernicus Atmosphere Monitoring Service's
-  [Atmosphere Data Store](https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries),
-  at 15-minute resolution, under the [Copernicus
-  licence](https://www.copernicus.eu/en/access-data/copyright-and-licences). The method is
-  [Qu et al. (2017)](https://doi.org/10.1127/metz/2016/0781).
+  [Atmosphere Data
+  Store](https://ads.atmosphere.copernicus.eu/datasets/cams-solar-radiation-timeseries), at
+  15-minute resolution, under the [Copernicus
+  licence](https://www.copernicus.eu/en/access-data/copyright-and-licences). The method is [Qu et
+  al. (2017)](https://doi.org/10.1127/metz/2016/0781).
 - **ERA5 hourly data on single levels**, from the Copernicus Climate Change Service
   ([Hersbach et al. (2020)](https://doi.org/10.1002/qj.3803), [dataset
   DOI](https://doi.org/10.24381/cds.adbb2d47)), under the [Copernicus
@@ -950,9 +965,9 @@ experiments [791](../00791-solar-network-trained-on-cams-and-era5-autumn-bias/re
   [experiment 782](../00782-solar-seasonal-bias-calendar-input-and-monthly-refits/result.md).
   Pre-training added no days of history: A2's rows are the same farm half-hours as E0's, with
   analysis weather in place of the forecast.
-- **Fit cost.** The fits took 2.71 GPU-process-hours. The plan set one GPU process with one BLAS
-  thread, under `systemd-run --user` with an 8 GB memory cap on cores 26 to 31 (the plan registered
-`MemoryMax=12G`, and the phases script set 8 GB).
+- **Fit time.** The fits took 2.71 GPU-process-hours. The plan set one GPU process with one thread
+  of BLAS (basic linear algebra subprograms), under `systemd-run --user` with an 8 GB memory cap on
+  cores 26 to 31 (the plan registered `MemoryMax=12G`, and the phases script set 8 GB).
 - **Measurement.** The scored rows are the daylight half-hours (sun at least 5 degrees up) of the
   six metered solar farms on 00 UTC runs at leads of 12 to 347.5 hours, and the truth is each
   farm's observed power in points of its effective capacity. Block Y holds 680,326 rows and the 15
@@ -965,8 +980,9 @@ experiments [791](../00791-solar-network-trained-on-cams-and-era5-autumn-bias/re
 
 ## Files
 
-- `e00800_common.py` in `ml-experiments/00800-solar-network-pretrained-on-cams-and-era5-then-fine-tuned-on-ens/`:
-  paths, arms, fine-tune settings, blocks, exit codes, and the run guards.
+- `e00800_common.py` in
+  `ml-experiments/00800-solar-network-pretrained-on-cams-and-era5-then-fine-tuned-on-ens/`: paths,
+  arms, fine-tune settings, blocks, exit codes, and the run guards.
 - `e00800_solar_fit.py`: the fit driver for F, E0F, M, and MF (loads a stored state, fine-tunes,
   writes quantile tables, histories, and states).
 - `e00800_checks.py`: look-ahead, fit-row, known-answer, synthetic, guard, and verdict-mapping
