@@ -1,10 +1,12 @@
 """Experiment 802: the review gate, the output folders, and the code fingerprint.
 
 The gate is experiment 799's (`e00799_gate`), with two changes: the markers live in experiment
-802's data folder, and each marker records the hash of every Python file of this folder and of
-experiment 799's folder, whose code every chain imports. A phase refuses, with `EXIT_GATE`, if a
-marker is missing or any hash differs from the file on disk now. A `--smoke` run skips the gate and
-writes only under `--smoke-dir`, a folder under `.claude/scratch/`.
+802's data folder, and each marker records the hash of every top-level Python file of this folder
+only (the format of `ml-experiments/gate_record.py`). A phase refuses, with `EXIT_GATE`, if a marker
+is missing or any hash differs from the file on disk now. Separately, `require_pinned_reused_files`
+refuses unless each experiment 799 file that the chains import has the sha256 it has on the main
+branch (`PINNED_799`). A `--smoke` run skips both checks and writes only under `--smoke-dir`, a
+folder under `.claude/scratch/`.
 
 The exit codes, the sealed-month check, the chain folders, and the atomic writes are experiment
 799's and are imported unchanged.
@@ -60,7 +62,20 @@ SCRATCH_DIR: Final[Path] = REPO_ROOT / ".claude" / "scratch"
 SMOKE_DIR: Final[Path] = SCRATCH_DIR / "e00802_smoke"
 """Where a `--smoke` run writes by default."""
 REUSED_DIR: Final[Path] = next((REPO_ROOT / "ml-experiments").glob("00799-*"))
-"""Experiment 799's code folder, whose files this experiment imports and the markers hash."""
+"""Experiment 799's code folder, whose files this experiment imports."""
+PINNED_799: Final[dict[str, str]] = {
+    "e00799_chain.py": "5e9effb214a09b2143e9b14f2f3f8f310415fbe609271226578d9e7938eb8f99",
+    "e00799_gate.py": "93fd5113cf4bd716cd3cafe3381456acc9bbf71348b624e743953c7b1cf275ac",
+    "e00799_launch.py": "9cb75d256ce7461a32bdd524a473401f51b64312e6dfc240074e8f02cfa7b1c0",
+    "e00799_lookahead.py": "72fb02a2573679cb4dcf6cf71741f02849c20338e30478207607035061d2a904",
+    "e00799_model.py": "1e32a142a7bf87f521772b3c6a02c4248a180d410f62b9bfbb977ca867087b31",
+    "e00799_paths.py": "1b7780047cabd1d049bb1acf3163a1318da619176c734a5b947683acd92e1276",
+    "e00799_score.py": "ae66d2b2ba311991b788e8729cb93afaa52c4d495513fe9cf2c3747044a6c2a4",
+    "e00799_settings.py": "f1fa6ab4e08e4a731896e0fa57d8ab3e1f7bce5fd0bd4e593b42d6946e3433af",
+    "e00799_train.py": "473304dae32a8cb8ae6dcd5c92d21cb04f65159f4b809fec607b0881c95124d5",
+    "e00799_world.py": "b934626c1d3e820da54c99982c6228b1145f6a276ee2be16f0a7c17070e0dac2",
+}
+"""The sha256 of each experiment 799 script this experiment imports, as on the main branch."""
 
 
 def experiment_dir() -> Path:
@@ -74,23 +89,35 @@ def reference_dir() -> Path:
 
 
 def script_hashes() -> dict[str, str]:
-    """Return the sha256 of every Python file of this folder and of experiment 799's, by name.
+    """Return the sha256 of every top-level Python file of this folder, by name.
 
-    Experiment 799's files carry the prefix `e00799/`, so a file of either folder is named once.
+    The format is that of `gate_record.script_hashes`, so a marker recorded by `gate_record.py`
+    matches.
     """
-    own = {
+    return {
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sorted(CODE_DIR.glob("*.py"))
     }
-    reused = {
-        f"e00799/{path.name}": hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in sorted(REUSED_DIR.glob("*.py"))
-    }
-    return own | reused
+
+
+def require_pinned_reused_files() -> None:
+    """Refuse to continue unless every experiment 799 file is byte-identical to the main branch.
+
+    Raises:
+        GateError: If a pinned file is missing or its sha256 differs from `PINNED_799`.
+    """
+    changed: list[str] = []
+    for name, pinned in PINNED_799.items():
+        path = REUSED_DIR / name
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != pinned:
+            changed.append(name)
+    if changed:
+        msg = f"experiment 799 files differ from their main-branch hashes: {changed}"
+        raise GateError(msg)
 
 
 def code_fingerprint() -> str:
-    """Return one sha256 that stands for the hash of every script of both folders now."""
+    """Return one sha256 that stands for the hash of every script of this folder now."""
     return hashlib.sha256(json.dumps(script_hashes(), sort_keys=True).encode()).hexdigest()
 
 
@@ -126,11 +153,13 @@ def foreign_chains(*, root: Path, accepted: frozenset[str] = frozenset()) -> dic
 
 
 def require_markers() -> None:
-    """Refuse to continue unless every marker exists and records every script as it is now.
+    """Refuse to continue unless the markers match this folder and experiment 799 is unchanged.
 
     Raises:
-        GateError: If a marker is missing, or a file's hash differs, or a file is new or gone.
+        GateError: If a marker is missing, a file's hash differs, a file is new or gone, or an
+            experiment 799 file differs from its main-branch hash.
     """
+    require_pinned_reused_files()
     now = script_hashes()
     for marker in MARKERS:
         path = experiment_dir() / "review" / f"{marker}.json"
@@ -206,7 +235,7 @@ def add_common_arguments(*, parser: argparse.ArgumentParser) -> None:
 
 
 def main() -> None:
-    """Print the marker body: the hash of every script of both folders."""
+    """Print the marker body: the hash of every top-level script of this folder."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["hashes"])
     parser.parse_args()

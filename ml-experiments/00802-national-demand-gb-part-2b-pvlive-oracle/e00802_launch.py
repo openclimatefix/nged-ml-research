@@ -76,6 +76,7 @@ from e00802_gate import (
     chain_dir,
     chain_finished,
     check_months,
+    code_fingerprint,
     gate_or_smoke,
     remove_stale_staging,
     write_atomic,
@@ -169,6 +170,8 @@ def lookahead_problem(*, root: Path) -> str | None:
         report = json.loads(path.read_text())
         if report.get("violations") or report.get("violation"):
             return f"{path} records a look-ahead violation"
+        if report.get("code_fingerprint") != code_fingerprint():
+            return f"{path} was written under other code than the code now; rerun the check"
     return None
 
 
@@ -193,7 +196,10 @@ def refuse_phase(*, root: Path, phase: LaunchPhaseType, smoke: bool = False) -> 
         screen = root / "scores" / "screen.json"
         if not screen.exists():
             return f"{screen} is missing; score the screen first"
-        if not json.loads(screen.read_text()).get("advance", False):
+        decision = json.loads(screen.read_text())
+        if decision.get("code_fingerprint") != code_fingerprint():
+            return f"{screen} was scored under other code than the code now; score the screen again"
+        if not decision.get("advance", False):
             return f"{screen} says K1 does not advance"
     return None
 

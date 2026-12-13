@@ -15,9 +15,10 @@ equal experiment 799's rows in every other column, that no PV_Live column is mis
 every lag the expected-input table reads for the PV_Live columns ends by the measured cutoff.
 """
 
+import calendar
 import random
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Final
 
@@ -33,6 +34,8 @@ PV_LIVE_PATH: Final[Path] = (
 PV_LIVE_NATIONAL_AREA: Final[str] = "GB"
 """PV_Live's national area, as the download names it."""
 HALF_HOURS_PER_HOUR: Final[int] = 2
+MIN_YEARS_PER_MONTH: Final[int] = 2
+"""A calendar month needs at least this many years of rows to have a donor year."""
 MIN_CAPACITY_MWP: Final[float] = 1.0
 """Capacity below this is read as missing, so a load factor never divides by zero."""
 
@@ -80,31 +83,77 @@ def pv_live_hourly(*, path: Path = PV_LIVE_PATH) -> pl.DataFrame:
     )
 
 
-def placebo_donors(*, dates: list[date], seed: int) -> dict[date, date]:
-    """Return, for each date, the other date of its calendar month whose PV_Live it borrows.
+def placebo_donors(
+    *, dates: list[date], seed: int, donor_range: tuple[date, date] | None = None
+) -> dict[date, date]:
+    """Return, for each date, the same day of another year's same month, whose PV_Live it borrows.
 
-    The dates of each calendar month are put in a random order and each date borrows from the
-    next date in that order (the last borrows from the first), so no date borrows from itself and
-    the mapping is one cycle per month. A month with a single date maps to itself.
+    The years that hold a given calendar month are put in a random order, and each year borrows
+    from the next year in that order (the last from the first). A date takes the same day of the
+    month in its donor year, or the last day of the donor month if that month is shorter. A donor is
+    never in the date's own year, so a lag slot that reads the donor of an earlier date (the day
+    lag and the week lag reach back at most 15 days, which can cross a month boundary) can never
+    read the true PV_Live of the row's own target hour: the donor of any date is in another year
+    than that date.
 
     Args:
         dates: The dates to map (each local date of the rows).
         seed: The seed of the random orders.
+        donor_range: The first and last date a donor may have (the dates whose whole local day
+            PV_Live covers), or None for no limit. A date whose donor falls outside the range takes
+            the next year in its month's order whose donor is inside it.
 
     Returns:
         Each date mapped to its donor.
+
+    Raises:
+        ValueError: If some calendar month occurs in only one year of the dates, or a date has no
+            donor inside the range.
     """
-    by_month: dict[tuple[int, int], list[date]] = defaultdict(list)
-    for day in sorted(set(dates)):
-        by_month[day.year, day.month].append(day)
+    years_by_month: dict[int, list[int]] = defaultdict(list)
+    for year, month in sorted({(day.year, day.month) for day in dates}):
+        years_by_month[month].append(year)
     rng = random.Random(seed)
+    orders: dict[int, list[int]] = {}
+    for month, years in sorted(years_by_month.items()):
+        if len(years) < MIN_YEARS_PER_MONTH:
+            msg = f"calendar month {month} occurs in only the years {years}, so it has no donor"
+            raise ValueError(msg)
+        orders[month] = list(years)
+        rng.shuffle(orders[month])
     donors: dict[date, date] = {}
-    for month_dates in by_month.values():
-        order = list(month_dates)
-        rng.shuffle(order)
-        for index, day in enumerate(order):
-            donors[day] = order[(index + 1) % len(order)]
+    for day in sorted(set(dates)):
+        order = orders[day.month]
+        start = order.index(day.year)
+        for step in range(1, len(order)):
+            year = order[(start + step) % len(order)]
+            last_day = calendar.monthrange(year, day.month)[1]
+            candidate = date(year, day.month, min(day.day, last_day))
+            if donor_range is None or donor_range[0] <= candidate <= donor_range[1]:
+                donors[day] = candidate
+                break
+        else:
+            msg = f"{day} has no donor inside {donor_range}"
+            raise ValueError(msg)
     return donors
+
+
+def donor_range(*, pv: pl.DataFrame) -> tuple[date, date]:
+    """Return the first and last local date whose whole day the hourly table covers.
+
+    The margin of two days at the start and one at the end keeps a local day, which starts up to an
+    hour before its UTC date in summer, inside the table.
+
+    Args:
+        pv: The output of `pv_live_hourly`.
+
+    Returns:
+        The first and last date a placebo donor may have.
+    """
+    first, last = pv.select(
+        first=pl.col("time").min().dt.date(), last=pl.col("time").max().dt.date()
+    ).row(0)
+    return first + timedelta(days=2), last - timedelta(days=1)
 
 
 def add_pv_live(
@@ -136,7 +185,11 @@ def add_pv_live(
     if placebo_seed is None:
         keyed = keyed.with_columns(pv_time=pl.col("time"))
     else:
-        donors = placebo_donors(dates=keyed["local_date"].unique().to_list(), seed=placebo_seed)
+        donors = placebo_donors(
+            dates=keyed["local_date"].unique().to_list(),
+            seed=placebo_seed,
+            donor_range=donor_range(pv=pv),
+        )
         shift = pl.DataFrame(
             {
                 "local_date": list(donors),

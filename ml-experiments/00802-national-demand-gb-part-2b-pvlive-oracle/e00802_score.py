@@ -53,6 +53,7 @@ from e00802_gate import (
     add_common_arguments,
     chain_dir,
     check_months,
+    code_fingerprint,
     failure_path,
     foreign_chains,
     gate_or_smoke,
@@ -313,6 +314,7 @@ def score_screen(*, root: Path, source: Path) -> None:
     if not placebo["within_audit_limit"]:
         reasons.append(f"the placebo moved K1's MAE by {placebo['share_of_k1_mae']:.1%}")
     payload = {
+        "code_fingerprint": code_fingerprint(),
         "interim": True,
         "months": months,
         "metrics": table.to_dicts(),

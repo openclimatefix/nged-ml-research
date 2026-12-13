@@ -31,26 +31,26 @@ prediction: >-
   Written before any fit. Experiment 799 measured K1's MAE at 752 MW and NESO's 09:00 UTC forecast
   at 650 MW, a gap of 102 MW. Prediction for `K1-O`: MAE 660 to 715 MW, which is 5% to 12% below
   K1's, so the oracle closes 36% to 90% of the 102 MW gap, with the best guess near 60%. The gain
-  sits in the hours from 08:00 to 17:00 UTC, the sunniest tenth of days shows a larger gain than
-  all days, and the evening peak shows a gain under 3%. `K1-Ns` (NESO's real solar forecast) closes
-  15% to 40% of the gap. The placebo (the
-  PV_Live column shuffled across days) moves K1's MAE by less than 2%. `K1-Ns`, K1 plus NESO's
-  real embedded solar forecast, cuts K1's MAE by 3% to 8%: experiment 799's `neso-embedded` control
-  (NESO's solar and wind forecasts together, four screen months) cut it by 47 MW, about 7%, with
-  an interval of -90 to -3.5 MW.
+  sits in the hours from 08:00 to 17:59 UTC, the sunniest tenth of days shows a larger gain than all
+  days, and the evening peak (the 17:00 local-time hour, as in experiment 799) shows a gain under
+  3%. `K1-Ns` (NESO's real solar forecast) closes 15% to 40% of the gap. The placebo (the PV_Live
+  column taken from another year's same day of the month) moves K1's MAE by less than 2%. `K1-Ns`,
+  K1 plus NESO's real embedded solar forecast, cuts K1's MAE by 3% to 8%: experiment 799's
+  `neso-embedded` control (NESO's solar and wind forecasts together, four screen months) cut it by
+  47 MW, about 7%, with an interval of -90 to -3.5 MW.
 decision_rule: >-
   Three planned contrasts share a 98.33% interval (Bonferroni across 3), from 20,000 resamples of
   whole calendar months of target days and the seeds 0, 1, and 2, through
   `studies.bootstrap.bootstrap_difference_at_level`. C1 is `K1-O` minus K1, C2 is `K1-O` minus
   NESO's 09:00 UTC forecast, C3 is `K1-Ns` minus K1. The verdict reads C1 in MW against two lines
-  fixed before any fit, at half and at one fifth of the 102 MW gap that experiment 799 measured
-  (so the lines do not move with the bootstrap of the gap): `supported` when C1's upper bound is
-  below -51 MW, `refuted` when C1's lower bound is above -20 MW, `partly supported` when neither
-  holds and the point estimate lies from -51 to -20 MW, and `inconclusive` otherwise. The share
-  (K1 - `K1-O`) / 102 MW is printed for the national row, with C1's interval scaled by 102 MW, and
-  the page also gives the gain as a share of K1's own MAE over the daylight hours. The thresholds
-  are the maintainer's, from the brief; the experiment gates no production change, because the
-  oracle is never a candidate.
+  fixed before any fit, at half and at one fifth of the 102 MW gap that experiment 799 measured (so
+  the lines do not move with the bootstrap of the gap): `supported` when C1's upper bound is below
+  -51 MW, `refuted` when C1's lower bound is above -20 MW (each bound is the bootstrap's and the t
+  interval's, and both must clear the line), `partly supported` when neither holds and the point
+  estimate lies from -51 to -20 MW, and `inconclusive` otherwise. The share (K1 - `K1-O`) / 102 MW
+  is printed for the national row, with C1's interval scaled by 102 MW, and the page also gives the
+  gain as a share of K1's own MAE over the daylight hours. The thresholds are the maintainer's, from
+  the brief; the experiment gates no production change, because the oracle is never a candidate.
 benchmark: >-
   K1 (experiment 799's chains `k1`, same folds and seeds), K1-L (experiment 799's level-corrected
   arm), NESO's National Demand Forecast at 09:00 UTC, and experiment 793's `GK`, all read from
@@ -145,12 +145,15 @@ the values first published, which is acceptable for an oracle and is stated on t
   column. The page also reports the spread of NESO's solar forecast against PV_Live, by hour of
   day, over the daylight hours.
 - **`K1-Op`, a placebo control:** `K1-O` with the PV_Live columns of each date replaced by those of
-  another date in the same calendar month, the same permutation for all 15 series, in training and
-  test rows alike, 3 seeds, on the 4 screen months. The network sees a solar-shaped input that tells
-  it nothing about its own day. Its paired difference from K1 (3 seeds against K1's 3 seeds, 95%
-  interval over the weeks) must contain zero; a placebo that moves K1's MAE by more than 5% stops
-  the run for an audit, because it would mean the extra columns change the network's behaviour for
-  a reason other than information.
+  the same calendar month and day of the month in another year, the same donor year for all 15
+  series, in training and test rows alike, 3 seeds (each seed shuffles the donor years with its own
+  random order), on the 4 screen months. A donor is never in the row's own year, so no lag slot (the
+  day lag and the week lag reach back up to 15 days) can read the true PV_Live of the row's own
+  target hour, and the look-ahead check counts the lit rows where it does and requires zero. The
+  network sees a solar-shaped input that tells it nothing about its own day. Its paired difference
+  from K1 (3 seeds against K1's 3 seeds, 95% interval over the weeks) is reported and is not a gate;
+  a placebo that moves K1's MAE by more than 5% stops the run for an audit, because it would mean
+  the extra columns change the network's behaviour for a reason other than information.
 - **Reference arms for the write-up:** K1-L (experiment 799's level-corrected arm) appears in the
   error-by-hour plot and the slice table as a second reference, and in no contrast.
 - **Why not more arms:** an oracle for wind, for the day's temperature, or for demand lags is a
@@ -173,10 +176,11 @@ the full 41 folds resolve smaller effects (the like-pair half-width in experimen
 The page prints the measured half-widths.
 
 **Slices, as in experiment 799, with three added.** The slices are the hours of the day (one per
-hour), the evening peak (the 17:00 to 19:00 UTC rows), winter (December to February), the coldest
-tenth of days, and the sunniest tenth of days. The sunniest tenth is the top decile of the day's
-total PV_Live energy within each calendar month, so every season has sunny days in it; PV matters
-most in the middle of a sunny day. A sunniest-day gain is worth reading beside the all-days gain.
+hour), the evening peak (the 17:00 local-time hour, as in experiment 799), winter (December to
+February), the coldest tenth of days, and the sunniest tenth of days. The sunniest tenth is the top
+decile of the day's total PV_Live energy within each calendar month, so every season has sunny days
+in it; PV matters most in the middle of a sunny day. A sunniest-day gain is worth reading beside the
+all-days gain.
 
 ### Interpretation rule and the verdict mapping
 
@@ -185,15 +189,16 @@ NESO's forecast shares, and `K1-O` could close more than 100% of the gap while K
 well as NESO does. The rule therefore reads C1 as how much of K1's error is solar, and `K1-Ns`
 (C3) with C2 as the answer to whether a realistic solar forecast would close the gap to NESO.
 
-- **C1's upper bound below -51 MW:** solar is a main part of K1's error. Verdict `supported`.
-- **C1's lower bound above -20 MW:** solar is not a main part. Verdict `refuted`, and the
-  take-home message says the next experiment should look at the demand itself (the lags, the
-  calendar, the level), not at solar.
+- **C1's upper bound below -51 MW (bootstrap and t bounds both):** solar is a main part of K1's
+  error. Verdict `supported`.
+- **C1's lower bound above -20 MW (bootstrap and t bounds both):** solar is not a main part. Verdict
+  `refuted`, and the take-home message says the next experiment should look at the demand itself
+  (the lags, the calendar, the level), not at solar.
 - **Neither, and the point estimate from -51 to -20 MW:** solar is one of several contributors.
   Verdict `partly supported`.
 - **Otherwise:** `inconclusive`.
 - **A positive control must pass first:** pooled over the four screen months, `K1-O`'s MAE in the
-  daylight hours (08:00 to 17:00 UTC) must be below K1's, and below K1's in April and July
+  daylight hours (08:00 to 17:59 UTC) must be below K1's, and below K1's in April and July
   separately; January has too little solar to require it. If it is not, the extra columns do not
   reach the network and the run stops for an audit, because a null oracle that is really a bug looks
   the same as a null result.
@@ -281,14 +286,14 @@ collegial.
 
 ## Files
 
-- `ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/` (written): `e00802_fetch_pv_live.py`
-  downloads PV_Live's 15 areas, and `e00802_validate_pv_live.py` runs the data-validation checks on
-  the download. `e00802_settings.py` holds the arms, stages, and verdict lines, `e00802_paths.py`
-  and `e00802_gate.py` the import folders and review markers, and `e00802_inputs.py` the oracle
-  columns, the placebo shuffle, and the look-ahead audit. `e00802_lookahead.py` runs that audit on
-  the real rows. `e00802_chain.py` fits one chain, `e00802_launch.py` runs a stage, and
-  `e00802_score.py` scores the screen and the full window. `test_e00802_code.py` holds the CPU
-  tests.
+- `ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/` (written):
+  `e00802_fetch_pv_live.py` downloads PV_Live's 15 areas, and `e00802_validate_pv_live.py` runs the
+  data-validation checks on the download. `e00802_settings.py` holds the arms, stages, and verdict
+  lines, `e00802_paths.py` and `e00802_gate.py` the import folders and review markers, and
+  `e00802_inputs.py` the oracle columns, the placebo shuffle, and the look-ahead audit.
+  `e00802_lookahead.py` runs that audit on the real rows. `e00802_chain.py` fits one chain,
+  `e00802_launch.py` runs a stage, and `e00802_score.py` scores the screen and the full window.
+  `test_e00802_code.py` holds the CPU tests.
 - `ml-experiments/00799-national-demand-gb-part-2-k1-network/` (imported, not edited): the world
   builder, network, chain, launcher, scorer, and look-ahead script of [experiment
   799](../00799-national-demand-gb-part-2-k1-network/result.md).

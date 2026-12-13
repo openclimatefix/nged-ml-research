@@ -15,7 +15,8 @@
 ## Next
 
 1. Manager runs the Opus code review and fixed-code review, then records `code_review` and
-   `fixed_code_review` markers (body: `python e00802_gate.py hashes`, hashes both folders).
+   `fixed_code_review` markers (recorded by `gate_record.py`, which hashes this folder's top-level
+   `.py` files; the gate separately pins experiment 799's files to their main-branch sha256).
 2. Real look-ahead run (no `--smoke`) writes `lookahead/pv_live.json`; GPU smoke
    (`e00802_launch.py smoke --smoke`), then the `smoke_review` marker.
 3. Stage A (`e00802_launch.py A`), `e00802_score.py --mode screen`, then stage B and

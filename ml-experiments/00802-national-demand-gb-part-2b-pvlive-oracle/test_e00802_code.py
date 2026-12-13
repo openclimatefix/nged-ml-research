@@ -29,7 +29,7 @@ from e00802_inputs import (
     placebo_donors,
     pv_live_hourly,
 )
-from e00802_lookahead import placebo_report, reference_problems
+from e00802_lookahead import lag_leak_count, placebo_report, reference_problems
 from e00802_settings import (
     ARMS_802,
     CONTRAST_LEVEL,
@@ -137,12 +137,20 @@ def test_stage_estimates_stay_under_the_stop_lines() -> None:
         )
 
 
-def test_script_hashes_cover_both_folders() -> None:
-    """Script hashes cover both folders."""
+def test_script_hashes_cover_this_folder_only() -> None:
+    """Script hashes cover this folder only, in the format of `gate_record`."""
     hashes = script_hashes()
     assert "e00802_gate.py" in hashes
-    assert "e00799/e00799_world.py" in hashes
+    assert not any("/" in name or name.startswith("e00799") for name in hashes)
     assert code_fingerprint() == code_fingerprint()
+
+
+def test_reused_files_are_pinned(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Every experiment 799 file matches its main-branch hash, and a changed file is refused."""
+    e00802_gate.require_pinned_reused_files()
+    monkeypatch.setattr(e00802_gate, "REUSED_DIR", tmp_path)
+    with pytest.raises(GateError, match=r"e00799_world\.py"):
+        e00802_gate.require_pinned_reused_files()
 
 
 def test_markers_gate_the_phase(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -155,9 +163,9 @@ def test_markers_gate_the_phase(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     for marker in e00802_gate.MARKERS:
         (tmp_path / "review" / f"{marker}.json").write_text(body)
     require_markers()
-    stale = {**script_hashes(), "e00799/e00799_world.py": "0" * 64}
+    stale = {**script_hashes(), "e00802_gate.py": "0" * 64}
     (tmp_path / "review" / "smoke_review.json").write_text(json.dumps({"scripts": stale}))
-    with pytest.raises(GateError, match=r"e00799_world\.py"):
+    with pytest.raises(GateError, match=r"e00802_gate\.py"):
         require_markers()
 
 
@@ -222,32 +230,81 @@ def test_a_rows_table_that_already_holds_the_columns_is_refused(pv_table: pl.Dat
         add_pv_live(rows=rows, pv=pv_table)
 
 
-def test_placebo_donors_never_borrow_from_themselves_and_stay_in_the_month() -> None:
-    """Placebo donors never borrow from themselves and stay in the month."""
-    dates = [date(2025, 6, 1) + timedelta(days=index) for index in range(75)]
+YEARS = (2023, 2024, 2025)
+
+
+def multi_year_pv(*, path: Path) -> pl.DataFrame:
+    """Return the hourly table of 20 June days in each of three years, with distinct levels."""
+    frames = [
+        half_hours(
+            area=area,
+            start=datetime(year, 6, 1) + timedelta(days=day),
+            hours=24,
+            level=level + 1000.0 * (year - 2023) + 37.0 * day,
+        )
+        for area, level in (("GB", 10.0), ("_A", 1.0), ("_B", 2.0))
+        for year in YEARS
+        for day in range(20)
+    ]
+    pl.concat(frames).write_parquet(path)
+    return pv_live_hourly(path=path)
+
+
+def multi_year_rows() -> pl.DataFrame:
+    """Return rows of each series for 20 June days in three years, with lag times."""
+    times = [
+        datetime(year, 6, 1) + timedelta(hours=hour) for year in YEARS for hour in range(24 * 20)
+    ]
+    return pl.DataFrame(
+        [
+            {
+                "series_id": series,
+                "time": time,
+                "local_date": time.date(),
+                "day_lag_time": time - timedelta(days=1),
+                "week_lag_time": time - timedelta(days=7),
+            }
+            for series in SERIES
+            for time in times
+        ]
+    ).sort("series_id", "time")
+
+
+def test_placebo_donors_come_from_another_year_of_the_same_month() -> None:
+    """Placebo donors come from another year of the same month, on the same day of the month."""
+    dates = [date(year, month, day) for year in YEARS for month in (2, 6) for day in range(1, 29)]
     donors = placebo_donors(dates=dates, seed=802)
-    assert all(donor != day for day, donor in donors.items())
-    assert all((day.year, day.month) == (donor.year, donor.month) for day, donor in donors.items())
+    assert all(donor.year != day.year for day, donor in donors.items())
+    assert all((donor.month, donor.day) == (day.month, day.day) for day, donor in donors.items())
     assert placebo_donors(dates=dates, seed=802) == donors
     assert placebo_donors(dates=dates, seed=1) != donors
-    for month in (6, 7, 8):
-        month_dates = [day for day in dates if day.month == month]
-        assert sorted(donors[day] for day in month_dates) == month_dates
+    leap = placebo_donors(dates=[date(2024, 2, 29), date(2025, 2, 28), date(2023, 2, 1)], seed=3)
+    assert leap[date(2024, 2, 29)] in {date(2025, 2, 28), date(2023, 2, 28)}
 
 
-def test_a_single_day_month_is_its_own_donor() -> None:
-    """A single day month is its own donor."""
-    assert placebo_donors(dates=[date(2025, 6, 1)], seed=1) == {date(2025, 6, 1): date(2025, 6, 1)}
+def test_a_donor_outside_the_covered_range_is_skipped_to_another_year() -> None:
+    """A donor outside the covered range is skipped to the next year, never the date's own."""
+    dates = [date(year, 10, 1) for year in (2020, 2021, 2022, 2023)]
+    donors = placebo_donors(dates=dates, seed=5, donor_range=(date(2020, 10, 2), date(2023, 12, 1)))
+    assert all(donor.year not in {day.year, 2020} for day, donor in donors.items())
+    assert donors[date(2020, 10, 1)] != date(2020, 10, 1)
 
 
-def test_the_placebo_gives_every_series_the_same_donor_date(pv_table: pl.DataFrame) -> None:
-    """The placebo gives every series the same donor date."""
-    rows = rows_frame(days=20)
-    oracle = add_pv_live(rows=rows, pv=pv_table)
-    placebo = add_pv_live(rows=rows, pv=pv_table, placebo_seed=802)
+def test_a_month_that_occurs_in_one_year_has_no_donor() -> None:
+    """A month that occurs in one year has no donor and is refused."""
+    with pytest.raises(ValueError, match="no donor"):
+        placebo_donors(dates=[date(2025, 6, 1)], seed=1)
+
+
+def test_the_placebo_gives_every_series_the_same_donor_date(tmp_path: Path) -> None:
+    """The placebo gives every series the same donor date and leaks nothing through a lag."""
+    pv = multi_year_pv(path=tmp_path / "pv.parquet")
+    rows = multi_year_rows()
+    oracle = add_pv_live(rows=rows, pv=pv)
+    placebo = add_pv_live(rows=rows, pv=pv, placebo_seed=802)
     donors = placebo_donors(dates=rows["local_date"].unique().to_list(), seed=802)
     for series in SERIES:
-        for time in (datetime(2025, 6, 12, 5), datetime(2025, 6, 20, 17)):
+        for time in (datetime(2024, 6, 12, 5), datetime(2025, 6, 18, 17)):
             donor = donors[time.date()]
             borrowed = datetime.combine(donor, time.time())
             got = placebo.filter((pl.col("series_id") == series) & (pl.col("time") == time))
@@ -256,6 +313,19 @@ def test_the_placebo_gives_every_series_the_same_donor_date(pv_table: pl.DataFra
     assert placebo.drop(*PV_COLUMNS).equals(rows)
     report = placebo_report(oracle=oracle, placebo=placebo)
     assert report["violations"] == []
+    assert report["lag_slot_leaks"] == {"day_lag_time": 0, "week_lag_time": 0}
+
+
+def test_the_lag_leak_check_catches_a_within_month_shift_by_the_lag() -> None:
+    """The lag leak check counts rows when a placebo shifts every date by exactly the lag."""
+    rows = multi_year_rows().with_columns(pv_live_generation_mw=pl.lit(5.0))
+    dates = rows["local_date"].unique().to_list()
+    leaking = {day: day + timedelta(days=1) for day in dates}
+    counts = lag_leak_count(oracle=rows, donors=leaking)
+    assert counts["day_lag_time"] > 0
+    assert counts["week_lag_time"] == 0
+    safe = placebo_donors(dates=dates, seed=802)
+    assert lag_leak_count(oracle=rows, donors=safe) == {"day_lag_time": 0, "week_lag_time": 0}
 
 
 def test_the_audit_passes_clean_oracle_rows_and_names_the_post_origin_columns(
@@ -416,13 +486,22 @@ def test_the_launcher_refuses_a_stage_without_its_report_and_screen(tmp_path: Pa
 
     assert "pv_live" in str(e00802_launch.refuse_phase(root=tmp_path, phase="A"))
     (tmp_path / "lookahead").mkdir()
-    (tmp_path / "lookahead" / "pv_live.json").write_text(json.dumps({"violations": []}))
+    report = tmp_path / "lookahead" / "pv_live.json"
+    report.write_text(json.dumps({"violations": [], "code_fingerprint": "0" * 64}))
+    assert "other code" in str(e00802_launch.refuse_phase(root=tmp_path, phase="A"))
+    report.write_text(
+        json.dumps({"violations": [], "code_fingerprint": e00802_launch.code_fingerprint()})
+    )
     assert e00802_launch.refuse_phase(root=tmp_path, phase="A") is None
     assert "screen.json" in str(e00802_launch.refuse_phase(root=tmp_path, phase="B"))
     (tmp_path / "scores").mkdir()
-    (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": False}))
+    screen = tmp_path / "scores" / "screen.json"
+    screen.write_text(json.dumps({"advance": True}))
+    assert "other code" in str(e00802_launch.refuse_phase(root=tmp_path, phase="B"))
+    fingerprint = e00802_launch.code_fingerprint()
+    screen.write_text(json.dumps({"advance": False, "code_fingerprint": fingerprint}))
     assert "does not advance" in str(e00802_launch.refuse_phase(root=tmp_path, phase="B"))
-    (tmp_path / "scores" / "screen.json").write_text(json.dumps({"advance": True}))
+    screen.write_text(json.dumps({"advance": True, "code_fingerprint": fingerprint}))
     assert e00802_launch.refuse_phase(root=tmp_path, phase="B") is None
     assert e00802_launch.refuse_phase(root=tmp_path, phase="smoke", smoke=True) is None
     jobs = e00802_launch.phase_jobs(settings=SETTINGS_802, phase="smoke")

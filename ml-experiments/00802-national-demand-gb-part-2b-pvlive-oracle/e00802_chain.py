@@ -93,7 +93,7 @@ def _limit(*, rows: pl.DataFrame, limit_days: int | None) -> pl.DataFrame:
 
 
 def _frames(
-    *, settings: RunSettings, arm: Arm, month: str, root: Path, sealed: bool
+    *, settings: RunSettings, arm: Arm, month: str, seed: int, root: Path, sealed: bool
 ) -> pl.DataFrame:
     """Build the rows of the arm's origin up to the end of the test month, with the fold's targets.
 
@@ -101,6 +101,7 @@ def _frames(
         settings: The run settings.
         arm: The arm.
         month: The test month.
+        seed: The chain's seed; the placebo arm shuffles its donor years with `PLACEBO_SEED + seed`.
         root: Experiment 799's output root, whose `tables/` holds the rows table and the vintages.
         sealed: Whether `--sealed` was given; otherwise no sealed row is read.
 
@@ -121,7 +122,7 @@ def _frames(
         rows = add_pv_live(
             rows=rows,
             pv=pv_live_hourly(),
-            placebo_seed=PLACEBO_SEED if arm.name == PLACEBO_ARM else None,
+            placebo_seed=PLACEBO_SEED + seed if arm.name == PLACEBO_ARM else None,
         )
     grid = build_grid(
         settings=settings,
@@ -233,7 +234,9 @@ def run_chain(
         f"cores {sorted(os.sched_getaffinity(0))}.",
         flush=True,
     )
-    ens = _frames(settings=settings, arm=arm, month=month, root=reference_dir(), sealed=sealed)
+    ens = _frames(
+        settings=settings, arm=arm, month=month, seed=seed, root=reference_dir(), sealed=sealed
+    )
     last_layout = layout_for(settings=settings, arm=arm, step=arm.steps[-1])
     ens_step = next(step for step in arm.steps if step.rows == "ens_all")
     scale_rows, _ = select_rows(
