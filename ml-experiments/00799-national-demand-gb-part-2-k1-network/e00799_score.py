@@ -833,7 +833,7 @@ def slice_masks(*, rows: pl.DataFrame) -> dict[str, pl.Expr]:
         .drop_nulls()
     )
     sunny = middays["midday_ssrd_w_m2"].quantile(1.0 - SUNNY_SHARE)
-    masks: dict[str, pl.Expr] = {"all": pl.lit(value=True)}
+    masks: dict[str, pl.Expr] = {"all": pl.col("local_date").is_not_null()}
     masks |= {season: month.is_in(months) for season, months in SEASONS.items()}
     masks |= {
         "coldest_tenth_of_days": pl.col("daily_temperature_c") <= (cold_limit or np.nan),
@@ -1371,14 +1371,14 @@ def score_final(*, settings: RunSettings, root: Path, source: Path) -> None:
             result["verdict"] = zero_threshold_verdict(result=result)
     print(f"Verdict (C1): {decision}", flush=True)
     out = root / "scores"
+    write_json(path=out / "final.json", payload={"months": months, "contrasts": results})
+    write_json(path=out / "verdict.json", payload={"verdict": decision, "C1": results["C1"]})
     slices = slice_table(losses=national)
     slices.write_parquet(out / "slices.parquet")
     temperature_deciles(losses=national).write_parquet(out / "temperature_deciles.parquet")
     regional_table(losses=regional).write_parquet(out / "regional.parquet")
     national.write_parquet(out / "rows.parquet")
     print(slices.filter(pl.col("slice") == "all"))
-    write_json(path=out / "final.json", payload={"months": months, "contrasts": results})
-    write_json(path=out / "verdict.json", payload={"verdict": decision, "C1": results["C1"]})
 
 
 def benchmark_losses_0930(

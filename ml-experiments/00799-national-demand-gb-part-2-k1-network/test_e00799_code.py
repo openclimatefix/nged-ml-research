@@ -50,6 +50,8 @@ from e00799_score import (
     level_following,
     require_joined_rows,
     score_controls,
+    slice_masks,
+    slice_table,
     verdict,
 )
 from e00799_settings import (
@@ -982,3 +984,50 @@ def test_the_controls_scorer_runs_end_to_end_on_the_stage_a_chains(tmp_path: Pat
         assert result["blocks"] > 0
         for key in ("treatment_mean", "reference_mean", "regional_mae_change_share"):
             assert math.isfinite(result[key]), (control, key)
+
+
+def test_slice_table_returns_all_twelve_slices_with_the_right_row_counts() -> None:
+    """Every slice of a two-system, one-year frame comes back with its hand-counted rows."""
+    days = pl.date_range(date(2024, 1, 1), date(2024, 12, 31), interval="1d", eager=True)
+    frame = (
+        pl.DataFrame({"local_date": days})
+        .join(pl.DataFrame({"local_hour": list(range(24))}), how="cross")
+        .join(pl.DataFrame({"system": ["k1", "neso"]}), how="cross")
+        .with_columns(
+            time=pl.col("local_date").cast(pl.Datetime) + pl.duration(hours=pl.col("local_hour")),
+            daily_temperature_c=(pl.col("local_date").dt.ordinal_day() % 40 - 4).cast(pl.Float64),
+            public_holiday=(
+                pl.col("local_date").is_in(
+                    [date(2024, 1, 1), date(2024, 8, 26), date(2024, 12, 25)]
+                )
+            ),
+            midday_ssrd_w_m2=(pl.col("local_date").dt.ordinal_day() % 7 * 50.0),
+            origin=pl.lit("09utc"),
+            seed=pl.lit(0),
+            actual_mw=pl.lit(100.0),
+            ae=pl.lit(1.0),
+            ape=pl.lit(1.0),
+            error=pl.lit(0.0),
+        )
+    )
+    table = slice_table(losses=frame)
+    rows = {
+        name: int(frame.filter(mask.fill_null(value=False)).height)
+        for name, mask in slice_masks(rows=frame).items()
+    }
+    counted = dict(table.group_by("slice").agg(pl.col("hours").sum()).iter_rows())
+    assert len(counted) == 12
+    assert counted == rows
+    per_system = 2
+    assert rows["all"] == 366 * 24 * per_system
+    assert rows["winter"] == (31 + 29 + 31) * 24 * per_system
+    assert rows["spring"] == (31 + 30 + 31) * 24 * per_system
+    assert rows["summer"] == (30 + 31 + 31) * 24 * per_system
+    assert rows["autumn"] == (30 + 31 + 30) * 24 * per_system
+    assert rows["evening_peak"] == 366 * per_system
+    assert rows["bank_holidays"] == 3 * 24 * per_system
+    assert rows["christmas"] == 9 * 24 * per_system
+    assert 0 < rows["coldest_tenth_of_days"] < rows["all"]
+    assert 0 < rows["below_0c"] < rows["all"]
+    assert 0 < rows["winter_weekdays"] < rows["winter"]
+    assert 0 < rows["sunniest_tenth_of_summer_middays"] < rows["summer"]
