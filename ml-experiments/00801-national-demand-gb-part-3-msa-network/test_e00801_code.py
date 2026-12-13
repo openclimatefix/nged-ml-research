@@ -420,3 +420,19 @@ def test_no_workstation_path_in_the_scripts() -> None:
         if path.name == Path(__file__).name:
             continue
         assert "/home/jack" not in path.read_text(), path.name
+
+
+def test_the_chain_fingerprint_ignores_the_scripts_a_chain_does_not_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An edit to the scorer, the report, the launcher, or a test leaves finished chains valid."""
+    real = e00801_gate.script_hashes()
+    before = e00801_gate.code_fingerprint()
+    for name in ("e00801_score.py", "e00801_report.py", "e00801_launch.py", "test_e00801_code.py"):
+        monkeypatch.setattr(
+            e00801_gate, "script_hashes", lambda name=name: {**real, name: "0" * 64}
+        )
+        assert e00801_gate.code_fingerprint() == before
+    monkeypatch.setattr(e00801_gate, "script_hashes", lambda: {**real, "e00801_world.py": "0" * 64})
+    assert e00801_gate.code_fingerprint() != before
+    assert set(e00801_gate.CHAIN_FILES) <= set(real)

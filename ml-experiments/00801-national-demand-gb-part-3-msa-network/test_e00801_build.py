@@ -26,8 +26,10 @@ from e00801_settings import GB_801
 from e00801_world import (
     NO_HOUR,
     PAIR_COLUMNS,
+    VintageIndex,
     World,
     build_world,
+    ens_means_cache_is_current,
     ens_means_columns,
     hour_stamp_of,
     second_stamp_of,
@@ -229,3 +231,66 @@ def test_the_two_series_have_their_own_day_types_and_the_lockdown_is_off(world: 
     assert world.capacity_raw[0, FIRST_TARGET + 1].tolist() == [2.0, 2.0]
     assert np.isnan(world.capacity_raw[0, 0]).all()
     assert world.target_mw[0, FIRST_TARGET + 1, 5] == 105.0
+
+
+def test_the_ens_means_cache_is_rebuilt_when_the_run_files_change(tmp_path: Path) -> None:
+    """The cache is current only while it holds one run for each file of `ens_hourly/`."""
+    runs = tmp_path / "tables" / "ens_hourly"
+    runs.mkdir(parents=True)
+    cache = tmp_path / "cache.parquet"
+    assert not ens_means_cache_is_current(tables=tmp_path / "tables", cache=cache)
+    init = [datetime(2022, 1, 1), datetime(2022, 1, 1), datetime(2022, 1, 2)]
+    pl.DataFrame({"init_time": init}).write_parquet(cache)
+    for name in ("20220101T00", "20220102T00"):
+        (runs / f"{name}.parquet").write_bytes(b"")
+    assert ens_means_cache_is_current(tables=tmp_path / "tables", cache=cache)
+    (runs / "20220103T00.parquet").write_bytes(b"")
+    assert not ens_means_cache_is_current(tables=tmp_path / "tables", cache=cache)
+
+
+def test_a_nan_run_does_not_shadow_an_older_valid_run() -> None:
+    """A NaN value is dropped when the index is built, so the older value is read."""
+    hour = datetime(2022, 1, 1)
+    frame = pl.DataFrame(
+        {
+            "series_id": ["GB", "GB"],
+            "time": [hour, hour],
+            "published_at": [datetime(2022, 1, 2), datetime(2022, 1, 5)],
+            "value_mw": [100.0, float("nan")],
+        }
+    )
+    first = hour_stamp_of(instant=hour)
+    index = VintageIndex.build(
+        vintages=frame, series_ids=("GB",), first_hour=first, last_hour=first
+    )
+    value, second = index.lookup(
+        series=np.array([0]),
+        hours=np.array([first]),
+        known_by=np.array([second_stamp_of(instant=datetime(2022, 1, 9))]),
+    )
+    assert value[0] == 100.0
+    assert second[0] == second_stamp_of(instant=datetime(2022, 1, 2))
+
+
+def test_a_publication_a_fraction_of_a_second_after_the_origin_is_not_admitted() -> None:
+    """Seconds round up, so a run published 0.4 s after an origin is not at or before it."""
+    hour = datetime(2022, 1, 1)
+    origin = datetime(2022, 1, 2, 9)
+    frame = pl.DataFrame(
+        {
+            "series_id": ["GB"],
+            "time": [hour],
+            "published_at": [origin + timedelta(milliseconds=400)],
+            "value_mw": [100.0],
+        }
+    )
+    first = hour_stamp_of(instant=hour)
+    index = VintageIndex.build(
+        vintages=frame, series_ids=("GB",), first_hour=first, last_hour=first
+    )
+    value, _ = index.lookup(
+        series=np.array([0]),
+        hours=np.array([first]),
+        known_by=np.array([second_stamp_of(instant=origin)]),
+    )
+    assert np.isnan(value[0])

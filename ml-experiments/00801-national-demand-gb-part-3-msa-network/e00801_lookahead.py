@@ -316,7 +316,7 @@ def check_vintage_lookup(
     pick = rng.integers(0, len(series), size=LOOKUP_SAMPLE)
     s, d = series[pick], day[pick]
     age = rng.integers(1, 15, size=LOOKUP_SAMPLE)
-    column = rng.integers(0, 24, size=LOOKUP_SAMPLE)
+    column = rng.integers(0, 25, size=LOOKUP_SAMPLE)
     hist = np.clip(d - age, 0, None)
     hours = world.token_hour[hist, column]
     keep = world.token_exists[hist, column]

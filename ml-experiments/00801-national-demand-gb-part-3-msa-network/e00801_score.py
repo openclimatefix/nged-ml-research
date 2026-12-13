@@ -20,11 +20,16 @@ Modes (`--mode`):
 
 - `screen`: the four screen months, interim. M advances to the main phase unless M's MAE is more
   than `SCREEN_RATIO_LIMIT` (1.2) times K1's, or more than 5% of stage A's chains failed or did not
-  finish. Q and K against M, with 95% intervals resampling ISO weeks, are also interim. Writes
-  `scores/screen.json`, whose `advance` the launcher reads.
+  finish. A chain without `done.json` is left out of the metrics and counted as failed, so a
+  permanently failed chain never stops the scorer, and K1's chains are always required. Q and K
+  against M, with 95% intervals resampling ISO weeks, are also interim, and read only the months in
+  which both arms finished every seed (`paired_chains`). Writes `scores/screen.json`, whose
+  `advance` the launcher reads.
 - `final`: every development month. The planned contrasts at 98.33% (Bonferroni across three),
   from 20,000 resamples of whole target months (`studies.bootstrap`), each with a t interval at the
-  same level over the monthly mean differences:
+  same level over the monthly mean differences and with experiment 799's two sensitivity
+  resamplings (months within season, and moving blocks of 3 months), stored as `season_lower`,
+  `season_upper`, `block3_lower`, and `block3_upper`:
     - C1, which sets the verdict with C2: M's absolute error minus 0.98 times K1's;
     - C2: M against the placebo Q;
     - C3: M against the read-out without attention K, which credits the attention only when its
@@ -43,7 +48,8 @@ contrast's upper bound is below zero and C2 contains zero or is pending; `refute
 contrast's lower bound is above zero; otherwise `inconclusive`.
 
 `--smoke` scores the held-out validation rows of the smoke chains instead, never reads a chain's
-test rows, and only counts K1's and the benchmarks' rows.
+test rows (the `test` rows of a smoke chain are validation rows too), requires every validation row
+that falls on a scored hour to join, and only counts K1's and the benchmarks' rows.
 """
 
 import argparse

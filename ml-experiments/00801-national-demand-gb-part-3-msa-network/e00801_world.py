@@ -189,6 +189,7 @@ class VintageIndex:
             )
             .filter((pl.col("hour") >= first_hour) & (pl.col("hour") <= last_hour))
             .drop_nulls(["second", "value_mw"])
+            .filter(pl.col("value_mw").cast(pl.Float64).is_not_nan())
             .sort("series_id", "hour", "second")
             .with_columns(rank=pl.int_range(pl.len()).over("series_id", "hour"))
         )
@@ -602,6 +603,24 @@ def build_ens_means(*, tables: Path, cache: Path) -> None:
     temporary.replace(cache)
 
 
+def ens_means_cache_is_current(*, tables: Path, cache: Path) -> bool:
+    """Return whether the cache exists and holds one run for each file of `ens_hourly/`.
+
+    Args:
+        tables: Experiment 793's tables folder.
+        cache: The cache file.
+
+    Returns:
+        False where the cache is missing or its number of distinct initialisation times differs
+        from the number of run files, so a run added to or removed from experiment 793's folder
+        rebuilds the cache.
+    """
+    if not cache.exists():
+        return False
+    runs = pl.scan_parquet(cache).select(pl.col("init_time").n_unique()).collect().item()
+    return runs == len(list((tables / "ens_hourly").glob("*.parquet")))
+
+
 def read_ens_means(*, tables: Path, cache: Path, first_sealed: datetime | None) -> pl.DataFrame:
     """Read the hourly ENS means, building the cache first if it is missing.
 
@@ -615,7 +634,7 @@ def read_ens_means(*, tables: Path, cache: Path, first_sealed: datetime | None) 
         Columns `init_time`, `valid_time`, `lead_hours`, `series_id`, the ENS means, and
         `wind_speed_100m_mean`.
     """
-    if not cache.exists():
+    if not ens_means_cache_is_current(tables=tables, cache=cache):
         build_ens_means(tables=tables, cache=cache)
     scan = pl.scan_parquet(cache)
     if first_sealed is not None:
@@ -1011,7 +1030,8 @@ def draw_placebo(*, settings: MsaSettings, day: date, pool: np.ndarray, size: in
     """Return up to `size` placebo ages, ascending, drawn without repeats from `pool`.
 
     The draw's seed is `(placebo_seed, day's ordinal)`, so the draw is a fixed function of the
-    target day: the same in training and in the forecast, for every network seed and every series.
+    target day: the same in training and in the forecast, for every network seed. Two series share
+    a draw only where their pools match, which differs when one series' own days are incomplete.
 
     Args:
         settings: The run settings.

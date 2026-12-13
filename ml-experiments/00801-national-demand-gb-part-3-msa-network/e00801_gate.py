@@ -166,16 +166,34 @@ def fingerprint(*, hashes: dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
 
-def code_fingerprint() -> str:
-    """Return one sha256 that stands for every script in the code folder and every imported file.
+CHAIN_FILES: Final[tuple[str, ...]] = (
+    "e00801_chain.py",
+    "e00801_gate.py",
+    "e00801_model.py",
+    "e00801_paths.py",
+    "e00801_settings.py",
+    "e00801_train.py",
+    "e00801_world.py",
+)
+"""The scripts of this folder that a chain runs; an edit to another script leaves chains valid."""
 
-    The hashes of the imported files enter under the key `imported/<name>`, so the fingerprint
-    differs from the one a reviewer's verdict names (`gate_record.fingerprint`, which covers this
-    folder's scripts alone).
+
+def code_fingerprint() -> str:
+    """Return one sha256 that stands for the code a chain runs: `CHAIN_FILES` and the imports.
+
+    The hashes of the imported files enter under the key `imported/<name>`. An edit to the
+    launcher, the scorer, the report, the look-ahead script, or a test does not change the
+    fingerprint, so it does not turn finished chains foreign. The review markers still cover every
+    script of the folder. The fingerprint differs from the one a reviewer's verdict names
+    (`gate_record.fingerprint`, which covers every script of this folder).
+
+    Returns:
+        The fingerprint.
     """
+    hashes = script_hashes()
     return fingerprint(
         hashes={
-            **script_hashes(),
+            **{name: hashes[name] for name in CHAIN_FILES},
             **{f"imported/{name}": digest for name, digest in imported_hashes().items()},
         }
     )
