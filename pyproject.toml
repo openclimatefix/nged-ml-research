@@ -350,6 +350,11 @@ extra-paths = [
     "ml-experiments/00725-msa-live-buildable-history-weather",
     "ml-experiments/00666-one-year-backtest-of-simple-wind-and-solar-networks",
     "ml-experiments/00782-solar-seasonal-bias-calendar-input-and-monthly-refits",
+    "ml-experiments/00788-solar-autumn-bias-decomposition",
+    "ml-experiments/00791-solar-network-trained-on-cams-and-era5-autumn-bias",
+    "ml-experiments/00792-solar-network-extra-ens-weather-inputs",
+    "ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens",
+    "ml-experiments/00796-solar-a2-band-recalibration",
     "ml-experiments/00742-solar-backtest-with-interpolated-cloudiness",
     "ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models",
     "ml-experiments/00775-solar-effective-capacity-part-1",
@@ -373,6 +378,7 @@ extra-paths = [
     "studies/weather_downloads",
     "studies/wind_storage",
     "tests/studies/past_weather",
+    "ml-experiments/00744-ens-half-hourly-interpolation-against-observed-weather",
 ]
 
 [[tool.ty.overrides]]
@@ -384,6 +390,9 @@ include = [
     "ml-experiments/00750-gsp-lag-network-ten-seeds/e00750_gate.py",
     "ml-experiments/00782-solar-seasonal-bias-calendar-input-and-monthly-refits/e00782_identity.py",
     "ml-experiments/00782-solar-seasonal-bias-calendar-input-and-monthly-refits/e00782_solar_fit.py",
+    "ml-experiments/00791-solar-network-trained-on-cams-and-era5-autumn-bias/e00791_checks.py",
+    "ml-experiments/00791-solar-network-trained-on-cams-and-era5-autumn-bias/e00791_solar_fit.py",
+    "ml-experiments/00792-solar-network-extra-ens-weather-inputs/e00792_solar_fit.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_checks.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_fit.py",
     "ml-experiments/00756-gsp-msa-level-following-arms-part-1/e00756_inputs.py",
@@ -669,6 +678,8 @@ include = [
     "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/*.py",
     "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/analysis/*.py",
     "ml-experiments/00779-national-demand-france-part-2-k1-network/*.py",
+    "ml-experiments/00780-national-demand-france-part-3-msa-network/*.py",
+    "ml-experiments/00781-national-demand-france-part-4-summation-network/*.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_cap_scores.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_export_bundle.py",
 ]

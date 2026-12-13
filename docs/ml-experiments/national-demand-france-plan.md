@@ -418,7 +418,7 @@ review marker before it starts. The ML research manager gives each part its comp
 |---|---|---|---|---|
 | 778 | ENS download; the positive control; 24 GAM folds at each of 2 origins | CPU and network | 4 to 8 hours of download, under 2 CPU-hours of fitting | 16 hours of download, 6 CPU-hours |
 | 779 | 24 folds, 3 seeds, 2 origins (144 chains); 4-fold, 1-seed calendar, 925 hPa, temperature-history, and station pre-training controls (16 chains); the daily temperature ablation, 3 arms, 6 winter folds, 3 seeds (54 chains); after the verdict, 12 earlier folds, 3 seeds, for part 4 (36 chains): 250 chains | GPU | about 19 GPU-process-hours | 28 GPU-process-hours |
-| 780 | 24 folds, 3 seeds, 3 arms (216 chains); the full placebo on the 4 screen months, 3 seeds (12 chains); one daily temperature ablation arm, 6 winter folds, 3 seeds (18 chains): 246 two-step chains | GPU | about 60 GPU-process-hours | 75 GPU-process-hours |
+| 780 | 24 folds, 3 seeds, 3 arms (216 chains); the full placebo on the 4 screen months, 3 seeds (12 chains); the calendar control on the 4 screen months, 1 seed (4 chains); one daily temperature ablation arm, 6 winter folds, 3 seeds (18 chains): 250 two-step chains | GPU | about 60 GPU-process-hours | 75 GPU-process-hours |
 | 781 | 24 folds, 3 seeds, 3 arms: 216 small fits | GPU or CPU | under 2 GPU-process-hours | 3 GPU-process-hours |
 | Sealed | the finalist and its 925 hPa control, 6 refits, both origins | GPU | about 5 GPU-process-hours | 8 GPU-process-hours |
 
