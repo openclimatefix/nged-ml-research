@@ -20,6 +20,7 @@
 | 659 | Does one simple pooled network, with or without a fixed physics-lite power input, forecast the metered wind and solar farms as well as the current defaults? | 1 | nothing | Finished (partly supported): A small shared neural network that sees only the average and spread of the ensemble weather forecasts is no worse than the current, more elaborate defaults for the 3 wind farms and the 6 solar farms over the 5 development months. See [experiment 659](../../00659-simple-shared-network-with-fixed-physics-lite-power-wind-and-solar/result.md). |
 | [666](../../00666-one-year-backtest-of-simple-wind-and-solar-networks/result.md) | What does a one-year backtest of the simple shared wind network S and the simple shared solar network PLP forecast for the 3 metered wind farms and the 6 metered solar farms? | Done | Nothing | Finished (inconclusive): The two simple neural networks produce complete, sorted 11-quantile forecasts to 14 days for 3 wind farms and 6 solar farms, and wind S matches experiment 659 on the rows both cover. |
 | 795 | Does a solar network trained on CAMS and ERA5 and fed ENS beat the ENS-trained network on autumn bias and error, by more than a trailing bias correction? | 1 | 791, 792, 794 | Planned; the plan is in review |
+| 797 | Does the 11-input solar network, trained and fed on ENS inputs rescaled to the recent level of CAMS, have a smaller autumn bias than the same network on unscaled ENS, without A2's CRPS harm? | 1 | 795 | Planned; the plan is in review |
 
 ## Planned experiments
 
