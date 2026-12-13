@@ -176,7 +176,8 @@ def regional_stamps(
     ).astype(int)
     expected = np.arange(0, GB.ens_max_lead_hours + 1, GB.ens_step_hours)
     cells = np.unique(frame["h3_index"].to_numpy())
-    if not np.array_equal(leads, expected) or frame["ensemble_member"].n_unique() != MEMBERS:
+    members = np.unique(frame["ensemble_member"].to_numpy())
+    if not np.array_equal(leads, expected) or not np.array_equal(members, np.arange(MEMBERS)):
         msg = f"{init}: leads {leads.tolist()}, {frame['ensemble_member'].n_unique()} members"
         raise RuntimeError(msg)
     if frame.height != leads.size * MEMBERS * cells.size:
@@ -218,7 +219,9 @@ def t925_stamps(*, init: datetime, era5_weights: pl.DataFrame) -> np.ndarray | N
         Shape (leads, members, series), or None.
 
     Raises:
-        RuntimeError: If a weighted grid point is missing from the store, or a value is NaN.
+        RuntimeError: If a weighted grid point is missing from the store, a value is NaN, or the
+            members are not 0 to 50 in order (the ENS table's members, so a member index means the
+            same member in both).
     """
     store = T925_DIR / f"{init:%Y%m%dT%H}.zarr"
     if not store.exists():
@@ -227,9 +230,13 @@ def t925_stamps(*, init: datetime, era5_weights: pl.DataFrame) -> np.ndarray | N
         values = dataset[T925_VARIABLE].transpose(
             "lead_time", "ensemble_member", "latitude", "longitude"
         )
+        members = values["ensemble_member"].to_numpy()
         lat = np.round(values["latitude"].to_numpy(), 2)
         lon = np.round(values["longitude"].to_numpy(), 2)
         array = values.to_numpy().astype(np.float64)
+    if not np.array_equal(members, np.arange(MEMBERS)):
+        msg = f"{init}: the 925 hPa members are {members.tolist()}, not 0 to {MEMBERS - 1} in order"
+        raise RuntimeError(msg)
     if np.isnan(array).any():
         msg = f"{init}: {int(np.isnan(array).sum())} NaN values in the 925 hPa store"
         raise RuntimeError(msg)

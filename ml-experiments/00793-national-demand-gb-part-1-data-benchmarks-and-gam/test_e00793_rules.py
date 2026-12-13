@@ -1062,6 +1062,107 @@ def test_the_era5_weighted_mean_uses_each_series_weights(tmp_path):
         era5.weighted_chunk(frame=frame.slice(1), weights=weights, variable="ssrd")
 
 
+def _era5_chunk_frame(*, era5, chunk, value: float) -> pl.DataFrame:
+    """A full chunk on the requested box with one value everywhere."""
+    north, west, south, east = era5.AREA_NORTH_WEST_SOUTH_EAST
+    start = datetime.combine(chunk.first, datetime.min.time(), tzinfo=UTC)
+    times = [start + timedelta(hours=hour) for hour in range(chunk.n_hours)]
+    grid = [
+        (lat, lon)
+        for lat in np.linspace(south, north, era5.LATITUDES)
+        for lon in np.linspace(west, east, era5.LONGITUDES)
+    ]
+    return pl.DataFrame(
+        {
+            "time": [t for t in times for _ in grid],
+            "latitude": [lat for _ in times for lat, _ in grid],
+            "longitude": [lon for _ in times for _, lon in grid],
+            "value": [value] * (len(times) * len(grid)),
+            "expver": ["0001"] * (len(times) * len(grid)),
+        }
+    )
+
+
+@pytest.mark.parametrize(("value", "passes"), [(-1.9, True), (-10.0, True), (-10.5, False)])
+def test_the_era5_check_accepts_tiny_negative_radiation_down_to_the_floor(value, passes):
+    era5 = pytest.importorskip("e00793_era5")
+    chunk = era5.Chunk("ssrd", date(2016, 7, 1), date(2016, 7, 1))
+    frame = _era5_chunk_frame(era5=era5, chunk=chunk, value=value)
+    if passes:
+        assert era5.check_chunk(frame=frame, chunk=chunk)["minimum"] == pytest.approx(value)
+    else:
+        with pytest.raises(ValueError, match="values span"):
+            era5.check_chunk(frame=frame, chunk=chunk)
+
+
+def test_the_era5_build_clips_negative_radiation_and_leaves_the_rest_unchanged(
+    tmp_path, monkeypatch
+):
+    era5 = pytest.importorskip("e00793_era5")
+    pl.DataFrame(
+        {
+            "group": ["GB", "GB"],
+            "latitude": [52.0, 52.25],
+            "longitude": [0.0, 0.0],
+            "weight": [0.5, 0.5],
+        }
+    ).write_parquet(tmp_path / "weights.parquet")
+    weights = era5.load_weights(path=tmp_path / "weights.parquet")
+    hours = [datetime(2016, 7, 1, hour, tzinfo=UTC) for hour in range(3)]
+    frame = pl.DataFrame(
+        {
+            "time": [hour for hour in hours for _ in range(2)],
+            "latitude": [52.0, 52.25] * 3,
+            "longitude": [0.0, 0.0] * 3,
+            "value": pl.Series([-1.9, 3600.0, 0.0, 7.25, 1234.5, 3312640.0], dtype=pl.Float32),
+            "expver": ["0001"] * 6,
+        }
+    )
+    clipped = era5.weighted_chunk(frame=frame, weights=weights, variable="ssrd").sort("time")
+    unclipped = era5.weighted_chunk(
+        frame=frame.with_columns(pl.col("value").clip(lower_bound=0.0)),
+        weights=weights,
+        variable="ssrd",
+    ).sort("time")
+    assert clipped.equals(unclipped)
+    assert clipped["ssrd_w_m2"][0] == pytest.approx(3600.0 * 0.5 / 3600)
+    non_negative = frame.filter(pl.col("value") >= 0)
+    kept = non_negative.with_columns(pl.col("value").clip(lower_bound=0.0))
+    assert kept["value"].to_numpy().tobytes() == non_negative["value"].to_numpy().tobytes()
+    path = tmp_path / "chunk.parquet"
+    frame.write_parquet(path)
+    chunk = era5.Chunk("ssrd", date(2016, 7, 1), date(2016, 7, 1))
+    monkeypatch.setattr(era5.Chunk, "path", property(lambda _: path))
+    counts = era5.negative_cells(chunks=[chunk], variable="ssrd")
+    assert counts["negative_cell_hours"] == 1
+    assert counts["minimum"] == pytest.approx(-1.9)
+
+
+def test_the_925_hpa_store_must_hold_members_0_to_50_in_order(tmp_path, monkeypatch):
+    ens = pytest.importorskip("e00793_ens")
+    import xarray as xr
+
+    monkeypatch.setattr(ens, "T925_DIR", tmp_path)
+    init = datetime(2024, 9, 5)
+    members = np.arange(1, ens.MEMBERS + 1)
+    xr.Dataset(
+        {
+            ens.T925_VARIABLE: (
+                ("lead_time", "ensemble_member", "latitude", "longitude"),
+                np.full((2, members.size, 1, 1), 270.0),
+            )
+        },
+        coords={
+            "lead_time": [0, 3],
+            "ensemble_member": members,
+            "latitude": [52.0],
+            "longitude": [0.0],
+        },
+    ).to_zarr(tmp_path / f"{init:%Y%m%dT%H}.zarr", consolidated=True, zarr_format=2)
+    with pytest.raises(RuntimeError, match="925 hPa members"):
+        ens.t925_stamps(init=init, era5_weights=pl.DataFrame())
+
+
 def test_the_era5_fetch_refuses_more_than_two_requests_in_flight(tmp_path, monkeypatch):
     era5 = pytest.importorskip("e00793_era5")
     verdict = tmp_path / "era5_download_review.md"

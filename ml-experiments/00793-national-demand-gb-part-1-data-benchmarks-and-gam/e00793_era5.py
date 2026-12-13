@@ -106,6 +106,9 @@ LICENCE: Final[str] = (
 )
 STORED_STOP_BYTES: Final[float] = 30e9
 J_PER_M2_TO_W_PER_M2: Final[float] = 1 / 3600
+SSRD_FLOOR_J_M2: Final[float] = -10.0
+"""The lowest hourly ssrd accepted, J/m². ERA5's de-accumulated hourly radiation holds tiny
+negatives (one 2016 chunk reaches -1.9 J/m², about -0.0005 W/m²); the build clips them to 0."""
 WEIGHT_TOLERANCE: Final[float] = 1e-6
 
 
@@ -117,8 +120,9 @@ class Variable(NamedTuple):
         cds_name: The CDS request name.
         output_name: The column in the weighted table.
         scale: The factor from the native unit to the output unit.
-        minimum: The lowest physical value, native unit.
+        minimum: The lowest value accepted, native unit.
         maximum: The highest physical value, native unit.
+        clip_negative: Whether the build sets negative values to 0 before weighting.
     """
 
     short_name: str
@@ -127,6 +131,7 @@ class Variable(NamedTuple):
     scale: float
     minimum: float
     maximum: float
+    clip_negative: bool = False
 
 
 VARIABLES: Final[tuple[Variable, ...]] = (
@@ -136,8 +141,9 @@ VARIABLES: Final[tuple[Variable, ...]] = (
         "surface_solar_radiation_downwards",
         "ssrd_w_m2",
         J_PER_M2_TO_W_PER_M2,
-        0.0,
+        SSRD_FLOOR_J_M2,
         4.0e6,
+        clip_negative=True,
     ),
 )
 BY_NAME: Final[dict[str, Variable]] = {variable.short_name: variable for variable in VARIABLES}
@@ -536,6 +542,9 @@ def weighted_chunk(*, frame: pl.DataFrame, weights: pl.DataFrame, variable: str)
     Raises:
         ValueError: If a weighted point is missing from the chunk.
     """
+    spec = BY_NAME[variable]
+    if spec.clip_negative:
+        frame = frame.with_columns(pl.col("value").clip(lower_bound=0.0))
     joined = frame.with_columns(
         latitude=pl.col("latitude").round(2), longitude=pl.col("longitude").round(2)
     ).join(weights, on=["latitude", "longitude"], how="inner")
@@ -552,13 +561,33 @@ def weighted_chunk(*, frame: pl.DataFrame, weights: pl.DataFrame, variable: str)
     if out.filter((pl.col("weight_sum") - 1.0).abs() > WEIGHT_TOLERANCE).height:
         msg = f"{variable}: a series-hour's weights do not sum to 1"
         raise ValueError(msg)
-    spec = BY_NAME[variable]
     return out.select(
         "series_id",
         time=pl.col("time").dt.convert_time_zone("UTC").dt.replace_time_zone(None),
         **{spec.output_name: pl.col("value") * spec.scale},
         expver="expver",
     )
+
+
+def negative_cells(*, chunks: list[Chunk], variable: str) -> dict[str, float | int | None]:
+    """Count the variable's negative cell-hours across the chunks, before any clip.
+
+    Args:
+        chunks: The requests (every file must exist).
+        variable: The variable's short name.
+
+    Returns:
+        `negative_cell_hours` and `minimum` (native unit; None when no chunk holds the variable).
+    """
+    count, low = 0, None
+    for chunk in chunks:
+        if chunk.variable != variable:
+            continue
+        values = pl.read_parquet(chunk.path, columns=["value"])["value"].to_numpy()
+        count += int((values < 0).sum())
+        chunk_low = float(values.min())
+        low = chunk_low if low is None else min(low, chunk_low)
+    return {"negative_cell_hours": count, "minimum": low}
 
 
 def build(*, chunks: list[Chunk]) -> pl.DataFrame:
@@ -578,6 +607,12 @@ def build(*, chunks: list[Chunk]) -> pl.DataFrame:
         msg = f"{len(missing)} requests not fetched, e.g. {missing[:3]}"
         raise FileNotFoundError(msg)
     weights = load_weights()
+    clipped = negative_cells(chunks=chunks, variable="ssrd")
+    _LOG.info(
+        "ssrd: %d cell-hours below 0 set to 0 (minimum %s J/m²)",
+        clipped["negative_cell_hours"],
+        clipped["minimum"],
+    )
     per_variable = {
         variable.short_name: pl.concat(
             weighted_chunk(
@@ -616,6 +651,8 @@ def build(*, chunks: list[Chunk]) -> pl.DataFrame:
             "requests": len(chunks),
             "licence": LICENCE,
             "source_adapted_from": "e00789_fetch_era5.py and e00789_build_weighted.py",
+            "ssrd_negative_cell_hours_set_to_zero": clipped["negative_cell_hours"],
+            "ssrd_minimum_before_clip_j_m2": clipped["minimum"],
         },
     )
     nulls = table.null_count().row(0, named=True)
@@ -645,6 +682,11 @@ def build(*, chunks: list[Chunk]) -> pl.DataFrame:
         ),
         gotchas=[
             "`ssrd_w_m2` covers the hour ending at the stamp; `t2m_k` is the value at the stamp.",
+            (
+                "ERA5's de-accumulated hourly ssrd holds tiny negatives (down to -1.9 J/m² in "
+                "2016); the build sets every negative grid-cell value to 0 before weighting, and "
+                "`lineage.json` records the count and the minimum."
+            ),
             (
                 "The newest weeks are ERA5T (`expver` 0005), which ECMWF may revise when the "
                 "final release replaces them."
