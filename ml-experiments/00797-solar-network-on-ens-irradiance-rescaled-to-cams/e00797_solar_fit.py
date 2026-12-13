@@ -45,6 +45,7 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 
 import e00666_network as network
 import e00666_solar_fit as old
+import e00666_solar_inputs as old_inputs
 import e00742_solar_fit as e742
 import e00745_common as p745
 import e00745_fitting as fitting
@@ -72,6 +73,8 @@ SCRIPTS: Final[tuple[Path, ...]] = (
     Path(__file__),
     paths.CODE_DIR / "e00797_common.py",
     paths.CODE_DIR / "e00797_inputs.py",
+    Path(p795.__file__),
+    Path(old_inputs.__file__),
     Path(fit795.__file__),
     Path(sf791.__file__),
     Path(fitting.__file__),

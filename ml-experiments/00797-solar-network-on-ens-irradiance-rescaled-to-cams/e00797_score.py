@@ -24,7 +24,6 @@ when the median is too high.
 
 import argparse
 import json
-import math
 import os
 import subprocess
 from datetime import UTC, date, datetime
@@ -322,10 +321,9 @@ def conditions(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> dict[s
         "both_autumns_bias_positive": all(
             dev["autumns"][y]["bias_contrast"]["point"] > 0 for y in ("year1", "year2")
         ),
-        "no_loss_against_E0B": not s795.loss(control["bias"]),
+        "beats_E0B": s795.gain(control["bias"]),
         "seeds_positive_at_least_8_of_10": (
-            sum(v["bias"] > 0 for v in seeds.values())
-            >= min(paths.SEED_SHARE_NEEDED, math.ceil(0.8 * len(seeds)))
+            sum(v["bias"] > 0 for v in seeds.values()) >= paths.SEED_SHARE_NEEDED
         ),
     }
     if confirm is not None:
@@ -393,7 +391,7 @@ def verdict_mapping() -> dict[str, bool]:
                     "bias": entry(kw.get("bias", 3.5), kw.get("bias_half", 2.28)),
                     "mae": entry(kw.get("mae", 0.0)),
                 },
-                "E0C_vs_E0B": {"bias": entry(kw.get("control_bias", 0.5), 2.0)},
+                "E0C_vs_E0B": {"bias": entry(kw.get("control_bias", 3.0), 2.0)},
             },
             "autumns": {
                 "year1": {"bias_contrast": {"point": kw.get("year1", 3.0)}},
@@ -421,6 +419,7 @@ def verdict_mapping() -> dict[str, bool]:
         "mae_below_limit_partly": verdict(mae=-0.21) == "partly supported",
         "mae_exactly_limit_supported": verdict(mae=-0.20) == "supported",
         "control_loss_partly": verdict(control_bias=-3.0) == "partly supported",
+        "control_tie_partly": verdict(control_bias=0.5) == "partly supported",
         "seeds_below_8_partly": verdict(n_bad_seeds=3) == "partly supported",
         "negative_autumn_partly": verdict(year1=-0.1) == "partly supported",
         "harm_guard_partly": verdict(harm_low=0.1) == "partly supported",
@@ -465,9 +464,18 @@ def checks_state() -> dict[str, Any]:
     if not paths.CHECKS_PATH.exists():
         return {"passed": False}
     checks = json.loads(paths.CHECKS_PATH.read_text())
-    needed = ("rho_table", "look_ahead_rows", "training_rows", "known_answer", "verdict_mapping")
+    needed = (
+        "rho_table",
+        "look_ahead_rows",
+        "training_rows",
+        "known_answer",
+        "verdict_mapping",
+        "same_keys_e0c_e0",
+    )
+    farms = len(checks.get("look_ahead_rows", {}).get("scored_rows_per_farm", {}))
     passed = (
         all(k in checks for k in needed)
+        and farms == len(pv_sites())
         and checks["known_answer"]["passed"]
         and all(checks["verdict_mapping"].values())
     )
@@ -602,6 +610,11 @@ def confirm_facts(
 def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
     """Score the development or the confirmatory block and write its facts file."""
     seeds = finished_seeds()
+    if len(seeds) < len(paths.SEEDS) and not stop_line_reached():
+        msg = (
+            f"only {len(seeds)} of {len(paths.SEEDS)} seeds are finished and the stop line is open"
+        )
+        raise SystemExit(msg)
     source = ArmSource(seeds=seeds)
     refits = [datetime.combine(m, datetime.min.time(), tzinfo=UTC) for m in months]
     rows = e792.base_rows(refits=refits, sites=sites)

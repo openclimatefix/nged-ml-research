@@ -42,6 +42,14 @@ BLOCK_FIRST_MONTH: Final[dict[str, datetime]] = {
     "K": datetime(2026, 11, 1, tzinfo=UTC),
 }
 TOLERANCE: Final[float] = 1e-9
+LEAKAGE_WORDS: Final[tuple[str, ...]] = (
+    "rho reads",
+    "CAMS too recent",
+    "late time",
+    "late run",
+    "reaches outside",
+)
+"""Words of the assertion messages that mean a row read data after its origin."""
 SAMPLE_RUNS: Final[int] = 40
 
 
@@ -310,6 +318,7 @@ def same_keys() -> dict[str, Any]:
     """Assert that every refit's E0C table (seed by seed) holds the keys of 795's E0 table."""
     out: dict[str, Any] = {}
     for refit in paths.REFITS:
+        height = 0
         for seed in paths.SEEDS:
             path = paths.fit_path(refit=refit, seed=seed)
             if not path.exists():
@@ -323,8 +332,27 @@ def same_keys() -> dict[str, Any]:
                 columns=KEYS,
             ).sort(KEYS)
             assert mine.equals(theirs), f"refit {refit:%Y-%m-%d} seed {seed}: E0C keys differ"
-        out[f"{refit:%Y-%m-%d}"] = mine.height
+            height = mine.height
+        out[f"{refit:%Y-%m-%d}"] = height
     return out
+
+
+def run_input_checks(*, sites: list[str]) -> None:
+    """Run the rho-table, row, and training-row checks and write their sections."""
+    merge_checks(name="rho_table", content=check_rho_table())
+    rho = pl.read_parquet(paths.RHO_PATH)
+    rows = {site: check_rows(site=site, rho=rho) for site in sites}
+    merge_checks(
+        name="look_ahead_rows",
+        content={
+            "examples_first_farm": next(iter(rows.values()))["examples"],
+            "scored_rows_per_farm": {site: r["scored_rows"] for site, r in rows.items()},
+            "largest_difference_to_formula": max(
+                max(r["largest_difference_to_formula"].values()) for r in rows.values()
+            ),
+        },
+    )
+    merge_checks(name="training_rows", content=check_training_rows())
 
 
 def main() -> None:
@@ -336,21 +364,12 @@ def main() -> None:
     parser.add_argument("--sites", nargs="+", default=None)
     args = parser.parse_args()
     if args.part == "inputs":
-        sites = args.sites or pv_sites()["site"].to_list()
-        merge_checks(name="rho_table", content=check_rho_table())
-        rho = pl.read_parquet(paths.RHO_PATH)
-        rows = {site: check_rows(site=site, rho=rho) for site in sites}
-        merge_checks(
-            name="look_ahead_rows",
-            content={
-                "examples_first_farm": next(iter(rows.values()))["examples"],
-                "scored_rows_per_farm": {site: r["scored_rows"] for site, r in rows.items()},
-                "largest_difference_to_formula": max(
-                    max(r["largest_difference_to_formula"].values()) for r in rows.values()
-                ),
-            },
-        )
-        merge_checks(name="training_rows", content=check_training_rows())
+        try:
+            run_input_checks(sites=args.sites or pv_sites()["site"].to_list())
+        except AssertionError as error:
+            if any(word in f"{error}" for word in LEAKAGE_WORDS):
+                merge_checks(name="leakage", content={"found": True, "message": f"{error}"})
+            raise
     elif args.part == "known-answer":
         result = known_answer()
         merge_checks(name="known_answer", content=result)

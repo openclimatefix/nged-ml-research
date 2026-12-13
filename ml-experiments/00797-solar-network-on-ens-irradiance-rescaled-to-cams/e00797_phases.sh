@@ -22,7 +22,7 @@
 #
 # Settings: FIT_CAP and SCORE_CAP (default 12G), FIT_STOP_SECONDS (default 10800, the stop line of
 # 3 GPU-process-hours, counted from the fit-process lines already in the time log), FIT_WARN_SECONDS
-# (default 7200, the warn line of 2), WORKERS (default 3, reduced so that at most 3 GPU processes run
+# (default 7200, the warn line of 2), WORKERS (default 2, reduced so that at most 3 GPU processes run
 # on the machine in total).
 #
 # --smoke runs smoke (a one-epoch fit on one farm and one seed, refits 2025-08-01 and 2025-09-01,

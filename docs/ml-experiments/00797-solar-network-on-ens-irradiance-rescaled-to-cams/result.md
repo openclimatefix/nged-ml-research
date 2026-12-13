@@ -69,7 +69,8 @@ decision_rule: >-
   gain has to pay for a new production data source. No-harm limit on the mean absolute error: its
   contrast on D, MAE(E0) minus MAE(E0C), has a point estimate of at least -0.20 points. Harm guard
   (95%): CRPS(E0C) minus CRPS(E0) over Y and over Y10 fails if either interval lies wholly above
-  zero. Control (95%): the bias contrast on D and the CRPS contrast over Y of E0B against E0C.
+  zero. Control (95%): the bias contrast on D and the CRPS contrast over Y of E0B against E0C; E0C has
+  to beat E0B on the bias contrast for `supported` (pre-fit decision of 2026-12-13, manager).
   Band comparison (95%): CRPS(A2) minus CRPS(E0C) over Y, and inside90 of each. Confirmatory (95%):
   the bias contrast and CRPS(E0C) minus CRPS(E0) on K. Per-autumn reading (95%): the mean over the
   autumn's two months of |E(E0, m)| minus |E(E0C, m)|. Per-seed reading: the D bias contrast of seed
@@ -121,7 +122,7 @@ The first matching row applies.
 | `invalid` | Leakage: a training or forecast row's rho reads CAMS valid less than 2 days before its run, or an ENS run at or after its run; a training row after the cutoff |
 | `inconclusive` | A control fails (a look-ahead assertion, the rho = 1 known-answer refit), fewer than 3 non-empty blocks in a scored month, fewer than 3 finished seeds at a refit, or the stop line reached before every deciding fit exists |
 | `refuted` | The D bias contrast is a loss (interval wholly below zero) |
-| `supported` | The D bias contrast is a gain of at least 1.0 points; the D MAE contrast is at least -0.20; the harm guard passes; the bias contrast is positive (point) in both autumns; the K bias contrast is not a loss; no loss against E0B on the D bias contrast; the D bias contrast is positive in at least 8 of 10 seeds |
+| `supported` | The D bias contrast is a gain of at least 1.0 points; the D MAE contrast is at least -0.20; the harm guard passes; the bias contrast is positive (point) in both autumns; the K bias contrast is not a loss; E0C beats E0B on the D bias contrast (the 95% inflated interval of B(E0B) minus B(E0C) lies above zero); the D bias contrast is positive in at least 8 of 10 seeds |
 | `small gain` | Every condition of `supported` except the 1.0 bar |
 | `partly supported` | A gain on the D bias contrast, another condition of `supported` fails, and K is not a loss; the page names each failed condition |
 | `not supported` | The D bias contrast is not a gain, or a D gain is contradicted by a loss on the K bias contrast |
@@ -155,8 +156,10 @@ departs from none of the earlier `advice` items it read; it follows the items of
   intervals are the 95% intervals of the same draws, also inflated, with the uninflated interval
   printed beside each. With four month-blocks per month the smallest bias gain the design can
   decide is about 2 points, so `small gain` is practically out of reach.
-- **A tie with E0B.** The verdict mapping tests only "no loss against E0B", so a tie gives
-  `supported`; the page reports the sign case "prefer E0B" beside the verdict.
+- **Pre-fit decision of 2026-12-13 (manager): E0C has to beat E0B.** The experiment claims that E0C
+  cuts the bias more than E0B, so `supported` and `small gain` need the 95% inflated interval of
+  B(E0B) minus B(E0C) on D to lie above zero. A tie with E0B reads `partly supported` ("gain, but
+  E0B gets as much"), which matches the sign case "prefer E0B".
 - **Arm E0F (E0's saved networks fed E0C's inputs) is not run.** Loading the saved network states
   would take engineering time that the 2026-12-14 deadline does not allow, and the brief allows
   dropping the arm; the sign case that needs E0F is therefore not decidable here.
