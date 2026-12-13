@@ -47,8 +47,10 @@ prediction: >-
   against 88% to 89% for E0 and 68% to 71% for A2. (6) The control contrast on D, E0B minus E0C, is
   +1.1 (-1.0 to +3.0), and its CRPS contrast over Y is +0.1 (-0.1 to +0.3). (7) The per-autumn
   contrasts are +1.4 (-1 to +3) in year 1 and +5.4 (+2 to +7) in year 2, and 9 of 10 seeds are
-  positive. (8) On K (November 2026), where the ratio is near 1.01, the bias contrast is +0.5 (-1.0
-  to +2.0) and the CRPS contrast E0C minus E0 is 0.0 (-0.2 to +0.2). (9) CRPS(A2) minus CRPS(E0C)
+  positive. (8) On K (November 2026) the built table gives rho of about 0.92 at lead days 7 and 14 and
+  about 0.99 at lead day 1, so E0C scales long leads down in a month where E0 already
+  under-forecasts: the bias contrast is 0.0 (-1.5 to +1.5), a loss on K is a real risk, and the
+  CRPS contrast E0C minus E0 is 0.0 (-0.2 to +0.2). (9) CRPS(A2) minus CRPS(E0C)
   over Y is +0.5 (+0.2 to +0.8). (10) Verdict: `supported` or `partly supported`, the latter most
   likely because E0B gets as much of the bias gain as E0C, or because year 1 gains little.
 decision_rule: >-
@@ -146,6 +148,24 @@ pull request. No synthetic data is simulated, so no synthetic-world gallery appl
 departs from none of the earlier `advice` items it read; it follows the items of experiments 791,
 792, and 795 on the paired seeds, the 1.0 point bar, and the E0B control.
 
+## Intervals, dropped arm, and diagnostics
+
+- **Which intervals are inflated.** The deciding interval (97.5%) and the control intervals (95%)
+  of the D contrasts are inflated by the square root of 4/3. The harm-guard, K, per-autumn, and band
+  intervals are the 95% intervals of the same draws, also inflated, with the uninflated interval
+  printed beside each. With four month-blocks per month the smallest bias gain the design can
+  decide is about 2 points, so `small gain` is practically out of reach.
+- **A tie with E0B.** The verdict mapping tests only "no loss against E0B", so a tie gives
+  `supported`; the page reports the sign case "prefer E0B" beside the verdict.
+- **Arm E0F (E0's saved networks fed E0C's inputs) is not run.** Loading the saved network states
+  would take engineering time that the 2026-12-14 deadline does not allow, and the brief allows
+  dropping the arm; the sign case that needs E0F is therefore not decidable here.
+- **Diagnostics.** rho by month for lead days 1, 4, 7, and 14; the bias of the median by lead-day
+  band; the reliability diagram over Y; leave-one-farm-out ranges of the D bias contrast (counts and
+  ranges only); the median minus the mean forecast; example forecasts for one anonymised farm.
+- **Partial rho windows.** In April and May 2024 the 200-row floor leaves some training run-bands
+  with rho = 1 or with a window of only a few days; the page reports their count.
+
 ## Compute
 
 - **GPU:** 160 fits plus 1 known-answer fit at experiment 795's 21.8 s per E0 fit is about 1.0
@@ -153,5 +173,6 @@ departs from none of the earlier `advice` items it read; it follows the items of
   for this experiment, on cores 14-15 and 16-17 (the third slot, 18-19, stays free).
 - **Memory:** each fit process runs in a scope capped at 12 GB; the scorer streams one refit at a
   time and runs in a scope capped at 12 GB (expected peak under 6 GB from the stored table widths).
-- **CPU:** the inputs take under 1 CPU-minute and the checks about 1 minute; scoring is expected to
+- **CPU:** warn at 2 and stop at 3 CPU-process-hours; the inputs take under 1 CPU-minute and
+  the checks about 1 minute; scoring is expected to
   take under 0.5 CPU-process-hours.
