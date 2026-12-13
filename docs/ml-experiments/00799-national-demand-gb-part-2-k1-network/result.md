@@ -30,14 +30,15 @@ hypothesis: >-
   months January 2023 to May 2026.
 prediction: >-
   Written before any fit. C1 (K1 against 0.98 times `GK`): K1's MAE 0% to 8% below `GK`'s, that is
-  800 to 870 MW against `GK`'s 870 MW. C2 (K1 minus NESO's forecast, 09:00 UTC): K1's MAE 23% to 34%
-  above NESO's 650 MW. C3 (K1 minus the debiased NESO forecast): 22% to 33% above 656 MW. C4 (`K1-12`
-  minus NESO's 12:00 UTC forecast): 29% to 41% above 619 MW. C5 (`K1-P` minus K1): 0% to 6% below. C6
-  (`K1-L` minus K1): 0% to 4% below. C7 (`K1-P01` minus `K1-P`): 0% to 3% below. Each control's
-  prediction is in the controls table. All three NESO contrasts rest on one predicted K1 MAE of 800 to 870 MW, so C2
-  is 23% to 34% above NESO's 650 MW, C3 is 22% to 33% above 656 MW, and C4 is 29% to 41% above NESO's 619 MW at 12:00 UTC
-  (the series plan's 0% to 15% was written before experiment 793 measured the GAM's gap). The gap to
-  NESO is the larger risk: experiment 793 refuted its own gate, with `GK` at 1.34 times NESO's MAE.
+  800 to 870 MW against `GK`'s 870 MW. C2 (K1 minus NESO's forecast, 09:00 UTC): K1's MAE 23% to
+  34% above NESO's 650 MW. C3 (K1 minus the debiased NESO forecast): 22% to 33% above 656 MW. C4
+  (`K1-12` minus NESO's 12:00 UTC forecast): 29% to 41% above 619 MW. C5 (`K1-P` minus K1): 0% to
+  6% below. C6 (`K1-L` minus K1): 0% to 4% below. C7 (`K1-P01` minus `K1-P`): 0% to 3% below. Each
+  control's prediction is in the controls table. All three NESO contrasts rest on one predicted K1
+  MAE of 800 to 870 MW, so C2 is 23% to 34% above NESO's 650 MW, C3 is 22% to 33% above 656 MW,
+  and C4 is 29% to 41% above NESO's 619 MW at 12:00 UTC (the series plan's 0% to 15% was written
+  before experiment 793 measured the GAM's gap). The gap to NESO is the larger risk: experiment
+  793 refuted its own gate, with `GK` at 1.34 times NESO's MAE.
 decision_rule: >-
   Seven planned contrasts share a 99.29% interval (Bonferroni across 7), from 20,000 resamples of
   whole calendar months of target days and the seeds 0, 1, and 2, through
