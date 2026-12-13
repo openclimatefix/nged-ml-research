@@ -120,6 +120,7 @@ for PHASE in "${PHASES[@]}"; do
         checks) run_phase checks "$PY" "$HERE/e00796_checks.py" ;;
         score_dev) run_phase score_dev "$PY" "$HERE/e00796_score.py" --part dev ;;
         charts) run_phase charts "$PY" "$HERE/post/e00796_charts.py" ;;
+        charts_k) run_phase charts_k "$PY" "$HERE/post/e00796_charts.py" --with-k ;;
         score_confirm) run_phase score_confirm "$PY" "$HERE/e00796_score.py" --part confirm ;;
         *) echo "unknown phase $PHASE" >&2; exit 2 ;;
     esac

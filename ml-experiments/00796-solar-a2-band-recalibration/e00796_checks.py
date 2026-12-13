@@ -15,7 +15,7 @@ r"""Look-ahead assertions and known-answer checks of experiment 796.
 """
 
 import json
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from statistics import NormalDist
 from typing import Any, Final
 
@@ -141,6 +141,36 @@ def look_ahead(*, family: str, name: str, bands: tuple[int, ...]) -> dict[str, A
     return {"passed": passed, "examples": examples}
 
 
+def band_swap_known_answer() -> dict[str, Any]:
+    """Return whether `band_swap` keeps the base median and moves E0's offsets around it."""
+    names = list(common.QUANTILES)
+    stamp = datetime(2026, 1, 1, tzinfo=UTC)
+    frame = {
+        "time_series_id": pl.Series([1, 1], dtype=pl.Int8),
+        "init_time": [stamp, stamp],
+        "time": [stamp, stamp.replace(hour=1)],
+        "new_mw": [10.0, 10.0],
+        "mean_mw": [5.0, 5.0],
+    }
+    base = pl.DataFrame(
+        {**frame, **{q: [4.0 + i * 0.1, 4.0 + i * 0.1] for i, q in enumerate(names)}}
+    )
+    donor = pl.DataFrame(
+        {**frame, "mean_mw": [3.0, 3.0], **{q: [1.0 + i, 1.0 + i] for i, q in enumerate(names)}}
+    )
+    swapped = arms.band_swap(base=base, donor=donor)
+    median = names.index("q50")
+    expected = [4.0 + median * 0.1 + (i - median) for i in range(len(names))]
+    got = swapped.select(names).row(0)
+    clipped = [min(max(v, 0.0), 10.0) for v in expected]
+    passed = (
+        all(abs(g - e) < 1e-12 for g, e in zip(got, clipped, strict=True))
+        and swapped["q50"].to_list() == base["q50"].to_list()
+        and abs(swapped["mean_mw"][0] - (base["q50"][0] + 3.0 - donor["q50"][0])) < 1e-12
+    )
+    return {"got": list(got), "expected": clipped, "passed": passed}
+
+
 def verdict_mapping() -> dict[str, bool]:
     """Return whether each row of the registered verdict table is reproduced by the code."""
 
@@ -204,6 +234,7 @@ def main() -> None:
     checks: dict[str, Any] = {
         "verdict_mapping": {"passed": all(mapping.values()), "cases": mapping},
         "synthetic_known_answer": synthetic_known_answer(),
+        "band_swap_known_answer": band_swap_known_answer(),
     }
     bands = EXAMPLE_BANDS
     a2 = look_ahead(family="A2", name="A2S", bands=bands)

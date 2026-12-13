@@ -17,6 +17,7 @@ stored).
 import json
 import secrets
 import subprocess
+import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -57,6 +58,8 @@ EXAMPLES: Final[tuple[tuple[str, str], ...]] = (
     ("2026-10-01", "October, second autumn"),
     ("2026-11-01", "November 2026"),
 )
+WITH_K: Final[bool] = "--with-k" in sys.argv
+"""Draw the November 2026 panel and factor rows only after `facts_confirm.json` exists."""
 MIN_DAYLIGHT_ROWS: Final[int] = 100
 """An example run needs this many daylight half-hours with observed power in every arm."""
 MAX_DRAWS: Final[int] = 200
@@ -200,7 +203,8 @@ def factor_table() -> pl.DataFrame:
     table = pl.read_parquet(paths.ARM_DIR / "factors_A2S.parquet").with_columns(
         date=pl.lit(date(1970, 1, 1)) + pl.duration(days=pl.col("init_day"))
     )
-    first, last = paths.ORIGIN_MONTHS[0], date(2026, 11, 27)
+    first = paths.ORIGIN_MONTHS[0]
+    last = date(2026, 11, 27) if WITH_K else date(2026, 10, 31)
     table = table.filter(pl.col("date").is_between(first, last))
     return (
         table.with_columns(month=pl.col("date").dt.strftime("%Y-%m"))
@@ -357,7 +361,8 @@ def figure_examples() -> alt.TopLevelMixin:
     seeds = e795.finished_seeds(families=("E0", "A2"))
     labels = secrets.SystemRandom().sample(range(1, 7), 3)
     panels = []
-    for (month, name), label in zip(EXAMPLES, labels, strict=True):
+    shown = EXAMPLES if WITH_K else EXAMPLES[:2]
+    for (month, name), label in zip(shown, labels, strict=False):
         refit = datetime.combine(date.fromisoformat(month), datetime.min.time(), tzinfo=UTC)
         tables = {
             "E0": e795.served(family="E0", refit=refit, seeds=seeds),
@@ -383,7 +388,10 @@ def figure_examples() -> alt.TopLevelMixin:
 
 
 def main() -> None:
-    """Draw and save the figures."""
+    """Draw and save the figures; `--with-k` adds November 2026 (after the confirmatory score)."""
+    if WITH_K and not (paths.SCORE_DIR / "facts_confirm.json").exists():
+        msg = "--with-k needs facts_confirm.json"
+        raise SystemExit(msg)
     facts = json.loads((paths.SCORE_DIR / "facts_dev.json").read_text())
     save(chart=figure_reliability(facts=facts), name="reliability")
     save(chart=figure_inside90(facts=facts), name="inside90-by-lead-day")

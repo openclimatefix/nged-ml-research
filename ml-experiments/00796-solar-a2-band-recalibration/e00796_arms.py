@@ -234,7 +234,6 @@ def band_swap(*, base: pl.DataFrame, donor: pl.DataFrame) -> pl.DataFrame:
         *KEYS,
         pl.col("new_mw").alias("new_mw_donor"),
         pl.col("mean_mw").alias("mean_donor"),
-        pl.col("q50").alias("q50_donor"),
         *[pl.col(q).alias(f"{q}_donor") for q in common.QUANTILES],
     )
     joined = base.join(shape, on=KEYS, how="inner", validate="1:1")

@@ -86,7 +86,6 @@ the day bins n - 28 to n - 2 of a run whose origin starts day bin n."""
 MIN_WINDOW_ROWS: Final[int] = 200
 MIN_ELEVATION_DEG: Final[float] = 5.0
 RUN_TO_ORIGIN: Final[timedelta] = timedelta(hours=12)
-N_SEEDS_FOR_NULL: Final[int] = 5
 
 
 def guarded_main(main: Callable[[], None]) -> None:

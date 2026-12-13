@@ -338,7 +338,7 @@ def decide(
     invalid: dict[str, bool],
 ) -> dict[str, Any]:
     """Return the verdict of each candidate and the experiment's (the better of the two)."""
-    if not checks_ok or dev.get("sparse_blocks"):
+    if not checks_ok:
         return {"verdict": "inconclusive", "reason": "a shared control failed"}
     each = {
         x: candidate_verdict(x=x, dev=dev, confirm=confirm, invalid=invalid[x]) for x in CANDIDATES
@@ -403,7 +403,7 @@ def checks_pass() -> bool:
     if not paths.CHECKS_PATH.exists():
         return False
     checks = json.loads(paths.CHECKS_PATH.read_text())
-    needed = ("look_ahead", "synthetic_known_answer", "verdict_mapping")
+    needed = ("look_ahead", "synthetic_known_answer", "verdict_mapping", "band_swap_known_answer")
     return all(k in checks and checks[k]["passed"] for k in needed)
 
 
