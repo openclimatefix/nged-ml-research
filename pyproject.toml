@@ -1143,6 +1143,18 @@ include = [
 [tool.ty.overrides.rules]
 unsupported-operator = "ignore"
 
+[[tool.ty.overrides]]
+# Experiment 799's review markers hash these two files, so a `# ty: ignore` comment would void them.
+# Polars types `Series.max()` as a wide union, which `ty` rejects as an argument and as an operand.
+include = [
+    "ml-experiments/00799-national-demand-gb-part-2-k1-network/e00799_chain.py",
+    "ml-experiments/00799-national-demand-gb-part-2-k1-network/test_e00799_code.py",
+]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unsupported-operator = "ignore"
+
 [tool.ty.rules]
 # With the `gpu` dependency group installed, `torch` resolves, so `ty` reports every
 # `# ty: ignore[import-not-found]` on a `torch` import as unused and every `nn.Module.forward`

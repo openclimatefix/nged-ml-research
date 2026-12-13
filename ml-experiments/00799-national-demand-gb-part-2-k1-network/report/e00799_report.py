@@ -566,7 +566,7 @@ def pick_week(*, rows: pl.DataFrame, months: tuple[int, ...]) -> tuple[date, flo
         (pl.col("origin") == ORIGIN) & (pl.col("system") == "k1") & (pl.col("seed") == 0)
     )
     season = k1.filter(pl.col("local_date").dt.month().is_in(months))
-    season_mae = season["ae"].mean()
+    season_mae: float = season.select(pl.col("ae").mean()).to_series().to_list()[0]
     weeks = (
         season.with_columns(monday=pl.col("local_date").dt.truncate("1w"))
         .group_by("monday")
@@ -579,7 +579,7 @@ def pick_week(*, rows: pl.DataFrame, months: tuple[int, ...]) -> tuple[date, flo
     return best["monday"], best["mae"], season_mae
 
 
-def contrast_chart(*, contrasts: pl.DataFrame) -> alt.LayerChart:
+def contrast_chart(*, contrasts: pl.DataFrame) -> alt.LayerChart | alt.FacetChart:
     """Return the monthly difference of each planned contrast against a zero line."""
     frame = contrasts.with_columns(
         month_start=pl.col("month").str.to_date("%Y-%m"),
@@ -661,7 +661,7 @@ def hour_chart(*, rows: pl.DataFrame) -> alt.Chart:
 
 def week_panel(
     *, rows: pl.DataFrame, monday: date, label: str, show_legend: bool
-) -> alt.LayerChart:
+) -> alt.LayerChart | alt.FacetChart:
     """Return one week of INDO, K1's median and band, and NESO's forecast."""
     week = rows.filter(
         (pl.col("origin") == ORIGIN)
@@ -833,7 +833,7 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
     )
 
 
-def temperature_chart(*, deciles: pl.DataFrame) -> alt.LayerChart:
+def temperature_chart(*, deciles: pl.DataFrame) -> alt.LayerChart | alt.FacetChart:
     """Return each system's mean error by decile of the day's national temperature."""
     frame = deciles.filter(
         (pl.col("origin") == ORIGIN) & pl.col("system").is_in(list(SYSTEM_NAMES))
