@@ -31,9 +31,7 @@ from plotting.ocf_theme import (
     BLACK_1,
     BRAND_ORANGE,
     BRAND_ORANGE_LIGHT,
-    DATA_AMBER,
     DATA_BLUE,
-    DATA_DEEP_TEAL,
     DATA_GREEN,
     DATA_MAGENTA,
     DATA_PURPLE,
@@ -41,6 +39,10 @@ from plotting.ocf_theme import (
 )
 from studies.charts import CONTENT_WIDTH_PX
 
+OLIVE: Final[str] = "#7A5C00"
+"""A dark olive, apart from the orange of K1 and the green of the temperature-history control."""
+LINE_WITH_DOT: Final[str] = "M-1,0L1,0M-0.3,0A0.3,0.3 0 1,1 0.3,0A0.3,0.3 0 1,1 -0.3,0Z"
+"""A legend glyph of a line with a dot on it, matching a line mark drawn with points."""
 FOLDER: Final[str] = "00799-national-demand-gb-part-2-k1-network"
 """The experiment's folder name under `data/ml-experiments/` and `docs/ml-experiments/`."""
 ORIGIN: Final[str] = "09utc"
@@ -63,9 +65,9 @@ ARM_COLOURS: Final[dict[str, str]] = {
     "no-doy": DATA_BLUE,
     "no-925hpa": DATA_SKY,
     "no-history": DATA_GREEN,
-    "no-capacity": DATA_AMBER,
+    "no-capacity": BLACK_1,
     "neso-embedded": DATA_MAGENTA,
-    "live-gsp-lags": DATA_DEEP_TEAL,
+    "live-gsp-lags": OLIVE,
 }
 ARM_NAMES: Final[dict[str, str]] = {
     "k1": "K1",
@@ -87,9 +89,16 @@ CONTRAST_NAMES: Final[dict[str, str]] = {
 CONTRAST_COLOURS: Final[dict[str, str]] = {
     "C1": BRAND_ORANGE,
     "C2": DATA_BLUE,
-    "C3": DATA_SKY,
-    "C4": DATA_PURPLE,
+    "C3": DATA_BLUE,
+    "C4": DATA_BLUE,
     "C6": DATA_GREEN,
+}
+CONTRAST_DASHES: Final[dict[str, list[int]]] = {
+    "C1": [1, 0],
+    "C2": [1, 0],
+    "C3": [7, 3],
+    "C4": [2, 2],
+    "C6": [1, 0],
 }
 SLICE_NAMES: Final[dict[str, str]] = {
     "all": "All hours",
@@ -103,25 +112,37 @@ SLICE_NAMES: Final[dict[str, str]] = {
     "bank_holidays": "Bank holidays",
     "christmas": "24 December to 1 January",
     "evening_peak": "Evening peak (17:00 local)",
-    "sunniest_tenth_of_summer_middays": "Sunniest summer middays",
+    "sunniest_tenth_of_summer_middays": "Sunniest tenth of summer middays",
 }
 EPOCH_CAPS: Final[dict[str, int]] = {"ens": 100, "finetune": 40}
 """The cap on epochs of each step (`e00799_settings.py`)."""
 WINTER_MONTHS: Final[tuple[int, ...]] = (12, 1, 2)
 SUMMER_MONTHS: Final[tuple[int, ...]] = (6, 7, 8)
 HOURS_PER_WEEK: Final[int] = 168
+HOURS_PER_DAY: Final[int] = 24
+EMBEDDED_ISSUE_HOUR: Final[int] = 8
+EMBEDDED_ISSUE_MINUTE: Final[int] = 12
 HOUR_TICKS: Final[list[int]] = [0, 6, 12, 18]
 ACTUAL_NAME: Final[str] = "INDO (measured demand)"
 BAND_NAME: Final[str] = "K1 10% to 90%"
 BAND_OPACITY: Final[float] = 0.35
-ZERO_NAME: Final[str] = "Zero (no difference)"
 PANEL_HEIGHT_PX: Final[int] = 180
 PLOT_WIDTH_PX: Final[int] = CONTENT_WIDTH_PX - 90
+LOSS_PLOT_WIDTH_PX: Final[int] = 540
+"""A plot width that makes the loss figure about 610 pixels wide with its axis."""
+LOSS_FIRST_EPOCH: Final[dict[str, int]] = {"ens": 20, "finetune": 0}
 
 
 def top_legend(**symbol: Any) -> alt.Legend:
     """Return an untitled legend above the plot, with the glyph settings given."""
     return alt.Legend(orient="top", labelLimit=0, title=None, **symbol)
+
+
+def zero_line() -> alt.Chart:
+    """Return a black zero line, which the chart's subtitle explains."""
+    return alt.Chart(
+        pl.DataFrame({"y": [0.0]}), mark=alt.MarkDef(type="rule", color=BLACK_1, strokeWidth=1)
+    ).encode(y="y:Q")
 
 
 def read_json(*, path: Path) -> dict[str, Any]:
@@ -487,6 +508,50 @@ def print_training(*, root: Path) -> None:
     )
 
 
+def print_audit_checks(*, root: Path, rows: pl.DataFrame) -> None:
+    """Print the numbers that the audit fixes quote: checked months, missing hours, issue times."""
+    section(title="Audit checks")
+    targets = read_json(path=root / "lookahead" / "training_targets.json")
+    print(f"training-target check months: {targets['months']}")
+    k1_rows = rows.filter(
+        (pl.col("origin") == ORIGIN) & (pl.col("system") == "k1") & (pl.col("seed") == 0)
+    )
+    per_day = k1_rows.group_by("local_date").agg(hours=pl.len())
+    odd = per_day.filter(pl.col("hours") != HOURS_PER_DAY).sort("local_date")
+    print(f"scored hours {k1_rows.height}; days without 24 hours:")
+    print(odd)
+    embedded = pl.read_parquet(root / "tables" / "embedded_09utc.parquet").with_columns(
+        origin=(
+            pl.col("time")
+            .dt.replace_time_zone("UTC")
+            .dt.convert_time_zone("Europe/London")
+            .dt.date()
+            - timedelta(days=1)
+        ).cast(pl.Datetime("us"))
+        + timedelta(hours=9)
+    )
+    after = embedded.filter(pl.col("embedded_issue_time") > pl.col("origin")).height
+    lead_hours = (pl.col("origin") - pl.col("embedded_issue_time")).dt.total_minutes() / 60
+    print(
+        f"embedded target hours {embedded.height}; issue after the 09:00 UTC origin: {after};"
+        f" median hours from issue to origin {embedded.select(lead_hours.median()).item():.2f}"
+    )
+    at_0812 = embedded.filter(
+        (pl.col("embedded_issue_time").dt.hour() == EMBEDDED_ISSUE_HOUR)
+        & (pl.col("embedded_issue_time").dt.minute() == EMBEDDED_ISSUE_MINUTE)
+    ).height
+    print(f"target hours that read the 08:12 issue: {at_0812} of {embedded.height}")
+    for arm in ("k1", "k1-12"):
+        counts = []
+        for path in root.glob(f"chains/{arm}/*/s*/summary.json"):
+            fine = next(s for s in read_json(path=path)["steps"] if s["step"] == "finetune")
+            counts.append(fine["best_val"] > fine["initial_val"])
+        print(
+            f"{arm}: fine-tuning ended with a held-out loss above its starting loss in"
+            f" {sum(counts)} of {len(counts)} chains"
+        )
+
+
 def pick_week(*, rows: pl.DataFrame, months: tuple[int, ...]) -> tuple[date, float, float]:
     """Return the Monday-to-Sunday week whose K1 MAE is nearest the season's K1 MAE.
 
@@ -525,24 +590,19 @@ def contrast_chart(*, contrasts: pl.DataFrame) -> alt.LayerChart:
         x=alt.X(
             "month_start:T", title="Target month", axis=alt.Axis(format="%Y", tickCount="year")
         ),
-        y=alt.Y("difference_mw:Q", title="Difference in MAE (MW)"),
+        y=alt.Y("difference_mw:Q", title="MAE difference (MW; negative favours first)"),
         color=alt.Color(
             "name:N",
             scale=alt.Scale(domain=names, range=[CONTRAST_COLOURS[key] for key in CONTRAST_NAMES]),
             legend=top_legend(symbolType="stroke", columns=3),
         ),
-    )
-    zero = alt.Chart(
-        pl.DataFrame({"y": [0.0], "rule": [ZERO_NAME]}),
-        mark=alt.MarkDef(type="rule", color=BLACK_1, strokeWidth=1),
-    ).encode(
-        y="y:Q",
         strokeDash=alt.StrokeDash(
-            "rule:N",
-            scale=alt.Scale(domain=[ZERO_NAME], range=[[5, 4]]),
-            legend=top_legend(symbolType="stroke", symbolStrokeColor=BLACK_1),
+            "name:N",
+            scale=alt.Scale(domain=names, range=[CONTRAST_DASHES[key] for key in CONTRAST_NAMES]),
+            legend=top_legend(symbolType="stroke", columns=3),
         ),
     )
+    zero = zero_line()
     return alt.layer(lines, zero).properties(
         width=PLOT_WIDTH_PX,
         height=PANEL_HEIGHT_PX + 80,
@@ -552,6 +612,7 @@ def contrast_chart(*, contrasts: pl.DataFrame) -> alt.LayerChart:
                 "Mean absolute error of the median forecast, GB national demand, 09:00 UTC origin",
                 "(12:00 UTC for C4); K1 averaged over 3 seeds. A negative difference favours the",
                 "first forecast. C1 subtracts 0.98 times the GAM's error and sets the verdict.",
+                "The black line is zero: no difference between the two forecasts.",
             ],
             anchor="start",
         ),
@@ -580,7 +641,7 @@ def hour_chart(*, rows: pl.DataFrame) -> alt.Chart:
                 scale=alt.Scale(
                     domain=list(SYSTEM_NAMES.values()), range=list(SYSTEM_COLOURS.values())
                 ),
-                legend=top_legend(symbolType="stroke"),
+                legend=top_legend(symbolType=LINE_WITH_DOT, symbolStrokeWidth=1.5),
             ),
         )
         .properties(
@@ -712,16 +773,22 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
         scale=alt.Scale(
             domain=arms, range=[ARM_COLOURS[a] for a in ARM_COLOURS if ARM_NAMES[a] in arms]
         ),
-        legend=top_legend(symbolType="stroke", columns=4),
+        legend=top_legend(symbolType="stroke", columns=2),
     )
     dash = alt.StrokeDash(
         "kind:N",
         scale=alt.Scale(domain=["training", "held-out"], range=[[1, 0], [5, 3]]),
-        legend=top_legend(symbolType="stroke", symbolStrokeColor=BLACK_1),
+        legend=alt.Legend(
+            orient="bottom",
+            labelLimit=0,
+            title=None,
+            symbolType="stroke",
+            symbolStrokeColor=BLACK_1,
+        ),
     )
     panels = []
     for step in ("ens", "finetune"):
-        rows = frame.filter(pl.col("step") == step)
+        rows = frame.filter((pl.col("step") == step) & (pl.col("epoch") >= LOSS_FIRST_EPOCH[step]))
         lines = alt.Chart(rows, mark=alt.MarkDef(type="line", strokeWidth=1.5)).encode(
             x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1)),
             y=alt.Y("loss:Q", title="Loss (negative log-likelihood)", scale=alt.Scale(zero=False)),
@@ -741,12 +808,16 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
             shape=alt.Shape(
                 "marker:N",
                 scale=alt.Scale(domain=["stored epoch"], range=["circle"]),
-                legend=top_legend(symbolFillColor=BLACK_1),
+                legend=alt.Legend(
+                    orient="bottom", labelLimit=0, title=None, symbolFillColor=BLACK_1
+                ),
             ),
         )
         panels.append(
             alt.layer(lines, kept).properties(
-                title=f"Step: {step}", width=PLOT_WIDTH_PX, height=PANEL_HEIGHT_PX
+                title=f"Step: {step} (from epoch {LOSS_FIRST_EPOCH[step]})",
+                width=LOSS_PLOT_WIDTH_PX,
+                height=PANEL_HEIGHT_PX,
             )
         )
     return alt.vconcat(*panels).properties(
@@ -754,7 +825,8 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
             text="Training and held-out loss of each arm (smaller is better)",
             subtitle=[
                 f"Test month {month}, seed 0. Held-out loss is the unweighted negative",
-                "log-likelihood of the held-out weeks; the dot marks the stored epoch.",
+                "log-likelihood of the held-out weeks; the dot marks the stored epoch. The first",
+                "step starts at epoch 20, to show the end of its curve.",
             ],
             anchor="start",
         )
@@ -772,26 +844,16 @@ def temperature_chart(*, deciles: pl.DataFrame) -> alt.LayerChart:
             title="Decile of the day's national temperature (1 coldest, 10 warmest)",
             axis=alt.Axis(values=list(range(1, 11))),
         ),
-        y=alt.Y("mean_error_mw:Q", title="Mean error (MW; actual minus forecast)"),
+        y=alt.Y("mean_error_mw:Q", title="Mean error (MW; positive = forecast too low)"),
         color=alt.Color(
             "name:N",
             scale=alt.Scale(
                 domain=list(SYSTEM_NAMES.values()), range=list(SYSTEM_COLOURS.values())
             ),
-            legend=top_legend(symbolType="stroke"),
+            legend=top_legend(symbolType=LINE_WITH_DOT, symbolStrokeWidth=1.5),
         ),
     )
-    zero = alt.Chart(
-        pl.DataFrame({"y": [0.0], "rule": [ZERO_NAME]}),
-        mark=alt.MarkDef(type="rule", color=BLACK_1, strokeWidth=1),
-    ).encode(
-        y="y:Q",
-        strokeDash=alt.StrokeDash(
-            "rule:N",
-            scale=alt.Scale(domain=[ZERO_NAME], range=[[5, 4]]),
-            legend=top_legend(symbolType="stroke", symbolStrokeColor=BLACK_1),
-        ),
-    )
+    zero = zero_line()
     return alt.layer(lines, zero).properties(
         width=PLOT_WIDTH_PX,
         height=PANEL_HEIGHT_PX + 60,
@@ -799,7 +861,8 @@ def temperature_chart(*, deciles: pl.DataFrame) -> alt.LayerChart:
             text="Mean error by decile of the day's national temperature",
             subtitle=[
                 "A positive mean error means the forecast was too low. Each decile holds about 125",
-                "days from January 2023 to May 2026, at 09:00 UTC; K1 averaged over 3 seeds.",
+                "days from January 2023 to May 2026, at 09:00 UTC; K1 averaged over 3 seeds. The",
+                "black line is zero: no bias (the forecast is neither too high nor too low).",
             ],
             anchor="start",
         ),
@@ -851,7 +914,7 @@ def main() -> None:
     parser.add_argument(
         "--figures-dir",
         type=Path,
-        default=Path(__file__).resolve().parents[2] / "docs" / "ml-experiments" / FOLDER,
+        default=Path(__file__).resolve().parents[3] / "docs" / "ml-experiments" / FOLDER,
         help="Where the SVG files go.",
     )
     args = parser.parse_args()
@@ -871,6 +934,7 @@ def main() -> None:
     contrasts = print_months(rows=rows, final=final)
     print_seeds(rows=rows)
     print_training(root=root)
+    print_audit_checks(root=root, rows=rows)
     winter, winter_mae, winter_season = pick_week(rows=rows, months=WINTER_MONTHS)
     summer, summer_mae, summer_season = pick_week(rows=rows, months=SUMMER_MONTHS)
     section(title="Weeks drawn (K1 seed 0 MAE of the week against the season's)")
