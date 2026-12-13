@@ -4,9 +4,11 @@
 """
 
 import json
+from datetime import UTC, datetime
 from typing import Any, Final
 
 import e00797_common as paths
+import polars as pl
 
 ARMS: Final[tuple[str, ...]] = ("E0C", "E0", "E0B", "A2", "E0CB")
 STATS: Final[tuple[tuple[str, str], ...]] = (
@@ -22,6 +24,63 @@ STATS: Final[tuple[tuple[str, str], ...]] = (
     ("median_minus_mean", "median-mean"),
     ("E", "mean error"),
 )
+PLOTTED_BANDS: Final[tuple[int, ...]] = (1, 4, 7, 14)
+AFTER_APRIL_2024: Final[datetime] = datetime(2024, 5, 1, tzinfo=UTC)
+
+
+def print_input_figures() -> None:
+    """Print the figures of the page's 'Input check' bullet and of the GPU time."""
+    rho = pl.read_parquet(paths.RHO_PATH)
+    full = rho.filter(pl.col("rows") >= paths.RHO_MIN_ROWS)
+    short = rho.filter(pl.col("rows") < paths.RHO_MIN_ROWS)
+    print("\n== input figures")
+    monthly = (
+        full.filter(pl.col("band").is_in(PLOTTED_BANDS))
+        .group_by("band", pl.col("init_time").dt.truncate("1mo").alias("month"))
+        .agg(mean_rho=pl.col("rho").mean())
+        .sort("band", "month")
+        .with_columns(change=pl.col("mean_rho").diff().over("band").abs())
+        .drop_nulls("change")
+        .sort("change", descending=True)
+    )
+    top = monthly.row(0, named=True)
+    print(
+        f"largest change in the monthly mean of rho between neighbouring months, bands "
+        f"{PLOTTED_BANDS}, windows >= {paths.RHO_MIN_ROWS} rows: {top['change']:.3f} "
+        f"(band {top['band']}, into {top['month']:%Y-%m})"
+    )
+    print(
+        f"run-bands with under {paths.RHO_MIN_ROWS} rows: {short.height}, "
+        f"spanning {short['init_time'].n_unique()} distinct runs"
+    )
+    clip_low, clip_high = paths.RHO_CLIP
+    at_clip = full.filter(
+        (pl.col("rho") <= clip_low + 1e-12) | (pl.col("rho") >= clip_high - 1e-12)
+    )
+    print(
+        f"run-bands with a full window: {full.height} of {rho.height}; "
+        f"at a clip limit: {at_clip.height}"
+    )
+    steps = (
+        full.sort("band", "init_time")
+        .with_columns(step=pl.col("rho").diff().over("band").abs())
+        .drop_nulls("step")
+    )
+    for label, part in (
+        ("all", steps),
+        ("from May 2024", steps.filter(pl.col("init_time") >= AFTER_APRIL_2024)),
+    ):
+        worst = part.sort("step", descending=True).row(0, named=True)
+        print(
+            f"largest day-to-day step of rho ({label}): {worst['step']:.3f} "
+            f"(band {worst['band']}, run {worst['init_time']:%Y-%m-%d})"
+        )
+    log = pl.read_csv(paths.TIME_LOG_PATH)
+    workers = log.filter((pl.col("device") == "GPU") & pl.col("job").str.starts_with("process "))
+    print(
+        f"total GPU-process-hours in time_log.csv (the {workers.height} 'process' rows): "
+        f"{workers['seconds'].sum() / 3600:.2f}"
+    )
 
 
 def fmt(entry: dict[str, Any], *, digits: int = 2) -> str:
@@ -98,6 +157,7 @@ def main() -> None:  # noqa: PLR0912
     print("== reliability Y")
     for arm, shares in dev["reliability_Y"].items():
         print(arm, " ".join(f"{q}:{v:.3f}" for q, v in shares.items()))
+    print_input_figures()
 
 
 if __name__ == "__main__":

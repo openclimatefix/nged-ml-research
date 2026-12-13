@@ -294,8 +294,8 @@ monthly means move by up to 0.21 between neighbouring months in the plotted band
 
 ![Error of the median by origin month for E0C, E0, E0B, and A2](error-by-month.svg)
 
-**E0C moves the monthly error towards zero in 12 of the 14 months.** The exceptions are two months
-of year 1 (January and April 2026). In September and October of year 2 the mean error moves from
+**E0C moves the monthly error towards zero in 12 of the 14 months.** The exceptions are January and
+April 2026. In September and October of year 2 the mean error moves from
 -7.21 and -9.75 points for E0 to -6.55 and -4.81 for E0C.
 
 ![Reliability diagram](reliability.svg)
@@ -307,7 +307,8 @@ share is 0.047 for E0C, 0.046 for E0, and 0.131 for A2. At the 95% quantile it i
 ![One run at one farm in each autumn and in November](example-forecast.svg)
 
 **The example forecasts show the three arms' medians and 5% to 95% bands for one anonymised farm in
-each of the two autumns and in November.** The farm and the run are drawn at random for each panel
+each of the two autumns and in November.** The panels show seed 310 only, not the average of the 10
+seeds. The farm and the run are drawn at random for each panel
 and never stored.
 
 ![Training and validation loss of E0C and E0](training-loss.svg)
@@ -347,15 +348,17 @@ for each arm; the vertical line marks the stored epoch.
   at or below -0.20.
 - **Leave one farm out.** Six of six farms keep a positive bias contrast (+1.84 to +2.25) and a MAE
   contrast of -0.35 to -0.24.
-- **The median minus the mean forecast.** Pooled over the six farms (the figure is stored per arm,
-  not per farm). Over D, -1.75 points for E0C, -2.19 for E0, -2.57 for E0B, and -0.07 for A2. Over
-  the harm-guard block Y the figures are -0.30, -0.34, -0.60, and +0.24.
+- **The median minus the mean forecast.** The figures are pooled over the six farms (the figure is
+  stored per arm, not per farm). Over D, -1.75 points for E0C, -2.19 for E0, -2.57 for E0B, and
+  -0.07 for A2. Over the harm-guard block Y the figures are -0.30, -0.34, -0.60, and +0.24.
 - **Error of the median beside the quantile score.** For E0C against E0, the contrast on the MAE
   (-0.28 on D) and the contrast on the CRPS (-0.09 on D) point the same way, and so do both on Y and
-  on K. For E0C against E0B, E0B's MAE of the median is 0.43 lower on D (-0.67 to -0.19, E0B better)
-  while E0C's CRPS is lower over Y, so these two scores also disagree. For E0C against A2, CRPS
-  favours E0C (+0.53 over Y) while the MAE of the median favours A2 (-0.38 over Y, -0.59 on D), so
-  the two scores disagree on the band contrast.
+  on K. For E0C against E0B, on D the MAE of the median favours E0B (0.43 lower, -0.67 to -0.19) and
+  the CRPS is a tie (-0.04, -0.16 to +0.08); over Y both favour E0C (MAE +0.10 in the table's sign,
+  CRPS 0.26 lower), so the two scores do not disagree. For E0C against A2, CRPS favours E0C (+0.53
+  over Y) while the MAE of the median favours A2 (-0.38 over Y, -0.59 on D), so the two scores
+  disagree on the band contrast. We did not test the cause; A2's narrower bands (inside90 of 71.6%
+  over Y) are the likely one, because the CRPS penalises bands that miss.
 - **Intervals.** The deciding interval is +0.57 to +3.11 inflated and +0.77 to +2.97 uninflated; the
   other inflated and uninflated intervals are in the contrast table.
 - **Climatology.** The month-by-half-hour climatology has a MAE of 16.29 points over the 14 months
