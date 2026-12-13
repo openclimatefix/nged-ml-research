@@ -1,0 +1,51 @@
+# Experiment 799: handover of the stage A to C code
+
+## What exists
+
+The code for stages A (screen), B (full window plus December 2022), and E (2022 folds) of the GB
+K1 network, adapted from experiment 779. It reads experiment 793's built tables and writes under
+`data/ml-experiments/00799-national-demand-gb-part-2-k1-network/`. No chain has been run, no row
+table has been built against the real tables, and no number exists yet.
+
+| File | Role |
+|---|---|
+| `e00799_settings.py` | Run settings, the eight arms, stages with stop lines, `plan_jobs` |
+| `e00799_world.py` | Builder of vintages and rows tables, lags, capacity, embedded forecasts, layouts, arrays |
+| `e00799_model.py`, `e00799_train.py` | `GbK1` network and the two-step recipe (torch) |
+| `e00799_chain.py` | One chain (arm, month, seed); writes `predictions.parquet`, `done.json` or `failure.json` |
+| `e00799_launch.py` | One GPU process; phase gates, stop lines, per-phase time log |
+| `e00799_score.py` | Streaming scorer, contrasts C1 to C7, `K1-L`, futility gate |
+| `e00799_lookahead.py` | Row-by-row look-ahead check; run before the code review |
+| `e00799_gate.py`, `e00799_paths.py` | Review markers, exit codes, sealed-month refusal, paths |
+| `test_e00799_code.py` | CPU tests |
+
+## Order of work
+
+1. `e00799_world.py vintages`, then `e00799_world.py build --origin 09utc` and `--origin 12utc`
+   (CPU only).
+2. `e00799_lookahead.py`; a non-zero exit stops everything.
+3. The code review, then the three markers `code_review`, `fixed_code_review`, `smoke_review` under
+   `<output root>/review/` (each records the hash of every script, so any later edit invalidates
+   them).
+4. `e00799_launch.py A`, then `e00799_score.py --mode screen` (writes `scores/screen.json`; stage B
+   refuses to start unless `advance` is true), then `--mode controls`.
+5. `e00799_launch.py B`, then `e00799_score.py --mode final`.
+
+## Known gaps and risks to review first
+
+- The build step has been type-checked and unit-tested on synthetic frames only. Its first run on
+  the real tables is the most likely place for a schema surprise.
+- The NESO embedded archive's issue-time convention is read as UTC text, which can only make a
+  capacity or forecast look later than it was. If the archive is local time, nothing leaks, but
+  the inputs are staler than necessary.
+- Regional lags are about a week old, because a settlement run is published two days after its
+  `flow_run_date`; `DAY_LAG_SEARCH_DAYS` is 14. Check the share of rows whose lag is older than
+  7 days.
+- 793 stores no `predictions/` set. Benchmarks are read from `fits/gam_<origin>.parquet` (`g`,
+  `gk`) and `benchmarks/national_<origin>.parquet`.
+- The Triad-avoidance and Demand Flexibility Service day slices are not scored, because 793 stores
+  no day lists.
+- C5 and C7 (pre-trained arms) are marked pending; stages D1 and D2 are `ready=False`.
+- `K1-L` needs consecutive months; stage B's December 2022 chains seed January 2023's window.
+- A per-file `ty` override (`import-not-found = "ignore"`) in `pyproject.toml` covers this folder,
+  as for 779, because `torch` is not installed in the default environment.

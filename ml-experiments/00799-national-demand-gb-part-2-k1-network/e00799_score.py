@@ -69,6 +69,7 @@ from e00799_settings import (
     C1_FACTOR,
     CONTRAST_LEVEL,
     CONTROL_ARMS,
+    DECEMBER_2022,
     LEVEL_FOLLOWING_ARM,
     LEVEL_GAP_DAYS,
     LEVEL_WINDOW_DAYS,
@@ -617,6 +618,8 @@ def gather(
     national_frames: list[pl.DataFrame] = []
     regional_frames: list[pl.DataFrame] = []
     previous: dict[int, pl.DataFrame] = {}
+    if level_following_arm:
+        previous |= _december_2022_forecasts(settings=settings, root=root)
     for month in months:
         for arm, seeds in arms_seeds.items():
             rows = rows_by_origin[settings.arm(name=arm).origin]
@@ -670,6 +673,34 @@ def gather(
         pl.concat(regional_frames, how="diagonal_relaxed") if regional_frames else pl.DataFrame()
     )
     return national, regional_losses
+
+
+def _december_2022_forecasts(*, settings: RunSettings, root: Path) -> dict[int, pl.DataFrame]:
+    """Return K1's national forecasts of December 2022 by seed, which seed `K1-L`'s first window.
+
+    Args:
+        settings: The run settings.
+        root: The output folder.
+
+    Returns:
+        Seed mapped to the forecasts; empty where stage B has not run December 2022.
+    """
+    found: dict[int, pl.DataFrame] = {}
+    for seed in settings.seeds:
+        if (chain_dir(root=root, arm="k1", month=DECEMBER_2022, seed=seed) / "done.json").exists():
+            found[seed] = (
+                read_chain(
+                    settings=settings,
+                    root=root,
+                    arm="k1",
+                    month=DECEMBER_2022,
+                    seed=seed,
+                    kind="test",
+                )
+                .filter(pl.col("series_id") == NATIONAL_SERIES_ID)
+                .drop("series_id")
+            )
+    return found
 
 
 def _level_following_month(

@@ -724,8 +724,9 @@ def day_lag_minimum(*, time: pl.Expr, cutoff: pl.Expr) -> pl.Expr:
     Returns:
         An integer expression of at least 1.
     """
-    hours_past = (time + pl.duration(hours=1) - cutoff).dt.total_hours()
-    return ((hours_past + HOURS_PER_DAY - 1) // HOURS_PER_DAY).clip(lower_bound=1)
+    seconds_past = (time + pl.duration(hours=1) - cutoff).dt.total_seconds()
+    seconds_per_day = HOURS_PER_DAY * 3600
+    return ((seconds_past + seconds_per_day - 1) // seconds_per_day).clip(lower_bound=1)
 
 
 def add_day_lag(
@@ -756,10 +757,8 @@ def add_day_lag(
         keyed.select("row_id", "series_id", "time", "k_min", "origin_time")
         .join(pl.DataFrame({"extra": range(DAY_LAG_SEARCH_DAYS + 1)}), how="cross")
         .with_columns(k=pl.col("k_min") + pl.col("extra"))
-        .with_columns(
-            lag_time=pl.col("time") - pl.duration(days=pl.col("k")), known_by=known_by.alias("kb")
-        )
-        .select("row_id", "series_id", "k", "lag_time", known_by="kb")
+        .with_columns(lag_time=pl.col("time") - pl.duration(days=pl.col("k")), known_by=known_by)
+        .select("row_id", "series_id", "k", "lag_time", "known_by")
     )
     found = (
         vintage_lookup(wanted=candidates, vintages=vintages)
