@@ -501,11 +501,18 @@ def print_training(*, root: Path) -> None:
     stages = {
         letter: read_json(path=root / "logs" / f"stage_{letter}.json") for letter in ("A", "B")
     }
-    total = sum(stage["gpu_process_hours_logged"] for stage in stages.values())
+    # A stage record's `gpu_process_hours_logged` sums the whole time log at the end of the
+    # stage, so stage B's figure already holds stage A's chains; the chains' own times add up once.
+    total = log["seconds"].sum() / 3600
     print(
         {letter: round(stage["gpu_process_hours_logged"], 2) for letter, stage in stages.items()}
-        | {"total": round(total, 2)}
+        | {"chain total from the time log": round(total, 2)}
+        | {"hours per chain": round(total / log.height, 4)}
     )
+    starts_before_previous_end = (
+        log.sort("start").select(pl.col("start") < pl.col("end").shift(1)).to_series().sum()
+    )
+    print(f"chains that start before the previous chain ended: {starts_before_previous_end}")
 
 
 def print_audit_checks(*, root: Path, rows: pl.DataFrame) -> None:
@@ -883,7 +890,12 @@ def slice_chart(*, slices: pl.DataFrame) -> alt.Chart:
         alt.Chart(frame, mark=alt.MarkDef(type="point", filled=True, size=70))
         .encode(
             x=alt.X("mae_mw:Q", title="MAE (MW; smaller is better)", scale=alt.Scale(zero=True)),
-            y=alt.Y("slice_name:N", title=None, sort=list(SLICE_NAMES.values())),
+            y=alt.Y(
+                "slice_name:N",
+                title=None,
+                sort=list(SLICE_NAMES.values()),
+                axis=alt.Axis(labelLimit=0),
+            ),
             yOffset=alt.YOffset("name:N", sort=list(SYSTEM_NAMES.values())),
             color=alt.Color(
                 "name:N",

@@ -12,7 +12,7 @@ date: 2026-12-13
 kind: other
 size: >-
   Anything else (not simple). (1) What gets stored: about 564 training chains of a neural network
-  (41 monthly folds at 3 seeds for each of 4 full-window arms, a screen of 4 months for 7 further
+  (41 monthly folds at 3 seeds for each of 4 full-window arms, a screen of 4 months for 6 further
   arms, and 12 earlier folds), each of 2 or 3 steps, their forecasts for Great Britain and its 14
   grid supply point (GSP) groups, the pre-training tables, and the scores, all private. (2) More
   than one defensible design: yes (the origins, the weather columns, the pre-training start, the
@@ -67,7 +67,7 @@ best_arm: >-
   K1 issued at 09:00 UTC: mean absolute error (MAE) 752 MW over 29,925 hours, against 870 MW for
   experiment 793's additive model with a Kalman filter (`GK`) and 650 MW for NESO's day-ahead
   forecast; plain difference to `GK` -117.8 MW, 99.29% interval -194.0 to -15.6 MW; C1 (K1 minus
-  0.98 times `GK`) -100.4 MW, 99.29% interval -176.2 to +1.4 MW. Stages A to C only; C5 and C7 are
+  0.98 times `GK`) -100.4 MW, 99.29% interval -176.2 to +1.4 MW. Stages A and B only; C5 and C7 are
   pending.
 headline: >-
   The K1 neural network, trained on Great Britain and its 14 grid supply point groups, has a lower
@@ -84,16 +84,20 @@ lessons: >-
   K1 beats NESO only in spring (721 MW against 737 MW, no interval) and loses most over Christmas
   (2,162 MW against 805 MW) and on days below 0 °C (1,040 MW against 483 MW). On the 4 screen months
   K1 was within 1.1% of NESO, so a 4-month screen understated the gap that 41 months showed. On the
-  screen months with one seed, adding NESO's embedded forecasts lowered K1's MAE by 7.0% and
-  removing the temperature-history columns raised it by 6.6%. An audit found no data or code fault
-  in either input, but K1's own seed 2 scores 4.2% above its seed 0 on the same months, so the
-  size of both effects is unresolved. Fine-tuning left the held-out loss worse than before
+  screen months over 3 seeds, adding NESO's embedded forecasts lowered K1's MAE by 10.3% (95%
+  interval of the 3-seed difference -135.6 to -12.9 MW) and removing the temperature-history
+  columns raised it by 7.0% (-10.3 to +111.1 MW; the t interval over the 3 seeds, +12.6 to +80.6
+  MW, excludes zero). An audit found no data or code fault in either input, and K1's own seed 2
+  scores 28.5 MW (4.2%) above its seed 0 on the same months, so the size of both effects is
+  unresolved. Fine-tuning left the held-out loss worse than before
   fine-tuning in 76 of 126 K1 chains, because the code keeps the fine-tuned weights.
 take_home_message: >-
   A neural network trained on Great Britain's national demand forecasts the next day with an
   average error of 752 MW, which is 13.5% lower than a published statistical model (870 MW) and
   15.8% higher than the system operator's own forecast (650 MW). The gain over the statistical
-  model is small and its interval just touches zero, so the verdict is small gain. The network's
+  model is small and its interval just touches zero, so the verdict is small gain. On 4 months and 3
+  seeds, giving the network the system operator's forecasts of embedded solar and wind generation
+  lowered its error by 10.3%. The network's
   level drifts by up to 1,247 MW in a month and it does worst over Christmas and on days below
   freezing, so the next steps are a level correction that copes with those days and the
   pre-training experiments that have not run yet.
@@ -113,8 +117,8 @@ advice:
     monthly table).
   - >-
     Run a control on 3 seeds before reading it: K1's seed 2 scored 28.5 MW (4.2%) above its seed 0
-    on the same 4 screen months, as large as the 7.0% and 6.6% moves of the two largest controls
-    (Controls).
+    on the same 4 screen months, about 60% of the seed-0 moves of the two largest controls (+44.3
+    and -47.0 MW), and the 3-seed means were +48.4 MW (+7.0%) and -70.2 MW (-10.3%) (Controls).
   - >-
     Keep the step-1 weights when fine-tuning does not lower the held-out loss: in 76 of 126 K1
     chains the fine-tuned weights scored worse on the held-out weeks than the weights before
@@ -169,15 +173,16 @@ difference between the forecast and the measured demand, in megawatts (MW). K1's
 "small gain", defined below. The difference to NESO's forecast is +103 MW (K1 worse), with an
 interval that excludes zero.
 
-**This page reports stages A to C of the experiment. The stages that pre-train K1 on past weather
-(stages D1 and D2) have not run, because they wait for the Great Britain tables of past weather from
-ERA5 (the reanalysis of the European Centre for Medium-Range Weather Forecasts, ECMWF) and CAMS (the
-Copernicus Atmosphere Monitoring Service).** Two of the seven planned contrasts, C5 and C7, are
-therefore pending, and so are the arms `K1-P` (K1 pre-trained on past weather from 2015) and
-`K1-P01` (pre-trained from 2001). The controls are interim. A fresh reviewer agent, a separate
-language-model session that had not worked on the experiment, audited the two controls that moved
-the MAE by more than 5% and found no data or code fault behind either. The Controls section gives
-the audit's result and a rerun of both controls with three seeds.
+**This page reports stages A and B of the experiment: stage A, the screen of the 4 screen months (48
+chains), and stage B, the other 37 months and December 2022 (225 chains). The stages that pre-train
+K1 on past weather (stages D1 and D2) have not run, because they wait for the Great Britain tables
+of past weather from ERA5 (the reanalysis of the European Centre for Medium-Range Weather Forecasts,
+ECMWF) and CAMS (the Copernicus Atmosphere Monitoring Service).** Two of the seven planned
+contrasts, C5 and C7, are therefore pending, and so are the arms `K1-P` (K1 pre-trained on past
+weather from 2015) and `K1-P01` (pre-trained from 2001). The controls are interim. A fresh reviewer
+agent, a separate language-model session that had not worked on the experiment, audited the two
+controls that moved the MAE by more than 5% and found no data or code fault behind either. The
+Controls section gives the audit's result and a rerun of both controls with three seeds.
 
 ## Take-home message
 
@@ -188,7 +193,9 @@ and its interval just touches zero, so the verdict is "small gain" and not "supp
 network loses to the system operator on all but one season, and loses most on days below freezing
 and over Christmas. The neural network's monthly level drifts by up to 1,247 MW, and subtracting its
 recent error did not fix the drift. The next steps are a level correction that copes with holidays
-and cold days, and the pre-training that stages D1 and D2 will test.
+and cold days, and the pre-training that stages D1 and D2 will test. In the interim controls on 4
+months and 3 seeds, adding NESO's forecasts of embedded solar and wind generation lowered the error
+of K1 by 10.3%.
 
 ## Arms and terms
 
@@ -305,7 +312,7 @@ control rows are interim figures from 4 months and 1 seed.
 | No day-of-year columns: MAE rises | 0% to 2% | +1.6% | Yes |
 | No 925 hPa columns: MAE rises | 0% to 2% | -2.9% | No (MAE fell) |
 | No temperature-history columns: MAE rises | 1% to 4% | +6.6% | No (rise larger) |
-| No embedded-capacity columns: MAE rises | 0% to 3% | +3.0% | Yes, at the upper edge |
+| No embedded-capacity columns: MAE rises | 0% to 3% | +3.04% | No (just above the range) |
 | NESO's embedded forecasts added: MAE falls | 0% to 2% | -7.0% | No (fall larger) |
 | Live GSP lags: national MAE falls | 0% to 2% | -0.5% | Yes |
 | Live GSP lags: regional MAE falls | 3% to 15% | -5.6% | Yes |
@@ -324,15 +331,15 @@ lowest national temperature, and Christmas is 24 December to 1 January.
 | Slice | Hours | K1 | `GK` | NESO | NESO debiased |
 |---|---|---|---|---|---|
 | All hours | 29,925 | 752 | 870 | 650 | 656 |
-| Winter | 7,919 | 881 | 930 | 668 | 677 |
+| Winter | 7,919 | 881 | 930 | 667 | 677 |
 | Spring | 8,828 | 721 | 891 | 737 | 742 |
 | Summer | 6,623 | 611 | 764 | 555 | 560 |
 | Autumn | 6,555 | 782 | 877 | 606 | 612 |
 | Coldest tenth of days | 3,024 | 872 | 855 | 703 | 702 |
 | Days below 0 °C | 264 | 1,040 | 829 | 483 | 477 |
-| Winter weekdays | 5,447 | 871 | 904 | 671 | 681 |
+| Winter weekdays | 5,447 | 871 | 903 | 671 | 681 |
 | Bank holidays | 720 | 1,215 | 1,251 | 805 | 844 |
-| Christmas | 671 | 2,162 | 1,671 | 805 | 835 |
+| Christmas | 671 | 2,162 | 1,670 | 805 | 835 |
 | Evening peak (17:00 local) | 1,247 | 921 | 970 | 741 | 759 |
 | Sunniest tenth of summer middays | 84 | 792 | 804 | 745 | 646 |
 
@@ -368,13 +375,16 @@ have no reference. The licence question is in the list of data sources below.
 
 ### Controls (interim)
 
-**The controls are interim, from the 4 screen months, and K1's own seed noise on those months is as
-large as the two controls that moved the MAE by more than 5%.** Each control is read through a 95%
-interval from resampling whole ISO weeks (ISO is the International Organization for Standardization;
-Monday to Sunday weeks of the ISO 8601 calendar; 20 weeks), with seed 0 of the control against seed
-0 of K1 (reference MAE 673.3 MW). The audit of experiment 779 (the K1 network on French national
-demand) showed that resampling weeks overstates the certainty of a control, because K1's error in a
-month is mostly a level held for the whole month. A control is therefore a lead and not a finding.
+**The controls are interim, from the 4 screen months, and over 3 seeds NESO's embedded forecasts
+lowered the MAE by 10.3% while dropping the temperature-history columns raised it by 7.0%.** K1's
+own seed noise on those months (28.5 MW, 4.2%) is smaller than the two seed-0 effects (44.3 MW and
+47.0 MW), and the audit and the rerun below say how far each effect can be trusted. Each control is
+read through a 95% interval from resampling whole ISO weeks (ISO is the International Organization
+for Standardization; Monday to Sunday weeks of the ISO 8601 calendar; 20 weeks), with seed 0 of the
+control against seed 0 of K1 (reference MAE 673.3 MW). The audit of experiment 779 (the K1 network
+on French national demand) showed that resampling weeks overstates the certainty of a control,
+because K1's error in a month is mostly a level held for the whole month. A control is therefore a
+lead and not a finding.
 
 | Control | MAE (MW) | Difference from K1 (MW) | Share of K1's MAE | 95% interval (MW) | t interval (MW) | Audit trigger |
 |---|---|---|---|---|---|---|
@@ -386,7 +396,7 @@ month is mostly a level held for the whole month. A control is therefore a lead 
 | Live GSP lags | 670.1 | -3.1 | -0.5% | -42.7 to +35.1 | -38.5 to +39.5 | Flagged (regional) |
 
 **An audit of the two controls that moved the MAE by more than 5% found no data or code fault behind
-either, and neither move can be separated from the run-to-run noise of one seed.** On the same 4
+either, and neither seed-0 move is much larger than the run-to-run noise of one seed.** On the same 4
 screen months, K1's seed 2 scores 28.5 MW (4.2%) above K1's seed 0 with identical inputs. The 95%
 interval of that seed difference from resampling ISO weeks, -8.0 to +69.0 MW, nearly excludes zero,
 so the interval of a one-seed control leaves out most of the uncertainty that matters. Almost all of
@@ -415,12 +425,20 @@ from before the first ensemble run on file. The change points the same way as th
 and sits within twice the seed noise. The rerun below does not remove the 5,055 rows, because the
 row filter needs an edit of a reviewed script.
 
-**Rerun with seeds 1 and 2 (interim): both effects keep their sign in all three seeds, but only the
-NESO embedded effect has an interval that excludes zero.** The rerun fitted 16 more chains (the two
-controls, seeds 1 and 2, on the 4 screen months; 0.13 hours of chain time on one graphics processing
-unit (GPU) process). Each control seed is paired with the K1 seed of the same number, so seed 1 of a
-control is compared with seed 1 of K1. The new chains ran under code fingerprint d996b6ae, and the
-K1 chains and the seed-0 control chains under f83cac64. The two fingerprints were not diffed.
+**Rerun with seeds 1 and 2 (interim): both effects keep their sign in all three seeds, and the
+3-seed interval excludes zero for NESO's embedded forecasts but not, for the week bootstrap, for
+dropping the temperature history.** The 3-seed means are +48.4 MW (+7.0%) without the
+temperature-history columns and -70.2 MW (-10.3%) with NESO's embedded forecasts added. The
+week-bootstrap interval of the no temperature-history difference, -10.3 to +111.1 MW, contains zero,
+and its t interval over the 3 seeds, +12.6 to +80.6 MW, excludes zero; both intervals of the
+embedded difference exclude zero (-135.6 to -12.9 MW, and -98.9 to -29.2 MW). The weeks resample
+omits month-level error, so neither interval settles the question. The rerun fitted 16 more chains
+(the two controls, seeds 1 and 2, on the 4 screen months; 0.13 hours of chain time on one graphics
+processing unit (GPU) process). Each control seed is paired with the K1 seed of the same number, so
+seed 1 of a control is compared with seed 1 of K1. The 16 new chains ran under code fingerprint
+d996b6ae, and the K1 chains and the seed-0 control chains of the screen months under f83cac64. The
+two fingerprints differ only in `e00799_score.py` and its test file, which no chain runs, so the
+rerun chains ran code identical to K1's chains.
 
 | Control | Seed 0 (MW) | Seed 1 (MW) | Seed 2 (MW) | Mean of 3 seeds (MW) | 95% interval of the 3-seed difference (MW) |
 |---|---|---|---|---|---|
@@ -434,7 +452,8 @@ NESO's embedded forecasts is better in every month of every seed except January 
 and July 2025 seed 1 (+2 MW). The January 2025 change ranges from +28 to -205 MW over the seeds, so
 the sign of the January result depends on the seed. The result is interim for three reasons: it
 covers 4 months, the interval resamples weeks and so omits month-level error, and the third variant
-(no temperature-history without the 5,055 extra rows) has not run.
+(no temperature-history without the 5,055 extra rows) was not run, because it needs a row-filter
+edit in a reviewed script.
 
 **The live GSP lags control lowers the regional MAE by 5.6%, inside its predicted range of 3% to
 15%.** The scorer flags the live GSP lags control only because the move exceeds 5%.
@@ -477,7 +496,7 @@ join hourly values with no smoothing.
 
 **The figure draws the training loss and the held-out loss of each arm, for the test month 2025-07
 and seed 0, with the stored epoch marked by a dot.** The first panel shows the first step, on
-ensemble forecasts from epoch 5 on, so that the end of its curves is readable, and the second panel
+ensemble forecasts from epoch 20 on, so that the end of its curves is readable, and the second panel
 the fine-tuning step. In the first step the held-out loss is still falling slowly when the step
 ends in several arms. The Checks section gives the count of chains that reached the cap of 100
 epochs. In the fine-tuning panel the held-out loss is flat or rises, which is why fine-tuning left
@@ -545,13 +564,14 @@ best of the three only in spring, and its error at Christmas is 2,162 MW against
   `e00799_train.py` keeps the fine-tuned weights even when the held-out loss rose: the step-1
   weights are never a candidate. The loss figure's fine-tuning panel shows flat or rising held-out
   curves.
-- **Failures:** 273 chains ran (48 in stage A, 225 in stage B) and none failed, and the time log
-  holds 0 non-zero exit codes.
-- **GPU time:** stage A used 0.59 GPU-process-hours and stage B 2.57, so 3.15 in all against the
-  part's stop line of 42. The 273 chains took 0.012 GPU-process-hours each, against the plan's 0.03.
-  The run times of the 225 chains of stage B add up to 1.98 hours, so the stage record of 2.57
-  hours includes time outside the chains' own run times. The peak memory of the scorer was not
-  measured.
+- **Failures:** 273 chains ran in stages A and B (48 in stage A, 225 in stage B) and none failed, and
+  the time log holds 0 non-zero exit codes. The 16 chains of the controls rerun, which have no time
+  log entries, also finished, with no failure file, so 289 chains are finished on disk.
+- **GPU time:** the 273 chains of stages A and B ran for 2.57 GPU-process-hours (stage A 0.59, stage
+  B 1.98) against the part's stop line of 42, and each chain took 0.0094 GPU-process-hours against
+  the plan's 0.03. Stage B's record in `stage_B.json` says 2.57 because the figure sums the whole
+  time log, which already holds stage A. The 16 chains of the rerun took 0.13 hours more. The peak
+  memory of the scorer was not measured.
 - **Reviews:** an Opus code review of the first version returned FAIL with four blocking findings
   (B1 to B4) and further findings labelled S1 to S7 and N1 to N7. The code review of the fixed code
   and the review of the smoke test returned PASS, and the managing agent wrote the three review
@@ -602,14 +622,14 @@ best of the three only in spring, and its error at Christmas is 2,162 MW against
   the ECMWF ensemble forecasts (ENS), and for fine-tuning, carry the wrong flag from the first ENS
   day (15 October 2020) to 31 December 2020, for example on 25 and 28 December 2020. None of the 41
   scored folds (January 2023 onwards) has a wrong flag in its test rows. The training rows with a
-  wrong flag are a handful of days (about
-  8) among about 1,900 days of ENS training rows at the first fold. The bug is not corrected for the
-  verdict, and its effect on C1 to C6 is probably small and untested. Experiment 793's additive
-  model is unaffected, because its calendar comes from `e00793_sources.bank_holidays`, which builds
-  the England and Wales holidays by rule for 2001 to 2030 and checks them against the file where
-  the file exists (`calendar_daily.parquet` holds 7 to 8 holidays in every year from 2016). The
-  fix is to build the flag with that function and to test that the flag is 1 on a known bank
-  holiday before 2021.
+  wrong flag are 2 days (25 and 28 December 2020, the only bank holidays from 15 October to 31
+  December 2020) among about 805 days of ENS training rows at the first fold. The bug is not
+  corrected for the verdict, and its effect on C1 to C6 is probably small and untested. Experiment
+  793's additive model is unaffected, because its calendar comes from
+  `e00793_sources.bank_holidays`, which builds the England and Wales holidays by rule for 2001 to
+  2030 and checks them against the file where the file exists (`calendar_daily.parquet` holds 7 to 8
+  holidays in every year from 2016). The fix is to build the flag with that function and to test
+  that the flag is 1 on a known bank holiday before 2021.
 - **The code reviews and the audit found no other input bug.** The remaining findings (S2, S5, S6,
   S7, and N1 to N7) concern the order of work, missing tests, the gate, and thread pinning, and the
   code review's fixes cover them.
@@ -689,7 +709,7 @@ uncertainty.
 | D2 | `K1-P01`, pre-training from 2001, 41 folds | 123 | 14.8 | 20 | D1 finished; 2001 ERA5 and NESO capacity tables validated |
 | E | K1 on the other 11 months of 2022 | 33 | 1.0 | 2 | GB part 4 revisited |
 
-The part's stop line is 42 GPU-process-hours, and stages A and B used 3.15.
+The part's stop line is 42 GPU-process-hours, and stages A and B used 2.57.
 
 ## Method
 
@@ -764,12 +784,14 @@ The bullets describe K1 and then the differences of the other arms.
   reaches neighbouring rows through the lags.
 - **Folds and seeds:** a refit on the first day of each of the 41 months from January 2023 to May
   2026 at each origin, seeds 0, 1, and 2, plus K1 on December 2022 for K1-L's first window. The six
-  controls run on the 4 screen months with seed 0.
+  controls run on the 4 screen months with seed 0, and the no temperature-history control and the
+  control with NESO's embedded forecasts also ran with seeds 1 and 2 (the rerun).
 - **Screen:** the 4 screen months ran first. K1's interim MAE there was 683 MW against 986 MW for
   `GK`, under the limit the plan set for advancing to the remaining months, so K1 advanced to the
   other 37 months.
-- **Compute:** 273 chains in 3.15 GPU-process-hours (stage A 0.59, stage B 2.57), with two workers
-  at a time in a memory-capped, single-threaded unit. Every fitted network and its loss history is
+- **Compute:** 273 chains in 2.57 GPU-process-hours (stage A 0.59, stage B 1.98), run one at a time
+  (the launcher allows up to 2 workers, and no two chains in the time log overlap) in a
+  memory-capped, single-threaded unit. Every fitted network and its loss history is
   saved.
 
 ### Measurement
@@ -814,7 +836,11 @@ The bullets describe K1 and then the differences of the other arms.
 - **`e00799_lookahead.py`:** the row-by-row look-ahead test.
 - **`e00799_score.py`:** scores every arm one fold at a time, builds K1-L, and writes the contrasts,
   the verdict, the slices, the controls, and the screen.
-- **`report/e00799_report.py`:** prints every number on this page and draws the six figures.
+- **`report/e00799_report.py`:** prints every number on this page except those of the controls
+  rerun, and draws the six figures.
+- **`report/e00799_controls_rerun.py`:** scores the no temperature-history control and the control
+  with NESO's embedded forecasts again on seeds 0, 1, and 2, prints the rerun table and the numbers
+  quoted with it, and writes `scratch_controls_rerun/controls_rerun.json`.
 - **`test_e00799_code.py`:** CPU tests of the code above.
 - **Read:** the tables, benchmarks, and fits of experiment 793 under
   `data/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/`, and the network
@@ -826,6 +852,8 @@ The bullets describe K1 and then the differences of the other arms.
       `regional.parquet`, `temperature_deciles.parquet`, and `rows.parquet` (one row per scored
       hour, system, and seed);
     - `logs/`: the log of each chain, `stage_A.json`, `stage_B.json`, and `time_log.jsonl`;
+    - `scratch_controls_rerun/`: `controls_rerun.json`, the 3-seed rerun of the two large controls,
+      written by `report/e00799_controls_rerun.py`;
     - `lookahead/`, `review/`, and `tables/`: the look-ahead counts, the review markers, and the
       built tables.
 - **Data sources:**

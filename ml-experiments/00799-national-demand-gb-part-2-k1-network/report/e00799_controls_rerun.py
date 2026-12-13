@@ -1,8 +1,8 @@
 """Experiment 799: score the two large controls again with seeds 0, 1, and 2 (interim).
 
 The audit of experiment 799 found that K1's own seeds differ by up to 4.2% on the 4 screen months,
-which is as large as the two controls that moved the MAE by more than 5%. This script reads the
-chains of K1 and of the no temperature-history and NESO embedded forecasts controls for the 4
+and the two controls that moved the MAE by more than 5% did so on one seed only. This script reads
+the chains of K1 and of the no temperature-history and NESO embedded forecasts controls for the 4
 screen months and seeds 0, 1, and 2, pairs each control seed with the same K1 seed, and prints
 the MAE change of each seed, the mean change, the change by month, and the 3-seed contrast with a
 95% interval from resampling ISO weeks. It imports the scoring functions of `e00799_score.py`
