@@ -10,9 +10,8 @@ status: planned
 date: 2026-12-13
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: about 250 training chains of a neural network
-  (2 arms at 3 seeds on the 37 months not in the screen, plus the 4 screen months, plus a 4-chain
-  placebo), each of 2 steps, their forecasts for Great Britain and its 14 grid supply point (GSP)
+  Anything else (not simple). (1) What gets stored: about 258 training chains of a neural network
+  (2 arms at 3 seeds on 41 months, and a 12-chain placebo on the 4 screen months), each of 2 steps, their forecasts for Great Britain and its 14 grid supply point (GSP)
   groups, the new PV_Live table, and the scores, all private. (2) More than one defensible design:
   yes (which half-hours form an hour, whether to give the regional rows their own regional solar,
   how correlated the noise of the realistic arm is), so each choice is fixed below. (3) Spans code
@@ -23,30 +22,33 @@ hypothesis: >-
   UTC on the day before) is held back mainly by not knowing the next day's embedded solar
   generation. If K1 is given Sheffield Solar's PV_Live estimate of the solar generation that
   actually happened in each target hour (an oracle, so never a forecast), the MAE of its median
-  falls by at least half of K1's gap to the National Energy System Operator's (NESO's) own
-  forecast.
+  falls by at least 51 MW, half of K1's measured gap to the National Energy System Operator's
+  (NESO's) own forecast. The gap is a yardstick only: NESO's forecast does not know the next day's
+  solar either, so the oracle measures how much of K1's error comes from solar, not why K1 trails
+  NESO.
 prediction: >-
   Written before any fit. Experiment 799 measured K1's MAE at 752 MW and NESO's 09:00 UTC forecast
   at 650 MW, a gap of 102 MW. Prediction for `K1-O`: MAE 660 to 715 MW, which is 5% to 12% below
   K1's, so the oracle closes 36% to 90% of the 102 MW gap, with the best guess near 60%. The gain
   sits in the hours from 08:00 to 17:00 UTC, the sunniest tenth of days shows a larger gain than
-  all days, and the evening peak shows a gain under 3%. `K1-Os` (a realistic solar forecast with
-  the error NESO's own solar forecast makes) closes 10% to 40% of the gap. The placebo (the
-  PV_Live column shuffled across days) moves K1's MAE by less than 2%.
+  all days, and the evening peak shows a gain under 3%. `K1-Ns` (NESO's real solar forecast) closes 15% to 40% of the gap. The placebo (the
+  PV_Live column shuffled across days) moves K1's MAE by less than 2%. `K1-Ns`, K1 plus NESO's
+  real embedded solar forecast, cuts K1's MAE by 3% to 8%: experiment 799's `neso-embedded` control
+  (NESO's solar and wind forecasts together, four screen months) cut it by 47 MW, about 7%, with
+  an interval of -90 to -3.5 MW.
 decision_rule: >-
   Three planned contrasts share a 98.33% interval (Bonferroni across 3), from 20,000 resamples of
   whole calendar months of target days and the seeds 0, 1, and 2, through
   `studies.bootstrap.bootstrap_difference_at_level`. C1 is `K1-O` minus K1, C2 is `K1-O` minus
-  NESO's 09:00 UTC forecast, C3 is `K1-Os` minus K1. The share of the gap closed is (K1 - `K1-O`)
-  / (K1 - NESO), computed on the same 41 months, with its month-block bootstrap interval. The
-  interpretation rule is written before any fit. If the share's interval lies wholly above 50%,
-  solar is a main driver of the gap and the verdict is `supported`. If the interval lies wholly
-  below 20%, solar is not the main driver and the verdict is `refuted`. If the point estimate lies
-  from 20% to 50%, or the interval straddles a boundary, solar is a partial contributor and the
-  verdict is `partly supported` (point estimate from 20% to 50%) or `inconclusive` (interval
-  straddles a boundary and the point estimate is outside 20% to 50%). The threshold is the
-  maintainer's, from the brief, and the experiment gates no production change: the oracle is never
-  a candidate.
+  NESO's 09:00 UTC forecast, C3 is `K1-Ns` minus K1. The verdict reads C1 in MW against two lines
+  fixed before any fit, at half and at one fifth of the 102 MW gap that experiment 799 measured
+  (so the lines do not move with the bootstrap of the gap): `supported` when C1's upper bound is
+  below -51 MW, `refuted` when C1's lower bound is above -20 MW, `partly supported` when neither
+  holds and the point estimate lies from -51 to -20 MW, and `inconclusive` otherwise. The share
+  (K1 - `K1-O`) / 102 MW is printed for the national row, with C1's interval scaled by 102 MW, and
+  the page also gives the gain as a share of K1's own MAE over the daylight hours. The thresholds
+  are the maintainer's, from the brief; the experiment gates no production change, because the
+  oracle is never a candidate.
 benchmark: >-
   K1 (experiment 799's chains `k1`, same folds and seeds), K1-L (experiment 799's level-corrected
   arm), NESO's National Demand Forecast at 09:00 UTC, and experiment 793's `GK`, all read from
@@ -66,8 +68,10 @@ generation. K1 is the neural network behind our Primary substation demand foreca
 on Great Britain's demand. We rerun K1 with one extra input: the solar generation that Sheffield
 Solar's PV_Live service estimates actually happened in each hour of the forecast day. The extra input
 is a deliberate cheat, because no forecast knows it at 09:00 UTC on the day before. If K1's error
-falls by a lot, solar generation is a main reason K1 trails the National Energy System Operator's
-(NESO's) forecast. If the error barely moves, solar generation is not the hard part. We thank NESO,
+falls by a lot, solar generation is a main part of K1's error. If the error barely moves, solar
+generation is not the hard part. The National Energy System Operator's (NESO's) forecast does not
+know the next day's solar either, so we use NESO's MAE only as a yardstick for the size of the
+fall, and a second arm gives K1 NESO's own solar forecast to show what a realistic forecast helps. We thank NESO,
 Elexon, and Sheffield Solar for publishing the demand, forecast, and solar data this experiment
 reads.
 
@@ -122,25 +126,25 @@ the values first published, which is acceptable for an oracle and is stated on t
 - **`K1-Of` is dropped.** The brief asks for an arm given the oracle only in daylight hours. PV_Live
   reports exactly zero at night, which the validation step checks, so `K1-Of`'s inputs would equal
   `K1-O`'s and the arm would repeat `K1-O`. The write-up says so.
-- **`K1-Os`:** K1 plus the same two columns, each multiplied by a lognormal error. The error's
-  spread equals the spread of NESO's own embedded-solar forecast against PV_Live, measured in the
-  same months, so the arm shows how much a solar forecast as good as NESO's would help. The error
-  has two parts, because real forecast errors are correlated across the hours of one day (one cloudy
-  day is wrong at every hour). From NESO's forecast issued at or before 09:00 UTC on the day before,
-  and PV_Live, over the hours in which PV_Live exceeds 5% of capacity, the code computes the log of
-  forecast over PV_Live. It removes the mean (NESO's embedded solar and PV_Live differ in
-  definition, so a level offset is not a forecast error), splits the variance into a day-level part
-  (each day's mean over its daylight hours) and an hourly part (the rest), and draws one day factor
-  and one hourly factor per row from fixed seeds. The draws are fixed per date and series, so every
-  fold sees the same noisy value for a given hour, in training and in scoring. Those spreads use all
-  41 months, including each fold's test month. That uses test-month data to set one noise level, which
-  cannot leak a demand value, and the page states it. The 15-series rows share the day factor of the
-  national row, because a cloudy day is cloudy everywhere in a region and the groups tile the country.
-- **`K1-Op`, a placebo control:** `K1-O` with `pv_live_*` shuffled across days within the same
-  calendar month (each date keeps its own hour profile of another date), 1 seed, on the 4 screen
-  months. The network sees a solar-shaped input that tells it nothing about its own day. K1's MAE
-  must not move beyond the placebo's interval; a move would mean the extra columns change the
-  network's behaviour for a reason other than information.
+- **`K1-Ns`, replacing the synthetic noisy arm:** K1 plus NESO's real embedded solar forecast for
+  the target hour, from the newest issue at or before the origin (`embedded_solar_forecast_gw` of
+  experiment 799's `embedded_09utc.parquet`, solar only), 3 seeds, 41 folds. The brief proposed
+  multiplying PV_Live by a lognormal error with NESO's spread, to show what a realistic solar
+  forecast would help. NESO's real forecast does that with the real error, including its
+  correlation across the hours of one day and its bias, and costs no modelling of the noise.
+  Experiment 799's `neso-embedded` control already cut K1's screen-month MAE by about 7% with solar
+  and wind together. The arm's rows and fits differ from that control only by dropping the wind
+  column. The page also reports the spread of NESO's solar forecast against PV_Live, by hour of
+  day, over the daylight hours.
+- **`K1-Op`, a placebo control:** `K1-O` with the PV_Live columns of each date replaced by those of
+  another date in the same calendar month, the same permutation for all 15 series, in training and
+  test rows alike, 3 seeds, on the 4 screen months. The network sees a solar-shaped input that tells
+  it nothing about its own day. Its paired difference from K1 (3 seeds against K1's 3 seeds, 95%
+  interval over the weeks) must contain zero; a placebo that moves K1's MAE by more than 5% stops
+  the run for an audit, because it would mean the extra columns change the network's behaviour for
+  a reason other than information.
+- **Reference arms for the write-up:** K1-L (experiment 799's level-corrected arm) appears in the
+  error-by-hour plot and the slice table as a second reference, and in no contrast.
 - **Why not more arms:** an oracle for wind, for the day's temperature, or for demand lags is a
   different question. Nothing else in the brief asks for it.
 
@@ -150,8 +154,8 @@ the values first published, which is acceptable for an oracle and is stated on t
 |---|---|---|---|
 | C1 | `K1-O` minus K1 | MAE 5% to 12% below K1's | Size of the gain from perfect solar; reads in MW and as a share |
 | C2 | `K1-O` minus NESO's 09:00 UTC forecast | `K1-O` 0% to 10% above NESO's | Whether perfect solar alone reaches NESO |
-| C3 | `K1-Os` minus K1 | MAE 1.5% to 6% below K1's | How much a realistic solar forecast would help |
-| Share | (K1 - `K1-O`) / (K1 - NESO) | 36% to 90%, near 60% | The interpretation rule decides the verdict |
+| C3 | `K1-Ns` minus K1 | MAE 3% to 8% below K1's | How much NESO's own solar forecast would help |
+| Share | (K1 - `K1-O`) / 102 MW, national row | 36% to 90%, near 60% | Printed for the reader; the verdict reads C1 in MW |
 
 The thresholds are zero for every contrast, because the oracle never ports to production and no
 pipeline step is weighed; only the share's reading sets the verdict. Experiment 799 found that
@@ -168,34 +172,39 @@ most in the middle of a sunny day. A sunniest-day gain is worth reading beside t
 
 ### Interpretation rule and the verdict mapping
 
-- **Closes more than half of the gap (interval wholly above 50%):** solar is a main driver of K1's
-  gap to NESO. Verdict `supported`.
-- **Closes less than 20% (interval wholly below 20%):** solar is not the main driver. Verdict
-  `refuted`, and the take-home message says the next experiment should look at the demand itself
-  (the lags, the calendar, the level) and not at solar.
-- **Closes 20% to 50%:** solar is one of several contributors. Verdict `partly supported` when the
-  point estimate is in this range; `inconclusive` when the interval straddles a boundary and the
-  point estimate is outside this range.
-- **A positive control must pass first:** `K1-O`'s MAE in daylight hours (08:00 to 17:00 UTC) must
-  be below K1's in each of the four screen months. If it is not, the extra columns do not reach the
-  network and the run stops for an audit, because a null oracle that is really a bug looks the same
-  as a null result.
+NESO's forecast does not know the next day's solar either, so the oracle removes solar error that
+NESO's forecast shares, and `K1-O` could close more than 100% of the gap while K1 handles solar as
+well as NESO does. The rule therefore reads C1 as how much of K1's error is solar, and `K1-Ns`
+(C3) with C2 as the answer to whether a realistic solar forecast would close the gap to NESO.
+
+- **C1's upper bound below -51 MW:** solar is a main part of K1's error. Verdict `supported`.
+- **C1's lower bound above -20 MW:** solar is not a main part. Verdict `refuted`, and the
+  take-home message says the next experiment should look at the demand itself (the lags, the
+  calendar, the level), not at solar.
+- **Neither, and the point estimate from -51 to -20 MW:** solar is one of several contributors.
+  Verdict `partly supported`.
+- **Otherwise:** `inconclusive`.
+- **A positive control must pass first:** pooled over the four screen months, `K1-O`'s MAE in the
+  daylight hours (08:00 to 17:00 UTC) must be below K1's, and below K1's in April and July
+  separately; January has too little solar to require it. If it is not, the extra columns do not
+  reach the network and the run stops for an audit, because a null oracle that is really a bug looks
+  the same as a null result.
 - **K1 beats NESO under the oracle:** if `K1-O` is below NESO's MAE, the page says so and reads it
-  against the rule above without changing it.
+  against the rules above without changing them.
 
 Every number printed before the final scoring is labelled interim.
 
 ### Stages, stop lines, and GPU-process-hours
 
-**The experiment runs in two stages, and stops at 5 GPU-process-hours.** The estimate is 0.012
-GPU-process-hours per chain, from experiment 799's measured 20 to 25 seconds for each chain of K1
-and the brief's estimate; the first chain of each stage is timed against the estimate before the
-rest start.
+**The experiment runs in two stages, and stops at 5 GPU-process-hours.** The estimate is about
+0.011 GPU-process-hours per chain, from experiment 799's `time_log.jsonl` (a mean of 32 seconds per
+chain in its stage B, at most 45, and 45 seconds in its stage A); 258 chains take about 2.9 hours.
+The first chain of each stage is timed against the estimate before the rest start.
 
 | Stage | Content | Chains | Estimate | Stop line | Starts when |
 |---|---|---|---|---|---|
-| A, screen | `K1-O` and `K1-Os` on the 4 screen months (3 seeds); `K1-Op` (1 seed) | 12 + 12 + 4 | 0.34 | 1 | Plan reviewed, code reviewed, smoke test passed, PV_Live validated |
-| B, full window | `K1-O` and `K1-Os` on the other 37 months | 111 + 111 | 2.7 | 4 | Stage A passes its gate |
+| A, screen | `K1-O`, `K1-Ns`, and `K1-Op` on the 4 screen months (3 seeds each) | 36 | 0.4 | 1 | Plan reviewed, code reviewed, smoke test passed, PV_Live validated |
+| B, full window | `K1-O` and `K1-Ns` on the other 37 months | 222 | 2.5 | 4 | Stage A passes its gate |
 
 **The futility gate of stage A** advances unless more than 5% of chains fail, or the positive
 control above fails, or the placebo moves K1's screen MAE by more than 5%. It does not stop the
@@ -216,9 +225,17 @@ and the write-up records the measured peak.
 - **Experiment 799's rules keep holding** (INDO and NESO's forecasts, ENS runs, regional inputs,
   ERA5-free training rows), each asserted by experiment 799's look-ahead script, which the new
   script calls on the unchanged columns.
-- **No PV_Live value enters a lag.** The oracle column is the target hour's own value, not a lagged
-  one; the day and week lags remain experiment 799's. A test asserts that no lag column differs from
-  experiment 799's.
+- **PV_Live also reaches the network through the lag slots, and the plan states that channel.**
+  Experiment 799's `add_weather` columns enter `layout.expected`, and `expected_table` gives each
+  lag slot the column's value at the lag's own hour (the same hour a day and a week earlier). Those
+  hours precede the origin, so no look-ahead results, but the network gets PV_Live's past values
+  too. A test asserts that every `*_lag_time` that `expected_table` reads for a PV_Live column is at
+  or before the origin, and that the lag columns of the demand itself equal experiment 799's. The
+  page says which channel carries the gain only if a variant that masks the lagged PV_Live values
+  is run; it is not planned.
+- **A tested mapping joins PV_Live to the series.** PV_Live's `pes_id` 10 to 23 map to GSP group
+  letters through its `pes_list` (the numbers do not follow the letters), and a test asserts all 14
+  groups of `GB_REGIONS` are matched exactly once.
 - **The 14 group series are not weighted by a shortcut.** `K1-O`'s regional rows read their own
   region's generation; the experiment does not rescale the national value by a share.
 - **Declared exception:** the PV_Live revisions are the latest, made after the target day, which
@@ -248,8 +265,8 @@ coverage per window). The plan departs from none of them.
 Every input bug found, how it was detected, and how it was corrected; every data source with its
 licence (Elexon, NESO, and Sheffield Solar's PV_Live under CC BY 4.0); the monthly differences of
 each planned contrast; plots of predicted against actual demand for a sunny week and a cloudy week
-in daylight hours for K1, `K1-O`, and NESO; and the error by hour of day for K1, `K1-O`, `K1-Os`,
-and NESO, with smoothly interpolated weather and no flat holds, so the forecasts look believable.
+in daylight hours for K1, `K1-O`, and NESO; and the error by hour of day for K1, `K1-O`, `K1-Ns`,
+K1-L (experiment 799's level-corrected arm, kept as a second reference), and NESO, with smoothly interpolated weather and no flat holds, so the forecasts look believable.
 Each figure and table carries "oracle". The tone toward NESO, Elexon, and Sheffield Solar is
 collegial.
 
