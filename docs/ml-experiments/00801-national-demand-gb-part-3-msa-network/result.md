@@ -154,8 +154,12 @@ labelled exploratory. The same commit adds this reason to the GB plan.
   and the date-time columns.
 - **The 14 history rows** carry the series' demand, the weather, and the date-time columns of each
   day. Weather for history row `r` is the first 24 hours of that day's own 00:00 UTC ENS run, and
-  row 1 reads the newest run that experiment 793's commit-time table says was committed by the
-  origin, else the previous run, as in experiment 799's `known_at_origin_rules`.
+  the target row reads the newest run that experiment 793's commit-time table says was committed by
+  the origin, else the previous run, as in experiment 799's `known_at_origin_rules`. A history row
+  (rows 1 to 14) whose own run was committed after the origin is dropped and not substituted by the
+  previous run, which replaces the substitution this plan first described for row 1. The code
+  review accepted the change, and the checks list prints how many runs it affects (88 runs in
+  experiment 793's commit-time table).
 - **The history demand reads the vintage tables, token by token.** Every history token, in training
   samples and test samples alike, is the value of the newest settlement run (a published version of
   the values) that `vintage_lookup` of experiment 799 finds with its publication time at or before
