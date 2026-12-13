@@ -99,6 +99,10 @@ WEEKDAYS: Final[int] = 7
 HOURS_PER_DAY: Final[int] = 24
 FORECAST_RANGE_MW: Final[tuple[float, float]] = (5_000.0, 80_000.0)
 """The range outside which a `g` or `gk` forecast of national demand stops the fold."""
+MAX_HOURLY_G_GK_GAP_MW: Final[float] = 5_000.0
+"""The mean absolute gap between `g` and `gk` at one local hour of a fold that stops the fold."""
+SOLAR_FLOOR_W_M2: Final[float] = 1.0
+"""Short-wave radiation below this is set to 0 before it enters `solar`."""
 P0_TARGETS: Final[dict[str, float]] = {"g": 1.565, "gk": 1.544}
 """Experiment 778's positive-control MAPE, percent, that P0 must reproduce."""
 P0_TOLERANCE: Final[float] = 0.001
@@ -776,6 +780,41 @@ class GbFold:
         return f"{self.origin.name}_{self.month}{suffix}"
 
 
+def floor_solar(*, rows: pl.DataFrame) -> pl.DataFrame:
+    """Set `solar` to 0 where the hour's short-wave radiation is below `SOLAR_FLOOR_W_M2`.
+
+    ENS's interpolated short-wave radiation is slightly above 0 at some night hours where ERA5 is
+    exactly 0, and ERA5's own twilight values leave a night hour's `f7` spline fitted over a range
+    of a few hundredths, where the spline is barely identified. The floor makes every night hour's
+    training `solar` exactly 0, so `clamp_solar` holds the forecast there at the training value.
+
+    Args:
+        rows: Rows with `solar` and `solar_capacity_mw`.
+
+    Returns:
+        `rows` with `solar` floored and a boolean `solar_floored` marking the rows it changed.
+    """
+    short_wave = pl.col("solar") * GB_793.solar_capacity_scale_mw / pl.col("solar_capacity_mw")
+    floored = (pl.col("solar") > 0) & (short_wave < SOLAR_FLOOR_W_M2)
+    return rows.with_columns(
+        solar_floored=floored, solar=pl.when(floored).then(0.0).otherwise(pl.col("solar"))
+    )
+
+
+def flag_counts(*, rows: pl.DataFrame, flag: str) -> dict[int, int]:
+    """Count the rows a boolean flag marks, per local hour.
+
+    Args:
+        rows: Rows with `local_hour` and the flag.
+        flag: The boolean column.
+
+    Returns:
+        The count per local hour, for the hours with at least one.
+    """
+    counts = rows.filter(pl.col(flag)).group_by("local_hour").len().sort("local_hour")
+    return dict(zip(counts["local_hour"].to_list(), counts["len"].to_list(), strict=True))
+
+
 def clamp_solar(*, training: pl.DataFrame, rows: pl.DataFrame) -> pl.DataFrame:
     """Clamp `solar` to the range the training rows of the same local hour span.
 
@@ -848,6 +887,30 @@ def check_forecast_range(*, frame: pl.DataFrame, name: str) -> None:
             raise RuntimeError(msg)
 
 
+def check_hourly_gap(*, frame: pl.DataFrame, name: str) -> None:
+    """Refuse a fold where `g` and `gk` differ by more than `MAX_HOURLY_G_GK_GAP_MW` at an hour.
+
+    The mean absolute gap is taken over the fold's test rows of each local hour. The check catches
+    a GAM effect that misbehaves at one hour while the filter's re-weighting hides it in `gk`.
+
+    Args:
+        frame: The fold's forecast rows.
+        name: The fold's name, for the message.
+
+    Raises:
+        RuntimeError: If any local hour's mean absolute gap exceeds the limit.
+    """
+    gaps = (
+        frame.group_by("local_hour")
+        .agg(gap=(pl.col("g") - pl.col("gk")).abs().mean())
+        .filter(pl.col("gap") > MAX_HOURLY_G_GK_GAP_MW)
+        .sort("local_hour")
+    )
+    if gaps.height:
+        msg = f"{name}: mean |g - gk| above {MAX_HOURLY_G_GK_GAP_MW:.0f} MW at {gaps.rows()}"
+        raise RuntimeError(msg)
+
+
 def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
     """Fit and forecast one fold, check the look-ahead rules, and save the fits.
 
@@ -896,8 +959,13 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         days = bad["local_date"].unique().sort().to_list()[:5]
         msg = f"{fold.name}: {bad.height} test hours lack a feature, on {days}"
         raise RuntimeError(msg)
-    updates = clamp_solar(training=training, rows=updates)
-    tests = clamp_solar(training=training, rows=tests)
+    training = floor_solar(rows=training)
+    updates = clamp_solar(training=training, rows=floor_solar(rows=updates))
+    tests = clamp_solar(training=training, rows=floor_solar(rows=tests))
+    floored = {
+        part: flag_counts(rows=rows, flag="solar_floored")
+        for part, rows in (("training", training), ("updates", updates), ("tests", tests))
+    }
     clamped = {
         "updates": clamp_counts(rows=updates),
         "tests": clamp_counts(rows=tests),
@@ -905,14 +973,24 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         "tests_constant_hour": clamp_counts(rows=tests, constant_only=True),
     }
     result = fit_and_filter(
-        training=training,
-        updates=updates.drop("solar_unclamped", "solar_clamped", "solar_constant_hour"),
+        training=training.drop("solar_floored"),
+        updates=updates.drop(
+            "solar_floored", "solar_unclamped", "solar_clamped", "solar_constant_hour"
+        ),
         tests=tests,
         day_types=GB_DAY_TYPES,
         terms=TERMS_GB,
     )
     with (out_dir / f"{fold.name}.pkl").open("wb") as handle:
-        pickle.dump({"fold": fold, "hours": result.hours, "solar_clamped": clamped}, handle)
+        pickle.dump(
+            {
+                "fold": fold,
+                "hours": result.hours,
+                "solar_clamped": clamped,
+                "solar_floored": floored,
+            },
+            handle,
+        )
     frame = result.rows.select(
         "time",
         "local_date",
@@ -920,6 +998,7 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         "target",
         "temp",
         "solar",
+        "solar_floored",
         "solar_unclamped",
         "solar_clamped",
         "solar_constant_hour",
@@ -943,6 +1022,7 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         fold_first_day=pl.lit(first),
     )
     check_forecast_range(frame=frame, name=fold.name)
+    check_hourly_gap(frame=frame, name=fold.name)
     if fold.weather == "ens":
         check_gam_frame(frame=frame, tables=tables)
     print(
@@ -955,7 +1035,9 @@ def run_fold(*, tables: Path, fold: GbFold, out_dir: Path) -> pl.DataFrame:
         f"{int(frame['load1w_fallback'].sum())}; solar clamped to the training range per local "
         f"hour: updates {clamped['updates']}, tests {clamped['tests']}; of which at hours with "
         f"constant training solar: updates {clamped['updates_constant_hour']}, tests "
-        f"{clamped['tests_constant_hour']}.",
+        f"{clamped['tests_constant_hour']}; solar floored below {SOLAR_FLOOR_W_M2} W/m² per local "
+        f"hour: training {floored['training']}, updates {floored['updates']}, tests "
+        f"{floored['tests']}.",
         flush=True,
     )
     partial = done.with_suffix(".parquet.partial")

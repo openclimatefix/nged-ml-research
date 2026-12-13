@@ -393,3 +393,16 @@ whose training `solar` is constant, which the saved predictions flag in `solar_c
 beside the unclamped input `solar_unclamped`. The counts per fold and local hour are reported
 below once the real folds have run. Each fold also refuses a `G` or `GK` forecast outside 5 to
 80 GW.
+
+**The GAM sets `solar` to 0 wherever the hour's short-wave radiation is below 1 W/m², a post hoc
+working decision made on 2026-12-13 after the March 2025 smoke fold.** The working decision awaits
+the maintainer's review on Monday. ENS's interpolated short-wave radiation is about 0.01 W/m² at
+local midnight to 02:00 on 29 days of March 2025, where ERA5 is exactly 0. ERA5's own twilight
+values leave those hours' training `solar` spread over a range of a few hundredths, where the `f7`
+spline is barely identified. On the March smoke fold, `G` missed by 9 to 15 GW at those hours,
+while `GK` and the same fold on ERA5 weather missed by under 1.1 GW. The floor applies to the
+training, update, and test rows alike, before the clamp, and the saved predictions flag each
+floored row in `solar_floored`. The 1 W/m² threshold was chosen after seeing the March fold. Each
+fold also refuses a local hour where the mean absolute gap between `G` and `GK` exceeds 5 GW, a
+check on the pipeline rather than on forecast skill. The floored-row counts by local hour are
+tabled below once the smoke folds have run.

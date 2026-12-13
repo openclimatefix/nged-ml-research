@@ -11,6 +11,7 @@ import os
 import signal
 import sys
 import threading
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Never
@@ -1871,6 +1872,7 @@ def _fold_rows(*, days: list[date], solar: list[float]) -> pl.DataFrame:
                     "weather_end": stamp,
                     **{column: 1.0 for column in gam.FEATURE_COLUMNS if column != "solar"},
                     "solar": value,
+                    "solar_capacity_mw": GB_793.solar_capacity_scale_mw,
                 }
             )
     return pl.DataFrame(rows)
@@ -1882,7 +1884,7 @@ def test_run_fold_hands_the_clamped_rows_to_the_fit(monkeypatch, tmp_path):
     test_days = [date(2025, 4, 1), date(2025, 4, 2)]
     measured = _fold_rows(days=train_days, solar=[1.0, 5.0, 9.0])
     tests = _fold_rows(days=test_days, solar=[12.0]).with_columns(
-        solar=pl.when(pl.col("local_hour") == 3).then(0.01).otherwise(pl.col("solar"))
+        solar=pl.when(pl.col("local_hour") == 3).then(2.0).otherwise(pl.col("solar"))
     )
     monkeypatch.setattr(gam, "gb_features", lambda **_: measured)
     monkeypatch.setattr(gam, "forecast_rows", lambda **_: tests)
@@ -1899,7 +1901,8 @@ def test_run_fold_hands_the_clamped_rows_to_the_fit(monkeypatch, tmp_path):
         gam.run_fold(tables=tmp_path, fold=fold, out_dir=tmp_path)
     seen = captured["tests"].sort("local_hour")
     assert seen["solar"].to_list() == [0.0, 0.0, 9.0, 9.0]
-    assert seen["solar_unclamped"].to_list() == [0.01, 0.01, 12.0, 12.0]
+    assert seen["solar_unclamped"].to_list() == [2.0, 2.0, 12.0, 12.0]
+    assert seen["solar_floored"].to_list() == [False] * 4
     assert seen["solar_clamped"].to_list() == [True] * 4
     assert seen["solar_constant_hour"].to_list() == [True, True, False, False]
     assert "solar_clamped" not in captured["updates"].columns
@@ -1927,3 +1930,83 @@ def test_run_fold_resumes_from_a_saved_fold(monkeypatch, tmp_path):
     saved.write_parquet(tmp_path / f"{fold.name}.parquet")
     monkeypatch.setattr(gam, "gb_features", lambda **_: pytest.fail("refitted a saved fold"))
     assert gam.run_fold(tables=tmp_path, fold=fold, out_dir=tmp_path).equals(saved)
+
+
+def test_the_solar_floor_zeroes_a_near_degenerate_night_hour():
+    terms = ("daytype_dls", "load1w", "f7")
+    rng = np.random.default_rng(seed=3)
+    training = _night_rows(n=400, solar=0.0).with_columns(
+        solar=pl.Series(np.where(rng.random(400) < 0.1, rng.uniform(0.0, 0.05, 400), 0.0)),
+        solar_capacity_mw=pl.lit(GB_793.solar_capacity_scale_mw),
+    )
+    tests = _night_rows(n=3, solar=0.0).with_columns(
+        solar=pl.Series([0.0, 0.236, 3.0]),
+        solar_capacity_mw=pl.lit(GB_793.solar_capacity_scale_mw),
+    )
+    floored_training = gam.floor_solar(rows=training)
+    assert floored_training["solar"].max() == 0.0
+    floored = gam.floor_solar(rows=tests)
+    assert floored["solar"].to_list() == [0.0, 0.0, 3.0]
+    assert floored["solar_floored"].to_list() == [False, True, False]
+    assert gam.flag_counts(rows=floored, flag="solar_floored") == {23: 1}
+    model = gam.fit_hour(hour=23, rows=floored_training, day_types=8, terms=terms)
+    held = gam.clamp_solar(training=floored_training, rows=floored)
+    forecast = gam.effect_matrix(model=model, rows=held).sum(axis=1)
+    at_zero = gam.effect_matrix(model=model, rows=tests.with_columns(solar=0.0)).sum(axis=1)
+    np.testing.assert_array_equal(forecast, at_zero)
+
+
+def test_the_hourly_gap_guard_refuses_a_gam_hidden_by_the_filter():
+    frame = pl.DataFrame(
+        {"local_hour": [0, 0, 12], "g": [40_000.0, 41_000.0, 30_000.0], "gk": [30_000.0] * 3}
+    )
+    with pytest.raises(RuntimeError, match="mean"):
+        gam.check_hourly_gap(frame=frame, name="test")
+    gam.check_hourly_gap(frame=frame.with_columns(g=pl.col("gk") + 4_000.0), name="test")
+
+
+def _fake_fit_result(*, g_offset_at_hour_3: float) -> Callable[..., object]:
+    """A fake `fit_and_filter` returning forecasts with every column `run_fold` selects."""
+
+    def fake(**kwargs: object) -> object:
+        tests = kwargs["tests"]
+        assert isinstance(tests, pl.DataFrame)
+        rows = tests.with_columns(
+            **{column: pl.lit(None, dtype=pl.Datetime("us")) for column in gam.PROVENANCE},
+            known_by=pl.col("time"),
+            temp=pl.lit(10.0),
+            g=30_000.0 + pl.when(pl.col("local_hour") == 3).then(g_offset_at_hour_3).otherwise(0),
+            gk=pl.lit(30_000.0),
+            states_used=pl.lit(1),
+            filter_row_end=pl.col("time"),
+            filter_features_end=pl.col("time"),
+            train_features_end=pl.col("time"),
+        ).with_columns(
+            ens_fallback=pl.lit(False),
+            load1d_fallback=pl.lit(False),
+            load1w_fallback=pl.lit(False),
+        )
+        return gam.FitResult(rows=rows, hours={}, evaluations=0)
+
+    return fake
+
+
+@pytest.mark.parametrize(("offset", "written"), [(0.0, True), (9_000.0, False)])
+def test_run_fold_guards_the_forecasts_before_writing_them(monkeypatch, tmp_path, offset, written):
+    fold = gam.GbFold(origin=GB_793.headline, month="2025-04", weather="era5")
+    train_days = [date(2025, 3, 1) + timedelta(days=k) for k in range(10)]
+    monkeypatch.setattr(gam, "gb_features", lambda **_: _fold_rows(days=train_days, solar=[5.0]))
+    monkeypatch.setattr(
+        gam, "forecast_rows", lambda **_: _fold_rows(days=[date(2025, 4, 1)], solar=[5.0])
+    )
+    monkeypatch.setattr(gam, "check_weather_fill", lambda **_: 0)
+    monkeypatch.setattr(gam, "target_cutoff", lambda **_: datetime(2025, 3, 20))
+    monkeypatch.setattr(gam, "fit_and_filter", _fake_fit_result(g_offset_at_hour_3=offset))
+    path = tmp_path / f"{fold.name}.parquet"
+    if written:
+        frame = gam.run_fold(tables=tmp_path, fold=fold, out_dir=tmp_path)
+        assert pl.read_parquet(path).equals(frame)
+    else:
+        with pytest.raises(RuntimeError, match="mean"):
+            gam.run_fold(tables=tmp_path, fold=fold, out_dir=tmp_path)
+        assert not path.exists()
