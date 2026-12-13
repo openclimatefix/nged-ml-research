@@ -163,8 +163,8 @@ labelled exploratory. The same commit adds this reason to the GB plan.
   committed at most 9 hours after initialisation, while a row 2 own run is late only if it is
   committed more than 33 hours after initialisation. The only runs committed later than 9 hours
   are 15 runs initialised in November 2026, 14 of them more than 33 hours late, because the
-  table records one commit time, 17 November 2026, for all of them. Those runs lie in the sealed months, so the rule drops no
-  history row of any scored fold.
+  table records one commit time, 17 November 2026, for all of them. Those runs lie in the sealed
+  months, so the rule drops no history row of any scored fold.
 - **The history demand reads the vintage tables, token by token.** Every history token, in training
   samples and test samples alike, is the value of the newest settlement run (a published version of
   the values) that `vintage_lookup` of experiment 799 finds with its publication time at or before
@@ -281,7 +281,11 @@ fold and one seed at a time, and its expected peak is about 2 GB (11 quantiles, 
 - **No GPU use before the markers.** The plan commit and the code tests on CPU come first; nothing
   runs on the GPU before the manager records the markers.
 - **Real-environment smoke test:** one epoch of every arm on the real device and the real files,
-  with output in a scratch folder, then every later stage on validation rows only. Three guards stay
+  with output in a scratch folder, then every later stage on validation rows only. Each smoke chain
+  also runs the code path of a test month (the row set of kind `test`, its finite check, and the
+  attention record) on the held-out validation rows of its last step, which all lie before the
+  fold's first day, and it refuses any row on or after that day, so the smoke test never reads a
+  test month. Three guards stay
   in the code: a test that every attribute taken from an imported module exists, a failure record
   that stores the exception message and traceback, and a distinct non-zero exit code for a failed
   chain.
