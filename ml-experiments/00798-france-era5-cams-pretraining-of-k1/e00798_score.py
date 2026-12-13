@@ -518,8 +518,8 @@ def write_parquet_atomic(*, frame: pl.DataFrame, path: Path) -> None:
 def median_minus_mean_forecast(*, losses: pl.DataFrame) -> pl.DataFrame:
     """Return, per arm, the median forecast minus the mean of the 11 quantiles, and its error.
 
-    The network emits 11 quantiles and no mean, so the mean forecast is the mean of the 11 quantile
-    columns. The table is for the national series, the only series that `losses` holds.
+    The neural network emits 11 quantiles and no mean, so the mean forecast is the mean of the
+    11 quantile columns. The table is for the national series, the only series that `losses` holds.
 
     Args:
         losses: The per-row losses.

@@ -121,7 +121,11 @@ class ColumnSource:
 # the stamp) and experiment 778's start-of-hour labels. An ENS hourly row is the mean of two
 # half-hour values, so each instantaneous ERA5 variable takes the mean of its stamps at `t` and
 # `t + 1 h` (gate 4: the 2 m temperature misfit to the ENS 08:00 UTC values on the overlap is
-# 0.581 K with the mean, against 0.685 K with the stamp alone).
+# 0.581 K with the mean, against 0.685 K with the stamp alone). To regenerate the comparison, run
+# `e00798_score.py --mode hour_profile` once as coded and once with `mean_of_bounding_stamps=False`
+# on the six instantaneous entries below, and compare the 2 m temperature rows of the two
+# `era5_minus_ens.parquet` files (the review's figures came from a scratch script on the 2020-10-15
+# to 2024-06-30 overlap).
 ENS_COLUMN_MAP: Final[dict[str, ColumnSource]] = {
     "temperature_2m_mean": ColumnSource(
         table="era5", column="t2m_k", offset=-KELVIN, mean_of_bounding_stamps=True

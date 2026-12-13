@@ -511,6 +511,52 @@ def test_instantaneous_era5_hours_average_their_bounding_stamps(tmp_path: Path) 
     assert weather["time"].max() == datetime(2018, 1, 1, 3)
 
 
+def test_the_expver_filter_drops_provisional_rows_inside_the_read_window(tmp_path: Path) -> None:
+    """An ERA5T row (`expver_instant` 0005) before `end` is dropped, so its two hours are null."""
+    stamps = pl.datetime_range(
+        datetime(2018, 1, 1), datetime(2018, 1, 1, 6), interval="1h", eager=True
+    ).dt.replace_time_zone("UTC")
+    expver = ["0001"] * len(stamps)
+    expver[2] = "0005"
+    bases = {
+        "t2m_k": 280.0,
+        "d2m_k": 270.0,
+        "t925_k": 275.0,
+        "u10_m_s": 1.0,
+        "v10_m_s": 1.0,
+        "inversion_k": 1.0,
+        "strd_w_m2": 300.0,
+        "tp_mm": 0.1,
+    }
+    era5 = pl.DataFrame({"series_id": "FR", "time": stamps, "expver_instant": expver}).with_columns(
+        **{
+            column: pl.Series(np.arange(len(stamps), dtype=float) * 2 + base)
+            for column, base in bases.items()
+        }
+    )
+    era5_path = tmp_path / "era5.parquet"
+    cams_path = tmp_path / "cams.parquet"
+    era5.write_parquet(era5_path)
+    cams_times = pl.datetime_range(
+        datetime(2018, 1, 1, 0, 15), datetime(2018, 1, 1, 6), interval="15m", eager=True
+    ).dt.replace_time_zone("UTC")
+    pl.DataFrame({"series_id": "FR", "time": cams_times, "ghi_w_m2": 100.0}).write_parquet(
+        cams_path
+    )
+    weather = read_hourly_weather(
+        country=COUNTRY,
+        end=datetime(2018, 1, 1, 6),
+        sealed=False,
+        era5_path=era5_path,
+        cams_path=cams_path,
+    ).filter(pl.col("series_id") == "FR")
+    temperature = dict(weather.select("time", "temperature_2m_mean").iter_rows())
+    assert temperature[datetime(2018, 1, 1, 0)] is not None
+    assert temperature[datetime(2018, 1, 1, 1)] is None
+    assert temperature[datetime(2018, 1, 1, 2)] is None
+    assert temperature[datetime(2018, 1, 1, 3)] is not None
+
+
 # ---------------------------------------------------------------------------------------------
 # Real tables
 # ---------------------------------------------------------------------------------------------

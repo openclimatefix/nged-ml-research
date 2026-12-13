@@ -31,6 +31,7 @@ import sys
 import time
 import traceback
 from dataclasses import asdict
+from datetime import timedelta
 from pathlib import Path
 
 import polars as pl
@@ -183,7 +184,10 @@ def run_chain(  # noqa: PLR0915 - one function holds the chain state, as in 779
                 f"latest demand {demand_time}, ERA5T starts {ERA5T_FIRST}",
                 flush=True,
             )
-            if not (weather_time < limit and demand_time < limit and weather_time < ERA5T_FIRST):
+            latest_stamp = weather_time + timedelta(
+                hours=1
+            )  # an hourly mean reads the stamp at t + 1 h
+            if not (latest_stamp < limit and demand_time < limit and latest_stamp < ERA5T_FIRST):
                 msg = f"step 0 of {arm.name} {month} reads past the cut-off {limit}"
                 raise OriginError(msg)
             latest = {
