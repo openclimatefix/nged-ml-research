@@ -264,6 +264,64 @@ def archive_capacity_as_known(*, issues: pl.DataFrame, days: list[date]) -> pl.D
     )
 
 
+def overlap_comparison(*, joined: pl.DataFrame, first_archive_day: date) -> dict[str, Any]:
+    """Compare the restated capacity with the archive's as-known value on every overlap day.
+
+    The overlap is every day from the first archive day to the last day of `joined` whose archive
+    value exists. The comparison is printed by month and returned with every day.
+
+    Args:
+        joined: `restated_capacity` joined to `archive_capacity_as_known` on `local_date`, with the
+            archive's columns suffixed `_archive`.
+        first_archive_day: The first local day with an archive value.
+
+    Returns:
+        The days compared, for each of solar and wind the mean absolute difference and the largest
+        absolute difference in MW with its date, and every day's restated and archive values.
+    """
+    days = (
+        joined.filter(
+            (pl.col("local_date") >= first_archive_day)
+            & pl.col("solar_capacity_mw_archive").is_not_null()
+            & pl.col("wind_capacity_mw_archive").is_not_null()
+        )
+        .select(
+            "local_date",
+            *[
+                pl.col(f"{kind}_capacity_mw{suffix}").alias(f"{kind}_{name}_mw")
+                for kind in ("solar", "wind")
+                for suffix, name in (("", "restated"), ("_archive", "archive"))
+            ],
+        )
+        .sort("local_date")
+    )
+    summary: dict[str, Any] = {"days": days.height}
+    for kind in ("solar", "wind"):
+        gap = (pl.col(f"{kind}_archive_mw") - pl.col(f"{kind}_restated_mw")).alias("gap")
+        worst = days.with_columns(gap).sort(pl.col("gap").abs(), descending=True).row(0, named=True)
+        summary[kind] = {
+            "mean_abs_difference_mw": days.select(gap.abs().mean()).item(),
+            "largest_abs_difference_mw": abs(worst["gap"]),
+            "largest_on": str(worst["local_date"]),
+        }
+    monthly = (
+        days.group_by(pl.col("local_date").dt.strftime("%Y-%m").alias("month"))
+        .agg(pl.exclude("local_date").mean())
+        .sort("month")
+    )
+    for row in monthly.iter_rows(named=True):
+        print(
+            f"capacity overlap {row['month']}: solar restated {row['solar_restated_mw']:.0f} MW, "
+            f"archive {row['solar_archive_mw']:.0f} MW; wind restated "
+            f"{row['wind_restated_mw']:.0f} MW, archive {row['wind_archive_mw']:.0f} MW",
+            flush=True,
+        )
+    summary["every_day"] = [
+        {**row, "local_date": str(row["local_date"])} for row in days.iter_rows(named=True)
+    ]
+    return summary
+
+
 def capacity_series(
     *, restated: pl.DataFrame, issues: pl.DataFrame
 ) -> tuple[pl.DataFrame, dict[str, Any]]:
@@ -319,6 +377,7 @@ def capacity_series(
             .otherwise(pl.col(f"{kind}_capacity_mw") * scale)
             / 1000.0
         )
+    report["overlap"] = overlap_comparison(joined=joined, first_archive_day=first_archive_day)
     series = joined.with_columns(**exprs).select(
         "local_date",
         "solar_capacity_gw",

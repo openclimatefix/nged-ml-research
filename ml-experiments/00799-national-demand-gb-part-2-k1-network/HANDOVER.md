@@ -68,3 +68,47 @@ chain finished under other code, and the scorer refuses such a chain unless it i
 - `K1-L` needs consecutive months; stage B's December 2022 chains seed January 2023's window.
 - A per-file `ty` override (`import-not-found = "ignore"`) in `pyproject.toml` covers this folder,
   as for 779, because `torch` is not installed in the default environment.
+
+## Stage D1 (K1-P, K1-E200, placebo): order of work
+
+The D1 code is in the `e00799_d1_*.py` files and reads the same world as stages A to E. The D1
+stages need the three markers `d1_code_review`, `d1_fixed_code_review`, and `d1_smoke_review`
+(`D1_MARKERS`), which are recorded under the `d1_` names, not under the names of stages A to C.
+
+1. **Smoke world first.** Run `e00799_world.py vintages --smoke`, then `e00799_world.py build
+   --origin 09utc --smoke`, so that the smoke folder holds `tables/vintages.parquet`,
+   `tables/rows_09utc/`, and `tables/embedded_issues.parquet`.
+2. **Smoke step 0.** Run `e00799_d1_step0.py build --smoke` into the same smoke folder. It reads the
+   world tables from the smoke folder (`data_root(holds="vintages.parquet")`) and writes
+   `tables/step0_base/` there. A later smoke chain reads `step0_base` from the smoke folder once it
+   exists (`data_root(holds="step0_base")`), and the real folder otherwise.
+3. **Weather tables.** The launcher and the readers refuse with exit code 10 until the GB ERA5 and
+   CAMS tables exist, hold the planned columns and at least 1,000,000 rows, and span 2015-01-01 to
+   the first day of the last development fold. The validated tables are the manager's go.
+4. **Data checks before any fit** (no GPU, torch-free): `e00799_d1_checks.py --mode overlap`
+   (ERA5 and CAMS minus ENS per variable, by hour of day, and the CAMS-to-ENS irradiance ratio) and
+   `--mode finite` (the share of finite cells per input column per fold). Both write under
+   `<experiment folder>/checks/`. The real `e00799_d1_step0.py build` prints the restated against
+   archive capacity by month, and stores every overlap day in `step0_build_report.json`.
+5. **Real run.** `e00799_launch.py D1smoke`, `D1ctl`, then the stages in the order of
+   `D1_STAGES`. `e00799_d1_score.py` reads every chain that has a `done.json`. It refuses chains
+   finished under a fingerprint that is neither the current one nor passed with
+   `--accept-fingerprint`, and it prints the fingerprints it reads.
+
+Choices the plan left open, for the write-up:
+
+- **Regional step-0 rows** exist where the 799 build holds a group vintage, not where a raw `sf_mw`
+  value exists. Targets before 2020-08-10 are masked, so those rows train the national series only.
+- **The placebo's clock-change days** (a demand day of 24 hours given a donor day of 23 or 25 hours)
+  are dropped from both `K1-P` and the placebo, and each chain prints and records their count in
+  `summary.json` (`step0.clock_change_days_dropped`).
+- **C5's lower bound** in the six-outcome mapping is the 99.29% bootstrap bound; its upper bound is
+  the wider of the bootstrap and t bounds, which is the sign-agreement rule of the production flag.
+  D-C2 to D-C4 use the wider bound on both sides.
+- **D-C4** in `d1_e200.json` is read against `k1` and says so (`reference_arm`); in `d1_final.json`
+  it is read against the comparator arm that the control check selected.
+- **The ERA5-to-ENS shift** is in each chain's `summary.json` (`standardiser_shift_by_step`), with
+  the ENS rows' own mean and standard deviation beside the kept step-0 statistics.
+- **Capacity** at step 0 is the start-of-day value, so it differs from `origins_09utc` on the days
+  an update arrives before 09:00 UTC (mean absolute difference about 5 MW, largest about 1.5 GW). A
+  test checks this on the real data.

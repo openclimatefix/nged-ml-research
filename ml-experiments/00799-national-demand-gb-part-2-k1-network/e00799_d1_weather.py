@@ -72,6 +72,12 @@ ERA5_REQUIRED: Final[tuple[str, ...]] = (
     "inversion_k",
 )
 CAMS_REQUIRED: Final[tuple[str, ...]] = ("series_id", "time", "ghi_w_m2")
+FIRST_WEATHER_STAMP: Final[datetime] = datetime(2015, 1, 1, 1, tzinfo=UTC).replace(tzinfo=None)
+"""A table's first stamp must be at or before this instant (the first hour of 2015-01-01)."""
+LAST_WEATHER_STAMP: Final[datetime] = datetime(2026, 5, 1, tzinfo=UTC).replace(tzinfo=None)
+"""A table's last stamp must be at or after the first day of the last development fold."""
+MIN_TABLE_ROWS: Final[int] = 1_000_000
+"""The fewest rows a real table holds: 15 series over 11 years of hourly stamps is 1.4 million."""
 SourceTableType = Literal["era5", "cams"]
 
 
@@ -150,25 +156,62 @@ read as degrees Celsius or a rate read as an accumulation."""
 
 
 def weather_tables_problem(
-    *, era5_path: Path = ERA5_PATH, cams_path: Path = CAMS_PATH
+    *,
+    era5_path: Path = ERA5_PATH,
+    cams_path: Path = CAMS_PATH,
+    first_needed: datetime | None = FIRST_WEATHER_STAMP,
+    last_needed: datetime | None = LAST_WEATHER_STAMP,
+    min_rows: int = MIN_TABLE_ROWS,
 ) -> str | None:
-    """Return why the GB ERA5 and CAMS tables cannot be read, or None when both exist.
+    """Return why the GB ERA5 and CAMS tables cannot be read, or None when both can.
+
+    A table passes when it exists, holds the planned columns, has at least `min_rows` rows, and
+    its first and last stamps reach `first_needed` and `last_needed`.
 
     Args:
         era5_path: `era5_population_weighted.parquet` of the GB extension.
         cams_path: `cams15_population_weighted.parquet` of the GB extension.
+        first_needed: The table's first stamp must be at or before this naive UTC instant, or None
+            to skip the check.
+        last_needed: The table's last stamp must be at or after this naive UTC instant, or None to
+            skip the check.
+        min_rows: The fewest rows a table may hold.
 
     Returns:
-        A message naming each missing file, or None.
+        A message naming each missing file or failed check, or None.
     """
     missing = [path for path in (era5_path, cams_path) if not path.exists()]
-    if not missing:
+    if missing:
+        names = ", ".join(str(path) for path in missing)
+        return (
+            f"the GB ERA5 and CAMS tables of experiment 789's extension are missing: {names}; "
+            "stage D1 waits for them to be built and validated"
+        )
+    problems: list[str] = []
+    for path, required in ((era5_path, ERA5_REQUIRED), (cams_path, CAMS_REQUIRED)):
+        absent = [name for name in required if name not in pl.read_parquet_schema(path)]
+        if absent:
+            problems.append(f"{path} lacks the columns {absent}")
+            continue
+        span = (
+            pl.scan_parquet(path)
+            .select(
+                rows=pl.len(),
+                first=naive_utc().min(),
+                last=naive_utc().max(),
+            )
+            .collect()
+            .row(0, named=True)
+        )
+        if span["rows"] < min_rows:
+            problems.append(f"{path} holds {span['rows']} rows, fewer than {min_rows}")
+        if first_needed is not None and (span["first"] is None or span["first"] > first_needed):
+            problems.append(f"{path} starts at {span['first']}, after {first_needed}")
+        if last_needed is not None and (span["last"] is None or span["last"] < last_needed):
+            problems.append(f"{path} ends at {span['last']}, before {last_needed}")
+    if not problems:
         return None
-    names = ", ".join(str(path) for path in missing)
-    return (
-        f"the GB ERA5 and CAMS tables of experiment 789's extension are missing: {names}; "
-        "stage D1 waits for them to be built and validated"
-    )
+    return "the GB ERA5 and CAMS tables fail their checks: " + "; ".join(problems)
 
 
 def naive_utc(*, column: str = "time") -> pl.Expr:

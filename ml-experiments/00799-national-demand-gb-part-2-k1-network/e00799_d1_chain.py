@@ -52,6 +52,7 @@ from e00799_d1_step0 import (
     assert_before_cutoff,
     build_step0,
     data_root,
+    kept_column_shift,
     rows_within_months,
     select_step0_rows,
     step0_layout,
@@ -105,6 +106,8 @@ class Fitted:
         layout: The last step's layout.
         val_rows: The held-out rows of the last step.
         step0: What step 0 read (empty for an arm without a step 0).
+        shift: For each step after the first, each column that the kept standardiser already
+            held, with the step's own mean and standard deviation beside the kept ones.
         scale_rows: How many ENS rows fixed the target scale.
     """
 
@@ -116,6 +119,7 @@ class Fitted:
     layout: Layout
     val_rows: pl.DataFrame
     step0: dict[str, Any]
+    shift: dict[str, dict[str, dict[str, float]]]
     scale_rows: int
 
 
@@ -176,6 +180,7 @@ def fit_chain(
     results: list[StepResult] = []
     counts: dict[str, int] = {}
     info: dict[str, Any] = {}
+    shift: dict[str, dict[str, dict[str, float]]] = {}
     val_rows = pl.DataFrame()
     for index, step in enumerate(steps):
         layout = step0_layout(settings=settings, arm=arm, step=step)
@@ -202,13 +207,20 @@ def fit_chain(
                 **assert_before_cutoff(settings=settings, rows=used, cutoff=step0.cutoff),
                 "rows_within_3_months": rows_within_months(rows=used, month=month),
                 "rows": used.height,
+                "clock_change_days_dropped": step0.clock_change_days,
                 "permutation": step0.donors.as_json() if arm.step0_source == "placebo" else None,
             }
             print(
                 f"{arm.name} {month} step 0: cut-off {step0.cutoff}, latest weather "
                 f"{info['latest_weather_time']}, latest demand {info['latest_demand_time']}, "
-                f"{used.height} rows, {info['rows_within_3_months']} within 3 months",
+                f"{used.height} rows, {info['rows_within_3_months']} within 3 months, "
+                f"{step0.clock_change_days} placebo clock-change days dropped",
                 flush=True,
+            )
+        if standardiser is not None:
+            already = tuple(column for column in layout.features if column in standardiser)
+            shift[step.name] = kept_column_shift(
+                train=train_rows, kept=standardiser, columns=already
             )
         standardiser = step_standardiser(layout=layout, train=train_rows, previous=standardiser)
         table, table_start = expected_table(
@@ -260,6 +272,7 @@ def fit_chain(
         layout=last_layout,
         val_rows=val_rows,
         step0=info,
+        shift=shift,
         scale_rows=scale_rows.height,
     )
 
@@ -283,7 +296,7 @@ def ens_frame(
         settings=settings,
         arm=arm,
         month=month,
-        root=data_root(settings=settings, root=root),
+        root=data_root(settings=settings, root=root, holds="vintages.parquet"),
         sealed=sealed,
     )
     return with_public_holiday_flag(frame=rows) if arm.corrected_holidays else rows
@@ -377,6 +390,7 @@ def run_chain(
         "torch_version": torch.__version__,
         "layout": asdict(fitted.layout),
         "standardiser": fitted.standardiser,
+        "standardiser_shift_by_step": fitted.shift,
         "target_scale": {
             series: {"mean_mw": float(mean), "std_mw": float(std)}
             for series, mean, std in zip(scale.series_ids, scale.mean_mw, scale.std_mw, strict=True)

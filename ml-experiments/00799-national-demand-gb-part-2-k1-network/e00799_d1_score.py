@@ -54,8 +54,9 @@ from e00799_gate import (
     EXIT_GATE,
     add_common_arguments,
     chain_dir,
-    chain_finished,
+    chain_fingerprint,
     check_months,
+    code_fingerprint,
     foreign_chains,
     gate_or_smoke,
 )
@@ -178,7 +179,13 @@ def score_d1c(*, settings: RunSettings, root: Path, source: Path) -> None:
     print(f"K1-E200 first steps at the 200-epoch cap: {capped}", flush=True)
     write_json(
         path=root / "scores" / "d1_e200.json",
-        payload={"months": months, "D-C4": result, "epoch_limit": capped, "exploratory": True},
+        payload={
+            "months": months,
+            "reference_arm": D_C4.reference,
+            "D-C4": result,
+            "epoch_limit": capped,
+            "exploratory": True,
+        },
     )
 
 
@@ -274,7 +281,8 @@ def attribution_verdict(
 ) -> dict[str, Any]:
     """Map `C5` and the exploratory contrasts to the plan's six outcomes, checked in order.
 
-    The bounds of every contrast are the wider ones (`wider_bounds`). The outcomes are (1)
+    The bounds of D-C2 to D-C4 are the wider ones (`wider_bounds`); C5's lower bound is its
+    bootstrap bound, and its upper bound is the wider one. The outcomes are (1)
     supported through the weather, (2) pre-training helps, cause not attributed, (3) no gain beyond
     extra training of the threshold's size, (4) small gain, (5) not supported, and (6) inconclusive.
     Without the placebo (`d_c3` and `placebo_minus_k1` None), outcome 1 cannot be reached and a
@@ -292,7 +300,10 @@ def attribution_verdict(
         `outcome` (1 to 6), `label`, and `under_trained` (whether `K1` is under-trained: `D-C4`'s
         upper bound below zero).
     """
-    c5_low, c5_high = wider_bounds(result=c5)
+    # C5 is a family contrast at 99.29%: its lower bound is the bootstrap bound, and its upper bound
+    # is the wider of the two, which is the sign-agreement rule of `zero_threshold_verdict`.
+    c5_low = float(c5["bootstrap_lower"])
+    c5_high = wider_bounds(result=c5)[1]
     c2_low, c2_high = wider_bounds(result=d_c2)
     estimate = float(c5["estimate"])
     placebo_ok = False
@@ -336,10 +347,20 @@ def comparator_arm(*, root: Path) -> str:
     return K1_ARM if json.loads(path.read_text())["passed"] else RERUN_ARM
 
 
+def chain_done(*, folder: Path) -> bool:
+    """Return whether a chain has a `done.json`.
+
+    `main` refuses chains finished under a fingerprint that is neither the current one nor one
+    passed with `--accept-fingerprint`, so by the time a scorer runs, every `done.json` is current
+    or accepted, and an edit to a hashed file no longer makes finished chains count as failed.
+    """
+    return (folder / "done.json").exists()
+
+
 def arm_finished(*, settings: RunSettings, root: Path, arm: str, months: list[str]) -> bool:
-    """Return whether every chain of an arm on the given months has finished under current code."""
+    """Return whether every chain of an arm on the given months has a `done.json`."""
     return all(
-        chain_finished(folder=chain_dir(root=root, arm=arm, month=month, seed=seed))
+        chain_done(folder=chain_dir(root=root, arm=arm, month=month, seed=seed))
         for month in months
         for seed in settings.seeds
     )
@@ -382,7 +403,7 @@ def score_screen_d1(*, settings: RunSettings, root: Path, source: Path) -> None:
     }
     jobs = plan_jobs_d1(settings=settings, phase="D1a")
     failed = sum(
-        not chain_finished(folder=chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed))
+        not chain_done(folder=chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed))
         for job in jobs
     )
     result = screen_gate(
@@ -541,6 +562,15 @@ def main() -> None:
             file=sys.stderr,
         )
         sys.exit(EXIT_GATE)
+    current = code_fingerprint()
+    recorded = {
+        chain_fingerprint(folder=done.parent) for done in root.glob("chains/*/*/s*/done.json")
+    }
+    print(
+        f"Current code fingerprint {current[:12]}; chains also read under accepted fingerprints "
+        f"{sorted(fp[:12] for fp in recorded if fp and fp != current)}",
+        flush=True,
+    )
     if args.smoke:
         print("The D1 smoke run is scored by e00799_score.py --smoke.", file=sys.stderr)
         sys.exit(EXIT_GATE)

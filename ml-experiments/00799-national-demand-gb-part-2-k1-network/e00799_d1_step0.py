@@ -66,11 +66,13 @@ from e00799_world import (
     DATETIME_COLUMNS,
     Layout,
     OriginError,
+    Standardiser,
     add_day_lag,
     add_week_lag,
     apply_training_targets,
     assert_targets_known_at_cutoff,
     build_grid,
+    fit_standardiser,
     held_week,
     input_tables,
     layout_for,
@@ -112,19 +114,23 @@ BASE_COLUMNS: Final[tuple[str, ...]] = (
 """The columns of a base table."""
 
 
-def data_root(*, settings: RunSettings, root: Path) -> Path:
-    """Return the folder whose `tables/` holds the vintages and the step-0 base tables.
+def data_root(*, settings: RunSettings, root: Path, holds: str) -> Path:
+    """Return the folder whose `tables/` holds the named file or folder.
 
-    A smoke run writes under its own folder but reads the real tables when it has none of its own.
+    A smoke run writes under its own folder but reads the real tables for whatever its own folder
+    does not hold yet. The two readers name different things: the build reads the world's
+    `vintages.parquet` and `embedded_issues.parquet`, and the fitting reads the build's
+    `step0_base` folder, so each asks for its own input.
 
     Args:
         settings: The run settings.
         root: The folder the run writes under.
+        holds: The file or folder under `tables/` the reader needs.
 
     Returns:
-        `root`, or the experiment's data folder when `root` has no `tables/vintages.parquet`.
+        `root` when `root/tables/<holds>` exists, otherwise the experiment's data folder.
     """
-    if (tables_dir(root=root) / "vintages.parquet").exists():
+    if (tables_dir(root=root) / holds).exists():
         return root
     return experiment_dir(settings=settings)
 
@@ -207,6 +213,12 @@ def step0_vintages(*, regional: pl.DataFrame, hourly: pl.DataFrame) -> pl.DataFr
 
     Returns:
         ND (published at each hour's end) and every group run.
+
+    A group's rows exist from the first hour that the 799 build step holds a vintage for, which is
+    the first hour of a settlement run, not the first hour with a raw `sf_mw` value. The target
+    of every group row before `REGIONAL_FIRST_DAY` is masked afterwards (`mask_regional_targets`),
+    so those rows train only the national series, and a group's rows with a target after that day
+    are exactly the rows that have a vintage.
     """
     groups = regional.filter(pl.col("series_id") != NATIONAL_SERIES_ID)
     return pl.concat([nd_vintages(hourly=hourly), groups.select(pl.all())]).sort(
@@ -238,7 +250,7 @@ def build_base_tables(*, settings: RunSettings, root: Path) -> dict[str, Any]:
     restated = restated_capacity(
         half_hours=half_hours.filter(pl.col("settlement_date") >= FIRST_DEMAND_DAY)
     )
-    inputs = tables_dir(root=data_root(settings=settings, root=root))
+    inputs = tables_dir(root=data_root(settings=settings, root=root, holds="vintages.parquet"))
     issues = pl.read_parquet(inputs / "embedded_issues.parquet")
     capacity, capacity_report = capacity_series(restated=restated, issues=issues)
     regional = pl.read_parquet(inputs / "vintages.parquet")
@@ -359,6 +371,37 @@ def add_products(*, frame: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def null_feature_days(*, frame: pl.DataFrame, columns: tuple[str, ...]) -> pl.DataFrame:
+    """Return the series and local dates that have a row with a target and a null feature."""
+    return (
+        frame.filter(
+            pl.col("target_mw").is_not_null()
+            & pl.any_horizontal(pl.col(column).is_null() for column in columns)
+        )
+        .select("series_id", "local_date")
+        .unique()
+    )
+
+
+def clock_change_days_dropped(*, frames: dict[str, pl.DataFrame], columns: tuple[str, ...]) -> int:
+    """Count the local dates that only the placebo loses, because a donor day has another length.
+
+    A demand day of 24 hours takes the weather of a donor day of 23 or 25 hours at a clock change,
+    so the placebo has a null hour that `K1-P` does not, and `flag_usable_days` drops the day from
+    both frames.
+
+    Args:
+        frames: The step-0 frame of each arm, with keys `era5` and `placebo`.
+        columns: The features that must be non-null.
+
+    Returns:
+        The number of distinct local dates in the placebo's null days but not in `K1-P`'s.
+    """
+    own = null_feature_days(frame=frames["era5"], columns=columns)
+    donor = null_feature_days(frame=frames["placebo"], columns=columns)
+    return donor.join(own, on=["series_id", "local_date"], how="anti")["local_date"].n_unique()
+
+
 def flag_usable_days(
     *, frames: dict[str, pl.DataFrame], columns: tuple[str, ...]
 ) -> dict[str, pl.DataFrame]:
@@ -374,13 +417,7 @@ def flag_usable_days(
         The same frames, each with `USABLE_DAY`.
     """
     bad = pl.concat(
-        [
-            frame.filter(
-                pl.col("target_mw").is_not_null()
-                & pl.any_horizontal(pl.col(column).is_null() for column in columns)
-            ).select("series_id", "local_date")
-            for frame in frames.values()
-        ]
+        [null_feature_days(frame=frame, columns=columns) for frame in frames.values()]
     ).unique()
     flag = bad.with_columns(bad=pl.lit(value=True))
     return {
@@ -399,11 +436,14 @@ class Step0Rows:
         frames: The frame of `K1-P` (key `era5`) and of the placebo (key `placebo`).
         donors: The fold's donor years.
         cutoff: The step-0 cut-off date; every row's local date is before it.
+        clock_change_days: The local dates dropped from both frames only because the placebo's
+            donor day has another length.
     """
 
     frames: dict[str, pl.DataFrame]
     donors: DonorYears
     cutoff: date
+    clock_change_days: int
 
 
 def mask_regional_targets(*, frame: pl.DataFrame) -> pl.DataFrame:
@@ -468,6 +508,7 @@ def assemble_step0(
         frames=flag_usable_days(frames=frames, columns=layout.features),
         donors=donors,
         cutoff=cutoff,
+        clock_change_days=clock_change_days_dropped(frames=frames, columns=layout.features),
     )
 
 
@@ -493,7 +534,7 @@ def build_step0(
     if problem is not None:
         raise FileNotFoundError(problem)
     country = settings.country
-    tables = tables_dir(root=data_root(settings=settings, root=root))
+    tables = tables_dir(root=data_root(settings=settings, root=root, holds=BASE_FOLDER))
     cutoff = step0_cutoff_date(arm=arm, month=month)
     end = local_midnight_utc(country=country, day=cutoff)
     vintages = pl.read_parquet(tables / VINTAGES_FILE)
@@ -631,6 +672,43 @@ def rows_within_months(*, rows: pl.DataFrame, month: str, months: int = 3) -> in
     index = first.year * 12 + first.month - 1 - months
     start = datetime(index // 12, index % 12 + 1, 1, tzinfo=UTC).replace(tzinfo=None)
     return int(rows.filter(pl.col(WEATHER_TIME) >= start).height)
+
+
+def kept_column_shift(
+    *, train: pl.DataFrame, kept: Standardiser, columns: tuple[str, ...]
+) -> dict[str, dict[str, float]]:
+    """Return how far a later step's rows lie from the statistics a standardiser kept from step 0.
+
+    The standardiser keeps the first step's mean and standard deviation of a column, so the ENS rows
+    of a column first standardised on ERA5 or CAMS rows are not centred. This records the ENS rows'
+    own statistics beside the kept ones.
+
+    Args:
+        train: The later step's training rows.
+        kept: The standardiser kept from step 0.
+        columns: The columns of the later step's layout that the kept standardiser already holds.
+
+    Returns:
+        For each column, `kept_mean`, `kept_std`, `rows_mean`, `rows_std`, and `shift_in_kept_std`
+        (the rows' mean minus the kept mean, in kept standard deviations).
+
+    Raises:
+        ValueError: If a column holds a NaN or an infinite value in the rows, which the kept
+            standardiser would have caught only if the first step had read the same rows.
+    """
+    if not columns:
+        return {}
+    own = fit_standardiser(frame=train, columns=columns)
+    return {
+        column: {
+            "kept_mean": kept[column][0],
+            "kept_std": kept[column][1],
+            "rows_mean": own[column][0],
+            "rows_std": own[column][1],
+            "shift_in_kept_std": (own[column][0] - kept[column][0]) / kept[column][1],
+        }
+        for column in columns
+    }
 
 
 def main() -> None:

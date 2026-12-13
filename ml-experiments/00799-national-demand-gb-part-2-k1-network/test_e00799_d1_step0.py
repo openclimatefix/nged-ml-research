@@ -539,7 +539,30 @@ def test_a_missing_table_is_reported_and_a_wrong_schema_raises(tmp_path: Path) -
     era5, cams = write_tables(
         folder=tmp_path, first=datetime(2026, 5, 20), last=datetime(2026, 5, 22)
     )
-    assert weather_module.weather_tables_problem(era5_path=era5, cams_path=cams) is None
+    lax = {"first_needed": None, "last_needed": None, "min_rows": 1}
+    assert weather_module.weather_tables_problem(era5_path=era5, cams_path=cams, **lax) is None
+    short = weather_module.weather_tables_problem(
+        era5_path=era5,
+        cams_path=cams,
+        first_needed=datetime(2015, 1, 1, 1),
+        last_needed=datetime(2026, 6, 1),
+        min_rows=1_000_000,
+    )
+    assert short is not None
+    assert "fewer than" in short
+    assert "starts at" in short
+    assert "ends at" in short
+    no_column = tmp_path / "no_column.parquet"
+    pl.read_parquet(era5).drop("tp_mm").write_parquet(no_column)
+    lacking = weather_module.weather_tables_problem(era5_path=no_column, cams_path=cams, **lax)
+    assert lacking is not None
+    assert "tp_mm" in lacking
+    assert (
+        datetime.combine(
+            e00799_d1_step0.month_start(month=SETTINGS.country.dev_months[-1]), datetime.min.time()
+        )
+        == weather_module.LAST_WEATHER_STAMP
+    )
     bad = tmp_path / "bad.parquet"
     pl.read_parquet(era5).drop("u100_m_s").write_parquet(bad)
     with pytest.raises(ValueError, match="u100_m_s"):
@@ -1038,6 +1061,165 @@ def test_the_day_lag_ages_of_step_0_rows_match_those_of_the_k1_rows_after_2020_1
     assert sum(share for age, share in theirs.items() if age > 2) < 0.01
 
 
+def test_the_daily_solar_capacity_agrees_with_the_origin_rule_of_793_except_on_update_days() -> (
+    None
+):
+    """The start-of-day value of step 0 equals `origins_09utc.solar_capacity_mw` on most days.
+
+    The two readings differ only on a day the archive publishes a new capacity between the start of
+    the day and the 09:00 UTC origin, so the mean absolute difference is small and the largest one
+    is the size of one update (needs 793's raw files and built tables).
+    """
+    from e00799_d1_sources import capacity_series, read_half_hours, restated_capacity
+    from e00799_d1_weather import FIRST_DEMAND_DAY
+    from e00799_world import source_dir, tables_dir
+
+    source = source_dir(settings=SETTINGS)
+    origins_path = source / "tables" / "origins_09utc.parquet"
+    issues_path = tables_dir(root=e00799_gate.experiment_dir(settings=SETTINGS)) / (
+        "embedded_issues.parquet"
+    )
+    raw = source / "inputs" / "neso_historic_demand" / "_year_cache" / "2016.parquet"
+    if not (origins_path.exists() and issues_path.exists() and raw.exists()):
+        pytest.skip("experiment 793's origins, raw files, or the embedded issues are not built")
+    origins = pl.read_parquet(origins_path, columns=["local_date", "solar_capacity_mw"])
+    last_day = origins["local_date"].max()
+    assert isinstance(last_day, date)
+    half_hours = read_half_hours(source=source, first_day=date(2014, 12, 1), last_day=last_day)
+    restated = restated_capacity(
+        half_hours=half_hours.filter(pl.col("settlement_date") >= FIRST_DEMAND_DAY)
+    )
+    series, _ = capacity_series(restated=restated, issues=pl.read_parquet(issues_path))
+    joined = (
+        series.filter(pl.col("capacity_source") == "archive")
+        .join(origins, on="local_date")
+        .drop_nulls()
+        .with_columns(
+            difference=(pl.col("solar_capacity_gw") * 1000.0 - pl.col("solar_capacity_mw")).abs()
+        )
+    )
+    assert joined.height > 1000
+    stats = joined.select(
+        mean=pl.col("difference").mean(), within_10_mw=(pl.col("difference") < 10.0).mean()
+    ).row(0, named=True)
+    assert stats["mean"] < 20.0
+    assert stats["within_10_mw"] > 0.9
+    assert top(joined, "difference") < 3000.0
+
+
+def test_the_overlap_comparison_covers_every_archive_day_and_names_the_largest_gap() -> None:
+    """The comparison holds one entry per overlap day, with the mean and largest gap in MW."""
+    from e00799_d1_sources import overlap_comparison
+
+    days = [date(2019, 6, 17) + timedelta(days=n) for n in range(6)]
+    joined = pl.DataFrame(
+        {
+            "local_date": days,
+            "solar_capacity_mw": [10.0] * 6,
+            "wind_capacity_mw": [20.0] * 6,
+            "solar_capacity_mw_archive": [None, None, 11.0, 11.0, 14.0, 11.0],
+            "wind_capacity_mw_archive": [None, None, 20.0, 20.0, 20.0, 20.0],
+        }
+    )
+    result = overlap_comparison(joined=joined, first_archive_day=date(2019, 6, 19))
+    assert result["days"] == 4
+    assert len(result["every_day"]) == 4
+    assert result["solar"]["largest_abs_difference_mw"] == pytest.approx(4.0)
+    assert result["solar"]["largest_on"] == "2019-06-21"
+    assert result["solar"]["mean_abs_difference_mw"] == pytest.approx(1.75)
+    assert result["wind"]["largest_abs_difference_mw"] == 0.0
+
+
+def test_a_smoke_run_reads_its_own_step_0_tables_once_it_has_built_them(tmp_path: Path) -> None:
+    """The build reads the world's tables and the fitting reads the build's."""
+    settings = SETTINGS
+    real = e00799_gate.experiment_dir(settings=settings)
+    vintages = "vintages.parquet"
+    base = e00799_d1_step0.BASE_FOLDER
+    assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=vintages) == real
+    (tmp_path / "tables").mkdir()
+    (tmp_path / "tables" / vintages).write_bytes(b"")
+    assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=vintages) == tmp_path
+    assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=base) == real
+    (tmp_path / "tables" / base).mkdir()
+    assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=base) == tmp_path
+
+
+def test_a_day_that_only_the_placebo_loses_is_counted_as_a_clock_change_day() -> None:
+    """A donor day of another length leaves the placebo a null hour that `K1-P` does not have."""
+    day = date(2021, 3, 28)
+    other = date(2021, 3, 29)
+
+    def frame(*, null_on: date | None) -> pl.DataFrame:
+        return pl.DataFrame(
+            {
+                "series_id": ["GB", "GB", "GB"],
+                "local_date": [day, day, other],
+                "target_mw": [1.0, 2.0, 3.0],
+                "feature": [None if null_on == day else 1.0, 1.0, 1.0],
+            }
+        )
+
+    frames = {"era5": frame(null_on=None), "placebo": frame(null_on=day)}
+    assert e00799_d1_step0.clock_change_days_dropped(frames=frames, columns=("feature",)) == 1
+    flagged = e00799_d1_step0.flag_usable_days(frames=frames, columns=("feature",))
+    assert flagged["era5"][USABLE_DAY].to_list() == [False, False, True]
+    both_null = {"era5": frame(null_on=day), "placebo": frame(null_on=day)}
+    assert e00799_d1_step0.clock_change_days_dropped(frames=both_null, columns=("feature",)) == 0
+
+
+def test_the_shift_of_later_rows_from_the_kept_standardiser_is_in_kept_standard_deviations() -> (
+    None
+):
+    """The ENS rows' own mean and standard deviation are recorded beside the kept ones."""
+    train = pl.DataFrame({"x": [10.0, 12.0, 14.0], "y": [0.0, 1.0, 2.0]})
+    kept = {"x": (8.0, 2.0), "y": (1.0, 1.0)}
+    shift = e00799_d1_step0.kept_column_shift(train=train, kept=kept, columns=("x", "y"))
+    assert shift["x"]["rows_mean"] == pytest.approx(12.0)
+    assert shift["x"]["rows_std"] == pytest.approx(2.0)
+    assert shift["x"]["shift_in_kept_std"] == pytest.approx(2.0)
+    assert shift["y"]["shift_in_kept_std"] == pytest.approx(0.0)
+    assert e00799_d1_step0.kept_column_shift(train=train, kept=kept, columns=()) == {}
+    with pytest.raises(ValueError, match="NaN or an infinite"):
+        e00799_d1_step0.kept_column_shift(
+            train=train.with_columns(x=pl.lit(float("nan"))), kept=kept, columns=("x",)
+        )
+
+
+def test_the_overlap_statistics_find_a_shift_a_label_error_and_a_unit_error() -> None:
+    """A table that is the ENS value plus 2 has mean error +2; a 4x unit shows in the ratio."""
+    import e00799_d1_checks as checks
+
+    hours = [datetime(2021, 6, 1) + timedelta(hours=n) for n in range(48)]
+    ghi = [
+        max(0.0, 800.0 * np.sin(np.pi * ((h.hour - 4) / 16))) if 4 <= h.hour <= 20 else 0.0
+        for h in hours
+    ]
+    column = checks.GHI_COLUMN
+    joined = pl.DataFrame(
+        {"time": hours, column: ghi, f"{column}_table": [4.0 * value for value in ghi]}
+    )
+    result = checks.overlap_statistics(joined=joined, columns=[column])[column]
+    assert result["rows"] == 48
+    assert result["cams_to_ens_ratio_daylight"] == pytest.approx(4.0)
+    assert result["correlation"] == pytest.approx(1.0)
+    assert set(result["mean_error_by_hour_utc"]) == set(range(24))
+    assert result["mean_error_by_hour_utc"][4] == pytest.approx(0.0)
+    plus_two = joined.with_columns(**{f"{column}_table": pl.col(column) + 2.0})
+    shifted = checks.overlap_statistics(joined=plus_two, columns=[column])[column]
+    assert shifted["mean_error"] == pytest.approx(2.0)
+    assert shifted["mean_abs_error"] == pytest.approx(2.0)
+
+
+def test_the_finite_share_counts_null_nan_and_infinite_cells_as_missing() -> None:
+    """A column with one null, one NaN, one infinity and one value out of four has share 0.25."""
+    import e00799_d1_checks as checks
+
+    frame = pl.DataFrame({"a": [None, float("nan"), float("inf"), 1.0], "b": [1.0, 2.0, 3.0, 4.0]})
+    assert checks.finite_share(frame=frame, columns=["a", "b"]) == {"a": 0.25, "b": 1.0}
+    assert checks.finite_share(frame=frame.clear(), columns=["a"]) == {"a": 0.0}
+
+
 def test_the_capacity_step_is_scaled_only_above_5_percent() -> None:
     """The restated series is scaled to meet the archive when its step there exceeds 5%."""
     days = [date(2019, 6, 1) + timedelta(days=n) for n in range(40)]
@@ -1109,7 +1291,10 @@ def synthetic_step0_frame(*, ens: pl.DataFrame, layout_columns: list[str]) -> St
     ).with_columns(**{WEATHER_TIME: pl.col("time"), USABLE_DAY: pl.lit(value=True)})
     donors = DonorYears(full=(2016, 2017), permutation={2016: 2017, 2017: 2016}, partial={})
     return Step0Rows(
-        frames={"era5": frame, "placebo": frame}, donors=donors, cutoff=date(2021, 2, 22)
+        frames={"era5": frame, "placebo": frame},
+        donors=donors,
+        cutoff=date(2021, 2, 22),
+        clock_change_days=0,
     )
 
 
@@ -1224,6 +1409,33 @@ def test_the_attribution_verdict_has_six_outcomes_checked_in_order() -> None:
     assert five["outcome"] == 5
     six = verdict_for(c5=contrast_dict(estimate=-30.0, lower=-80.0, upper=20.0))
     assert six["outcome"] == 6
+
+
+def test_c5_uses_its_bootstrap_lower_bound_and_the_wider_upper_bound() -> None:
+    """C5 is a family contrast: a t interval that is wider below does not change outcome 4 or 5."""
+    c5 = contrast_dict(estimate=8.0, lower=-5.0, upper=21.0) | {"t_lower": -40.0}
+    assert verdict_for(c5=c5)["outcome"] == 5  # the wider lower bound -40 would give outcome 6
+    sign_disagreement = contrast_dict(estimate=-30.0, lower=-80.0, upper=-10.0) | {"t_upper": 5.0}
+    assert verdict_for(c5=sign_disagreement)["outcome"] == 6
+
+
+def test_a_chain_with_a_done_file_counts_as_finished_whatever_its_fingerprint(
+    tmp_path: Path,
+) -> None:
+    """The scorer's foreign-chain refusal has already screened the fingerprints."""
+    folder = e00799_gate.chain_dir(root=tmp_path, arm="k1-p", month="2025-07", seed=0)
+    folder.mkdir(parents=True)
+    assert not e00799_d1_score.chain_done(folder=folder)
+    (folder / "done.json").write_text(json.dumps({"fingerprint": "an-older-fingerprint"}))
+    assert e00799_d1_score.chain_done(folder=folder)
+    assert not e00799_gate.chain_finished(folder=folder)  # the strict check still refuses it
+    assert e00799_gate.foreign_chains(root=tmp_path) == {
+        "chains/k1-p/2025-07/s0": "an-older-fingerprint"
+    }
+    assert (
+        e00799_gate.foreign_chains(root=tmp_path, accepted=frozenset({"an-older-fingerprint"}))
+        == {}
+    )
 
 
 def test_the_screen_stops_a_futile_arm_only() -> None:
