@@ -29,6 +29,7 @@ from e00799_gate import (
     chain_finished,
     code_fingerprint,
     foreign_chains,
+    output_root,
     require_markers,
     script_hashes,
 )
@@ -48,6 +49,7 @@ from e00799_score import (
     futility_gate,
     level_following,
     require_joined_rows,
+    score_controls,
     verdict,
 )
 from e00799_settings import (
@@ -89,6 +91,7 @@ from e00799_world import (
     rewrite_with_lag_weather_init,
     scan_ens,
     select_rows,
+    source_dir,
     training_cutoff_time,
 )
 
@@ -957,3 +960,19 @@ def test_gpu_busy_check_allows_two_other_processes_and_refuses_three() -> None:
     assert not gpu_is_busy(processes=["1, python, 800 MiB", "2, python, 800 MiB"])
     assert gpu_is_busy(processes=["1, a, 1 MiB", "2, b, 1 MiB", "3, c, 1 MiB"])
     assert e00799_gate.EXIT_GPU_BUSY == 7
+
+
+def test_the_controls_scorer_runs_end_to_end_on_the_stage_a_chains(tmp_path: Path) -> None:
+    """`score_controls` (no benchmarks) scores the six controls against K1 on the screen months.
+
+    The test reads the finished stage A chains of the private data folder through a symbolic link,
+    writes into `tmp_path`, and skips where the chains do not exist (CI).
+    """
+    real = source_dir(settings=GB_799)
+    chains = output_root(settings=GB_799, smoke=False) / "chains"
+    if not chains.exists() or not (real / "benchmarks").exists():
+        pytest.skip("the stage A chains are not in this data folder")
+    (tmp_path / "chains").symlink_to(chains, target_is_directory=True)
+    score_controls(settings=GB_799, root=tmp_path, source=real)
+    controls = json.loads((tmp_path / "scores" / "controls.json").read_text())["controls"]
+    assert {"no-doy", "no-925hpa", "no-history", "no-capacity", "neso-embedded"} <= set(controls)

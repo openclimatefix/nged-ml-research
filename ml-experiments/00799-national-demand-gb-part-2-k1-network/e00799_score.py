@@ -664,10 +664,11 @@ def gather(
                 for seed in arms_seeds["k1"]
             )
         print(f"Read the chains of {month}.", flush=True)
-    national_frames.extend(
-        benchmark_losses(rows=rows_by_origin[origin], origin=origin, systems=benchmark_systems)
-        for origin in origins
-    )
+    if benchmark_systems:
+        national_frames.extend(
+            benchmark_losses(rows=rows_by_origin[origin], origin=origin, systems=benchmark_systems)
+            for origin in origins
+        )
     national = pl.concat(national_frames, how="diagonal_relaxed").with_columns(
         iso_week=pl.col("local_date").dt.strftime("%G-W%V")
     )
