@@ -14,10 +14,11 @@ This module reads no torch, so its tests run on any CPU. It turns experiment 793
   time; where two runs share a publish time, the higher `cdca_run_number` wins.
 - `embedded_issues.parquet`: each issue of NESO's embedded forecast archive
   (`inputs/neso_embedded/neso_embedded.parquet`) with the largest solar and wind capacity the
-  issue states. An issue's time is its `Forecast_Datetime` text read as UTC. The archive's text is
-  London local time before `2025` (experiment 793 checked it), which is one hour later than UTC in
-  summer, so the reading is never earlier than the true publication; whichever convention a later
-  issue uses, no origin reads an issue before it was published. Wind capacity is the newest issue
+  issue states. An issue's time is its `Forecast_Datetime` text, which carries a literal `Z`, read
+  as UTC. This departs from the plan's wording ("converted from London time to UTC"). If the text
+  is London local time, which experiment 793 found before `2025`, the reading is up to one hour
+  later than the true publication in summer, so no origin reads an issue before it was published
+  and the inputs are at most one hour staler. Wind capacity is the newest issue
   at or before the origin (`wind_capacity_mw`). Solar capacity is experiment 793's
   `origins_<origin>.parquet` column `solar_capacity_mw`, which applies its own, stricter reading.
 - `embedded_<origin>.parquet`: for each target hour, NESO's embedded solar and wind forecasts from
@@ -45,6 +46,7 @@ runs on every frame it builds; `e00799_lookahead.py` runs the same rules on ever
 
 import argparse
 import json
+import math
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -53,14 +55,15 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import polars as pl
+import polars.selectors as cs
 from e00778_gate import local_columns
 from e00778_tables import history_column_names, history_columns, hourly_grid
 from e00799_gate import add_common_arguments, gate_or_smoke, input_tables
 from e00799_settings import (
-    ENS_VARIABLES,
     GB,
     HELD_WEEK_ANCHOR,
     HELD_WEEK_PERIOD,
+    LAYOUT_ENS_VARIABLES,
     NATIONAL_SERIES_ID,
     NO_HISTORY_ARM,
     SCOTLAND_POPULATION_SHARE,
@@ -83,6 +86,8 @@ HOURS_PER_DAY: Final[int] = 24
 CHRISTMAS_WINDOW_DAYS: Final[int] = 30
 LEAD_SCALE_HOURS: Final[float] = 72.0
 STANDARD_CLIP: Final[float] = 5.0
+MIN_EXPECTED_FINITE_SHARE: Final[float] = 0.9
+"""The share of the expected-input table's rows that must have every input finite."""
 AGV_PUBLICATION_DELAY_DAYS: Final[int] = 2
 """A settlement run is published at 00:00 UTC this many days after its `flow_run_date`."""
 DAY_LAG_SEARCH_DAYS: Final[int] = 14
@@ -117,6 +122,7 @@ DATETIME_COLUMNS: Final[tuple[str, ...]] = (
 """K1's date-time encoder inputs for a British day (16 columns); the capacity levels join them."""
 CAPACITY_LEVEL_COLUMNS: Final[tuple[str, ...]] = ("solar_capacity_gw", "wind_capacity_gw")
 CAPACITY_PRODUCT_COLUMNS: Final[tuple[str, ...]] = ("solar_times_capacity", "wind_times_capacity")
+LAG_WEATHER_COLUMNS: Final[tuple[str, ...]] = ("day_lag_weather_init", "week_lag_weather_init")
 LEAD_COLUMN: Final[str] = "lead_scaled"
 FALLBACK_COLUMN: Final[str] = "week_lag_fallback_flag"
 LAG_BLOCK: Final[tuple[str, ...]] = (
@@ -911,8 +917,9 @@ def settlement_period_start(*, settlement_date: pl.Expr, settlement_period: pl.E
 def issue_time_expr(*, column: str = "Forecast_Datetime") -> pl.Expr:
     """Return an issue's time: its `Forecast_Datetime` text without the `Z`, read as UTC.
 
-    Whichever of London local time and UTC the text is in, this reading is never earlier than the
-    true publication time, so no origin reads an issue before it was published.
+    The text carries a literal `Z`. Whichever of London local time and UTC the text is in, this
+    reading is never earlier than the true publication time, so no origin reads an issue before
+    it was published; at worst the issue looks up to one hour later than it was.
 
     Args:
         column: The text column.
@@ -1010,7 +1017,7 @@ def embedded_forecasts_as_of(
     scan = pl.scan_parquet(path).filter(
         pl.col("SETTLEMENT_DATE")
         .str.slice(0, 10)
-        .is_between(first_day.isoformat(), last_day.isoformat())
+        .is_between(pl.lit(first_day.isoformat()), pl.lit(last_day.isoformat()))
     )
     issues = (
         scan.select("Forecast_Datetime")
@@ -1064,14 +1071,14 @@ def embedded_forecasts_as_of(
 def ens_mean_columns() -> list[str]:
     """Return the ENS mean columns: every variable, the 925 hPa temperature, then the inversion."""
     return [
-        *[f"{variable}_mean" for variable in (*ENS_VARIABLES, UPPER_AIR_VARIABLE)],
+        *[f"{variable}_mean" for variable in (*LAYOUT_ENS_VARIABLES, UPPER_AIR_VARIABLE)],
         "t925_minus_t2m_mean",
     ]
 
 
 def ens_spread_columns() -> list[str]:
     """Return the ENS spread columns of the mixer: every variable and the 925 hPa temperature."""
-    return [f"{variable}_spread" for variable in (*ENS_VARIABLES, UPPER_AIR_VARIABLE)]
+    return [f"{variable}_spread" for variable in (*LAYOUT_ENS_VARIABLES, UPPER_AIR_VARIABLE)]
 
 
 def target_hours(*, settings: RunSettings, origin: GbOrigin, per_day: pl.DataFrame) -> pl.DataFrame:
@@ -1115,6 +1122,29 @@ def target_hours(*, settings: RunSettings, origin: GbOrigin, per_day: pl.DataFra
     return hours.join(pl.DataFrame({"series_id": list(series_ids(settings=settings))}), how="cross")
 
 
+def scan_ens(*, paths: list[Path]) -> pl.LazyFrame:
+    """Scan experiment 793's hourly ENS run files with the union of their columns.
+
+    The files have three schemas: the runs before 1 April 2024 lack `missing_tcc` and
+    `dropped_members`, and the runs before 5 September 2024 lack `dropped_members`. A column a
+    file lacks reads as null. A NaN reads as null, so a missing value is missing everywhere
+    (Polars counts a NaN as a value).
+
+    Args:
+        paths: The run files.
+
+    Returns:
+        The runs' rows.
+    """
+    schema: dict[str, pl.DataType] = {}
+    for path in paths:
+        for name, dtype in pl.read_parquet_schema(path).items():
+            schema.setdefault(name, dtype)
+    return pl.scan_parquet(paths, schema=schema, missing_columns="insert").with_columns(
+        cs.float().fill_nan(None)
+    )
+
+
 def join_ens(*, rows: pl.DataFrame, tables: Path) -> pl.DataFrame:
     """Join each row to its ENS run's hourly means and spreads.
 
@@ -1129,7 +1159,7 @@ def join_ens(*, rows: pl.DataFrame, tables: Path) -> pl.DataFrame:
     runs = sorted(rows["ens_init_time"].unique().to_list())
     columns = [*ens_mean_columns(), *ens_spread_columns()]
     ens = (
-        pl.scan_parquet(ens_files(tables=tables, runs=runs))
+        scan_ens(paths=ens_files(tables=tables, runs=runs))
         .select("init_time", "valid_time", "series_id", "lead_hours", *columns)
         .rename(
             {"init_time": "ens_init_time", "valid_time": "time", "lead_hours": "ens_lead_hours"}
@@ -1239,7 +1269,7 @@ def build_origin_rows(
     rows = join_ens(
         rows=target_hours(settings=settings, origin=origin, per_day=per_day), tables=tables
     )
-    ens = pl.scan_parquet(sorted((tables / "ens_hourly").glob("*.parquet"))).select(
+    ens = scan_ens(paths=sorted((tables / "ens_hourly").glob("*.parquet"))).select(
         "init_time",
         "valid_time",
         "series_id",
@@ -1370,6 +1400,9 @@ def known_at_origin_rules(*, settings: RunSettings, origin: GbOrigin) -> dict[st
             & pl.col(f"{kind}_lag_published_at").is_null(),
             f"{kind} lag published after the origin": pl.col(f"{kind}_lag_published_at")
             > pl.col("origin_time"),
+            f"{kind} lag read with a null weather run": pl.col(f"{kind}_lag_mw").is_not_null()
+            & (pl.col(f"{kind}_lag_time") >= pl.col("time").min())
+            & pl.col(f"{kind}_lag_weather_init").is_null(),
             f"{kind} lag's weather published after the origin": pl.col(f"{kind}_lag_weather_init")
             + delay
             > pl.col("origin_time"),
@@ -1395,6 +1428,8 @@ def violation_counts(*, rows: pl.DataFrame, rules: dict[str, pl.Expr]) -> dict[s
 
 def add_lag_weather_init(*, rows: pl.DataFrame) -> pl.DataFrame:
     """Add the ENS run behind each lag's own hour, which the expected-input table reads.
+
+    The rows must not hold the two columns already, or Polars names the new ones `*_right`.
 
     Args:
         rows: Rows with `series_id`, `time`, `ens_init_time`, and the lag times.
@@ -1463,7 +1498,8 @@ def assert_targets_known_at_cutoff(*, frame: pl.DataFrame, cutoff: datetime) -> 
 def layout_for(*, settings: RunSettings, arm: Arm, step: Step) -> Layout:
     """Return the input layout of one arm at one step.
 
-    The weather block holds the ENS means (the 925 hPa columns among them), the two columns that
+    The weather block holds the ENS means (the 925 hPa columns among them, and no total cloud
+    cover, because experiment 793's table lacks it for 27% of its hourly rows), the two columns that
     multiply the weather by capacity, and the arm's added columns. The date-time block holds the
     calendar columns and the two capacity levels. The mixer block holds the spreads, the lead, and
     the week-lag fallback flag. An arm removes its `drop` columns from every block, and the
@@ -1503,6 +1539,25 @@ def history_names() -> list[str]:
     return history_column_names(settings=GB)
 
 
+def assert_finite_or_null(*, frame: pl.DataFrame, columns: tuple[str, ...]) -> None:
+    """Raise if any of the columns holds a NaN or an infinite value (a null is allowed).
+
+    Args:
+        frame: The rows.
+        columns: The columns to check.
+
+    Raises:
+        ValueError: If a column holds a NaN or an infinite value.
+    """
+    flags = frame.select(
+        pl.col(column).cast(pl.Float64).is_finite().not_().any().alias(column) for column in columns
+    ).row(0, named=True)
+    bad = [column for column, flag in flags.items() if flag]
+    if bad:
+        msg = f"columns {bad} hold a NaN or an infinite value; a missing value must be null"
+        raise ValueError(msg)
+
+
 def fit_standardiser(*, frame: pl.DataFrame, columns: tuple[str, ...]) -> Standardiser:
     """Return the mean and standard deviation of each column over the rows (std at least 1e-6).
 
@@ -1512,18 +1567,24 @@ def fit_standardiser(*, frame: pl.DataFrame, columns: tuple[str, ...]) -> Standa
 
     Returns:
         The standardiser.
+
+    Raises:
+        ValueError: If a column holds a NaN or an infinite value, or its mean or standard
+            deviation is not finite.
     """
+    assert_finite_or_null(frame=frame, columns=columns)
     stats = frame.select(
         *[pl.col(column).cast(pl.Float64).mean().alias(f"{column}__mean") for column in columns],
         *[pl.col(column).cast(pl.Float64).std().alias(f"{column}__std") for column in columns],
     ).row(0, named=True)
-    return {
-        column: (
-            float(stats[f"{column}__mean"] or 0.0),
-            max(float(stats[f"{column}__std"] or 0.0), 1e-6),
-        )
-        for column in columns
-    }
+    standardiser: Standardiser = {}
+    for column in columns:
+        mean, std = stats[f"{column}__mean"], stats[f"{column}__std"]
+        if mean is None or std is None or not (math.isfinite(mean) and math.isfinite(std)):
+            msg = f"column {column} has a non-finite mean {mean} or standard deviation {std}"
+            raise ValueError(msg)
+        standardiser[column] = (float(mean), max(float(std), 1e-6))
+    return standardiser
 
 
 def step_standardiser(
@@ -1743,7 +1804,10 @@ def expected_table(
 
     Raises:
         TypeError: If the rows are empty.
+        ValueError: If an input holds a NaN or an infinite value, or fewer than
+            `MIN_EXPECTED_FINITE_SHARE` of the rows have every input finite.
     """
+    assert_finite_or_null(frame=rows, columns=layout.expected)
     first, last = rows["time"].min(), rows["time"].max()
     if not isinstance(first, datetime) or not isinstance(last, datetime):
         msg = "the expected-input table has no rows"
@@ -1755,6 +1819,12 @@ def expected_table(
     series = rows["series_id"].replace_strict(index, return_dtype=pl.Int64).to_numpy()
     values = standardise(frame=rows, columns=layout.expected, standardiser=standardiser)
     complete = ~np.isnan(values).any(axis=1)
+    if complete.mean() < MIN_EXPECTED_FINITE_SHARE:
+        msg = (
+            f"only {complete.mean():.1%} of the expected-input rows have every input finite; "
+            f"at least {MIN_EXPECTED_FINITE_SHARE:.0%} are needed"
+        )
+        raise ValueError(msg)
     table[series[complete], position[complete]] = values[complete]
     return table.astype(np.float16), first
 
@@ -1921,6 +1991,22 @@ def write_parquet(*, frame: pl.DataFrame, path: Path) -> None:
     temporary.replace(path)
 
 
+def rewrite_with_lag_weather_init(*, paths: list[Path]) -> None:
+    """Add the lag-weather provenance columns across all the year files, then rewrite each file.
+
+    A lag in the previous year finds its row only when the year files are joined, so the columns
+    are computed once on the whole table and not on each year alone.
+
+    Args:
+        paths: The year files of one origin, in order.
+    """
+    rows = pl.concat([pl.read_parquet(path) for path in paths])
+    rows = add_lag_weather_init(rows=rows.drop(*LAG_WEATHER_COLUMNS, strict=False))
+    for path in paths:
+        year = int(path.stem)
+        write_parquet(frame=rows.filter(pl.col("local_date").dt.year() == year), path=path)
+
+
 def build_origin(
     *,
     settings: RunSettings,
@@ -1971,6 +2057,7 @@ def build_origin(
         series_id="gsp_group", time="time", target_mw="sf_mw"
     )
     targets = pl.concat([national, regional]).drop_nulls("target_mw")
+    built: list[Path] = []
     for year in sorted({day.year for day in per_day["local_date"].to_list()}):
         part = per_day.filter(pl.col("local_date").dt.year() == year)
         rows = build_origin_rows(
@@ -1983,9 +2070,10 @@ def build_origin(
             embedded=embedded,
             targets=targets,
         )
-        rows = add_lag_weather_init(rows=rows)
         write_parquet(frame=rows, path=out / f"rows_{origin.name}" / f"{year}.parquet")
         print(f"Built {origin.name} {year}: {rows.height} rows.", flush=True)
+        built.append(out / f"rows_{origin.name}" / f"{year}.parquet")
+    rewrite_with_lag_weather_init(paths=built)
 
 
 def main() -> None:

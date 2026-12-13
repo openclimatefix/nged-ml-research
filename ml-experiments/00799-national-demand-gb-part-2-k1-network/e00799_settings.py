@@ -76,6 +76,13 @@ ENS_VARIABLES: Final[tuple[str, ...]] = (
     "total_cloud_cover_atmosphere",
 )
 """The ENS variables of experiment 793's hourly table, without the 925 hPa temperature."""
+LAYOUT_ENS_VARIABLES: Final[tuple[str, ...]] = tuple(
+    variable for variable in ENS_VARIABLES if variable != "total_cloud_cover_atmosphere"
+)
+"""The ENS variables the layout reads: `ENS_VARIABLES` without total cloud cover. Experiment
+793's table has no total cloud cover for the runs of 1 April 2024 to 20 November 2025 (599 runs,
+which cover every screen month), so the column is NaN in 27% of its hourly rows and the layout
+leaves it out."""
 UPPER_AIR_VARIABLE: Final[str] = "temperature_925hpa"
 
 DEV_MONTHS: Final[tuple[str, ...]] = tuple(
@@ -498,7 +505,10 @@ class Stage:
         name: `A`, `B`, `C`, `D1`, `D2`, or `E`.
         content: What the stage runs.
         chains: The number of chains.
-        estimate_gpu_hours: The plan's estimate, in GPU-process-hours.
+        estimate_gpu_hours: The plan's estimate, in GPU-process-hours. Stage A's 2.2 includes the
+            12 `K1-S` chains at 0.06 that wait for MIDAS and are not among its 48 chains.
+        estimate_gpu_hours_per_chain: The plan's estimate of one chain, in GPU-process-hours, which
+            the launcher compares with the first chain of the stage.
         stop_line_gpu_hours: The stage's stop line.
         starts_when: The condition the plan states.
         ready: Whether this code can run the stage.
@@ -508,6 +518,7 @@ class Stage:
     content: str
     chains: int
     estimate_gpu_hours: float
+    estimate_gpu_hours_per_chain: float
     stop_line_gpu_hours: float
     starts_when: str
     ready: bool
@@ -519,6 +530,7 @@ STAGES: Final[tuple[Stage, ...]] = (
         content="K1 and K1-12 on the 4 screen months with 3 seeds; the six controls with 1 seed",
         chains=48,
         estimate_gpu_hours=2.2,
+        estimate_gpu_hours_per_chain=0.03,
         stop_line_gpu_hours=3.0,
         starts_when="plan reviewed, code reviewed, smoke test passed",
         ready=True,
@@ -528,6 +540,7 @@ STAGES: Final[tuple[Stage, ...]] = (
         content="K1 and K1-12 on the other 37 months, and K1 on December 2022",
         chains=225,
         estimate_gpu_hours=6.8,
+        estimate_gpu_hours_per_chain=0.03,
         stop_line_gpu_hours=9.0,
         starts_when="stage A passes its futility gate",
         ready=True,
@@ -537,6 +550,7 @@ STAGES: Final[tuple[Stage, ...]] = (
         content="K1-L from stage B's forecasts (no fit)",
         chains=0,
         estimate_gpu_hours=0.0,
+        estimate_gpu_hours_per_chain=0.0,
         stop_line_gpu_hours=0.0,
         starts_when="stage B finishes",
         ready=True,
@@ -546,6 +560,7 @@ STAGES: Final[tuple[Stage, ...]] = (
         content="K1-P, 41 folds",
         chains=123,
         estimate_gpu_hours=7.4,
+        estimate_gpu_hours_per_chain=0.06,
         stop_line_gpu_hours=10.0,
         starts_when="experiment 789's GB tables validated; verdict of experiment 798 read",
         ready=False,
@@ -555,6 +570,7 @@ STAGES: Final[tuple[Stage, ...]] = (
         content="K1-P01, 41 folds",
         chains=123,
         estimate_gpu_hours=14.8,
+        estimate_gpu_hours_per_chain=0.12,
         stop_line_gpu_hours=20.0,
         starts_when="D1 finishes; the 2001 ERA5 and NESO capacity tables validated",
         ready=False,
@@ -564,6 +580,7 @@ STAGES: Final[tuple[Stage, ...]] = (
         content="K1 on the other 11 months of 2022",
         chains=33,
         estimate_gpu_hours=1.0,
+        estimate_gpu_hours_per_chain=0.03,
         stop_line_gpu_hours=2.0,
         starts_when="last; only if GB part 4 is revisited",
         ready=True,

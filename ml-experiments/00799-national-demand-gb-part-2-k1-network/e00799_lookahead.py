@@ -16,7 +16,8 @@ value was read but its provenance column is null. A second check applies the tra
 to the first and last fold of each stage: every target of an hour that ends by the fold's cutoff
 was published by the cutoff.
 
-Run on the workstation, after `e00799_world.py build`, and before the code review:
+Run on the workstation after `e00799_world.py build`. It needs no review marker, so it runs on a
+`--smoke` build for the code review, and again on the real build after the markers exist:
 
 ```bash
 .venv/bin/python ml-experiments/<this folder>/e00799_lookahead.py [--smoke]
@@ -36,6 +37,7 @@ from typing import Final
 from e00799_gate import add_common_arguments, output_root, write_atomic
 from e00799_settings import ORIGINS, SETTINGS_BY_NAME, RunSettings, training_cutoff
 from e00799_world import (
+    LAG_WEATHER_COLUMNS,
     OriginError,
     add_lag_weather_init,
     apply_training_targets,
@@ -80,7 +82,8 @@ def check_origin(*, settings: RunSettings, root: Path, origin_name: str) -> dict
         The report: the row count, the violation counts, and the example row.
     """
     origin = next(origin for origin in ORIGINS if origin.name == origin_name)
-    rows = add_lag_weather_init(rows=read_rows(settings=settings, root=root, origin=origin))
+    stored = read_rows(settings=settings, root=root, origin=origin)
+    rows = add_lag_weather_init(rows=stored.drop(*LAG_WEATHER_COLUMNS, strict=False))
     rules = known_at_origin_rules(settings=settings, origin=origin)
     failed = violation_counts(rows=rows, rules=rules)
     example = rows.sort("time").select(

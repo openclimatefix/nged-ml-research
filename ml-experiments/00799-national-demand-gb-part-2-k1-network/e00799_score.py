@@ -50,6 +50,7 @@ test rows, and only counts the benchmark rows.
 
 import argparse
 import json
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,10 +59,12 @@ from typing import Any, Final, Literal
 import numpy as np
 import polars as pl
 from e00799_gate import (
+    EXIT_GATE,
     add_common_arguments,
     chain_dir,
     check_months,
     failure_path,
+    foreign_chains,
     gate_or_smoke,
     write_atomic,
 )
@@ -619,7 +622,8 @@ def gather(
     regional_frames: list[pl.DataFrame] = []
     previous: dict[int, pl.DataFrame] = {}
     if level_following_arm:
-        previous |= _december_2022_forecasts(settings=settings, root=root)
+        assert_consecutive_months(first_before=DECEMBER_2022, months=months)
+        previous |= december_2022_forecasts(settings=settings, root=root)
     for month in months:
         for arm, seeds in arms_seeds.items():
             rows = rows_by_origin[settings.arm(name=arm).origin]
@@ -660,12 +664,10 @@ def gather(
                 for seed in arms_seeds["k1"]
             )
         print(f"Read the chains of {month}.", flush=True)
-    for origin in origins:
-        arm_systems = [arm for arm in arms_seeds if settings.arm(name=arm).origin == origin]
-        del arm_systems
-        national_frames.append(
-            benchmark_losses(rows=rows_by_origin[origin], origin=origin, systems=benchmark_systems)
-        )
+    national_frames.extend(
+        benchmark_losses(rows=rows_by_origin[origin], origin=origin, systems=benchmark_systems)
+        for origin in origins
+    )
     national = pl.concat(national_frames, how="diagonal_relaxed").with_columns(
         iso_week=pl.col("local_date").dt.strftime("%G-W%V")
     )
@@ -675,7 +677,27 @@ def gather(
     return national, regional_losses
 
 
-def _december_2022_forecasts(*, settings: RunSettings, root: Path) -> dict[int, pl.DataFrame]:
+def assert_consecutive_months(*, first_before: str, months: list[str]) -> None:
+    """Raise unless the months follow `first_before` one after the other.
+
+    Args:
+        first_before: The month before the first of `months`.
+        months: The months, as `YYYY-MM`.
+
+    Raises:
+        ValueError: If a month is not the one after its predecessor.
+    """
+    previous = first_before
+    for month in months:
+        year, number = (int(part) for part in previous.split("-"))
+        following = f"{year + number // 12}-{number % 12 + 1:02d}"
+        if month != following:
+            msg = f"K1-L needs consecutive months: {month} follows {previous}, not {following}"
+            raise ValueError(msg)
+        previous = month
+
+
+def december_2022_forecasts(*, settings: RunSettings, root: Path) -> dict[int, pl.DataFrame]:
     """Return K1's national forecasts of December 2022 by seed, which seed `K1-L`'s first window.
 
     Args:
@@ -683,23 +705,30 @@ def _december_2022_forecasts(*, settings: RunSettings, root: Path) -> dict[int, 
         root: The output folder.
 
     Returns:
-        Seed mapped to the forecasts; empty where stage B has not run December 2022.
+        Seed mapped to the forecasts.
+
+    Raises:
+        FileNotFoundError: If a seed's December 2022 chain has not finished, because `K1-L` would
+            then keep K1's forecast over the first window of January 2023.
     """
     found: dict[int, pl.DataFrame] = {}
     for seed in settings.seeds:
-        if (chain_dir(root=root, arm="k1", month=DECEMBER_2022, seed=seed) / "done.json").exists():
-            found[seed] = (
-                read_chain(
-                    settings=settings,
-                    root=root,
-                    arm="k1",
-                    month=DECEMBER_2022,
-                    seed=seed,
-                    kind="test",
-                )
-                .filter(pl.col("series_id") == NATIONAL_SERIES_ID)
-                .drop("series_id")
+        folder = chain_dir(root=root, arm="k1", month=DECEMBER_2022, seed=seed)
+        if not (folder / "done.json").exists():
+            msg = f"K1-L needs the December 2022 chain {folder}, which has not finished"
+            raise FileNotFoundError(msg)
+        found[seed] = (
+            read_chain(
+                settings=settings,
+                root=root,
+                arm="k1",
+                month=DECEMBER_2022,
+                seed=seed,
+                kind="test",
             )
+            .filter(pl.col("series_id") == NATIONAL_SERIES_ID)
+            .drop("series_id")
+        )
     return found
 
 
@@ -1417,9 +1446,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     add_common_arguments(parser=parser)
     parser.add_argument("--mode", choices=MODES, default="final")
+    parser.add_argument(
+        "--accept-fingerprint",
+        action="append",
+        default=[],
+        help="a code fingerprint of finished chains the scorer may read besides the current one",
+    )
     args = parser.parse_args()
     settings = SETTINGS_BY_NAME[args.country]
     root = gate_or_smoke(settings=settings, smoke=args.smoke, smoke_dir=args.smoke_dir)
+    foreign = foreign_chains(root=root, accepted=frozenset(args.accept_fingerprint))
+    if foreign:
+        print(
+            f"Refused: {len(foreign)} chains finished under other code, e.g. "
+            f"{dict(list(foreign.items())[:3])}; rerun them or pass --accept-fingerprint <sha>.",
+            file=sys.stderr,
+        )
+        sys.exit(EXIT_GATE)
     (root / "scores").mkdir(parents=True, exist_ok=True)
     source = source_dir(settings=settings)
     if args.smoke:

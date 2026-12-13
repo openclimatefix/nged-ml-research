@@ -3,7 +3,7 @@
 Three review markers gate every real (non-smoke) phase, and each is written only when its review
 passes. The order is: `code_review` (the first review of the code), `fixed_code_review` (the review
 of the fixed code), then the smoke test on the real device and files, then `smoke_review`. A real
-chain, the launcher, the look-ahead test, the scorer, and the report all need all three markers.
+chain, the launcher, the scorer, and the report all need all three markers.
 
 Each marker is `review/<marker>.json` in the experiment's data folder and holds the body that
 `python e00799_gate.py hashes` prints: the sha256 of every Python file in this folder. A phase
@@ -63,6 +63,61 @@ def script_hashes() -> dict[str, str]:
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sorted(CODE_DIR.glob("*.py"))
     }
+
+
+def code_fingerprint() -> str:
+    """Return one sha256 that stands for the hash of every script in the code folder now."""
+    return hashlib.sha256(json.dumps(script_hashes(), sort_keys=True).encode()).hexdigest()
+
+
+def chain_fingerprint(*, folder: Path) -> str | None:
+    """Return the code fingerprint a finished chain's `done.json` records, or None if none.
+
+    Args:
+        folder: The chain's folder.
+
+    Returns:
+        The fingerprint, or None where `done.json` is missing or records no fingerprint.
+    """
+    path = folder / "done.json"
+    if not path.exists():
+        return None
+    recorded = json.loads(path.read_text()).get("fingerprint")
+    return recorded if isinstance(recorded, str) else None
+
+
+def chain_finished(*, folder: Path) -> bool:
+    """Return whether a chain finished under the code as it is now.
+
+    A chain that finished under other code counts as unfinished, so a resume never mixes two code
+    versions in one stage.
+
+    Args:
+        folder: The chain's folder.
+
+    Returns:
+        Whether `done.json` exists and records the current code fingerprint.
+    """
+    return chain_fingerprint(folder=folder) == code_fingerprint()
+
+
+def foreign_chains(*, root: Path, accepted: frozenset[str] = frozenset()) -> dict[str, str | None]:
+    """Return each finished chain whose recorded code fingerprint is not the current one.
+
+    Args:
+        root: The output folder.
+        accepted: Fingerprints the caller accepts as well as the current one.
+
+    Returns:
+        The chain folder (relative to the root) mapped to its recorded fingerprint, or None.
+    """
+    current = code_fingerprint()
+    foreign: dict[str, str | None] = {}
+    for done in sorted((root / "chains").glob("*/*/s*/done.json")):
+        recorded = chain_fingerprint(folder=done.parent)
+        if recorded != current and recorded not in accepted:
+            foreign[str(done.parent.relative_to(root))] = recorded
+    return foreign
 
 
 def experiment_dir(*, settings: RunSettings) -> Path:

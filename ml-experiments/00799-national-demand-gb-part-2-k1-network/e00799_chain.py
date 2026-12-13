@@ -19,9 +19,10 @@ Outputs, in `chains/<arm>/<month>/s<seed>/` under the output root:
 - `done.json`, written last.
 
 The folder is written under a temporary name and renamed into place, so an interrupted chain
-leaves no folder, and a rerun skips a chain whose `done.json` exists. A chain that raises writes
-`s<seed>.failure.json` beside the folder (the exception message and the traceback) and exits with
-`EXIT_CHAIN_FAILED`.
+leaves no folder, and a rerun skips a chain whose `done.json` exists and records the current code
+fingerprint (`done.json` and `summary.json` hold it, and a chain finished under other code reruns).
+A chain that raises writes `s<seed>.failure.json` beside the folder (the exception message and the
+traceback) and exits with `EXIT_CHAIN_FAILED`.
 
 Usage:
 
@@ -50,7 +51,9 @@ from e00799_gate import (
     EXIT_CHAIN_FAILED,
     add_common_arguments,
     chain_dir,
+    chain_finished,
     check_months,
+    code_fingerprint,
     failure_path,
     gate_or_smoke,
     input_tables,
@@ -227,6 +230,12 @@ def run_chain(
         sealed: Whether `--sealed` was given.
     """
     started = time.monotonic()
+    torch.set_num_threads(1)
+    print(
+        f"Chain {arm.name} {month} s{seed}: {torch.get_num_threads()} torch thread, "
+        f"cores {sorted(os.sched_getaffinity(0))}.",
+        flush=True,
+    )
     ens = _frames(
         settings=settings, arm=arm, month=month, root=destination.parents[3], sealed=sealed
     )
@@ -336,6 +345,7 @@ def run_chain(
             {key: value for key, value in asdict(result).items() if key != "log"}
             for result in results
         ],
+        "fingerprint": code_fingerprint(),
         "peak_gpu_memory_gb": peak,
         "seconds": time.monotonic() - started,
     }
@@ -354,7 +364,9 @@ def _write_losses(*, staging: Path, results: list[StepResult]) -> None:
 def _finish(*, staging: Path, destination: Path) -> None:
     """Write `done.json` last, then rename the staging folder into place."""
     finished = datetime.now(tz=UTC).isoformat()
-    (staging / "done.json").write_text(json.dumps({"finished_utc": finished}))
+    (staging / "done.json").write_text(
+        json.dumps({"finished_utc": finished, "fingerprint": code_fingerprint()})
+    )
     if destination.exists():
         shutil.rmtree(destination)
     staging.rename(destination)
@@ -381,9 +393,11 @@ def main() -> None:
     arm = settings.arm(name=args.arm)
     destination = chain_dir(root=root, arm=arm.name, month=args.month, seed=args.seed)
     failure = failure_path(root=root, arm=arm.name, month=args.month, seed=args.seed)
-    if (destination / "done.json").exists():
-        print(f"Skipped: {destination} is finished.", flush=True)
+    if chain_finished(folder=destination):
+        print(f"Skipped: {destination} is finished under the current code.", flush=True)
         return
+    if (destination / "done.json").exists():
+        print(f"Rerunning {destination}: it finished under other code.", flush=True)
     if args.device.startswith("cuda") and args.gpu_memory_gb is not None:
         total = torch.cuda.get_device_properties(0).total_memory / 1e9
         torch.cuda.set_per_process_memory_fraction(min(1.0, args.gpu_memory_gb / total))

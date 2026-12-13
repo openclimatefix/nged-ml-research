@@ -62,6 +62,7 @@ from e00799_gate import (
     EXIT_STOP_LINE,
     add_common_arguments,
     chain_dir,
+    chain_finished,
     check_months,
     failure_path,
     gate_or_smoke,
@@ -88,6 +89,14 @@ ESTIMATE_OVERRUN_FACTOR: Final[float] = 2.0
 """The first chain of a stage may take this many times its estimated GPU-process-hours."""
 SECONDS_PER_HOUR: Final[float] = 3600.0
 POLL_SECONDS: Final[float] = 5.0
+LOOKAHEAD_REPORTS: Final[tuple[str, ...]] = ("09utc", "12utc", "training_targets")
+"""The look-ahead reports (`lookahead/<name>.json`) that a real stage needs, each clean."""
+SINGLE_THREAD_ENVIRONMENT: Final[dict[str, str]] = {
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+}
+"""Every worker runs one BLAS thread, whatever the launcher's own environment says."""
 """How often the launcher checks its running chains."""
 SMOKE_MAX_EPOCHS: Final[int] = 1
 CUDA_CONTEXT_GB: Final[float] = 0.5
@@ -322,12 +331,32 @@ def phase_jobs(*, settings: RunSettings, phase: LaunchPhaseType) -> list[Job]:
     return plan_jobs(settings=settings, phase=planned)
 
 
-def refuse_phase(*, root: Path, phase: LaunchPhaseType) -> str | None:
+def lookahead_problem(*, root: Path) -> str | None:
+    """Return why the look-ahead check does not clear a real stage, or None.
+
+    Args:
+        root: The output folder.
+
+    Returns:
+        The reason: a report is missing, or it records a violation.
+    """
+    for name in LOOKAHEAD_REPORTS:
+        path = root / "lookahead" / f"{name}.json"
+        if not path.exists():
+            return f"{path} is missing; run e00799_lookahead.py on the real tables first"
+        report = json.loads(path.read_text())
+        if report.get("violations") or report.get("violation"):
+            return f"{path} records a look-ahead violation"
+    return None
+
+
+def refuse_phase(*, root: Path, phase: LaunchPhaseType, smoke: bool = False) -> str | None:
     """Return why a phase may not start yet, or None.
 
     Args:
         root: The output folder.
         phase: The phase.
+        smoke: Whether this is a smoke run, which needs no look-ahead report.
 
     Returns:
         The reason, or None when the phase may start.
@@ -335,6 +364,9 @@ def refuse_phase(*, root: Path, phase: LaunchPhaseType) -> str | None:
     stage = stage_of(phase=phase)
     if stage is not None and not stage.ready:
         return f"stage {phase} is not ready: {stage.starts_when}"
+    problem = lookahead_problem(root=root) if phase in {"A", "B", "E"} and not smoke else None
+    if problem is not None:
+        return problem
     if phase == "B":
         screen = root / "scores" / "screen.json"
         if not screen.exists():
@@ -342,10 +374,9 @@ def refuse_phase(*, root: Path, phase: LaunchPhaseType) -> str | None:
         if not json.loads(screen.read_text()).get("advance", False):
             return f"{screen} says K1 does not advance"
     if phase == "E":
-        if not (root / "review" / "part4_revisited.json").exists():
-            return "review/part4_revisited.json is missing; stage E needs GB part 4 revisited"
-        if not (root / "scores" / "stage_b_done.json").exists():
-            return "scores/stage_b_done.json is missing; stage E runs after stage B"
+        for needed in ("review/part4_revisited.json", "scores/stage_b_done.json"):
+            if not (root / needed).exists():
+                return f"{needed} is missing; stage E needs GB part 4 revisited and stage B done"
     return None
 
 
@@ -471,9 +502,9 @@ def run_phase(
     queue = [
         job
         for job in jobs
-        if not (
-            chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed) / "done.json"
-        ).exists()
+        if not chain_finished(
+            folder=chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed)
+        )
     ]
     queue_at_start = list(queue)
     print(f"Phase {phase}: {len(jobs)} chains, {len(queue)} unfinished, {args.workers} workers.")
@@ -521,9 +552,9 @@ def run_phase(
     unfinished = [
         job
         for job in jobs
-        if not (
-            chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed) / "done.json"
-        ).exists()
+        if not chain_finished(
+            folder=chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed)
+        )
     ]
     if phase == "B" and not unfinished and not args.smoke:
         write_atomic(
@@ -561,7 +592,7 @@ def _loop(
         Whether the stop line was reached.
     """
     on_gpu = args.device.startswith("cuda")
-    env = os.environ | {"PYTHONPATH": pythonpath()}
+    env = os.environ | {"PYTHONPATH": pythonpath(), **SINGLE_THREAD_ENVIRONMENT}
     stopped = False
     stage = stage_of(phase=phase)
     measured = args.smoke or not on_gpu or stage is None or stage.chains == 0
@@ -572,7 +603,7 @@ def _loop(
             if not measured and stage is not None:
                 measured = True
                 hours = float(str(entry["seconds"])) / SECONDS_PER_HOUR
-                estimate = stage.estimate_gpu_hours / stage.chains
+                estimate = stage.estimate_gpu_hours_per_chain
                 print(
                     f"First chain of stage {phase}: {hours:.3f} GPU-process-hours against an "
                     f"estimate of {estimate:.3f} per chain.",
@@ -654,7 +685,7 @@ def main() -> None:
             file=sys.stderr,
         )
         sys.exit(EXIT_PHASE_REFUSED)
-    reason = refuse_phase(root=root, phase=args.phase)
+    reason = refuse_phase(root=root, phase=args.phase, smoke=args.smoke)
     if reason is not None:
         print(f"Refused: {reason}", file=sys.stderr)
         sys.exit(EXIT_PHASE_REFUSED)
