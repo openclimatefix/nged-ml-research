@@ -8,7 +8,8 @@ the run (the page gives the month in words) and carry a letter that a private ra
    pool (dashed) of one fit of each candidate, with the epoch of the stored network marked.
 2. **Reliability diagram** over Y: two panels, each with E0, A2, one candidate, and the nominal
    line.
-3. **Contrasts**: each candidate's CRPS minus E0's, with its 95% interval, over each block.
+3. **Contrasts**: each candidate's CRPS minus E0's, with its interval (97.5% over Y,
+   95% elsewhere), over each block.
 4. **Step check**: each arm's step statistics as a ratio to A2's, beside the 1.5 limit.
 5. **Example forecasts**: A2's median, the candidate's median and 5% to 95% band, and observed
    power, as two 7-day panels of one run (days 1 to 7 and days 8 to 14).
@@ -228,7 +229,7 @@ def figure_reliability(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
 
 
 def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> alt.TopLevelMixin:
-    """Draw each candidate's CRPS minus E0's by block, with 95% intervals and the margin."""
+    """Draw each candidate's CRPS minus E0's by block, with intervals (97.5% over Y, 95% elsewhere) and the margin."""
     rows = []
     for arm in paths.CANDIDATES:
         for name in ("Y", "Y10", "D", "K"):

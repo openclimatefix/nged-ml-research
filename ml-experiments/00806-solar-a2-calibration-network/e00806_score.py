@@ -413,7 +413,7 @@ def descriptive_facts(
         arm: crossing_share(tables=[source.tables[arm][month_refit(month=m)] for m in months])
         for arm in ("A2", "A2S", "E0")
     }
-    out["a2_extra_refits"] = extra_refit_facts(sites=sites)
+    out["a2_extra_refits"] = {} if paths.SMOKE else extra_refit_facts(sites=sites)
     out["signed_error_by_block"] = {
         arm: {
             name: e795.mean_of(

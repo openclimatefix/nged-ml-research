@@ -357,6 +357,8 @@ training history), seeds 310 to 319, and E0 is not refitted.
 - **Data bugs:** the write-up lists every input bug found. The plan reviews found two before any
   fit: cloud-cover spread is NaN before 2025-11-21 (see "The calibrator"), and `new_mw` is 2% to 12%
   above the stored effective capacity at every farm (see "The training rows").
+- **Time log memory.** On a fit line of `time_log.csv`, `peak_rss_mib` is the peak memory of the worker
+  process so far, not the peak of that one job.
 - **Departures:** B over K is descriptive for C-med (its median is A2's, so the value is A2's and
   known). Experiment 796 already scored K for A2, E0, and A2S, and the design choices of this plan
   (the lead input, the spread inputs, the margin) were made knowing those K figures, so K is a
