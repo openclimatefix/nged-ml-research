@@ -77,8 +77,12 @@ decision_rule: >-
   interpolation of the wind components, experiment 745's `wind_features/WC`) against arm WS (PCHIP),
   both unwidened, seeds 100 to 104, on the five held-out refits. The report gives the paired
   difference of the quantile score, WL minus WS, with a 95% block-bootstrap interval, by lead band,
-  plus both arms' coverage. The release stays on arm WS whatever the gap, because the maintainer
-  decides whether production adopts PCHIP for wind (production's issue 1743).
+  plus both arms' coverage. The release stays on arm WS whatever the gap. "PCHIP is no worse than
+  linear" means that the pooled paired difference of the quantile score, WS minus WL, has a 95%
+  block-bootstrap interval whose upper end is at most +0.001 points of capacity (not at most 0,
+  because experiment 745 measured a difference of -0.0007 points, and a strict zero would fail on
+  noise). The report prints that verdict as "no worse" or "worse", pooled and by lead band, and the
+  maintainer decides whether production adopts PCHIP for wind (production's issue 1743).
 benchmark: >-
   The month-by-half-hour climatology of each farm's cleaned power, trained before each refit, built
   by experiment 785's `e00785_climatology.py`. The previous candidate: experiment 745's arm WS20,
