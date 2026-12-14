@@ -459,3 +459,47 @@ def test_stage2_widths_are_recorded_for_both_kinds_of_net() -> None:
     }
     assert stage2_widths(net=SummationNet(widths=None, **kwargs)) is None
     assert stage2_widths(net=SummationNet(widths=(5, 4, 3, 2), **kwargs)) == [5, 4, 3, 2]
+
+
+def test_a_short_fold_uses_five_out_of_fold_groups() -> None:
+    """Check that the fold rule picks 4 groups when long enough, else 5, else raises."""
+    pytest.importorskip("torch")
+    from types import SimpleNamespace
+
+    from e00803_chain import ShortFoldError, choose_oof_groups, oof_training_hours
+
+    def fold(days: int) -> SimpleNamespace:
+        frame = _dates(date(2020, 10, 29), days)
+        frame = frame.join(pl.DataFrame({"hour": range(24 * cfg.N_GROUPS)}), how="cross")
+        return SimpleNamespace(keys=frame)
+
+    found = None
+    for days in range(500, 900, 5):
+        train = fold(days)
+        four = min(oof_training_hours(train=train, mode="groups", n_oof=4))
+        five = min(oof_training_hours(train=train, mode="groups", n_oof=5))
+        if four < cfg.MIN_OOF_TRAIN_HOURS <= five:
+            found = days
+            break
+    assert found is not None
+    kwargs = {"mode": "groups", "month": "2023-01", "limit_days": None}
+    assert choose_oof_groups(train=fold(found), **kwargs) == 5
+    assert choose_oof_groups(train=fold(1000), **kwargs) == 4
+    with pytest.raises(ShortFoldError):
+        choose_oof_groups(train=fold(100), **kwargs)
+    assert choose_oof_groups(train=fold(300), mode="groups", month="2023-01", limit_days=10) == 4
+
+
+def test_five_group_blocks_keep_the_same_rule_as_four() -> None:
+    """Check that keep_mask and drop_group agree with five groups, and no block is trained on."""
+    pytest.importorskip("torch")
+    from e00803_chain import keep_mask
+
+    frame = _dates(date(2019, 1, 1), 900)
+    for group in range(5):
+        mask = keep_mask(keys=frame, group=group, groups=5)
+        kept = e00803_oof.drop_group(frame=frame, group=group, groups=5)
+        assert frame.filter(pl.Series(mask))["local_date"].to_list() == kept["local_date"].to_list()
+        assert not kept.select(
+            held=e00803_oof.oof_group(dates=pl.col("local_date"), groups=5) == group
+        )["held"].any()

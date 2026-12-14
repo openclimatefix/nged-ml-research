@@ -303,9 +303,53 @@ def print_diagnostics(*, diagnostics: dict[str, Any]) -> None:
                 f"{key} {mode}: out-of-fold group MAE {one['oof_group_mae_mw']:.1f} MW, "
                 f"test {one['test_group_mae_mw']} MW, "
                 f"monthly mean-error sd {one['oof_monthly_mean_error_sd_mw']} MW, "
-                f"smallest out-of-fold training rows {min(one['oof_train_hours'].values())}.",
+                f"{one['oof_groups']} out-of-fold groups, smallest out-of-fold training hours "
+                f"{min(one['oof_train_hours'].values()):.0f}.",
                 flush=True,
             )
+
+
+def joint_and_fold_flags(
+    *,
+    root: Path,
+    months: list[str],
+    seeds: tuple[int, ...],
+    skip: frozenset[tuple[str, int]] = frozenset(),
+) -> dict[str, Any]:
+    """Return how often each joint arm kept `H1`'s stage 1, and how many folds used 5 groups.
+
+    A joint arm that kept `H1`'s weights forecasts what `H1` forecasts, so a contrast of it with
+    `H1` compares `H1` with itself on that pair.
+
+    Args:
+        root: The output root.
+        months: The months.
+        seeds: The seeds.
+        skip: Pairs to leave out.
+
+    Returns:
+        For each joint arm, its pairs and the pairs that kept `H1`'s stage 1, with the rate; and
+        the pairs by the number of out-of-fold groups (for the `groups` stage 1 mode).
+    """
+    kept: dict[str, list[bool]] = {}
+    folds: dict[str, int] = {}
+    for month in months:
+        for seed in seeds:
+            path = pair_dir(root=root, month=month, seed=seed) / "summary.json"
+            if (month, seed) in skip or not path.exists():
+                continue
+            summary = json.loads(path.read_text())
+            for arm, flag in summary.get("joint_kept_stage1", {}).items():
+                kept.setdefault(arm, []).append(bool(flag))
+            used = str(summary.get("folds_used", {}).get("groups"))
+            folds[used] = folds.get(used, 0) + 1
+    return {
+        "joint_kept_stage1": {
+            arm: {"pairs": len(flags), "kept": sum(flags), "rate": sum(flags) / len(flags)}
+            for arm, flags in kept.items()
+        },
+        "pairs_by_oof_groups": folds,
+    }
 
 
 def projected_full_stage1_hours(
@@ -401,6 +445,8 @@ def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
     print_diagnostics(diagnostics=diagnostics)
     projection = projected_full_stage1_hours(root=root, months=months, seeds=RUN.seeds, skip=bad)
     print(f"Projected full-run stage 1 cost: {projection}", flush=True)
+    flags = joint_and_fold_flags(root=root, months=months, seeds=RUN.seeds, skip=bad)
+    print(f"Joint arms and folds: {flags}", flush=True)
     result = {
         "advance": not reasons,
         "reasons": reasons,
@@ -410,6 +456,7 @@ def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
         "group_table": group_table(groups=groups).to_dicts(),
         "diagnostics": diagnostics,
         "full_run_projection": projection,
+        "joint_and_folds": flags,
         "references": reference_maes(
             root=root,
             months=months,
@@ -483,6 +530,7 @@ def score_final(*, root: Path, source: Path) -> dict[str, Any]:
         "metrics": metrics(rows=losses).to_dicts(),
         "group_table": group_table(groups=groups).to_dicts(),
         "diagnostics": diagnostics_table(root=root, months=months, seeds=RUN.seeds),
+        "joint_and_folds": joint_and_fold_flags(root=root, months=months, seeds=RUN.seeds),
         "references": reference_maes(
             root=root,
             months=months,

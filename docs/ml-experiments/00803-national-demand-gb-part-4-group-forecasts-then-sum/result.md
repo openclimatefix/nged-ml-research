@@ -141,11 +141,13 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   weight 0 (`H3a`) or 1 (`H3b`). The learning rate is 2e-5 for stage 1 and 1e-4 for stage 2, at most
   15 epochs, patience 3. The early-stopping rows are 799's held weeks, which the all-rows stage 1
   network never trained on, so their group forecasts are out of sample. The trainer keeps `H1`'s
-  weights when no epoch lowers the held-out loss, so `H3` then equals `H1`. The ridge offset stays
-  fixed at its `H1` fit. Each `H3` chain logs its best epoch, whether the fallback to `H1` fired,
-  and the gap between the joint-training loss and the held-week loss. The joint training rows carry
-  in-sample stage 1 forecasts (the `H1-ins` condition), and the held weeks are the only guard
-  against that; the page says so. A unit test checks that the national loss gives a non-zero
+  weights when no epoch lowers the held-out loss, so `H3` then equals `H1`. Each pair's
+  `summary.json` records `joint_kept_stage1` for `H3a` and `H3b`, and the page reports the rate per
+  arm. On a pair where the flag is set, the contrasts C3 to C6 compare `H1` with itself. The ridge
+  offset stays fixed at its `H1` fit. Each `H3` chain logs its best epoch, whether the fallback to
+  `H1` fired, and the gap between the joint-training loss and the held-week loss. The joint training
+  rows carry in-sample stage 1 forecasts (the `H1-ins` condition), and the held weeks are the only
+  guard against that; the page says so. A unit test checks that the national loss gives a non-zero
   gradient on stage 1's weights in `H3a`.
 - **Descriptive references, not arms:** the plain sum of the 14 group medians against INDO, and a
   ridge regression of INDO on the 14 mixture means and the national lags (`H0`), fitted on the stage
@@ -203,11 +205,14 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   out-of-fold network, which is the binding case: for January 2023 an out-of-fold network trains on
   three of four block groups (75%), loses 6 embargo days per held block, and loses one week in 12 to
   early stopping, about 10,700 hours. The page prints that count per fold. If a fold falls below
-  10,000 hours, the plan uses 5 out-of-fold groups for that fold (80% of the rows, one more fit per
-  pair) and asks the manager before the first fit. Each out-of-fold network's own held block is
-  excluded from its early-stopping rows, so the held weeks inside block g, which reach stage 2
-  through network g, did not select network g's epoch. `H1-held` trains on about 1,400 hours in that
-  fold and is exempt from the rule.
+  10,000 hours, the code uses 5 out-of-fold groups for that fold (80% of the rows, one more fit per
+  pair): the rule is deterministic, applied per stage 1 mode from the training hours of the fold,
+  with 4 groups when every out-of-fold network has at least 10,000 hours and 5 otherwise. The pair's
+  `summary.json` records `folds_used`, and the page flags every fold that used 5 groups. A fold that
+  is short even with 5 groups stops with exit code 10, and the manager decides. Each out-of-fold
+  network's own held block is excluded from its early-stopping rows, so the held weeks inside block
+  g, which reach stage 2 through network g, did not select network g's epoch. `H1-held` trains on
+  about 1,400 hours in that fold and is exempt from the rule.
 - **Targets and lags.** Every training target is its value as of the fold's training cutoff (799's
   `apply_training_targets`). Group lags are the vintage-aware settlement runs of 799. Group scores
   use the SF settlement run, as 799 does.
@@ -265,9 +270,8 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   derivative at each hour of the day. Every pair stores each arm's stage 2 network (`stage2.pt`)
   and the fine-tuned stage 1 of `H3a` and `H3b` (`stage1_finetuned.pt`), so the figure needs no
   refit. The figure's code lives in a separate folder (`ml-experiments/00803-.../figures/`), so
-  writing it changes no hashed top-level script and no finished pair becomes stale. `H3` stores no
-  held-week (`val`) rows, because its early-stop rows would need the fine-tuned stage 1, and the
-  scorer reads test rows only.
+  writing it changes no hashed top-level script and no finished pair becomes stale. `H3` stores held-week
+  (`val`) rows from its fine-tuned stage 1, like every other arm.
 - **Plots:** the national forecast against INDO for four winter days and four summer days, the
   losses of stage 1, stage 2, and `H3` for one fold and seed per arm, the monthly differences of
   each contrast, and the out-of-fold against test-month diagnostics. The write-up lists every input

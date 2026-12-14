@@ -44,6 +44,8 @@ N_GROUPS: Final[int] = len(GROUP_IDS)
 
 # Out-of-fold split of stage 2's training weeks.
 OOF_GROUPS: Final[int] = 4
+OOF_GROUP_LADDER: Final[tuple[int, ...]] = (4, 5, 6, 7, 8)
+"""Out-of-fold group counts, tried in order until every network has `MIN_OOF_TRAIN_HOURS`."""
 OOF_BLOCK_DAYS: Final[int] = 28
 """A block is 4 weeks; block number modulo `OOF_GROUPS` gives the group."""
 OOF_EMBARGO_DAYS: Final[int] = 3

@@ -41,6 +41,7 @@ from e00803_settings import (
     ARM_BY_NAME,
     HELD_WEEK_ANCHOR,
     OOF_EMBARGO_DAYS,
+    OOF_GROUP_LADDER,
     OOF_GROUPS,
     RUN,
 )
@@ -61,21 +62,25 @@ QUANTILES: Final[tuple[str, ...]] = (
 )
 
 
-def check_blocks(*, first: date, last: date) -> dict[str, int]:
-    """Check (a) over a date range; return the violation counts."""
+def check_blocks(*, first: date, last: date, n_groups: int = OOF_GROUPS) -> dict[str, int]:
+    """Check (a) over a date range with `n_groups` out-of-fold groups; return the violations."""
     dates = pl.DataFrame(
         {"local_date": [first + timedelta(days=i) for i in range((last - first).days + 1)]}
     )
     violations = {"trained_on_held_block": 0, "trained_in_embargo": 0, "date_in_no_group": 0}
-    groups = dates.select(g=oof_group(dates=pl.col("local_date")))["g"]
-    violations["date_in_no_group"] = int(((groups < 0) | (groups >= OOF_GROUPS)).sum())
-    for group in range(OOF_GROUPS):
-        kept = drop_group(frame=dates, group=group)
+    groups = dates.select(g=oof_group(dates=pl.col("local_date"), groups=n_groups))["g"]
+    violations["date_in_no_group"] = int(((groups < 0) | (groups >= n_groups)).sum())
+    for group in range(n_groups):
+        kept = drop_group(frame=dates, group=group, groups=n_groups)
         violations["trained_on_held_block"] += int(
-            kept.select(g=oof_group(dates=pl.col("local_date")))["g"].eq(group).sum()
+            kept.select(g=oof_group(dates=pl.col("local_date"), groups=n_groups))["g"]
+            .eq(group)
+            .sum()
         )
         violations["trained_in_embargo"] += int(
-            kept.select(e=in_embargo(dates=pl.col("local_date"), group=group))["e"].sum()
+            kept.select(e=in_embargo(dates=pl.col("local_date"), group=group, groups=n_groups))[
+                "e"
+            ].sum()
         )
     return violations
 
@@ -87,9 +92,10 @@ def run_blocks() -> int:
     for month in RUN.country.dev_months:
         year, number = (int(part) for part in month.split("-"))
         cutoff = date(year, number, 1) - timedelta(days=3)
-        found = check_blocks(first=RUN.ens_first_day, last=cutoff)
-        report[month] = found
-        bad += sum(found.values())
+        for n_groups in OOF_GROUP_LADDER:
+            found = check_blocks(first=RUN.ens_first_day, last=cutoff, n_groups=n_groups)
+            report[f"{month}_{n_groups}groups"] = found
+            bad += sum(found.values())
     print(
         f"Check (a): {len(report)} folds, {bad} violations; embargo {OOF_EMBARGO_DAYS} days.",
         flush=True,

@@ -109,6 +109,7 @@ from e00803_settings import (
     MIN_OOF_TRAIN_HOURS,
     N_GROUPS,
     NESO_SOLAR_COLUMNS,
+    OOF_GROUP_LADDER,
     OOF_GROUPS,
     REFERENCE_ARM,
     RUN,
@@ -216,13 +217,23 @@ def subset(*, arrays: Arrays, mask: np.ndarray) -> Arrays:
 ARM_ORDER: Final[dict[str, int]] = {name: i for i, name in enumerate(ARM_BY_NAME)}
 
 
-def keep_mask(*, keys: pl.DataFrame, group: int | None) -> np.ndarray:
-    """Return which rows an out-of-fold network of `group` may train on (all, if group is None)."""
+def keep_mask(*, keys: pl.DataFrame, group: int | None, groups: int = OOF_GROUPS) -> np.ndarray:
+    """Return which rows an out-of-fold network of `group` may train on (all, if group is None).
+
+    Args:
+        keys: Rows with `local_date`.
+        group: The held group, or None for the all-rows network.
+        groups: The number of out-of-fold groups of the fold.
+
+    Returns:
+        A Boolean array, True for a row the network may train and early-stop on.
+    """
     if group is None:
         return np.ones(keys.height, dtype=bool)
     dates = pl.col("local_date")
     return keys.select(
-        keep=(oof_group(dates=dates) != group) & ~_in_embargo(dates=dates, group=group)
+        keep=(oof_group(dates=dates, groups=groups) != group)
+        & ~_in_embargo(dates=dates, group=group, groups=groups)
     )["keep"].to_numpy()
 
 
@@ -327,6 +338,7 @@ def fit_stage1(
     *,
     fold: Fold,
     group: int | None,
+    n_oof: int,
     seed: int,
     device: str,
     max_epochs: int | None,
@@ -337,6 +349,7 @@ def fit_stage1(
     Args:
         fold: The fold.
         group: The held group, or None for the all-rows network.
+        n_oof: The number of out-of-fold groups of the fold.
         seed: The pair's seed.
         device: The torch device.
         max_epochs: A cap on every step's epochs, or None.
@@ -355,8 +368,8 @@ def fit_stage1(
     results = []
     for index, step in enumerate(STEPS):
         train, held = fold.step_arrays[step.name]
-        train = subset(arrays=train, mask=keep_mask(keys=train.keys, group=group))
-        held = subset(arrays=held, mask=keep_mask(keys=held.keys, group=group))
+        train = subset(arrays=train, mask=keep_mask(keys=train.keys, group=group, groups=n_oof))
+        held = subset(arrays=held, mask=keep_mask(keys=held.keys, group=group, groups=n_oof))
         results.append(
             train_step(
                 model=model,
@@ -458,7 +471,7 @@ def forecast_union(
     Args:
         settings: The run settings.
         fold: The fold.
-        networks: The `OOF_GROUPS` out-of-fold networks, indexed by their held group.
+        networks: The out-of-fold networks, indexed by their held group.
         full: The all-rows network.
         device: The torch device.
 
@@ -468,13 +481,14 @@ def forecast_union(
     train, held = fold.step_arrays[STEP_ENS.name]
     union = concat_arrays(first=train, second=held)
     is_held = np.concatenate([np.zeros(train.x.shape[0], bool), np.ones(held.x.shape[0], bool)])
-    group = union.keys.select(g=oof_group(dates=pl.col("local_date")))["g"].to_numpy()
+    n_oof = len(networks)
+    group = union.keys.select(g=oof_group(dates=pl.col("local_date"), groups=n_oof))["g"].to_numpy()
     x_block = block_clamped(settings=settings, widths=fold.widths, arrays=union, by="block")
     x_week = block_clamped(settings=settings, widths=fold.widths, arrays=union, by="week")
     oof = np.full((union.x.shape[0], 9), np.nan, dtype=np.float32)
     for held_group, model in enumerate(networks):
         index = np.flatnonzero(group == held_group)
-        if keep_mask(keys=union.keys[index], group=held_group).any():
+        if keep_mask(keys=union.keys[index], group=held_group, groups=n_oof).any():
             msg = f"network {held_group} would forecast rows it trained on"
             raise RuntimeError(msg)
         oof[index] = predict_raw(
@@ -685,6 +699,7 @@ class Bundle:
         test: The test month's group arrays (empty in a smoke run).
         test_out: The all-rows network's raw outputs on the test rows.
         gpu_seconds: The seconds spent fitting.
+        n_oof: The number of out-of-fold groups the fold used (4, or more for a short fold).
     """
 
     fold: Fold
@@ -695,6 +710,50 @@ class Bundle:
     test: Arrays | None
     test_out: np.ndarray | None
     gpu_seconds: float
+    n_oof: int
+
+
+def oof_training_hours(*, train: Arrays, mode: str, n_oof: int) -> list[float]:
+    """Return the training hours of each out-of-fold network of a fold with `n_oof` groups."""
+    per_row = N_GROUPS + (1 if mode == "all15" else 0)
+    return [
+        int(keep_mask(keys=train.keys, group=group, groups=n_oof).sum()) / per_row
+        for group in range(n_oof)
+    ]
+
+
+def choose_oof_groups(*, train: Arrays, mode: str, month: str, limit_days: int | None) -> int:
+    """Return how many out-of-fold groups a fold uses: the first ladder count that is long enough.
+
+    The rule is deterministic: try `OOF_GROUP_LADDER` (4, 5, 6, 7, 8) in order and take the first
+    count for which every out-of-fold network trains on at least `MIN_OOF_TRAIN_HOURS` hours. More
+    groups hold out a smaller share of the rows, but the smallest network also depends on how the
+    4-week blocks line up with the fold's first day, so the ladder goes beyond 5.
+
+    Args:
+        train: The step 1 training rows of the fold.
+        mode: The stage 1 mode.
+        month: The test month.
+        limit_days: A smoke run's day limit, which skips the rule.
+
+    Returns:
+        The number of groups.
+
+    Raises:
+        ShortFoldError: If no count on the ladder is long enough.
+    """
+    if limit_days is not None:
+        return OOF_GROUPS
+    shortest = {}
+    for n_oof in OOF_GROUP_LADDER:
+        shortest[n_oof] = min(oof_training_hours(train=train, mode=mode, n_oof=n_oof))
+        if shortest[n_oof] >= MIN_OOF_TRAIN_HOURS:
+            return n_oof
+    msg = (
+        f"every out-of-fold network of {month} is shorter than {MIN_OOF_TRAIN_HOURS} hours for "
+        f"every count of groups; the shortest by count is {shortest}"
+    )
+    raise ShortFoldError(msg)
 
 
 def stage1_bundle(
@@ -717,23 +776,21 @@ def stage1_bundle(
     started = time.monotonic()
     fold = build_fold(settings=settings, ens=ens, month=month, mode=mode, limit_days=limit_days)
     train, _ = fold.step_arrays[STEP_ENS.name]
-    for group in range(OOF_GROUPS):
-        rows = int(keep_mask(keys=train.keys, group=group).sum())
-        hours = rows / (N_GROUPS + (1 if mode == "all15" else 0))
-        if limit_days is None and hours < MIN_OOF_TRAIN_HOURS:
-            msg = (
-                f"the out-of-fold network {group} of {month} trains on {hours:.0f} hours, fewer "
-                f"than {MIN_OOF_TRAIN_HOURS}; the plan asks the manager before using 5 groups"
-            )
-            raise ShortFoldError(msg)
+    n_oof = choose_oof_groups(train=train, mode=mode, month=month, limit_days=limit_days)
     full, full_results = fit_stage1(
-        fold=fold, group=None, seed=seed, device=device, max_epochs=max_epochs, tag=0
+        fold=fold, group=None, n_oof=n_oof, seed=seed, device=device, max_epochs=max_epochs, tag=0
     )
     results = {"all": full_results}
     networks = []
-    for group in range(OOF_GROUPS):
+    for group in range(n_oof):
         network, group_results = fit_stage1(
-            fold=fold, group=group, seed=seed, device=device, max_epochs=max_epochs, tag=group + 1
+            fold=fold,
+            group=group,
+            n_oof=n_oof,
+            seed=seed,
+            device=device,
+            max_epochs=max_epochs,
+            tag=group + 1,
         )
         networks.append(network)
         results[f"g{group}"] = group_results
@@ -754,7 +811,7 @@ def stage1_bundle(
         )
         test_out = predict_raw(model=full, x=test.x, series=test.series, device=device)
     return Bundle(
-        fold, full, networks, outputs, results, test, test_out, time.monotonic() - started
+        fold, full, networks, outputs, results, test, test_out, time.monotonic() - started, n_oof
     )
 
 
@@ -1089,6 +1146,18 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
                 max_epochs=max_epochs,
             )
             joint_seconds += time.monotonic() - tick
+            held_raw = predict_raw(
+                model=stage1, x=out.x_clamped, series=out.union.series, device=device
+            )
+            held, held_keep = stage2_data(
+                settings=settings,
+                national=nat.held,
+                widths=nat.widths,
+                outputs=out,
+                raw=held_raw,
+                x_groups=None,
+            )
+            held_kept = held_keep
             net = net.cpu()
             test_stage1 = stage1.cpu()
             test_stage1.table = torch.from_numpy(bundle.fold.table)
@@ -1101,19 +1170,17 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
             fit_stage1_out = None
             if arm.name == "h1":
                 h1_state = (copy.deepcopy(net), {})
-        frames = []
-        if not arm.joint:
-            frames.append(
-                arm_predictions(
-                    net=net,
-                    data=held,
-                    arrays=held_arrays,
-                    keep=held_kept,
-                    kind="val",
-                    scale=bundle.fold.scale,
-                    national_index=national_index,
-                )
+        frames = [
+            arm_predictions(
+                net=net,
+                data=held,
+                arrays=held_arrays,
+                keep=held_kept,
+                kind="val",
+                scale=bundle.fold.scale,
+                national_index=national_index,
             )
+        ]
         if forecast_test and bundle.test is not None and bundle.test_out is not None:
             test_out = bundle.test_out
             if fit_stage1_out is not None:
@@ -1167,6 +1234,7 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
         pl.concat(frames).write_parquet(folder / "predictions.parquet")
         summaries[arm.name] = {
             "stage2_widths": stage2_widths(net=net),
+            "joint_kept_stage1": bool(fit.fallback) if arm.joint else None,
             "train_hours": len(train),
             "held_hours": len(held),
             **{k: v for k, v in asdict(fit).items() if k != "log"},
@@ -1193,13 +1261,17 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
     diagnostics = {
         mode: oof_diagnostics(bundle=bundle, month=month, settings=settings)
         | {
+            "oof_groups": bundle.n_oof,
             "oof_train_hours": {
-                f"g{g}": int(
-                    keep_mask(keys=bundle.fold.step_arrays[STEP_ENS.name][0].keys, group=g).sum()
+                f"g{g}": h
+                for g, h in enumerate(
+                    oof_training_hours(
+                        train=bundle.fold.step_arrays[STEP_ENS.name][0],
+                        mode=mode,
+                        n_oof=bundle.n_oof,
+                    )
                 )
-                // (N_GROUPS + 1 if mode == "all15" else N_GROUPS)
-                for g in range(OOF_GROUPS)
-            }
+            },
         }
         for mode, bundle in bundles.items()
     }
@@ -1210,7 +1282,8 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
             f"out-of-fold MAE {one.get('oof_group_mae_mw')} MW, "
             f"test MAE {one.get('test_group_mae_mw')} MW, "
             f"monthly mean-error sd {one.get('oof_monthly_mean_error_sd_mw')} MW, "
-            f"smallest out-of-fold training rows {min(one['oof_train_hours'].values())}.",
+            f"{one['oof_groups']} out-of-fold groups, smallest out-of-fold training hours "
+            f"{min(cast('dict[str, float]', one['oof_train_hours']).values()):.0f}.",
             flush=True,
         )
     write_atomic(path=staging / "losses.json", text=json.dumps(losses))
@@ -1224,6 +1297,10 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
         "device": device,
         "gpu_seconds": gpu_seconds,
         "stage1_gpu_seconds": stage1_seconds,
+        "folds_used": {mode: b.n_oof for mode, b in bundles.items()},
+        "joint_kept_stage1": {
+            a: summaries[a]["joint_kept_stage1"] for a in summaries if ARM_BY_NAME[a].joint
+        },
         "stage1_seconds_by_mode": {mode: b.gpu_seconds for mode, b in bundles.items()},
         "joint_gpu_seconds": joint_seconds,
         "seconds": time.monotonic() - started,
