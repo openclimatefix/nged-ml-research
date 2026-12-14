@@ -7,7 +7,7 @@ The forecasts compared, all as the mean of the seeds read at the 13 delivery lev
 - `cap_1`: the widened network with cap 1.0 (a diagnostic only);
 - `climatology`: experiment 785's month-by-half-hour climatology, cut off at the refit;
 - `previous`: experiment 745's arm WS20 at k = 1, on its refits 2026-07-01 to 2026-10-01;
-- `ws_5` and `wl_5`: arms WS and WL on seeds 100 to 104 at k = 1, for the interpolation contrast.
+- `wl`: arm WL, 20 seeds, k = 1, cap 1.025, paired with `unwidened` for the interpolation contrast.
 
 The verdict reads the widened network's pooled point estimates, readings clipped at 0, against the
 map in the plan; intervals (week blocks of valid time) are printed beside them.
@@ -94,7 +94,6 @@ def collect(*, k: float) -> tuple[pl.DataFrame, dict[str, np.ndarray]]:
             raise AssertionError(msg)
         new_mw = calibration.new_mw_of(rows=rows, cap=cap)
         states = calibration.load_states(arm="WS", refit=refit, seeds=paths.SEEDS)
-        five = states[:5]
         out = {
             "widened": calibration.forecast_rows(
                 rows=rows, cap=cap, states=states, k=k, cap_multiple=paths.CAP, sites=sites
@@ -105,10 +104,7 @@ def collect(*, k: float) -> tuple[pl.DataFrame, dict[str, np.ndarray]]:
             "cap_1": calibration.forecast_rows(
                 rows=rows, cap=cap, states=states, k=k, cap_multiple=1.0, sites=sites
             ),
-            "ws_5": calibration.forecast_rows(
-                rows=rows, cap=cap, states=five, k=1.0, cap_multiple=paths.CAP, sites=sites
-            ),
-            "wl_5": calibration.forecast_rows(
+            "wl": calibration.forecast_rows(
                 rows=rows_wl,
                 cap=cap,
                 states=calibration.load_states(arm="WL", refit=refit, seeds=paths.WL_SEEDS),
@@ -183,15 +179,30 @@ def summarise(*, rows: pl.DataFrame, forecast: np.ndarray, select: np.ndarray) -
     }
 
 
-def leakage_checks(*, frame: pl.DataFrame, sites_frame: pl.DataFrame) -> dict[str, dict[str, str]]:
-    """Re-run the training-row asserts for every refit and return the latest dates they found."""
-    found = {}
-    for refit in (*paths.DEV_REFITS, *paths.HELD_OUT_REFITS, paths.RELEASE_REFIT):
-        train, _, _ = data.refit_frames(frame=frame, sites=sites_frame, refit=refit)
-        found[f"{refit:%Y-%m-%d}"] = {
-            "latest_training_valid_time": str(train["valid_time"].max()),
-            "latest_training_run_stamp": str(train["power_fcst_init_time"].max()),
-        }
+def leakage_checks(
+    *, frames: dict[str, pl.DataFrame], sites_frame: pl.DataFrame
+) -> dict[str, dict[str, object]]:
+    """Return, for each feature set and refit, the latest training dates and whether both are early.
+
+    Args:
+        frames: The feature tables by name (`WS` and `WC`, the inputs of arms WS and WL).
+        sites_frame: The wind farms.
+
+    Returns:
+        For each `<inputs> <refit>`, the latest training valid time and run stamp, and `ok`, which
+        is true when both are before the refit.
+    """
+    found: dict[str, dict[str, object]] = {}
+    for name, frame in frames.items():
+        for refit in (*paths.DEV_REFITS, *paths.HELD_OUT_REFITS, paths.RELEASE_REFIT):
+            train, _, _ = data.refit_frames(frame=frame, sites=sites_frame, refit=refit)
+            last_valid = train.select(pl.col("valid_time").max()).item()
+            last_stamp = train.select(pl.col("power_fcst_init_time").max()).item()
+            found[f"{name} {refit:%Y-%m-%d}"] = {
+                "latest_training_valid_time": str(last_valid),
+                "latest_training_run_stamp": str(last_stamp),
+                "ok": bool(last_valid < refit and last_stamp < refit),
+            }
     return found
 
 
@@ -239,11 +250,12 @@ def held_out() -> None:
     choice = json.loads((paths.DATA_DIR / "k_choice.json").read_text())
     sites_frame = wind_sites().sort("site")
     frame = data.load_cases(sites=sites_frame, folder=paths.features_dir(inputs="WS"))
-    leakage = leakage_checks(frame=frame, sites_frame=sites_frame)
+    frame_wl = data.load_cases(sites=sites_frame, folder=paths.features_dir(inputs="WC"))
+    leakage = leakage_checks(frames={"WS": frame, "WC": frame_wl}, sites_frame=sites_frame)
     gates_passed = (
         (paths.DATA_DIR / "readout_gate.json").exists()
         and (paths.fit_dir(arm="WS") / "refit=2026-06-01_seed=100.parquet").exists()
-        and bool(leakage)
+        and all(entry["ok"] for entry in leakage.values())
     )
     k = float(choice["k"])
     rows, forecasts = collect(k=k)
@@ -328,7 +340,7 @@ def held_out() -> None:
         gates_passed=gates_passed,
     )
     contrast = paired_contrast(
-        rows=rows, first=forecasts["ws_5"], second=forecasts["wl_5"], blocks=blocks
+        rows=rows, first=forecasts["unwidened"], second=forecasts["wl"], blocks=blocks
     )
     report["interpolation_contrast_ws_minus_wl"] = contrast
     report["pchip_no_worse_than_linear"] = {

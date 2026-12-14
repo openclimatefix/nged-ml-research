@@ -49,7 +49,8 @@ SEEDS: Final[tuple[int, ...]] = tuple(range(100, 120))
 """The 20 seeds of every block: development, held-out, and the release."""
 DEV_STORED_SEEDS: Final[tuple[int, ...]] = tuple(range(100, 105))
 """The seeds of experiment 784's stored arm R fits; this experiment fits seeds 105 to 119."""
-WL_SEEDS: Final[tuple[int, ...]] = tuple(range(100, 105))
+WL_SEEDS: Final[tuple[int, ...]] = tuple(range(100, 120))
+"""Arm WL has the same 20 seeds as arm WS, so the interpolation contrast pairs equal ensembles."""
 DEV_REFITS: Final[tuple[datetime, ...]] = tuple(
     datetime(2025 + (10 + i) // 12, (10 + i) % 12 + 1, 1, tzinfo=UTC) for i in range(8)
 )

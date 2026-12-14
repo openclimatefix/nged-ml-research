@@ -268,6 +268,10 @@ def smoke() -> None:
     rows_wl, _ = refit_rows(
         frame=frame_wl, sites=sites_frame, refit=refit, end=paths.DEV_END, dev=True
     )
+    keys = ["time_series_id", "power_fcst_init_time", "valid_time"]
+    if not rows.select(keys).equals(rows_wl.select(keys)):
+        msg = "the smoke rows of arms WS and WL differ"
+        raise AssertionError(msg)
     seeds = tuple(
         sorted(
             int(p.stem.split("seed")[1])
@@ -319,7 +323,7 @@ def smoke() -> None:
     ]
     pooled = scoring.misses(actual=actual, forecast=forecasts[1.2])
     print(
-        "smoke verdict map:",
+        "smoke verdict map (a path test only: the gates and criteria are stand-ins):",
         scoring.verdict(
             pooled=pooled,
             band_inside=band_inside,

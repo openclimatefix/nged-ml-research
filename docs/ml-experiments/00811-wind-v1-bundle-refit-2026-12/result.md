@@ -12,7 +12,7 @@ status: planned
 kind: other
 size: >-
   Anything else, full tier (the driver is new fit code that copies experiment 784's guards). (1)
-  Stores 120 extra development fits, 100 held-out fits of arm WS, 25 of arm WL, 20 release fits, the
+  Stores 120 extra development fits, 100 held-out fits of arm WS, 100 of arm WL, 20 release fits, the
   scored quantile tables, and a bundle folder, all private under the data folder. (2) The brief
   fixes the recipe (arm R), so one design is defensible for the fit; the widening rule is the one
   open design, and the plan fixes it before any held-out score is read. (3) Callers: this folder's
@@ -75,13 +75,15 @@ decision_rule: >-
   q95 separately, pooled and per farm; cap 1.0 on the held-out block as a diagnostic; the unwidened
   network; per-farm numbers. Interpolation contrast (reported only). Arm WL (production's linear
   interpolation of the wind components, experiment 745's `wind_features/WC`) against arm WS (PCHIP),
-  both unwidened, seeds 100 to 104, on the five held-out refits. The report gives the paired
+  both unwidened, seeds 100 to 119 for each arm, on the five held-out refits. The report gives the paired
   difference of the quantile score, WS minus WL, with a 95% block-bootstrap interval, by lead band,
   plus both arms' coverage. The release stays on arm WS whatever the gap. "PCHIP is no worse than
   linear" means that the pooled paired difference of the quantile score, WS minus WL, has a 95%
-  block-bootstrap interval whose upper end is at most +0.001 points of capacity (not at most 0,
-  because experiment 745 measured a difference of -0.0007 points, and a strict zero would fail on
-  noise). The report prints that verdict as "no worse" or "worse", pooled and by lead band, and the
+  block-bootstrap interval whose upper end is at most +0.001 points of capacity. The margin is not
+  0, because experiment 745 measured -0.0007 points with an interval from -0.0059 to +0.0047 on 20
+  seeds, so a strict zero would fail on noise. Arm WL therefore also has 20 seeds, so the contrast
+  does not carry extra seed noise from a smaller ensemble. The report prints that verdict as "no
+  worse" or "worse", pooled and by lead band, and the
   maintainer decides whether production adopts PCHIP for wind (production's issue 1743).
 benchmark: >-
   The month-by-half-hour climatology of each farm's cleaned power, trained before each refit, built
@@ -138,7 +140,7 @@ Experiment 784 fitted no refit from 2026-07-01 on, so those months are held out 
        reads none and the masks of 2026-07-01 onward do not exist. It copies experiment 784's guards
        (below). It fits arm WS at 20 seeds for the five held-out refits, seeds 105 to 119 for the
        eight development refits (so k is chosen on the 20-seed mean that the held-out block and the
-       release use), arm WL at seeds 100 to 104 for the held-out refits, and the release refit of
+       release use), arm WL at seeds 100 to 119 for the held-out refits, and the release refit of
        arm WS (seeds 100 to 119 at 2026-12-01). Output goes to this experiment's folder only.
     3. `e00811_readout.py`: reads each stored network at the 13 levels of
        `contracts.common.DELIVERY_QUANTILES` by bisection on the mixture's cumulative distribution
@@ -259,9 +261,10 @@ follows experiment 783 and issue 1733. No item is departed from.
 
 ## Cost, stop line, and guards
 
-**Projected 3.1 GPU-process-hours, stop line 4.7 GPU-process-hours.** Experiment 784's fits took
+**Projected 4.0 GPU-process-hours, stop line 5.5 GPU-process-hours.** Experiment 784's fits took
 about 42 seconds each (24 fits in 16.8 minutes). The plan needs 120 development fits (seeds 105 to
-119), 100 held-out fits of arm WS, 25 of arm WL, 20 release fits, and 1 gate fit, which is 266 fits.
+119), 100 held-out fits of arm WS, 100 of arm WL, 20 release fits, and 1 gate fit, which is 341 fits,
+about 4.0 hours at 42 seconds each and up to 5.2 hours at 55 seconds.
 CPU-only work (feature extension, read-outs, scoring, export) is under 2 CPU-hours. The driver
 prints seconds per fit after the first held-out refit as a stop-line check, because later fits may
 take about 55 s.

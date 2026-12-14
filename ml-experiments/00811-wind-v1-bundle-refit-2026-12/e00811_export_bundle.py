@@ -238,7 +238,7 @@ def pick_runs(*, ws: pl.DataFrame) -> dict[str, datetime]:
     """Return the four fixture runs: the windiest and calmest in `PICK_RUNS`, and the two fixed."""
     window = ws.filter(
         pl.col("power_fcst_init_time").is_between(
-            PICK_RUNS[0] + timedelta(hours=9), PICK_RUNS[1] + timedelta(hours=9)
+            PICK_RUNS[0] + paths.RUN_START_BEFORE_STAMP, PICK_RUNS[1] + paths.RUN_START_BEFORE_STAMP
         )
         & (pl.col("lead_hours") < 96.0)
     )
@@ -248,8 +248,8 @@ def pick_runs(*, ws: pl.DataFrame) -> dict[str, datetime]:
         .sort("speed100_mean")
     )
     low, high = (
-        per_run["power_fcst_init_time"][0] - timedelta(hours=9),
-        per_run["power_fcst_init_time"][-1] - timedelta(hours=9),
+        per_run["power_fcst_init_time"][0] - paths.RUN_START_BEFORE_STAMP,
+        per_run["power_fcst_init_time"][-1] - paths.RUN_START_BEFORE_STAMP,
     )
     return {"windiest": high, "calmest": low, **FIXTURE_RUNS}
 
@@ -637,19 +637,19 @@ def answers_to_the_15_questions() -> dict[str, str]:
             "by then, which production's ingest must confirm before serving"
         ),
         "15_earliest_build_date": (
-            "the 2026-12 bundle trains on cases before 2026-12-01 and is built once the fixtures' "
-            "runs and the target month's runs exist; built_utc records the build time"
+            f"the {BUNDLE_NAME} bundle trains on cases before {REFIT:%Y-%m-%d} and is built once "
+            "the fixtures' runs and the target month's runs exist; built_utc records the build time"
         ),
     }
 
 
-def readme_text(*, k: float) -> str:
+def readme_text(*, k: float, refit: datetime, seeds: tuple[int, ...]) -> str:
     """Return the bundle's `README.md`."""
     return f"""# Wind bundle 2026-12 (experiment 811)
 
 **This is a format 2 bundle of a pooled wind network trained on raw power with no idle mask.** The
-network is experiment 666's three-Gaussian mixture, refitted at 2026-12-01 00:00 UTC as arm WS of
-experiment 745 (PCHIP interpolation of the wind components), 20 seeds.
+network is experiment 666's three-Gaussian mixture, refitted at {refit:%Y-%m-%d %H:%M} UTC as
+arm WS of experiment 745 (PCHIP interpolation of the wind components), {len(seeds)} seeds.
 
 **The widening constant k enters the read-out.** k = {k} multiplies each Gaussian's standard
 deviation after `exp(clamp(-6, 1))`. Read the 13 levels of `quantile_levels` by 40 bisection steps
@@ -755,7 +755,7 @@ def main() -> None:
     origins = [write_origin(name=name, run=run, context=context) for name, run in picked.items()]
     write_json(path=PARTIAL_DIR / "config.json", content=config_content(k=k))
     shutil.copyfile(REFERENCE_SCRIPT, PARTIAL_DIR / "reference_check.py")
-    (PARTIAL_DIR / "README.md").write_text(readme_text(k=k))
+    (PARTIAL_DIR / "README.md").write_text(readme_text(k=k, refit=REFIT, seeds=EXPORT_SEEDS))
     checks["reference_check"] = run_reference_check()
     manifest = {
         "bundle_format_version": "2",

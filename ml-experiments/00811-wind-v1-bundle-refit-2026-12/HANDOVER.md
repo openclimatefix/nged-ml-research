@@ -41,10 +41,11 @@ needs the fits and the held-out scores, so it comes after the run.
    `--build`, then `--merge` (CPU, no download).
 3. `e00811_fit.py --phase gate`, then `e00811_calibration.py --stage readout-gate`.
 4. `--phase dev` (120 fits), then `--stage choose-k` (writes `k_choice.json` once).
-5. `--phase held-out` (100 fits) and `--phase wl` (25 fits), then `--stage held-out` (scores once).
+5. `--phase held-out` (100 fits) and `--phase wl` (100 fits), then `--stage held-out` (scores once).
 6. `--phase release` (20 fits), then `e00811_export_bundle.py`.
 
-Stop line 4.7 GPU-process-hours. Check the printed seconds per fit after the first held-out refit.
+Projected 4.0, stop line 5.5 GPU-process-hours (341 fits).
+Check the printed seconds per fit after the first held-out refit.
 
 ## Decisions to keep
 

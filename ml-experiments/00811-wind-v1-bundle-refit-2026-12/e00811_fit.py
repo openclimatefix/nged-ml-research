@@ -15,7 +15,7 @@ Phases (the manager runs one at a time; each skips fits whose stamp matches):
 - `--phase dev`: arm WS seeds 105 to 119 at the eight development refits (experiment 784 stored
   seeds 100 to 104).
 - `--phase held-out`: arm WS seeds 100 to 119 at the five held-out refits.
-- `--phase wl`: arm WL seeds 100 to 104 at the five held-out refits.
+- `--phase wl`: arm WL seeds 100 to 119 at the five held-out refits.
 - `--phase release`: arm WS seeds 100 to 119 at 2026-12-01.
 
     PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00745-<slug> \
