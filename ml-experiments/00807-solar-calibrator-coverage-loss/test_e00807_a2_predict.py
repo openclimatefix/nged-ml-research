@@ -114,3 +114,11 @@ def test_known_answer_tolerance_rule() -> None:
     assert a2.judge_gaps(row_gaps=big, farms=np.zeros(100_000, dtype=np.int64))["passed"]
     big[:11] = 2e-4
     assert not a2.judge_gaps(row_gaps=big, farms=np.zeros(100_000, dtype=np.int64))["passed"]
+
+
+def test_off_row_log_names_farm_level_and_gap() -> None:
+    """The log of off rows takes numpy farm identifiers and names the level of the largest gap."""
+    gaps = np.full((3, 4), 1e-6)
+    gaps[1, 2] = 3e-4
+    log = a2.off_row_log(gaps=gaps, farms=np.array([5, 5, 7, 7]), names=("q01", "q05", "q10"))
+    assert log == [{"farm": 7, "level": "q05", "gap_share": pytest.approx(3e-4)}]

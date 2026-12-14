@@ -283,14 +283,7 @@ def known_answer(*, refit: datetime, narrow: pl.DataFrame) -> dict[str, Any]:
     )
     capacity_gap = float(np.abs(joined["new_mw"] - joined["new_mw_stored"]).max())
     verdict = judge_gaps(row_gaps=gaps.max(axis=0), farms=joined["time_series_id"].to_numpy())
-    off_rows = [
-        {
-            "farm": int(joined["time_series_id"][r]),
-            "level": names[int(gaps[:, r].argmax())],
-            "gap_share": float(gaps[:, r].max()),
-        }
-        for r in np.flatnonzero(gaps.max(axis=0) > paths.A2_STORED_TOLERANCE)[:100]
-    ]
+    off_rows = off_row_log(gaps=gaps, farms=joined["time_series_id"].to_numpy(), names=tuple(names))
     rows_match = stored_missing == 0
     return {
         "rows": int(joined.height),
@@ -304,6 +297,31 @@ def known_answer(*, refit: datetime, narrow: pl.DataFrame) -> dict[str, Any]:
         "max_new_mw_gap_mw": capacity_gap,
         "passed": bool(rows_match and verdict["passed"]),
     }
+
+
+def off_row_log(
+    *, gaps: np.ndarray, farms: np.ndarray, names: tuple[str, ...], limit: int = 100
+) -> list[dict[str, Any]]:
+    """Return the farm, level, and gap of the first `limit` rows above `A2_STORED_TOLERANCE`.
+
+    Args:
+        gaps: The gap of each level (rows of the array) and row (columns), as a share of `new_mw`.
+        farms: The farm of each row.
+        names: The level names, in the order of the rows of `gaps`.
+        limit: The most rows to list.
+
+    Returns:
+        One dictionary per off row.
+    """
+    rows = np.flatnonzero(gaps.max(axis=0) > paths.A2_STORED_TOLERANCE)[:limit]
+    return [
+        {
+            "farm": int(farms[r]),
+            "level": names[int(gaps[:, r].argmax())],
+            "gap_share": float(gaps[:, r].max()),
+        }
+        for r in rows
+    ]
 
 
 def judge_gaps(*, row_gaps: np.ndarray, farms: np.ndarray) -> dict[str, float | int | bool]:
