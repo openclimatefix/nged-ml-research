@@ -162,8 +162,8 @@ chain; at the line the run stops and the manager decides.
   t interval, as in "Decision rule". The scorer of 799 is imported unedited.
 - **Standing practices followed:** the data cleaning and look-ahead tests of 799 (no input changes);
   a per-phase time log with device; the loss history saved for every chain, with a plot of one fold
-  and one seed per arm; a streamed scorer (one seed at a time, peak memory under 4 GB, to be measured); model
-  files saved in the data folder; a Checks list with the median-minus-mean forecast per series and the
+  and one seed per arm; a streamed scorer (one seed at a time, peak memory under 4 GB, to be measured);
+  model files saved in the data folder; a Checks list with the median-minus-mean forecast per series and the
   MAE beside every quantile-score contrast. There is no synthetic data, so no gallery is needed.
 - **Review gate (full tier):** an Opus plan review; an Opus code review before any fit; an Opus
   review of the fixed code; a real-device smoke test (one epoch of every arm, on 2025-07 and
