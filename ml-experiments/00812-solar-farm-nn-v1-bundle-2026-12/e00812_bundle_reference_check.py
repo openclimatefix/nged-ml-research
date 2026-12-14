@@ -73,6 +73,35 @@ SHORT_NAMES: Final[tuple[str, ...]] = ("w0", "b0", "w1", "b1", "w2", "b2")
 SQRT2: Final[float] = math.sqrt(2.0)
 ERFC = np.frompyfunc(math.erfc, 1, 1)
 STALE_ORIGIN_NAME: Final[str] = "stale_run"
+EXPECTED_ORIGINS: Final[int] = 4
+"""The number of fixture origins a bundle holds (summer, winter, clock change, stale run)."""
+FINITE_COLUMNS: Final[tuple[str, ...]] = (
+    "ghi_mean",
+    "temp_mean",
+    "wind_mean",
+    "relative_humidity",
+    "precipitation",
+    "pressure_surface",
+    "pl_mean",
+    "cell_mean",
+    "elevation_deg",
+    "azimuth_sin",
+    "azimuth_cos",
+    "ghi_sd",
+    "temp_sd",
+    "wind_sd",
+    "pl_sd",
+    "lead_scaled",
+    "doy",
+)
+"""The recomputed inputs that must be finite for a model to run on a row."""
+STAGE_FILES: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
+    ("weather_to_power_inputs.parquet", ("raw__", "std__")),
+    ("weather_to_power_quantiles.parquet", ("seed", "mean__")),
+    ("calibrator_inputs.parquet", ("raw__", "std__")),
+    ("calibrator_quantiles.parquet", ("seed", "mean__")),
+)
+"""The four stage fixture files and the prefixes of their input and quantile columns."""
 
 
 def gelu(*, x: np.ndarray) -> np.ndarray:
@@ -740,6 +769,48 @@ def check_climatology(
     return worst
 
 
+def check_null_mask(*, origin: Path, ran: pl.DataFrame) -> int:
+    """Check that every stage file is null exactly where the model did not run.
+
+    Args:
+        origin: The fixture origin's folder.
+        ran: One row per fixture half-hour of `weather_to_power_inputs.parquet`, with
+            `time_series_id`, `valid_time`, and the boolean `model_ran`.
+
+    Returns:
+        The number of rows where the model ran.
+
+    Raises:
+        AssertionError: If a file lacks a row of the forecast, or a column is null on a row where
+            the model ran, or non-null on a row where it did not.
+    """
+    for name, prefixes in STAGE_FILES:
+        stored = pl.read_parquet(origin / name)
+        joined = ran.join(
+            stored, on=["time_series_id", "valid_time"], how="left", maintain_order="left"
+        )
+        if stored.height != ran.height or joined.height != ran.height:
+            msg = f"{name}: the rows differ from the forecast's {ran.height} half-hours"
+            raise AssertionError(msg)
+        columns = [c for c in stored.columns if c.startswith(prefixes)]
+        if not columns:
+            msg = f"{name}: no input or quantile columns"
+            raise AssertionError(msg)
+        missing = joined.filter(pl.col("model_ran")).select(columns).null_count().sum_horizontal()
+        present = (
+            joined.filter(~pl.col("model_ran"))
+            .select(pl.col(c).is_not_null().sum() for c in columns)
+            .sum_horizontal()
+        )
+        if missing.item() or present.item():
+            msg = (
+                f"{name}: {missing.item()} nulls on rows where the model ran and "
+                f"{present.item()} values on rows where it did not"
+            )
+            raise AssertionError(msg)
+    return int(ran["model_ran"].sum())
+
+
 def check_origin(
     *, bundle: Path, origin: Path, config: dict, farms: dict[int, dict], weights: dict
 ) -> dict[str, float]:
@@ -789,7 +860,20 @@ def check_origin(
     if not (flags["daylight"] == flags["daylight_stored"]).all():
         msg = "the recomputed daylight flags differ from the fixtures"
         raise AssertionError(msg)
-    day = mine.filter(pl.col("daylight"))
+    max_lead = config["shared"]["lead_hours"]["max_inclusive"]
+    mine = mine.with_columns(
+        model_ran=pl.col("daylight")
+        & (pl.col("lead_hours") <= max_lead)
+        & pl.all_horizontal(pl.col(c).is_finite() for c in FINITE_COLUMNS)
+    )
+    ran = stored_flags.select("time_series_id", "valid_time").join(
+        mine.select("time_series_id", "valid_time", "model_ran"),
+        on=["time_series_id", "valid_time"],
+        how="left",
+        maintain_order="left",
+    )
+    check_null_mask(origin=origin, ran=ran.with_columns(pl.col("model_ran").fill_null(False)))
+    day = mine.filter(pl.col("model_ran"))
     base, a2_worst = check_a2(
         origin=origin, day=day, bundle=bundle, config=config, weights=weights["weather_to_power"]
     )
@@ -835,6 +919,37 @@ def check_hashes(*, bundle: Path) -> int:
     return len(listed)
 
 
+def fixture_origins(*, bundle: Path) -> list[Path]:
+    """Return the bundle's fixture origin folders, requiring all of them.
+
+    Args:
+        bundle: The bundle folder.
+
+    Returns:
+        The origin folders, sorted by name.
+
+    Raises:
+        AssertionError: If the bundle holds fewer than `EXPECTED_ORIGINS` origins, or its manifest
+            lists an origin whose folder is missing.
+    """
+    found = sorted((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    if len(found) != EXPECTED_ORIGINS:
+        msg = f"the bundle holds {len(found)} fixture origins, not {EXPECTED_ORIGINS}"
+        raise AssertionError(msg)
+    manifest_path = bundle / "manifest.json"
+    listed = (
+        json.loads(manifest_path.read_text()).get("fixture_origins")
+        if manifest_path.exists()
+        else None
+    )
+    if listed:
+        wanted = sorted(f"origin={o['contract_origin_utc'][:10]}" for o in listed)
+        if wanted != [f.name for f in found]:
+            msg = f"the manifest lists origins {wanted}, the bundle holds {[f.name for f in found]}"
+            raise AssertionError(msg)
+    return found
+
+
 def main() -> None:
     """Check every fixture origin of the bundle named on the command line."""
     bundle = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent
@@ -849,7 +964,7 @@ def main() -> None:
     }
     print(f"hashes checked: {check_hashes(bundle=bundle)}", flush=True)
     results = {}
-    for origin in sorted((bundle / "fixtures" / COMPONENT).glob("origin=*")):
+    for origin in fixture_origins(bundle=bundle):
         print(origin.name, flush=True)
         results[origin.name] = check_origin(
             bundle=bundle, origin=origin, config=config, farms=farms, weights=weights

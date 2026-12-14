@@ -56,17 +56,14 @@ type Fitted807 = Any
 PINNED_807_COMMIT: Final[str] = "cb90043ba8ba93d3efc36e5187969a513562ba9e"
 """The commit of experiment 807's branch that the manifest records as the research commit."""
 REPO_DIR: Final[Path] = common.CODE_DIR.parents[1]
-PINNED_807_DIR: Final[Path] = (
-    Path(os.environ["E00812_807_DIR"])
-    if "E00812_807_DIR" in os.environ
-    else REPO_DIR
-    / ".claude"
-    / "scratch"
-    / "wt807"
-    / "ml-experiments"
-    / "00807-solar-calibrator-coverage-loss"
+PINNED_807_ROOT: Final[Path] = Path(
+    os.environ.get("E00812_807_DIR", REPO_DIR / ".claude" / "scratch" / "wt807")
 )
-"""The read-only checkout of experiment 807's code (`E00812_807_DIR` overrides the default)."""
+"""The root of the read-only checkout of experiment 807 (`E00812_807_DIR` overrides the default)."""
+PINNED_807_DIR: Final[Path] = (
+    PINNED_807_ROOT / "ml-experiments" / "00807-solar-calibrator-coverage-loss"
+)
+"""The code folder of experiment 807 inside the checkout root."""
 EARLIER_CODE_FOLDERS: Final[tuple[str, ...]] = (
     "00666-one-year-backtest-of-simple-wind-and-solar-networks",
     "00742-solar-backtest-with-interpolated-cloudiness",

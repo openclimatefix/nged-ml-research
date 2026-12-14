@@ -13,12 +13,15 @@
 # marker (any `*.py` edited since) exits with code 5. A phase that fails exits with code 3; 8
 # (CPU or GPU stop line, 3.0 CPU-hours or 1.0 GPU-process-hours summed from time_log.csv), 5,
 # 75 (3 or more GPU compute processes), and 76 (under 12000 MiB of GPU memory free) pass through.
-# The A2 fits use the GPU, one process at a time, only when the GPU guard admits the job. CPU phases run pinned to cores 20-23
-# with one BLAS thread through `.venv/bin/python`, never `uv run`, each in a capped systemd scope.
+# The A2 fits use the GPU, one process at a time, only when the GPU guard admits the job; inside
+# the 10-seed a2_release phase, e00812_a2_release.py checks the GPU stop line again before each seed
+# and exits with 8. CPU phases run pinned to cores 20-23 with one BLAS thread through
+# `.venv/bin/python`, never `uv run`, each in a capped systemd scope.
 # E00812_PHASES_DRY=1 prints every command and the marker check but runs nothing.
 #
 # Experiment 807's code is imported from a read-only checkout pinned to one commit
-# (E00812_807_DIR), which `export` records as the research commit.
+# (E00812_807_DIR, the checkout's root folder, which holds ml-experiments/), which `export`
+# records as the research commit.
 
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

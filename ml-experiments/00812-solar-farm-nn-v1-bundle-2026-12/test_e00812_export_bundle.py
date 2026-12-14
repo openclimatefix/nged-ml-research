@@ -469,3 +469,64 @@ def test_farm_labels_are_private_stable_and_not_derived_from_ids(
     assert export.farm_label_map(farms=farms, path=path) == first
     assert sorted(first.values()) == [f"Farm {i}" for i in range(1, 7)]
     assert sorted(json.loads(path.read_text())["order"]) == [3, 7, 9, 12, 15, 20]
+
+
+def test_weight_file_stems_equal_the_manifest_seeds_for_both_stages(
+    export: ModuleType, tmp_path: Path
+) -> None:
+    """Check that `weights/seed<N>.npz` is named by the seeds that the manifest lists."""
+    one_layer = {short: np.zeros((2, 2)) for short in export.ARRAY_NAMES}
+    layers = {"weather_to_power": export.A2_LAYERS, "calibrator": export.CALIBRATOR_LAYERS}
+    seeds = {
+        "weather_to_power": dict.fromkeys(export.COMMON.A2_SEEDS, one_layer),
+        "calibrator": dict.fromkeys(export.calibrator_paths(), one_layer),
+    }
+    for stage, arrays_by_seed in seeds.items():
+        export.write_weights(
+            folder=tmp_path / stage, arrays_by_seed=arrays_by_seed, layer_names=layers[stage]
+        )
+    (tmp_path / "x.json").write_text("{}")
+    manifest = export.build_manifest(
+        origins=[],
+        checks={},
+        git={"commit": "abc", "experiment_807_checkout_commit": export.PINNED_807_COMMIT},
+        versions={},
+        last="2026-12-13T23:30:00Z",
+        built=datetime(2026, 12, 15, 8, 0, tzinfo=UTC),
+        partial=tmp_path,
+    )
+    for stage in ("weather_to_power", "calibrator"):
+        stems = sorted(
+            int(f.stem.removeprefix("seed")) for f in (tmp_path / stage / "weights").glob("*.npz")
+        )
+        component = manifest["components"][export.COMMON.COMPONENT_KIND]
+        assert stems == sorted(component["stages"][stage]["seeds"])
+    assert sorted(export.calibrator_paths()) == [8070, 8071, 8072, 8073, 8074]
+
+
+def test_farm_frame_nulls_every_input_where_the_model_did_not_run(export: ModuleType) -> None:
+    """Check that night, over-lead, and non-finite rows are null in every input column."""
+    columns = list(export.load_module(name="e00791_common").COLUMNS)
+    table = pl.DataFrame(
+        {
+            "time": [datetime(2026, 6, 24, 12 + h, tzinfo=UTC) for h in range(5)],
+            "lead_hours": [20.0, 21.0, 22.0, 347.5, 348.0],
+            "daylight": [True, False, True, True, True],
+            **{c: [1.0, 1.0, float("nan"), 1.0, 1.0] for c in columns},
+            **{c: [0.5] * 5 for c in export.SPREAD_COLUMNS if c not in columns},
+        }
+    )
+    frame = export.farm_frame(table=table, time_series_id=7, columns=columns)
+    assert frame["model_ran"].to_list() == [True, False, False, True, False]
+    for column in (*columns, *export.SPREAD_COLUMNS):
+        assert frame[column].is_null().to_list() == [False, True, True, False, True]
+
+
+def test_config_records_the_fixture_null_convention(export: ModuleType) -> None:
+    """Check that `config.json` states the null mask and that the inputs are masked."""
+    pytest.importorskip("torch")
+    need_807(export=export)
+    fixtures = export.config_content()["shared"]["fixtures"]
+    assert fixtures["inputs_unmasked"] is False
+    assert "null exactly on the rows where the model did not run" in fixtures["null_mask"]
+    assert "## Fixture null convention" in export.readme_text(built_utc="x")

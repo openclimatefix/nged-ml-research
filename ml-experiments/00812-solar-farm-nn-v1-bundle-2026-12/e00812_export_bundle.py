@@ -9,8 +9,9 @@ folder only (`e00812_common.safe_output`):
 
 - `manifest.json`, `config.json`, `farms.json`, `README.md`, and `reference_check.py`;
 - `components/solar_farm_nn_v1/weather_to_power/` and `.../calibrator/`: `columns.json` (a list of
-  `{"name": ...}`), `standardisers.json`, and `weights/seed<N>.npz`, whose arrays carry the
-  `state_dict` names (`net.0.weight` to `net.4.bias`, `body.0.weight` to `head.bias`);
+  `{"name": ...}`), `standardisers.json`, and `weights/seed<N>.npz` (N is 310 to 319 for A2 and
+  8070 to 8074 for the calibrator, the seeds in the manifest), whose arrays carry the `state_dict`
+  names (`net.0.weight` to `net.4.bias`, `body.0.weight` to `head.bias`);
 - `components/solar_farm_nn_v1/climatology/<time_series_id>.parquet`;
 - `fixtures/solar_farm_nn_v1/origin=<date>/` for four origins (summer, winter, clock change, stale
   run): `ens_halfhourly.parquet` (the 51 members, which `reference_check.py` reads),
@@ -18,16 +19,19 @@ folder only (`e00812_common.safe_output`):
   `calibrator_inputs.parquet`, `calibrator_quantiles.parquet`, and `outputs_contract.parquet`.
   Every file but the members is keyed by `time_series_id` and `valid_time`, for the half-hours
   strictly after the origin. The quantile files hold `seed<N>__p1` to `seed<N>__p99`, each seed's
-  raw outputs, and `mean__p1` to `mean__p99` (the sorted seed mean), null where a stage did not run.
+  raw outputs, and `mean__p1` to `mean__p99` (the sorted seed mean). In the four stage files every
+  input and quantile column is null exactly on the rows where the model did not run (night rows,
+  lead above 347.5 hours, or a non-finite input), and non-null on every row where it ran
+  (`config.json`, `shared.fixtures.null_mask`).
 
 **Expected files of the other scripts** (the constants below name them):
 
-- `A2_DIR/models/A2/refit=2026-12-01_seed=<310..319>.pt`: experiment 795's payload, a dict with
-  `state` (the state dictionary of experiment 666's `MixtureHead` with 11 inputs), `mean`, `std`;
-- `A2_DIR/capacity_scales_refit=2026-12-01.json`: experiment 785's layout,
-  `{site: {"new_mw": ...}}`;
-- `CALIBRATOR_DIR/models/refit=2026-12-01_seed=<0..4>.pt`: experiment 807's payload, a dict with
-  `state` (the state dictionary of its `Calibrator` with 21 inputs), `mean`, and `std` (arrays).
+- `A2_DIR/models/A2/solar_PLP_A2_2026-12-01_seed<310..319>.pt`: experiment 795's payload, a dict
+  with `state` (the state dictionary of experiment 666's `MixtureHead` with 11 inputs), `mean`,
+  `std`;
+- the A2 levels table of `e00812_a2_release.py --levels`, from which `power_scale_mw` is read;
+- `CALIBRATOR_DIR/models/seed=<8070..8074>.pt`: a bare `state_dict` of experiment 807's
+  `Calibrator` (21 inputs) with a sibling `seed=<N>.standardiser.json` holding `mean` and `std`.
 
 **Checks.** The export compares the exported networks' read-out with experiment 785's, cross-checks
 each farm's `power_scale_mw` and climatology table against experiment 785's stored files, compares
@@ -323,6 +327,14 @@ def layer_arrays(*, state: dict, names: tuple[str, ...]) -> dict[str, np.ndarray
     return {
         short: np.asarray(state[long].detach().cpu().numpy(), dtype=np.float32)
         for short, long in zip(ARRAY_NAMES, names, strict=True)
+    }
+
+
+def calibrator_paths() -> dict[int, Path]:
+    """Return each calibrator seed's payload file, keyed by the seed (8070 to 8074)."""
+    return {
+        COMMON.CALIBRATOR_SEED_BASE + i: calibrator_model_path(index=i)
+        for i in range(COMMON.CALIBRATOR_SEEDS)
     }
 
 
@@ -679,7 +691,7 @@ class ExportContext:
         a2: Each A2 seed's loaded network, by seed.
         a2_mean: The A2 standardiser's mean.
         a2_std: The A2 standardiser's standard deviation.
-        calibrators: Each calibrator seed's loaded network, by index.
+        calibrators: Each calibrator seed's loaded network, by seed (8070 to 8074).
         cal_mean: The calibrator standardiser's mean.
         cal_std: The calibrator standardiser's standard deviation.
         scales: Each farm's `power_scale_mw`, by series id.
@@ -700,15 +712,27 @@ class ExportContext:
 
 
 def farm_frame(*, table: pl.DataFrame, time_series_id: int, columns: list[str]) -> pl.DataFrame:
-    """Return one farm's 672 half-hours with the inputs set only where the sun is up."""
-    day = pl.col("daylight")
+    """Return one farm's half-hours with the inputs set only where the models ran.
+
+    The models run on a row when the sun is up (apparent zenith below 90 degrees at the end label
+    minus 15 minutes), the lead is at most `MODEL_LAST_LEAD_HOURS`, and every input is finite. The
+    `model_ran` column holds that flag, and every input column is null where it is false.
+    """
     wanted = [*columns, *(c for c in SPREAD_COLUMNS if c not in columns)]
+    ran = (
+        pl.col("daylight")
+        & (pl.col("lead_hours") <= COMMON.MODEL_LAST_LEAD_HOURS)
+        & pl.all_horizontal(pl.col(c).cast(pl.Float64).is_finite() for c in wanted)
+    ).fill_null(False)
     return table.select(
         time_series_id=pl.lit(time_series_id).cast(pl.Int32),
         valid_time="time",
         lead_hours="lead_hours",
         daylight="daylight",
-        **{c: pl.when(day).then(pl.col(c).cast(pl.Float64)).otherwise(None) for c in wanted},
+        model_ran=ran,
+        **{c: pl.col(c).cast(pl.Float64) for c in wanted},
+    ).with_columns(
+        **{c: pl.when(pl.col("model_ran")).then(pl.col(c)).otherwise(None) for c in wanted}
     )
 
 
@@ -852,14 +876,14 @@ def calibrator_stage(*, context: ExportContext, day: pl.DataFrame, base: np.ndar
     standardised = module.standardise(
         x=x, mean=context.cal_mean, std=context.cal_std, spec=module.InputSpec()
     )
-    for index, model in context.calibrators.items():
+    for seed, model in context.calibrators.items():
         fitted = module.Fitted(model=model, mean=context.cal_mean, std=context.cal_std)
         after, _, _ = module.predict(
             fitted=fitted, x=x, base=base, hi=np.full(len(x), cap, dtype=np.float64)
         )
         with torch.no_grad():
             z = model(standardised).numpy()
-        per_seed[COMMON.CALIBRATOR_SEED_BASE + index] = (np.asarray(z), np.asarray(after))
+        per_seed[seed] = (np.asarray(z), np.asarray(after))
     served = serve_calibrated(per_seed=[a for _, a in per_seed.values()], cap=cap)
     return {
         "inputs": inputs,
@@ -979,7 +1003,7 @@ def write_origin(*, name: str, run: datetime, stale: bool, context: ExportContex
         frames.append(farm_frame(table=built["table"], time_series_id=series_id, columns=columns))
     pl.concat(members).write_parquet(folder / "ens_halfhourly.parquet")
     frame = pl.concat(frames)
-    day = frame.filter(pl.col("daylight"))
+    day = frame.filter(pl.col("model_ran"))
     a2 = a2_stage(context=context, day=day, columns=columns)
     cal = calibrator_stage(context=context, day=day, base=a2["mean"])
     # Production's fixtures hold the forecast's half-hours only: those strictly after the origin.
@@ -1238,6 +1262,17 @@ def config_content() -> dict:
             },
             "sun_position": sun,
             "night": "every quantile is zero and neither network is run",
+            "fixtures": {
+                "inputs_unmasked": False,
+                "null_mask": (
+                    "in the four stage files (weather_to_power_inputs, weather_to_power_quantiles, "
+                    "calibrator_inputs, calibrator_quantiles) every (time_series_id, valid_time) "
+                    "of the forecast is present, and every input column (raw__ and std__) and "
+                    "quantile column (seed<N>__ and mean__) is null exactly on the rows where the "
+                    "model did not run (night rows, rows beyond lead 347.5 hours, and rows with "
+                    "a non-finite input) and non-null on every row where it ran"
+                ),
+            },
             "power_scale": "power_scale_mw in farms.json; final MW = quantiles x power_scale_mw",
         },
         "components": {
@@ -1269,6 +1304,15 @@ the standard library. It recomputes every fixture from the raw member file
 continuous integration also runs it is the serving session's decision, because it would need
 `pvlib` in production's environment. The export also compares production's sun-position call with
 research's at every fixture half-hour, and stops above 0.01 degrees.
+
+## Fixture null convention
+
+**In the four stage fixture files, every input and quantile column is null exactly on the rows
+where the model did not run.** Every `(time_series_id, valid_time)` of the forecast is present, 671
+rows per farm. The model did not run on night rows (apparent zenith at the end label minus 15
+minutes at or above 90 degrees), on rows beyond lead 347.5 hours, or on rows with a non-finite
+input. On every other row, all columns are non-null. `config.json` records the rule under
+`shared.fixtures.null_mask`.
 
 ## Training rows
 
@@ -1331,6 +1375,24 @@ def farm_label_map(*, farms: list[dict], path: Path | None = None) -> dict[int, 
     return {series_id: f"Farm {rank + 1}" for rank, series_id in enumerate(order)}
 
 
+def stage_seeds() -> dict[str, list[int]]:
+    """Return the seeds each stage's manifest entry lists, which name the weight files."""
+    return {
+        "weather_to_power": list(COMMON.A2_SEEDS),
+        "calibrator": [COMMON.CALIBRATOR_SEED_BASE + i for i in range(COMMON.CALIBRATOR_SEEDS)],
+    }
+
+
+def write_weights(
+    *, folder: Path, arrays_by_seed: dict[int, dict], layer_names: tuple[str, ...]
+) -> None:
+    """Write `weights/seed<N>.npz` for each seed of one stage, under the `state_dict` names."""
+    (folder / "weights").mkdir(parents=True)
+    for seed, arrays in arrays_by_seed.items():
+        long = {layer: arrays[short] for short, layer in zip(ARRAY_NAMES, layer_names, strict=True)}
+        np.savez(folder / "weights" / f"seed{seed}.npz", **long)
+
+
 def write_static_files(*, context: ExportContext, states: dict) -> dict:
     """Write the weights, standardisers, columns, climatology, and farms; return the checks."""
     root = context.partial / "components" / COMMON.COMPONENT_KIND
@@ -1348,13 +1410,7 @@ def write_static_files(*, context: ExportContext, states: dict) -> dict:
     layer_names = {"weather_to_power": A2_LAYERS, "calibrator": CALIBRATOR_LAYERS}
     for stage, (arrays_by_seed, mean, std, names, _) in stages.items():
         folder = root / stage
-        (folder / "weights").mkdir(parents=True)
-        for seed, arrays in arrays_by_seed.items():
-            long = {
-                layer: arrays[short]
-                for short, layer in zip(ARRAY_NAMES, layer_names[stage], strict=True)
-            }
-            np.savez(folder / "weights" / f"seed{seed}.npz", **long)
+        write_weights(folder=folder, arrays_by_seed=arrays_by_seed, layer_names=layer_names[stage])
         write_json(path=folder / "columns.json", content=[{"name": n} for n in names])
         write_json(
             path=folder / "standardisers.json",
@@ -1480,8 +1536,8 @@ def build_manifest(
     Returns:
         The manifest as a dict.
     """
-    a2_seeds = list(COMMON.A2_SEEDS)
-    calibrator_seeds = [COMMON.CALIBRATOR_SEED_BASE + i for i in range(COMMON.CALIBRATOR_SEEDS)]
+    a2_seeds = stage_seeds()["weather_to_power"]
+    calibrator_seeds = stage_seeds()["calibrator"]
     cutoffs = {
         "weather_to_power": utc_label(moment=COMMON.CUTOFF),
         "calibrator": utc_label(moment=COMMON.CUTOFF),
@@ -1566,7 +1622,7 @@ def build_context(*, partial: Path, farms: list[dict]) -> tuple[ExportContext, d
         msg = "an A2 standard deviation is below the floor"
         raise AssertionError(msg)
     cal_states, cal_mean, cal_std = load_stage(
-        paths={i: calibrator_model_path(index=i) for i in range(COMMON.CALIBRATOR_SEEDS)},
+        paths=calibrator_paths(),
         names=CALIBRATOR_LAYERS,
         weights_only=False,
     )

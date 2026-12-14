@@ -329,6 +329,27 @@ def test_time_log_has_a_header_once_and_one_line_per_job() -> None:
     assert lines[2].endswith(",failed")
 
 
+def test_gpu_stop_line_stops_before_a_seed_that_would_start_past_one_hour() -> None:
+    """The per-seed check sums the GPU rows of a synthetic time log and exits with code 8."""
+    path = paths.DATA_DIR / "tests" / "gpu_stop_time_log.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = "job,device,start_utc,end_utc,seconds,status\n"
+    rows = [
+        "fit A2 seed 310,GPU,x,x,1500.0,ok",
+        "fit A2 seed 311,GPU,x,x,1000.0,failed",
+        "levels,CPU,x,x,99999.0,ok",
+    ]
+    path.write_text(header + "\n".join(rows) + "\n")
+    assert drv.gpu_seconds_logged(path=path) == pytest.approx(2500.0)
+    drv.stop_at_gpu_line(job="fit A2 seed 312", path=path)  # under 3600 s: no exit
+    path.write_text(header + "\n".join([*rows, "fit A2 seed 312,GPU,x,x,1100.0,ok"]) + "\n")
+    assert drv.gpu_seconds_logged(path=path) == pytest.approx(3600.0)
+    with pytest.raises(SystemExit) as stop:
+        drv.stop_at_gpu_line(job="fit A2 seed 313", path=path)
+    assert stop.value.code == paths.CPU_STOP_EXIT_CODE == 8
+    assert drv.gpu_seconds_logged(path=path.with_name("no_such_log.csv")) == 0.0
+
+
 def test_failure_record_holds_the_message_and_traceback() -> None:
     """Failure record holds the message and traceback."""
     folder = paths.DATA_DIR / "tests" / "failures"
@@ -453,3 +474,14 @@ def test_launcher_guards_the_gpu_before_the_two_fit_phases() -> None:
     assert "exit 8" in text
     assert "exit 75" in text
     assert "exit 76" in text
+
+
+def test_smoke_script_fits_the_gate_first_guards_memory_and_has_the_optional_golden_step() -> None:
+    """Check the smoke script's step order, its exit-76 guard, and the optional production step."""
+    text = (HERE / "e00812_smoke.sh").read_text()
+    assert text.index("step a2_gate ") < text.index("step a2_fit ") < text.index("step a2_levels ")
+    assert "--gate --epochs 2" in text
+    assert "exit 76" in text
+    assert 'if [[ -n "${E00812_PROD_CHECKOUT:-}" ]]' in text
+    assert "skipped: E00812_PROD_CHECKOUT not set" in text
+    assert 'SOLAR_BUNDLE_PATH="$SMOKE_DIR/bundle"' in text

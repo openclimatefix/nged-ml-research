@@ -2,7 +2,10 @@
 # Smoke test of experiment 812: every stage on the real input files, development data only.
 #
 #   export DATA_PATH_INTERNAL=<path to the internal data folder>
-#   export E00812_807_DIR=<read-only checkout of experiment 807 at the pinned commit>
+#   export E00812_807_DIR=<root of the read-only checkout of experiment 807 at the pinned commit,
+#                          the folder that holds ml-experiments/>
+#   export E00812_PROD_CHECKOUT=<optional: a checkout of nged-substation-forecast on branch
+#                          serve-solar-forecast-1755 with its own .venv, for the last step>
 #   ml-experiments/00812-*/e00812_smoke.sh
 #
 # The smoke test runs every farm, every seed, and two epochs per fit (so the bundle holds all 10 A2
@@ -16,6 +19,13 @@
 # checks that depend on trained weights, such as the reference-check tolerance on stored fits, are
 # read as pipeline checks only). The scorer is covered only by its unit tests, because the
 # December check is scored once.
+#
+# The optional last step runs production's golden test (`test_solar_forecaster_golden.py`) against
+# the smoke bundle, which loads the bundle with production's `load_bundle` and compares every
+# fixture's null pattern with the one production expects. The step runs only when
+# `E00812_PROD_CHECKOUT` names that checkout, and prints `skipped: E00812_PROD_CHECKOUT not set`
+# otherwise. The test finds the bundle through `Settings().solar_bundle_path`, which the step sets
+# with `SOLAR_BUNDLE_PATH`. The script never builds an environment for it.
 #
 # The `code_review` marker must exist (exit 5 otherwise). The smoke test writes no marker.
 
@@ -53,6 +63,11 @@ if [[ $busy -ge 3 ]]; then
     echo "GPU busy: $busy compute processes; smoke test not started" >&2
     exit 75
 fi
+free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
+if [[ "$free" -lt 12000 ]]; then
+    echo "GPU has $free MiB free, under 12000; smoke test not started" >&2
+    exit 76
+fi
 
 rm -rf "$SMOKE_DIR"
 mkdir -p "$SMOKE_DIR"
@@ -73,10 +88,21 @@ step() {  # step <name> <command...>
         taskset -c "$CORES" "$@" 2>&1 | tee -a "$SMOKE_DIR/$name.log"
 }
 
+step a2_gate "$PY" "$HERE/e00812_a2_release.py" --gate --epochs 2
 step a2_fit "$PY" "$HERE/e00812_a2_release.py" --release --epochs 2
 step a2_levels "$PY" "$HERE/e00812_a2_release.py" --levels --epochs 2
 step calibrator "$PY" "$HERE/e00812_calibrator_release.py" --epochs 2 --from-month 2025-08
 step climatology "$PY" "$HERE/e00812_export_bundle.py" --climatology
 step export "$PY" "$HERE/e00812_export_bundle.py"
 step reference_check "$PY" -I "$SMOKE_DIR/bundle/reference_check.py"
+if [[ -n "${E00812_PROD_CHECKOUT:-}" ]]; then
+    PROD_PY="$E00812_PROD_CHECKOUT/.venv/bin/python"
+    GOLDEN="$(ls "$E00812_PROD_CHECKOUT"/packages/solar_forecaster/tests/test_solar_forecaster_golden.py)"
+    echo "== smoke step production_golden: $GOLDEN" | tee -a "$SMOKE_DIR/run_log.txt"
+    (cd "$E00812_PROD_CHECKOUT" && SOLAR_BUNDLE_PATH="$SMOKE_DIR/bundle" \
+        taskset -c "$CORES" "$PROD_PY" -m pytest "$GOLDEN" -q) 2>&1 | tee -a "$SMOKE_DIR/production_golden.log"
+    test "${PIPESTATUS[0]}" -eq 0
+else
+    echo "skipped: E00812_PROD_CHECKOUT not set" | tee -a "$SMOKE_DIR/run_log.txt"
+fi
 echo "e00812_smoke.sh: done; outputs in $SMOKE_DIR"

@@ -4,6 +4,7 @@ import hashlib
 import importlib
 import json
 import math
+import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -161,6 +162,7 @@ def make_config() -> dict:
             "magnus": {"a": 17.625, "b_c": 243.04, "clip": [0.0, 100.0]},
             "sun_position": {"spa": {"temperature_c": 12.0}},
             "daylight": {"max_apparent_zenith_deg": 90.0},
+            "lead_hours": {"min_exclusive": 12.0, "max_inclusive": 347.5},
         },
         "components": {
             COMPONENT: {
@@ -346,7 +348,12 @@ def make_bundle(*, folder: Path, check: ModuleType) -> None:
             ("calibrator", cal_w, cal_mean, cal_std, CAL_COLUMNS),
         ),
     )
-    write_manifest(folder=folder)
+    names = [origin_dir.name]
+    for extra_day in range(1, 4):  # the check recomputes from the members, so copies are valid
+        copy = origin_dir.with_name(f"origin={(ORIGIN + timedelta(days=extra_day)):%Y-%m-%d}")
+        shutil.copytree(origin_dir, copy)
+        names.append(copy.name)
+    write_manifest(folder=folder, origin_names=names)
 
 
 def write_climatology_rows(
@@ -375,13 +382,16 @@ def write_climatology_rows(
     )
 
 
-def write_manifest(*, folder: Path) -> None:
-    """Write a manifest that lists the SHA-256 of every file."""
+def write_manifest(*, folder: Path, origin_names: list[str]) -> None:
+    """Write a manifest that lists the SHA-256 of every file and the fixture origins."""
     files = sorted(p for p in folder.rglob("*") if p.is_file())
     listed = {
         p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files
     }
-    write_json(path=folder / "manifest.json", content={"sha256": listed})
+    origins = [{"contract_origin_utc": f"{n.removeprefix('origin=')}T12:00Z"} for n in origin_names]
+    write_json(
+        path=folder / "manifest.json", content={"sha256": listed, "fixture_origins": origins}
+    )
 
 
 @pytest.fixture(scope="module")
@@ -505,6 +515,67 @@ def test_script_fails_isolated_when_a_fixture_is_perturbed(bundle: Path) -> None
         .alias("power_fcst_p50")
     )
     frame.write_parquet(path)
+    (bundle / "manifest.json").unlink()
+    result = subprocess.run(
+        [sys.executable, "-I", str(SCRIPT), str(bundle)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+
+
+def test_check_fails_when_a_night_row_holds_a_value(bundle: Path, check: ModuleType) -> None:
+    """Check that a value on a row where the model did not run fails the null-mask check."""
+    origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    path = origin / "calibrator_inputs.parquet"
+    frame = pl.read_parquet(path)
+    night = frame.filter(pl.col("raw__ghi_sd").is_null())
+    assert night.height > 0
+    first_night = night["valid_time"][0]
+    frame.with_columns(
+        pl.when(pl.col("valid_time") == first_night)
+        .then(0.5)
+        .otherwise(pl.col("raw__ghi_sd"))
+        .alias("raw__ghi_sd")
+    ).write_parquet(path)
+    with pytest.raises(AssertionError, match="values on rows where it did not"):
+        run_check(check=check, folder=bundle)
+
+
+def test_check_fails_when_a_day_row_is_null(bundle: Path, check: ModuleType) -> None:
+    """Check that a null on a row where the model ran fails the check."""
+    origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    path = origin / "weather_to_power_quantiles.parquet"
+    frame = pl.read_parquet(path)
+    day = frame.filter(pl.col("mean__p50").is_not_null())
+    first_day = day["valid_time"][0]
+    frame.with_columns(
+        pl.when(pl.col("valid_time") == first_day)
+        .then(None)
+        .otherwise(pl.col("mean__p50"))
+        .alias("mean__p50")
+    ).write_parquet(path)
+    with pytest.raises(AssertionError, match="nulls on rows where the model ran"):
+        run_check(check=check, folder=bundle)
+
+
+def test_check_fails_when_the_bundle_has_no_fixture_origin(bundle: Path, check: ModuleType) -> None:
+    """Check that a bundle with no fixture origin, or too few, fails."""
+    origins = sorted((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    assert len(check.fixture_origins(bundle=bundle)) == 4
+    for folder in origins[1:]:
+        shutil.rmtree(folder)
+    with pytest.raises(AssertionError, match="fixture origins"):
+        check.fixture_origins(bundle=bundle)
+    shutil.rmtree(origins[0])
+    with pytest.raises(AssertionError, match="0 fixture origins"):
+        check.fixture_origins(bundle=bundle)
+
+
+def test_script_fails_isolated_when_no_fixture_origin_exists(bundle: Path) -> None:
+    """Check that the script run on a bundle without fixtures exits non-zero."""
+    shutil.rmtree(bundle / "fixtures")
     (bundle / "manifest.json").unlink()
     result = subprocess.run(
         [sys.executable, "-I", str(SCRIPT), str(bundle)],

@@ -223,6 +223,31 @@ def log_time(
         )
 
 
+def gpu_seconds_logged(*, path: Path = paths.TIME_LOG_PATH) -> float:
+    """Return the seconds of every GPU row (any status) in the time log, 0.0 when it is absent."""
+    if not path.exists():
+        return 0.0
+    with path.open(newline="") as handle:
+        return sum(float(r["seconds"]) for r in csv.DictReader(handle) if r["device"] == "GPU")
+
+
+def stop_at_gpu_line(*, job: str, path: Path = paths.TIME_LOG_PATH) -> None:
+    """Exit with code 8 before a job that would start past the GPU stop line.
+
+    Args:
+        job: The job about to start, named in the message.
+        path: The time log.
+
+    Raises:
+        SystemExit: With `CPU_STOP_EXIT_CODE` (8) when the log holds `GPU_HOURS_STOP` GPU
+            process-hours or more.
+    """
+    logged = gpu_seconds_logged(path=path)
+    if logged >= paths.GPU_HOURS_STOP * 3600.0:
+        print(f"GPU stop line reached ({logged:.0f} s logged); refusing {job}", file=sys.stderr)
+        raise SystemExit(paths.CPU_STOP_EXIT_CODE)
+
+
 def write_failure_record(
     *, error: BaseException, script: str, folder: Path = paths.FAILURE_DIR
 ) -> Path:
@@ -693,9 +718,11 @@ def run_fits(*, args: argparse.Namespace) -> None:
     started = time.time()
     for seed in seeds:
         path = paths.safe_output(path=fit_table_path(refit=refit, seed=seed))
+        job = f"fit {FAMILY} {refit:%Y-%m-%d} seed {seed}"
+        if not path.exists():
+            stop_at_gpu_line(job=job)
         if not p745.claim(path=path, stamp=stamp):
             continue
-        job = f"fit {FAMILY} {refit:%Y-%m-%d} seed {seed}"
         fit_started = time.time()
         try:
             (quantiles, centre), history, payload = sf795.train_and_forecast(

@@ -1059,6 +1059,30 @@ def loss_figure(*, a2_seed: int, calibrator_seed: int) -> alt.VConcatChart:
     )
 
 
+def figure_farm(*, rows: pl.DataFrame, labels: dict[int, str]) -> tuple[int, str]:
+    """Return the farm and label of Figure 2: the lowest-numbered label with scored rows.
+
+    Args:
+        rows: The scored rows (pre-registered runs only).
+        labels: The anonymous label of each farm, by series id.
+
+    Returns:
+        The series id and the label.
+
+    Raises:
+        ValueError: If no labelled farm has a scored row.
+    """
+    scored = set(rows["time_series_id"].unique().to_list())
+    candidates = sorted(
+        ((int(label.removeprefix("Farm ")), farm, label) for farm, label in labels.items()),
+    )
+    for _, farm, label in candidates:
+        if farm in scored:
+            return farm, label
+    msg = "no farm has a scored row to draw"
+    raise ValueError(msg)
+
+
 def pick_run(*, rows: pl.DataFrame, farm: int) -> datetime:
     """Return the run of `farm` with the most observed half-hours (the earliest if tied).
 
@@ -1392,6 +1416,54 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def blocks_rescoring(*, path: Path) -> bool:
+    """Return True when a stored check must not be overwritten without `--again`.
+
+    Args:
+        path: The check file.
+
+    Returns:
+        True when the file exists and its verdict is not `invalid`. A stored `invalid` check read
+        no December row, so the real scoring may follow it.
+    """
+    if not path.exists():
+        return False
+    return json.loads(path.read_text()).get("verdict") != "invalid"
+
+
+def gates_and_leakage() -> tuple[dict[str, bool], dict[str, bool]]:
+    """Return every gate (leakage gate included) and the leakage checks, and print both."""
+    gates = read_gates()
+    seed_files = [s for s in release.RELEASE_SEEDS if release.model_path(seed=s).exists()]
+    summary = json.loads(release.SUMMARY_PATH.read_text()) if release.SUMMARY_PATH.exists() else {}
+    leakage = leakage_checks(summary=summary, seeds=len(seed_files))
+    gates["leakage_gate"] = gates["leakage_gate"] and all(leakage.values())
+    print(f"gates: {json.dumps(gates)}\nleakage checks: {json.dumps(leakage)}", flush=True)
+    return gates, leakage
+
+
+def store_empty_check(
+    *, path: Path, gates: dict[str, bool], leakage: dict[str, bool], farms_with_power: int
+) -> None:
+    """Store the verdict `inconclusive` for a December with no scored half-hour."""
+    print("verdict: inconclusive (no December half-hour is scored)", flush=True)
+    release.write_json(
+        payload={
+            "gates": gates,
+            "leakage": leakage,
+            "verdict": "inconclusive",
+            "evidence": {
+                "distinct_days": 0,
+                "farms_with_power": farms_with_power,
+                "inside90": None,
+                "above99": None,
+                "below01": None,
+            },
+        },
+        path=path,
+    )
+
+
 def draw_figures(
     *,
     assembled: pl.DataFrame,
@@ -1409,8 +1481,9 @@ def draw_figures(
         labels: The anonymous label of each farm.
         a2_seed: The release A2 seed whose loss curve is drawn.
     """
-    farm = next(f for f, label in labels.items() if label == "Farm 1")
-    run = pick_run(rows=scoring_rows(rows=assembled, first_run=RUN_FIRST_PREREGISTERED), farm=farm)
+    scored = scoring_rows(rows=assembled, first_run=RUN_FIRST_PREREGISTERED)
+    farm, farm_label = figure_farm(rows=scored, labels=labels)
+    run = pick_run(rows=scored, farm=farm)
     save_chart(
         chart=loss_figure(a2_seed=a2_seed, calibrator_seed=release.RELEASE_SEEDS[0]),
         name="fig1_loss_curves",
@@ -1418,7 +1491,7 @@ def draw_figures(
     save_chart(
         chart=forecast_figure(
             data=forecast_data(assembled=assembled, served=served, farm=farm, run=run),
-            label="Farm 1",
+            label=farm_label,
         ),
         name="fig2_forecast_day_and_fortnight",
     )
@@ -1431,15 +1504,10 @@ def main() -> None:
     started = time.time()
     modules = release.load_807()
     check_file = common.safe_output(path=CHECK_PATH)
-    if check_file.exists() and not args.again:
+    if blocks_rescoring(path=check_file) and not args.again:
         msg = f"the December check is stored at {check_file}; it is scored once (use --again)"
         raise RuntimeError(msg)
-    gates = read_gates()
-    seed_files = [s for s in release.RELEASE_SEEDS if release.model_path(seed=s).exists()]
-    summary = json.loads(release.SUMMARY_PATH.read_text()) if release.SUMMARY_PATH.exists() else {}
-    leakage = leakage_checks(summary=summary, seeds=len(seed_files))
-    gates["leakage_gate"] = gates["leakage_gate"] and all(leakage.values())
-    print(f"gates: {json.dumps(gates)}\nleakage checks: {json.dumps(leakage)}", flush=True)
+    gates, leakage = gates_and_leakage()
     if not all(gates.values()):
         print("verdict: invalid (a gate has not passed); nothing is scored", flush=True)
         release.write_json(
@@ -1462,6 +1530,10 @@ def main() -> None:
     extra = stats_of(RUN_NOT_PREREGISTERED)
     power = farms_with_power(observed=observed)
     n_farms = int(power.filter(pl.col("share") >= MIN_POWER_SHARE).height)
+    if prereg.height == 0:
+        store_empty_check(path=check_file, gates=gates, leakage=leakage, farms_with_power=n_farms)
+        release.log_time(job="december score", start=started, end=time.time())
+        return
     boot = day_block_bootstrap(stats=prereg)
     pooled = summarise(stats=prereg, by=[]).row(0, named=True)
     evidence = Evidence(
@@ -1507,7 +1579,6 @@ def main() -> None:
     record["audit_triggers"] = report_audit_triggers(
         outcome=outcome, prereg=prereg, extra=extra, farms_with_power=n_farms
     )
-    release.write_json(payload=record, path=check_file)
     if not args.no_figures:
         draw_figures(
             assembled=assembled,
@@ -1516,6 +1587,7 @@ def main() -> None:
             labels=labels,
             a2_seed=args.a2_seed,
         )
+    release.write_json(payload=record, path=check_file)
     release.log_time(job="december score", start=started, end=time.time())
 
 

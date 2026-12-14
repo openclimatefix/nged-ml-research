@@ -494,3 +494,85 @@ def test_a2_loss_path_picks_the_release_refit_not_the_gate_fit() -> None:
     release_file.unlink()
     with pytest.raises(FileNotFoundError):
         scores.a2_loss_path(seed=9990)
+
+
+def test_a_stored_invalid_check_does_not_block_a_rerun_but_a_valid_one_does() -> None:
+    path = common.DATA_DIR / "blocks_rescoring_check.json"
+    path.unlink(missing_ok=True)
+    assert not scores.blocks_rescoring(path=path)
+    release.write_json(payload={"verdict": "invalid"}, path=path)
+    assert not scores.blocks_rescoring(path=path)
+    for name in ("supported", "inconclusive", "not supported"):
+        release.write_json(payload={"verdict": name}, path=path)
+        assert scores.blocks_rescoring(path=path)
+    path.unlink()
+
+
+def test_figure_two_picks_the_first_label_that_has_scored_rows() -> None:
+    labels = {10: "Farm 2", 11: "Farm 1", 12: "Farm 3", 13: "Farm 10"}
+    rows = pl.DataFrame({"time_series_id": [12, 10, 12]})
+    assert scores.figure_farm(rows=rows, labels=labels) == (10, "Farm 2")
+    assert scores.figure_farm(rows=pl.DataFrame({"time_series_id": [13]}), labels=labels) == (
+        13,
+        "Farm 10",
+    )
+    with pytest.raises(ValueError, match="no farm has a scored row"):
+        scores.figure_farm(rows=pl.DataFrame({"time_series_id": [99]}), labels=labels)
+
+
+def patch_main(*, monkeypatch: pytest.MonkeyPatch, gates_ok: bool, scored_rows: int) -> Path:
+    """Replace everything `main` reads, so it runs on synthetic frames; return the check path."""
+    check_path = common.DATA_DIR / "main_check_test.json"
+    check_path.unlink(missing_ok=True)
+    monkeypatch.setattr(scores, "CHECK_PATH", check_path)
+    monkeypatch.setattr(
+        scores,
+        "parse_args",
+        lambda: scores.argparse.Namespace(no_figures=True, again=False, a2_seed=310),
+    )
+    monkeypatch.setattr(release, "load_807", lambda: None)
+    monkeypatch.setattr(release, "load_seed", lambda **_: None)
+    monkeypatch.setattr(release, "log_time", lambda **_: None)
+    monkeypatch.setattr(
+        scores, "read_gates", lambda: dict.fromkeys(scores.REQUIRED_GATES, gates_ok)
+    )
+    monkeypatch.setattr(scores, "leakage_checks", lambda **_: {"ok": True})
+    empty = pl.DataFrame({"time_series_id": [1]})
+    monkeypatch.setattr(scores, "load_inputs", lambda **_: (empty, empty, empty, empty))
+    monkeypatch.setattr(scores, "assemble_rows", lambda **_: empty)
+    monkeypatch.setattr(scores, "calibrated_table", lambda **_: empty)
+    monkeypatch.setattr(scores, "farm_labels", lambda **_: {1: "Farm 1"})
+    monkeypatch.setattr(scores, "scoring_rows", lambda **_: empty)
+    monkeypatch.setattr(
+        scores,
+        "row_statistics",
+        lambda **_: pl.DataFrame({"day": []}) if scored_rows == 0 else pytest.fail("not used"),
+    )
+    monkeypatch.setattr(
+        scores,
+        "farms_with_power",
+        lambda **_: pl.DataFrame({"time_series_id": [1], "share": [1.0]}),
+    )
+    return check_path
+
+
+def test_no_december_rows_records_the_verdict_inconclusive(monkeypatch: pytest.MonkeyPatch) -> None:
+    path = patch_main(monkeypatch=monkeypatch, gates_ok=True, scored_rows=0)
+    scores.main()
+    stored = json.loads(path.read_text())
+    assert stored["verdict"] == "inconclusive"
+    assert stored["evidence"]["distinct_days"] == 0
+    assert scores.blocks_rescoring(path=path)
+
+
+def test_a_failed_gate_stores_invalid_and_can_be_rerun(monkeypatch: pytest.MonkeyPatch) -> None:
+    path = patch_main(monkeypatch=monkeypatch, gates_ok=False, scored_rows=0)
+    with pytest.raises(SystemExit):
+        scores.main()
+    assert json.loads(path.read_text())["verdict"] == "invalid"
+    assert not scores.blocks_rescoring(path=path)
+    monkeypatch.setattr(scores, "read_gates", lambda: dict.fromkeys(scores.REQUIRED_GATES, True))
+    scores.main()  # no --again needed: the stored check is invalid
+    assert json.loads(path.read_text())["verdict"] == "inconclusive"
+    with pytest.raises(RuntimeError, match="scored once"):
+        scores.main()
