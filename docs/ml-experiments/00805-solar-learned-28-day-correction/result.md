@@ -278,13 +278,13 @@ to 1e-12.
 **Practices followed.** Every figure shows at most 4 lines per panel and about 7 days per
 time-series panel. The write-up lists every data bug found. Monthly refits; cleaned data (the
 `substation_zero` flags enter through experiment 666's observed power) and the number of rows
-dropped per fold; model files and fit histories saved (the weights per fold and per arm, the λ grid losses, and the training and
-validation loss of each fit, plotted for one fold with solid lines for training and dashed lines
-for validation); a climatology row; tails (q01, q05, q95, q99) and the median minus the mean
-forecast; a day-ahead forecast and a 14-day horizon against observed power; a draft pull request; a
-per-phase time log; no `# ty: ignore` in new code. The example-forecast figure draws its run and
-farm from a private file in the data folder, labels the farm anonymously, and shows days after the
-run, never dates.
+dropped per fold; model files and fit histories saved (the weights per fold and per arm, the λ grid
+losses, and the training and validation loss of each fit, plotted for one fold with solid lines for
+training and dashed lines for validation); a climatology row; tails (q01, q05, q95, q99) and the
+median minus the mean forecast; a day-ahead forecast and a 14-day horizon against observed power; a
+draft pull request; a per-phase time log; no `# ty: ignore` in new code. The example-forecast figure
+draws its run and farm from a private file in the data folder, labels the farm anonymously, and
+shows days after the run, never dates.
 
 **Advice followed.** Experiment 795: compare any bias fix with a trailing 28-day multiplicative
 correction of E0 (E0B is the control); experiment 796: factors for the lower and upper half
