@@ -2,10 +2,12 @@
 
 Production's `scripts/deploy/verify_bundle.py` requires each of `holidays` and `pvlib` to be either
 recorded in `library_versions` or named in `libraries_not_applicable`. The bundle that
-`e00776_finalise.py` finishes records neither. This script copies the bundle to a new folder,
-adds `libraries_not_applicable`, checks that `library_versions` names torch 2.15.0, and checks that
-every file still matches the SHA-256 in the manifest. It copies every weight file unchanged, so
-nothing is refitted or re-exported.
+`e00776_finalise.py` finishes records neither. The GSP network's input columns use both libraries
+(`pvlib` for the sun columns, `holidays` for the calendar columns), so this script copies the
+bundle to a new folder and records the versions that research's and production's lock files both
+hold. It also checks that `library_versions` names torch 2.15.0 and that every file still matches
+the SHA-256 in the manifest. It copies every weight file unchanged, so nothing is refitted or
+re-exported.
 
 Usage: python e00776_prod_ready.py SOURCE_BUNDLE_DIR TARGET_BUNDLE_DIR
 """
@@ -17,7 +19,7 @@ import shutil
 from pathlib import Path
 from typing import Final
 
-LIBRARIES_NOT_APPLICABLE: Final[list[str]] = ["holidays", "pvlib"]
+LIBRARY_VERSIONS: Final[dict[str, str]] = {"holidays": "0.107", "pvlib": "0.16.1"}
 REQUIRED_TORCH: Final[str] = "2.15.0"
 
 
@@ -33,11 +35,11 @@ def main() -> None:
     path = target / "manifest.json"
     manifest = json.loads(path.read_text())
     assert manifest["library_versions"]["torch"] == REQUIRED_TORCH, manifest["library_versions"]
-    manifest["libraries_not_applicable"] = LIBRARIES_NOT_APPLICABLE
+    manifest["library_versions"].update(LIBRARY_VERSIONS)
     path.write_text(json.dumps(manifest, indent=1) + "\n")
     for name, digest in manifest["sha256"].items():
         assert hashlib.sha256((target / name).read_bytes()).hexdigest() == digest, name
-    print("wrote", path, "with libraries_not_applicable", LIBRARIES_NOT_APPLICABLE)
+    print("wrote", path, "with library_versions", manifest["library_versions"])
 
 
 if __name__ == "__main__":
