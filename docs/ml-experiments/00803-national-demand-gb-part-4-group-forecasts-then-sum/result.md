@@ -58,7 +58,6 @@ metric: >-
 verdict: null
 ---
 
-
 **Status: plan, awaiting the Opus plan review. No code has run and no number exists.**
 
 ## The question in plain words
