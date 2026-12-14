@@ -21,6 +21,7 @@ r"""Controls and known-answer checks of experiment 806, recorded in `checks.json
 
 import argparse
 import json
+import sys
 from datetime import date, datetime, timedelta
 from typing import Any, Final
 
@@ -54,6 +55,10 @@ EXPECTED_PARAMETERS: Final[dict[str, int]] = {
     "CmedLate": 2026,
 }
 N_SYNTHETIC: Final[int] = 40_000
+PROJECTED_TRAIN_ROWS: Final[float] = 1.1e6
+PROJECTED_EPOCHS: Final[float] = 15.0
+PROJECTED_BUILD_HOURS: Final[float] = 0.3
+"""Assumed averages for the projection: training rows per fit, epochs per fit, build hours."""
 
 
 def record(*, key: str, passed: bool, detail: dict[str, Any]) -> None:
@@ -82,40 +87,41 @@ def check_parameters() -> None:
 
 
 def synthetic_arrays(
-    *, rng: np.random.Generator, narrow_by: float, n: int
+    *, rng: np.random.Generator, spread_matters: bool, n: int
 ) -> tuple[np.ndarray, ...]:
-    """Return rows whose A2 offsets are the true offsets divided by `narrow_by`."""
+    """Return rows whose A2 offsets assume a spread of 0.04 and whose true spread follows an input.
+
+    The input `ghi_sd` (uniform on 0 to 1) sets the true spread, 0.02 + 0.06 * ghi_sd, when
+    `spread_matters`; otherwise the true spread is 0.04 and the A2 offsets are right.
+    """
     mu = rng.uniform(0.25, 0.7, n)
-    sd = rng.uniform(0.02, 0.08, n)
+    ghi = rng.uniform(0.0, 1.0, n)
+    sd = 0.02 + 0.06 * ghi if spread_matters else np.full(n, 0.04)
     z = norm.ppf(np.array(paths.LEVELS))
-    base = np.clip(mu[:, None] + sd[:, None] * z[None, :] / narrow_by, 0.0, 1.0)
+    base = np.clip(mu[:, None] + 0.04 * z[None, :], 0.0, 1.0)
     y = np.clip(mu + sd * rng.standard_normal(n), 0.0, 1.0)
     columns = rows_module.INPUT_COLUMNS
     x = rng.standard_normal((n, len(columns)))
     x[:, 0] = mu
     for name in (q for q in paths.QUANTILES if q != "q50"):
-        position = columns.index(f"off_{name}")
-        x[:, position] = base[:, paths.QUANTILES.index(name)] - mu
-    return x, base, y
+        x[:, columns.index(f"off_{name}")] = base[:, paths.QUANTILES.index(name)] - mu
+    x[:, columns.index("ghi_sd")] = ghi
+    return x, base, y, sd
 
 
-def mean_scale(*, fitted: cal.Fitted, x: np.ndarray, base: np.ndarray) -> float:
-    """Return the mean over rows and levels of (q' - q50) / (q - q50) for the outer levels."""
+def scale_by_row(*, fitted: cal.Fitted, x: np.ndarray, base: np.ndarray) -> np.ndarray:
+    """Return each row's mean (q' - q50) / (q - q50) over the levels q01, q05, q95, and q99."""
     out, _, _ = cal.predict(fitted=fitted, x=x, base=base)
     median = base[:, paths.MEDIAN_INDEX : paths.MEDIAN_INDEX + 1]
     keep = [i for i in cal.OFFSET_POSITIONS if i in (0, 1, 9, 10)]
-    return float(np.mean((out[:, keep] - median) / (base[:, keep] - median)))
+    return np.mean((out[:, keep] - median) / (base[:, keep] - median), axis=1)
 
 
 def check_synthetic() -> None:
-    """Recover a known factor of 2, and stay at 1 for correct offsets."""
+    """Recover a factor that depends on a spread input, and stay at 1 where A2 is right."""
     rng = np.random.default_rng(806)
-    detail: dict[str, Any] = {}
-    for key, narrow_by, target, tolerance in (
-        ("synthetic_known_answer", 2.0, 2.0, 0.10),
-        ("synthetic_null", 1.0, 1.0, 0.05),
-    ):
-        x, base, y = synthetic_arrays(rng=rng, narrow_by=narrow_by, n=N_SYNTHETIC)
+    for key, matters in (("synthetic_known_answer", True), ("synthetic_null", False)):
+        x, base, y, sd = synthetic_arrays(rng=rng, spread_matters=matters, n=N_SYNTHETIC)
         cut = int(N_SYNTHETIC * 0.8)
         fitted = cal.fit(
             x_train=x[:cut],
@@ -127,19 +133,24 @@ def check_synthetic() -> None:
             shift=False,
             seed=1,
         )
-        recovered = mean_scale(fitted=fitted, x=x[cut:], base=base[cut:])
-        detail[key] = {"target": target, "recovered": recovered}
+        scale = scale_by_row(fitted=fitted, x=x[cut:], base=base[cut:])
+        want = sd[cut:] / 0.04
+        ghi = x[cut:, rows_module.INPUT_COLUMNS.index("ghi_sd")]
+        low, high = ghi < 1 / 3, ghi > 2 / 3
+        recovered = {"low": float(scale[low].mean()), "high": float(scale[high].mean())}
+        target = {"low": float(want[low].mean()), "high": float(want[high].mean())}
+        passed = all(abs(recovered[k] - target[k]) <= 0.12 * target[k] for k in recovered)
         record(
             key=key,
-            passed=abs(recovered - target) <= tolerance * target,
-            detail={"target": target, "recovered": recovered, "tolerance_share": tolerance},
+            passed=passed,
+            detail={"target": target, "recovered": recovered, "tolerance_share": 0.12},
         )
 
 
 def check_median() -> None:
     """With random weights, the median-keeping candidate returns A2's median exactly."""
     rng = np.random.default_rng(7)
-    x, base, y = synthetic_arrays(rng=rng, narrow_by=2.0, n=2_000)
+    x, base, y, _ = synthetic_arrays(rng=rng, spread_matters=True, n=2_000)
     del y
     torch.manual_seed(3)
     model = cal.Calibrator(n_inputs=x.shape[1], shift=False)
@@ -405,6 +416,31 @@ def check_look_ahead(*, from_month: date, folds: list[date], sites: list[str]) -
     record(key="look_ahead", passed=passed, detail=detail)
 
 
+def check_projection() -> None:
+    """Project the calibrator phase's CPU hours from the smoke fits' seconds per row and epoch."""
+    histories = [json.loads(p.read_text()) for p in sorted(paths.LOSS_DIR.glob("*/*.json"))]
+    rate = sum(h["seconds"] for h in histories) / sum(
+        h["n_train"] * h["epochs_run"] for h in histories
+    )
+    fits = sum(spec.seeds for spec in paths.ARMS.values()) * len(paths.FOLD_MONTHS)
+    hours = rate * fits * PROJECTED_TRAIN_ROWS * PROJECTED_EPOCHS / 3600.0 + PROJECTED_BUILD_HOURS
+    record(
+        key="projection",
+        passed=hours <= paths.CPU_HOURS_STOP,
+        detail={
+            "seconds_per_row_epoch": rate,
+            "fits": fits,
+            "projected_cpu_process_hours": hours,
+            "assumed_train_rows_per_fit": PROJECTED_TRAIN_ROWS,
+            "assumed_epochs": PROJECTED_EPOCHS,
+            "assumed_build_hours": PROJECTED_BUILD_HOURS,
+            "stop_line_hours": paths.CPU_HOURS_STOP,
+        },
+    )
+    if hours > paths.CPU_HOURS_STOP:
+        sys.exit(paths.BUDGET_EXIT_CODE)
+
+
 def check_folders(*, mode: str) -> None:
     """Write or verify the content hashes of experiment 795's and 796's data folders."""
     now = {str(f): paths.folder_fingerprint(folder=f) for f in paths.EARLIER_FOLDERS}
@@ -440,6 +476,7 @@ def main() -> None:
             "look-ahead",
             "folders",
             "all-cheap",
+            "projection",
         ),
         required=True,
     )
@@ -448,6 +485,7 @@ def main() -> None:
     parser.add_argument("--months", nargs="+", default=None)
     parser.add_argument("--sites", nargs="+", default=None)
     args = parser.parse_args()
+    paths.assert_environment()
     if args.part in ("parameters", "all-cheap"):
         check_parameters()
     if args.part in ("synthetic", "all-cheap"):
@@ -471,6 +509,8 @@ def main() -> None:
             from_month=date.fromisoformat(f"{args.from_month}-01"), folds=folds, sites=sites
         )
         check_environment()
+    if args.part == "projection":
+        check_projection()
     if args.part == "folders":
         check_folders(mode=args.mode)
 

@@ -101,8 +101,8 @@ decides.
 
 | Row | Condition | Verdict for x |
 |---|---|---|
-| a | A leakage check, the environment assertion, or the folder check fails (applies to the whole experiment) | `invalid` |
-| b | A control fails (applies to the whole experiment): the A2, E0, and A2S known answers, the training-window check, the C-med median control, the two synthetic controls, or a refit of A2 does not finish | `inconclusive` |
+| a | A leakage check (the look-ahead and training-window check), the environment assertion, or the folder check fails (applies to the whole experiment) | `invalid` |
+| b | A control fails (applies to the whole experiment): the A2, E0, and A2S known answers, the C-med median control, the two synthetic controls, or a refit of A2 does not finish | `inconclusive` |
 | c | The lower bound of the 97.5% interval of H_x over Y is above +0.10, or the bias gain B(E0) minus B(x) over D has a 97.5% upper bound below 0 | `refuted` |
 | d | The point estimates of H_x over Y and over D are below +0.10, the upper bound of the 97.5% interval of H_x over Y is below +0.10, inside90 over Y is 85% to 95%, the share above q99 over Y is at most 2.5%, the bias gain over D is at least 1.0 with a 97.5% lower bound above 0, and the step check passes | `supported` |
 | e | The point estimates of H_x over Y and over D are below +0.10, both calibration conditions hold, the bias gain over D is at least 1.0 with a 97.5% lower bound above 0, and the step check passes, but the upper bound of the interval of H_x is not below +0.10 | `partly supported` |

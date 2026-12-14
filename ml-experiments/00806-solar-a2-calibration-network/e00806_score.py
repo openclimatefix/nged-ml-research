@@ -36,7 +36,6 @@ import e00795_score as e795
 import e00796_arms as arms796
 import e00796_score as s796
 import e00806_common as paths
-import e00806_fit as fit_module
 import numpy as np
 import polars as pl
 from studies.pv_dataset import pv_sites
@@ -94,7 +93,7 @@ def three_seed_table(*, arm: str, month: date) -> pl.DataFrame:
     """Return the table of `arm` averaged over its first three seeds, sorted along the levels."""
     spec = paths.ARMS[arm]
     pieces = [
-        read_table(path=fit_module.seed_path(arm=arm, month=month, index=i))
+        read_table(path=paths.seed_path(arm=arm, month=month, index=i))
         for i in range(min(spec.seeds, paths.SEED_COMPARE))
     ]
     values = np.sort(
@@ -119,9 +118,11 @@ def build_source(*, months: list[date]) -> e795.TableSet:
     refits = [month_refit(month=m) for m in months]
     tables["A2S"] = {r: read_table(path=arms796.arm_path(arm="A2S", refit=r)) for r in refits}
     for arm in CALIBRATOR_ARMS:
-        tables[arm] = {
-            r: read_table(path=fit_module.arm_path(arm=arm, month=r.date())) for r in refits
-        }
+        for r in refits:
+            assert paths.table_is_current(table=paths.arm_path(arm=arm, month=r.date())), (
+                f"{arm} {r:%Y-%m}: the fit table is missing or was made by older fit scripts"
+            )
+        tables[arm] = {r: read_table(path=paths.arm_path(arm=arm, month=r.date())) for r in refits}
     for name, parent in THREE_SEED_ARMS.items():
         tables[name] = {r: three_seed_table(arm=parent, month=r.date()) for r in refits}
     return e795.TableSet(tables=tables)
@@ -258,9 +259,12 @@ def known_answer(*, table: dict[str, Any]) -> dict[str, Any]:
 
 
 def farm_leave_out(*, rows: pl.DataFrame, arm: str, months: tuple[date, ...]) -> dict[str, float]:
-    """Return H over `months` (CRPS of `arm` minus E0's) with each farm left out in turn."""
+    """Return H over `months` (CRPS of `arm` minus E0's) with each farm left out in turn.
+
+    The values are sorted and carry no farm identifier, so none traces to a metered farm.
+    """
     sub = rows.filter(pl.col("month_start").is_in(list(months)))
-    out: dict[str, float] = {}
+    values: list[float] = []
     for farm in sorted(sub["time_series_id"].unique().to_list()):
         monthly = (
             sub.filter(pl.col("time_series_id") != farm)
@@ -268,8 +272,8 @@ def farm_leave_out(*, rows: pl.DataFrame, arm: str, months: tuple[date, ...]) ->
             .agg(h=(pl.col(f"crps_{arm}") - pl.col("crps_E0")).mean())
         )
         if monthly.height:
-            out[f"leave_out_{farm}"] = e795.mean_of(monthly["h"])
-    return out
+            values.append(e795.mean_of(monthly["h"]))
+    return {f"leave_out_rank_{i + 1}": v for i, v in enumerate(sorted(values))}
 
 
 def per_seed_h(*, rows: pl.DataFrame, arm: str, months: tuple[date, ...]) -> list[float]:
@@ -282,7 +286,7 @@ def per_seed_h(*, rows: pl.DataFrame, arm: str, months: tuple[date, ...]) -> lis
             sub = rows.filter(pl.col("month_start") == month)
             stats = e792.arm_statistics(
                 rows=sub,
-                served=read_table(path=fit_module.seed_path(arm=arm, month=month, index=index)),
+                served=read_table(path=paths.seed_path(arm=arm, month=month, index=index)),
             )
             joined = sub.select(*KEYS, "crps_E0").join(
                 stats.select(*KEYS, "crps"), on=KEYS, how="inner", validate="1:1"
@@ -311,6 +315,85 @@ def loss_summary() -> dict[str, Any]:
             "n_train_first_fold": int(min(h["n_train"] for h in histories)),
             "n_train_last_fold": int(max(h["n_train"] for h in histories)),
         }
+    return out
+
+
+def descriptive_facts(
+    *, rows: pl.DataFrame, source: e795.TableSet, months: list[date]
+) -> dict[str, Any]:
+    """Return the descriptive readings the page quotes beside the verdict (no decision uses them).
+
+    - `a2_by_refit_month`: A2's mean absolute error of the median and mean 5% to 95% band width,
+      in points of capacity, by origin month.
+    - `learning_curve`: each candidate's CRPS minus E0's by origin month, with the mean number of
+      training rows of its fits, so the page can say whether the gain grows with history.
+    - `median_minus_mean_by_farm`: the mean of q50 minus the mean forecast, in points of capacity,
+      for A2 and each candidate. The farms are listed from the lowest gap to the highest and carry
+      no identifier, so no value can be traced to a metered farm.
+    - `signed_error_by_block`: each arm's mean error (forecast minus observed, in points of
+      capacity; positive means the forecast is too high) over each block.
+    """
+    out: dict[str, Any] = {"a2_by_refit_month": {}, "learning_curve": {}}
+    for month in months:
+        refit = month_refit(month=month)
+        sub = rows.filter(pl.col("month_start") == month)
+        a2 = source.tables["A2"][refit].join(
+            sub.select(*KEYS, "cap_mw"), on=KEYS, how="inner", validate="1:1"
+        )
+        out["a2_by_refit_month"][f"{month:%Y-%m}"] = {
+            "mae_points": e795.mean_of(sub["abs_A2"]),
+            "band_width_points": e795.mean_of(100.0 * (a2["q95"] - a2["q05"]) / a2["cap_mw"]),
+        }
+    for arm in paths.CANDIDATES:
+        histories: dict[str, list[int]] = {}
+        for path in sorted((paths.LOSS_DIR / arm).glob("*.json")):
+            history = json.loads(path.read_text())
+            histories.setdefault(history["month"], []).append(int(history["n_train"]))
+        out["learning_curve"][arm] = {
+            f"{month:%Y-%m}": {
+                "crps_minus_e0": e795.mean_of(
+                    rows.filter(pl.col("month_start") == month)[f"crps_{arm}"]
+                    - rows.filter(pl.col("month_start") == month)["crps_E0"]
+                ),
+                "n_train": float(np.mean(histories.get(f"{month:%Y-%m}", [0]))),
+            }
+            for month in months
+        }
+    out["median_minus_mean_by_farm"] = {}
+    for arm in ("A2", *paths.CANDIDATES):
+        pieces = [
+            source.tables[arm][month_refit(month=m)].join(
+                rows.filter(pl.col("month_start") == m).select(*KEYS, "cap_mw"),
+                on=KEYS,
+                how="inner",
+                validate="1:1",
+            )
+            for m in months
+        ]
+        joined = pl.concat(pieces).with_columns(
+            gap=100.0 * (pl.col("q50") - pl.col("mean_mw")) / pl.col("cap_mw")
+        )
+        by_farm = joined.group_by("time_series_id").agg(gap=pl.col("gap").mean()).sort("gap")
+        out["median_minus_mean_by_farm"][arm] = {
+            f"rank_{i + 1}": float(v) for i, v in enumerate(by_farm["gap"].to_list())
+        }
+    out["signed_error_by_block"] = {
+        arm: {
+            name: e795.mean_of(
+                pl.Series(
+                    [
+                        e795.mean_of(rows.filter(pl.col("month_start") == m)[f"err_{arm}"])
+                        for m in block
+                        if m in months
+                    ]
+                )
+            )
+            for name, block in BLOCKS.items()
+            if any(m in months for m in block)
+        }
+        for arm in ALL_ARMS
+        if f"err_{arm}" in rows.columns
+    }
     return out
 
 
@@ -522,6 +605,7 @@ def run_part(*, part: str, sites: list[str], months: list[date], full: bool = Fa
     }
     names = [*REFERENCE_ARMS, *CALIBRATOR_ARMS, *THREE_SEED_ARMS]
     y_months = tuple(m for m in paths.Y_MONTHS if m in months)
+    y_months_list = list(y_months)
     if paths.SMOKE and not full:
         facts["arm_table"] = s796.arm_table(stats=stats, arms=tuple(names), blocks=[])
         write_facts(part=part, facts=facts)
@@ -543,6 +627,7 @@ def run_part(*, part: str, sites: list[str], months: list[date], full: bool = Fa
             "D": s796.lead_band_shares(rows=rows, arms=tuple(names), months=paths.D_MONTHS),
             "Y10": s796.lead_band_shares(rows=rows, arms=tuple(names), months=paths.Y10_MONTHS),
         }
+        facts["descriptive"] = descriptive_facts(rows=rows, source=source, months=y_months_list)
         facts["leave_one_farm_out"] = {
             x: farm_leave_out(rows=rows, arm=x, months=y_months) for x in paths.CANDIDATES
         }

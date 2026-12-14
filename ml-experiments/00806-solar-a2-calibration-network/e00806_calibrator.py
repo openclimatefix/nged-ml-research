@@ -12,6 +12,7 @@ the level axis, and clipped to [0, 1].
 """
 
 import math
+import time
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -142,6 +143,7 @@ def fit(
         if not np.isfinite(array).all():
             msg = f"{name} holds a null or NaN"
             raise ValueError(msg)
+    began = time.perf_counter()
     torch.manual_seed(seed)
     generator = torch.Generator().manual_seed(seed)
     mean = x_train.mean(axis=0)
@@ -194,6 +196,8 @@ def fit(
         "n_train": int(xt.shape[0]),
         "n_stop": int(xs.shape[0]),
         "n_parameters": sum(p.numel() for p in model.parameters()),
+        "epochs_run": len(train_loss),
+        "seconds": time.perf_counter() - began,
     }
     return Fitted(model=model, mean=mean, std=std, history=history)
 

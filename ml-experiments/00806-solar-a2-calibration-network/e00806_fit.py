@@ -17,6 +17,7 @@ median.
 import argparse
 import csv
 import json
+import sys
 import time
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -29,19 +30,10 @@ import numpy as np
 import polars as pl
 import torch
 
+assert torch.__version__.startswith("2.15.0"), f"torch {torch.__version__}; 2.15.0 only"
 torch.set_num_threads(1)
 
 QUANTILES: Final[tuple[str, ...]] = paths.QUANTILES
-
-
-def seed_path(*, arm: str, month: date, index: int) -> Path:
-    """Return one seed's quantile table of one fold."""
-    return paths.SEED_DIR / arm / f"refit={month:%Y-%m-01}_seed={index}.parquet"
-
-
-def arm_path(*, arm: str, month: date) -> Path:
-    """Return the seed-averaged quantile table of one fold."""
-    return paths.FIT_DIR / arm / f"refit={month:%Y-%m-01}.parquet"
 
 
 def write_atomic(*, frame: pl.DataFrame, path: Path) -> None:
@@ -50,6 +42,24 @@ def write_atomic(*, frame: pl.DataFrame, path: Path) -> None:
     tmp = path.with_suffix(".tmp")
     frame.write_parquet(tmp)
     tmp.rename(path)
+    paths.stamp_path(table=path).write_text(
+        json.dumps(
+            {"fit_fingerprint": paths.fit_fingerprint(), "written_utc": f"{datetime.now(tz=UTC)}"}
+        )
+    )
+
+
+def cpu_seconds_logged() -> float:
+    """Return the seconds of every calibrator job and row build in the time log."""
+    if not paths.TIME_LOG_PATH.exists():
+        return 0.0
+    with paths.TIME_LOG_PATH.open() as handle:
+        rows = list(csv.DictReader(handle))
+    return sum(
+        float(r["seconds"])
+        for r in rows
+        if r["job"].startswith(("fit ", "build rows")) and r["status"] == "ok"
+    )
 
 
 def log_time(*, job: str, start: float, end: float, status: str = "ok") -> None:
@@ -76,13 +86,24 @@ def design(
     return x, base, y
 
 
-def fit_job(*, frame: pl.DataFrame, spec: paths.ArmSpec, month: date, epochs: int) -> None:
+def fit_job(
+    *,
+    frame: pl.DataFrame,
+    spec: paths.ArmSpec,
+    month: date,
+    epochs: int,
+    validation_month: date | None,
+) -> None:
     """Fit every seed of one arm for one fold and write the tables and histories."""
     train, stop, test = rows_module.split_fold(
         rows=frame, fold_month=month, late_only=spec.late_only
     )
     x_tr, b_tr, y_tr = design(frame=train, spec=spec)
     x_st, b_st, y_st = design(frame=stop, spec=spec)
+    if validation_month is not None:
+        # The smoke test predicts the stopping rows of one earlier run month, never the test month.
+        test = stop.filter(pl.col("month_start") == validation_month)
+        month = validation_month
     x_te, b_te, _ = design(frame=test, spec=spec)
     nm = test["new_mw"].to_numpy().astype(np.float64)
     tables: list[np.ndarray] = []
@@ -109,7 +130,9 @@ def fit_job(*, frame: pl.DataFrame, spec: paths.ArmSpec, month: date, epochs: in
             mean_mw=pl.Series(mean_mw),
             **{q: pl.Series(mw[:, i]) for i, q in enumerate(QUANTILES)},
         )
-        write_atomic(frame=seed_frame, path=seed_path(arm=spec.name, month=month, index=index))
+        write_atomic(
+            frame=seed_frame, path=paths.seed_path(arm=spec.name, month=month, index=index)
+        )
         history = {
             **fitted.history,
             "arm": spec.name,
@@ -133,7 +156,9 @@ def fit_job(*, frame: pl.DataFrame, spec: paths.ArmSpec, month: date, epochs: in
     average = np.sort(np.mean(tables, axis=0), axis=1)
     mean_mw = np.mean(
         [
-            pl.read_parquet(seed_path(arm=spec.name, month=month, index=i))["mean_mw"].to_numpy()
+            pl.read_parquet(paths.seed_path(arm=spec.name, month=month, index=i))[
+                "mean_mw"
+            ].to_numpy()
             for i in range(spec.seeds)
         ],
         axis=0,
@@ -142,7 +167,7 @@ def fit_job(*, frame: pl.DataFrame, spec: paths.ArmSpec, month: date, epochs: in
         mean_mw=pl.Series(mean_mw),
         **{q: pl.Series(average[:, i]) for i, q in enumerate(QUANTILES)},
     )
-    write_atomic(frame=out, path=arm_path(arm=spec.name, month=month))
+    write_atomic(frame=out, path=paths.arm_path(arm=spec.name, month=month))
 
 
 def parse_args() -> argparse.Namespace:
@@ -159,6 +184,11 @@ def parse_args() -> argparse.Namespace:
         default="2024-10",
         help="First refit month used (a smoke test uses 2025-08).",
     )
+    parser.add_argument(
+        "--validation-month",
+        default=None,
+        help="Smoke test: predict this run month inside the fold's stopping window.",
+    )
     parser.add_argument("--force", action="store_true", help="Refit jobs whose table exists.")
     return parser.parse_args()
 
@@ -173,6 +203,9 @@ def main() -> None:
         else list(paths.FOLD_MONTHS)
     )
     sites = args.sites or rows_module.all_sites()
+    validation = (
+        date.fromisoformat(f"{args.validation_month}-01") if args.validation_month else None
+    )
     jobs = [(arm, month) for month in months for arm in args.arms]
     mine = jobs[args.worker :: args.workers]
     start = time.time()
@@ -186,10 +219,22 @@ def main() -> None:
         flush=True,
     )
     for arm, month in mine:
-        if arm_path(arm=arm, month=month).exists() and not args.force:
+        if (
+            paths.table_is_current(table=paths.arm_path(arm=arm, month=validation or month))
+            and not args.force
+        ):
             continue
+        if cpu_seconds_logged() >= paths.CPU_HOURS_STOP * 3600.0:
+            print("the CPU stop line is reached; stopping before the next fit", flush=True)
+            sys.exit(paths.BUDGET_EXIT_CODE)
         job_start = time.time()
-        fit_job(frame=frame, spec=paths.ARMS[arm], month=month, epochs=args.epochs)
+        fit_job(
+            frame=frame,
+            spec=paths.ARMS[arm],
+            month=month,
+            epochs=args.epochs,
+            validation_month=validation,
+        )
         log_time(job=f"fit {arm} {month:%Y-%m}", start=job_start, end=time.time())
         print(f"{arm} {month:%Y-%m}: {time.time() - job_start:.0f} s", flush=True)
 

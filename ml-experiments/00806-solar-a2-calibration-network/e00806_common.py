@@ -151,6 +151,47 @@ DISPLAY: Final[dict[str, str]] = {
 }
 
 
+def seed_path(*, arm: str, month: date, index: int) -> Path:
+    """Return one seed's quantile table of one fold."""
+    return SEED_DIR / arm / f"refit={month:%Y-%m-01}_seed={index}.parquet"
+
+
+def arm_path(*, arm: str, month: date) -> Path:
+    """Return the seed-averaged quantile table of one fold."""
+    return FIT_DIR / arm / f"refit={month:%Y-%m-01}.parquet"
+
+
+FIT_FILES: Final[tuple[str, ...]] = (
+    "e00806_common.py",
+    "e00806_rows.py",
+    "e00806_calibrator.py",
+    "e00806_fit.py",
+)
+"""The scripts whose bytes decide what a fit table holds."""
+
+
+def fit_fingerprint() -> str:
+    """Return the SHA-256 of the fit scripts, so a table made by older code is never reused."""
+    digest = hashlib.sha256()
+    for name in FIT_FILES:
+        digest.update(name.encode())
+        digest.update((CODE_DIR / name).read_bytes())
+    return digest.hexdigest()
+
+
+def stamp_path(*, table: Path) -> Path:
+    """Return the stamp file beside a fit table."""
+    return table.with_suffix(".stamp.json")
+
+
+def table_is_current(*, table: Path) -> bool:
+    """Return True when `table` exists with a stamp that matches the current fit scripts."""
+    stamp = stamp_path(table=table)
+    if not table.exists() or not stamp.exists():
+        return False
+    return json.loads(stamp.read_text()).get("fit_fingerprint") == fit_fingerprint()
+
+
 def assert_environment(*, refit_worker: bool = False) -> None:
     """Refuse to run when an environment variable could redirect an earlier experiment's folder.
 

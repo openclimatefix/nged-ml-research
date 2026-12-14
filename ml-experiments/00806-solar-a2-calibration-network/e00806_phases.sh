@@ -5,7 +5,8 @@
 #   ml-experiments/00806-*/e00806_phases.sh [--smoke] [phase ...]
 #
 # The phases, in order: checks_cheap, smoke, refits, fit_cal, checks_data, score_dev, score_confirm,
-# verify_folders. Marker files live in <data folder>/review/<name>.json and hold the SHA-256 of
+# verify_folders. The folder check (the contents of experiment 795's and 796's folders against the
+# fingerprints) also runs just before each scoring phase, because the scorer needs its result. Marker files live in <data folder>/review/<name>.json and hold the SHA-256 of
 # every `*.py` of this folder (`need` compares them):
 #
 #   checks_cheap            no marker (CPU only, no data read except the folder fingerprints)
@@ -31,10 +32,11 @@
 # `process worker` lines of a2_refits/time_log.csv. The calibrator phases stop at 7.0
 # CPU-process-hours (warn at 6.0), counted from the `fit` and `build rows` lines of time_log.csv.
 #
-# --smoke runs the smoke phase: one epoch of one A2 refit on one farm and one seed, then two
-# epochs of every calibrator arm for the development fold 2026-03 on one farm, the cheap checks,
-# and scoring of origin month 2026-03; the numbers are not read. K is never touched. Outputs go
-# to .claude/scratch/806-smoke and .claude/scratch/806-refit-smoke.
+# --smoke deletes its two scratch folders first, then runs one epoch of one A2 refit on one farm and
+# one seed, two epochs of every calibrator arm for the fold 2026-04 on one farm, predicting only the
+# stopping rows of run month 2026-02 (inside that fold's stopping window; the fold's own test month
+# is never read), the CPU projection, and the scoring of those validation rows; the numbers are not
+# read. K is never touched. Outputs go to .claude/scratch/806-smoke and 806-refit-smoke.
 
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,6 +67,10 @@ else
     REFIT_DIR="$REAL_DIR/a2_refits"
 fi
 MARKER_DIR="$REAL_DIR/review"
+if [[ $SMOKE == 1 ]]; then
+    # A smoke run starts from empty scratch folders, so no earlier output is reused or read.
+    rm -rf "$DATA_DIR" "$REFIT_DIR"
+fi
 mkdir -p "$DATA_DIR/logs" "$MARKER_DIR" "$REFIT_DIR/inputs"
 # The refit worker reads the real analysis inputs through a link and writes nothing there.
 [[ -e "$REFIT_DIR/inputs/analysis_half_hours" ]] || ln -s "$EARLIER_795/inputs/analysis_half_hours" "$REFIT_DIR/inputs/analysis_half_hours"
@@ -216,12 +222,14 @@ REQUESTED=("$@")
 if [[ $SMOKE == 1 ]]; then
     PHASE=smoke
     need code_review
-    SMOKE_MONTH=2026-03
+    FOLD_MONTH=2026-04       # the fold whose calibrator trains; its test month is never read
+    VALIDATION_MONTH=2026-02 # a run month wholly inside that fold's stopping window
     run_phase smoke_checks CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_checks.py" --part all-cheap
     run_phase smoke_refit GPU refit_a2 --refits 2025-07-01 --seeds 310 --epochs 1 --sites A --init-to 2025-07-31
-    run_phase smoke_fit CPU fit_calibrators --months "$SMOKE_MONTH" --epochs 2 --sites A --from-month 2025-08
-    run_phase smoke_look_ahead CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_checks.py" --part look-ahead --from-month 2025-08 --months "$SMOKE_MONTH" --sites A
-    run_phase smoke_score CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_score.py" --part dev --months "$SMOKE_MONTH" --sites A --full
+    run_phase smoke_fit CPU fit_calibrators --months "$FOLD_MONTH" --validation-month "$VALIDATION_MONTH" --epochs 2 --sites A --from-month 2025-08
+    run_phase smoke_projection CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_checks.py" --part projection
+    run_phase smoke_look_ahead CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_checks.py" --part look-ahead --from-month 2025-08 --months "$FOLD_MONTH" --sites A
+    run_phase smoke_score CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_score.py" --part dev --months "$VALIDATION_MONTH" --sites A --full
     exit 0
 fi
 if want checks_cheap; then
@@ -250,11 +258,13 @@ fi
 if want score_dev; then
     PHASE=score_dev
     need fixed_code_review
+    run_phase folders_before_score_dev CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_checks.py" --part folders --mode verify
     run_phase score_dev CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_score.py" --part dev
 fi
 if want score_confirm; then
     PHASE=score_confirm
     need fixed_code_review
+    run_phase folders_before_score_confirm CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_checks.py" --part folders --mode verify
     run_phase score_confirm CPU scoped "$SCORE_CAP" "$SCORE_CORES" "$PY" "$HERE/e00806_score.py" --part confirm
 fi
 if want verify_folders; then
