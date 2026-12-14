@@ -348,7 +348,9 @@ training history), seeds 310 to 319, and E0 is not refitted.
   2.15.0 for the calibrators; at most 4 lines per panel in every figure; monthly
   refits; reuse of stored predictions as the control and the reference; the tails and the MAE beside
   CRPS; plots of the forecasts (a day-ahead forecast and the 14-day horizon of one forecast split
-  into two 7-day panels, each panel with at most 4 lines, with random farms and no farm labels); a
+  into two 7-day panels, each panel with at most 4 lines, with a random farm; the one example farm
+  carries a letter from P to U, chosen at random and never one of the site labels A to F that the
+  repository uses elsewhere); a
   loss plot of the calibrator (solid is the training loss,
   dashed is the validation loss on the held-out last 61 days); no calendar dates on a generator's
   time-series axis (days 1 to 7).
@@ -359,7 +361,15 @@ training history), seeds 310 to 319, and E0 is not refitted.
   known). Experiment 796 already scored K for A2, E0, and A2S, and the design choices of this plan
   (the lead input, the spread inputs, the margin) were made knowing those K figures, so K is a
   confirmation only for the calibrator arms' parameters, which no K figure has touched. There is no
-  synthetic data, so no synthetic-world gallery.
+  synthetic data in the fits, so no synthetic-world gallery.
+- **Departure in the synthetic check.** The code's known-answer test gives each row its own
+  factor, which grows with the row's ENS spread (the true factor is the row's spread divided by
+  0.04, so it differs between rows), where the plan wrote one fixed factor of 2. The recovered mean
+  factor is compared with the true mean factor in the lowest and in the highest third of the spread
+  input. The pre-registered tolerances stay: 10% for the known answer and 5% for the null control.
+- **Reading the folder check.** The folder check runs after the last scoring phase and writes its
+  result to `checks.json`. The write-up reads `checks.json` after that last check, and sets the
+  verdict to `invalid` by hand if the folder check failed.
 - **Advice from earlier experiments.** This plan follows experiment 795's advice to add a spread
   correction and then retest CRPS over the 14 months (this experiment is that retest), and
   experiment

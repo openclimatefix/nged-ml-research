@@ -61,6 +61,14 @@ MIN_DAYLIGHT_ROWS: Final[int] = 150
 MAX_DRAWS: Final[int] = 200
 BAND_OPACITY: Final[float] = 0.25
 NOMINAL: Final[str] = "Nominal level"
+FARM_LETTERS: Final[str] = "PQRSTU"
+"""Letters for the example farm, none of them one of the repository's site labels A to F."""
+BLOCK_LABELS: Final[dict[str, str]] = {
+    "Y": "Y (97.5% interval)",
+    "Y10": "Y10 (95% interval)",
+    "D": "D (95% interval)",
+    "K": "K (95% interval)",
+}
 
 
 def save(*, chart: alt.TopLevelMixin, name: str) -> None:
@@ -111,7 +119,7 @@ def figure_losses() -> alt.TopLevelMixin:
         point = pl.DataFrame(
             {"series": [stored], "epoch": [best], "loss": [history["stop"][history["best_epoch"]]]}
         )
-        names = [training, validation, stored]
+        names = [training, validation]
         colour = ARM_COLOURS[arm]
         line = (
             alt.Chart(pl.DataFrame(rows))
@@ -121,12 +129,12 @@ def figure_losses() -> alt.TopLevelMixin:
                 y=alt.Y("loss:Q", title="Pinball loss (fraction of capacity)"),
                 color=alt.Color(
                     "series:N",
-                    scale=alt.Scale(domain=names, range=[colour, colour, REFERENCE_COLOUR]),
+                    scale=alt.Scale(domain=names, range=[colour, colour]),
                     legend=legend(title="Line"),
                 ),
                 strokeDash=alt.StrokeDash(
                     "series:N",
-                    scale=alt.Scale(domain=names, range=[SOLID, DASHED, SOLID]),
+                    scale=alt.Scale(domain=names, range=[SOLID, DASHED]),
                     legend=legend(title="Line"),
                 ),
             )
@@ -139,13 +147,17 @@ def figure_losses() -> alt.TopLevelMixin:
                 y="loss:Q",
                 color=alt.Color(
                     "series:N",
-                    scale=alt.Scale(domain=names, range=[colour, colour, REFERENCE_COLOUR]),
-                    legend=legend(title="Line"),
+                    scale=alt.Scale(domain=[stored], range=[REFERENCE_COLOUR]),
+                    legend=alt.Legend(
+                        title="Dot", orient="top", symbolType="circle", symbolSize=90
+                    ),
                 ),
             )
         )
         panels.append(
-            alt.layer(line, dot).properties(  # ty: ignore[missing-attribute]
+            alt.layer(line, dot)
+            .resolve_scale(color="independent")
+            .properties(  # ty: ignore[missing-attribute]
                 width=PLOT_WIDTH, height=190, title=ARM_NAMES[arm]
             )
         )
@@ -227,7 +239,7 @@ def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> 
             rows.append(
                 {
                     "arm": ARM_NAMES[arm],
-                    "block": name,
+                    "block": BLOCK_LABELS[name],
                     "point": entry["point"],
                     "low": entry["interval"][0],
                     "high": entry["interval"][1],
@@ -262,11 +274,17 @@ def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> 
         alt.Chart(data)
         .mark_rule(aria=False, strokeWidth=2)
         .encode(  # ty: ignore[missing-attribute]
-            y=alt.Y("block:N", sort=["Y", "Y10", "D", "K"], title="Block of origin months"),
+            y=alt.Y(
+                "block:N",
+                sort=list(BLOCK_LABELS.values()),
+                title="Block of origin months (interval level)",
+            ),
             x=alt.X("low:Q", title="CRPS minus E0's (points of capacity; smaller is better)"),
             x2="high:Q",
             color=alt.Color(
-                "arm:N", scale=scale, legend=legend(title="Dot and bar: estimate and 95% interval")
+                "arm:N",
+                scale=scale,
+                legend=legend(title="Dot: estimate. Bar: interval (level in the row label)"),
             ),
             yOffset="arm:N",
         )
@@ -275,7 +293,7 @@ def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> 
         alt.Chart(data)
         .mark_point(aria=False, filled=True, size=70)
         .encode(  # ty: ignore[missing-attribute]
-            y=alt.Y("block:N", sort=["Y", "Y10", "D", "K"]),
+            y=alt.Y("block:N", sort=list(BLOCK_LABELS.values())),
             x="point:Q",
             color=alt.Color("arm:N", scale=scale, legend=None),
             yOffset="arm:N",
@@ -348,7 +366,7 @@ def example_run() -> tuple[pl.DataFrame, str]:
     base = source.tables["A2"][refit]
     farms = sorted(base["time_series_id"].unique().to_list())
     runs = sorted(base["init_time"].unique().to_list())
-    letters = list("ABCDEF")
+    letters = list(FARM_LETTERS)
     for _ in range(MAX_DRAWS):
         farm, init = secrets.choice(farms), secrets.choice(runs)
         parts = []
@@ -407,8 +425,8 @@ def example_panel(
         group=pl.col("day").floor(),
         series=pl.lit(band_name),
     )
-    names = [observed, a2_name, cand_name, band_name]
-    colours = [REFERENCE_COLOUR, ARM_COLOURS["A2"], ARM_COLOURS[candidate], ARM_COLOURS[candidate]]
+    names = [observed, a2_name, cand_name]
+    colours = [REFERENCE_COLOUR, ARM_COLOURS["A2"], ARM_COLOURS[candidate]]
     x = alt.X(
         "day:Q",
         title="Day after the run",
@@ -427,6 +445,17 @@ def example_panel(
             symbolStrokeWidth=2,
         ),
     )
+    band_colour = alt.Color(
+        "series:N",
+        scale=alt.Scale(domain=[band_name], range=[ARM_COLOURS[candidate]]),
+        legend=alt.Legend(
+            title="Shade",
+            orient="top",
+            symbolType="square",
+            symbolOpacity=BAND_OPACITY,
+            symbolSize=140,
+        ),
+    )
     shade = (
         alt.Chart(band)
         .mark_area(aria=False, opacity=BAND_OPACITY, clip=True)
@@ -435,7 +464,7 @@ def example_panel(
             y=alt.Y("low:Q", title="Power (% of capacity)"),
             y2="high:Q",
             detail="group:N",
-            color=colour,
+            color=band_colour,
         )
     )
     drawn = (
@@ -445,8 +474,10 @@ def example_panel(
             x=x, y=alt.Y("value:Q"), detail="group:N", color=colour
         )
     )
-    return alt.layer(shade, drawn).properties(  # ty: ignore[invalid-explicit-return]
-        width=PLOT_WIDTH, height=180
+    return (
+        alt.layer(shade, drawn)  # ty: ignore[invalid-explicit-return]
+        .resolve_scale(color="independent")
+        .properties(width=PLOT_WIDTH, height=180)  # ty: ignore[missing-attribute]
     )
 
 

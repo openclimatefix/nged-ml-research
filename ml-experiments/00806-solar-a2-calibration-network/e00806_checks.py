@@ -117,6 +117,12 @@ def scale_by_row(*, fitted: cal.Fitted, x: np.ndarray, base: np.ndarray) -> np.n
     return np.mean((out[:, keep] - median) / (base[:, keep] - median), axis=1)
 
 
+KNOWN_ANSWER_SHARE: Final[float] = 0.10
+"""The pre-registered tolerance of the synthetic known answer."""
+NULL_SHARE: Final[float] = 0.05
+"""The pre-registered tolerance of the synthetic null control."""
+
+
 def check_synthetic() -> None:
     """Recover a factor that depends on a spread input, and stay at 1 where A2 is right."""
     rng = np.random.default_rng(806)
@@ -139,11 +145,12 @@ def check_synthetic() -> None:
         low, high = ghi < 1 / 3, ghi > 2 / 3
         recovered = {"low": float(scale[low].mean()), "high": float(scale[high].mean())}
         target = {"low": float(want[low].mean()), "high": float(want[high].mean())}
-        passed = all(abs(recovered[k] - target[k]) <= 0.12 * target[k] for k in recovered)
+        tolerance = KNOWN_ANSWER_SHARE if matters else NULL_SHARE
+        passed = all(abs(recovered[k] - target[k]) <= tolerance * target[k] for k in recovered)
         record(
             key=key,
             passed=passed,
-            detail={"target": target, "recovered": recovered, "tolerance_share": 0.12},
+            detail={"target": target, "recovered": recovered, "tolerance_share": tolerance},
         )
 
 

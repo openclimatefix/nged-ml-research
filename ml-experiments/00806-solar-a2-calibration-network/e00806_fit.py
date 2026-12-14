@@ -17,6 +17,7 @@ median.
 import argparse
 import csv
 import json
+import resource
 import sys
 import time
 from datetime import UTC, date, datetime
@@ -63,15 +64,20 @@ def cpu_seconds_logged() -> float:
 
 
 def log_time(*, job: str, start: float, end: float, status: str = "ok") -> None:
-    """Append one line to the time log (CPU)."""
+    """Append one line to the time log (CPU), with the process's peak memory so far in MiB."""
     paths.TIME_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     new = not paths.TIME_LOG_PATH.exists()
     with paths.TIME_LOG_PATH.open("a", newline="") as handle:
         writer = csv.writer(handle)
         if new:
-            writer.writerow(["job", "device", "start_utc", "end_utc", "seconds", "status"])
+            writer.writerow(
+                ["job", "device", "start_utc", "end_utc", "seconds", "status", "peak_rss_mib"]
+            )
         stamp = lambda t: datetime.fromtimestamp(t, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
-        writer.writerow([job, "CPU", stamp(start), stamp(end), round(end - start, 1), status])
+        peak_mib = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+        writer.writerow(
+            [job, "CPU", stamp(start), stamp(end), round(end - start, 1), status, peak_mib]
+        )
 
 
 def design(

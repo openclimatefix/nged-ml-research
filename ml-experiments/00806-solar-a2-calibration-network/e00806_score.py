@@ -36,6 +36,7 @@ import e00795_score as e795
 import e00796_arms as arms796
 import e00796_score as s796
 import e00806_common as paths
+import e00806_rows as rows_module
 import numpy as np
 import polars as pl
 from studies.pv_dataset import pv_sites
@@ -318,8 +319,36 @@ def loss_summary() -> dict[str, Any]:
     return out
 
 
+def crossing_share(*, tables: list[pl.DataFrame]) -> float:
+    """Return the share of rows (percent) whose stored quantiles are not in ascending order."""
+    values = pl.concat([t.select(list(paths.QUANTILES)) for t in tables]).to_numpy()
+    return float(100.0 * np.mean(np.any(np.diff(values, axis=1) < 0.0, axis=1)))
+
+
+def extra_refit_facts(*, sites: list[str]) -> dict[str, Any]:
+    """Return A2's mean absolute error and band width, in points of capacity, for each extra refit.
+
+    The extra refits (2024-10 to 2025-07) train the calibrators' earliest folds, so the page can
+    say whether A2's own accuracy changes with the history it had.
+    """
+    seeds = list(range(310, 320))
+    out: dict[str, Any] = {}
+    for refit in paths.EXTRA_REFITS:
+        table = rows_module.calibration_rows(refits=[refit], sites=sites, seeds=seeds)
+        cap = pl.col("cap_mw")
+        out[f"{refit:%Y-%m}"] = {
+            "mae_points": e795.mean_of(
+                table.select(100.0 * (pl.col("q50") / cap - pl.col("actual")).abs()).to_series()
+            ),
+            "band_width_points": e795.mean_of(
+                table.select(100.0 * (pl.col("q95") - pl.col("q05")) / cap).to_series()
+            ),
+        }
+    return out
+
+
 def descriptive_facts(
-    *, rows: pl.DataFrame, source: e795.TableSet, months: list[date]
+    *, rows: pl.DataFrame, source: e795.TableSet, months: list[date], sites: list[str]
 ) -> dict[str, Any]:
     """Return the descriptive readings the page quotes beside the verdict (no decision uses them).
 
@@ -330,6 +359,9 @@ def descriptive_facts(
     - `median_minus_mean_by_farm`: the mean of q50 minus the mean forecast, in points of capacity,
       for A2 and each candidate. The farms are listed from the lowest gap to the highest and carry
       no identifier, so no value can be traced to a metered farm.
+    - `crossing_share_reference_arms`: the share of rows whose stored quantiles cross, for A2, A2S,
+      and E0 (the calibrators' own shares are in `fit_summary`).
+    - `a2_extra_refits`: A2's mean absolute error and band width for the 10 extra refits.
     - `signed_error_by_block`: each arm's mean error (forecast minus observed, in points of
       capacity; positive means the forecast is too high) over each block.
     """
@@ -377,6 +409,11 @@ def descriptive_facts(
         out["median_minus_mean_by_farm"][arm] = {
             f"rank_{i + 1}": float(v) for i, v in enumerate(by_farm["gap"].to_list())
         }
+    out["crossing_share_reference_arms"] = {
+        arm: crossing_share(tables=[source.tables[arm][month_refit(month=m)] for m in months])
+        for arm in ("A2", "A2S", "E0")
+    }
+    out["a2_extra_refits"] = extra_refit_facts(sites=sites)
     out["signed_error_by_block"] = {
         arm: {
             name: e795.mean_of(
@@ -627,7 +664,9 @@ def run_part(*, part: str, sites: list[str], months: list[date], full: bool = Fa
             "D": s796.lead_band_shares(rows=rows, arms=tuple(names), months=paths.D_MONTHS),
             "Y10": s796.lead_band_shares(rows=rows, arms=tuple(names), months=paths.Y10_MONTHS),
         }
-        facts["descriptive"] = descriptive_facts(rows=rows, source=source, months=y_months_list)
+        facts["descriptive"] = descriptive_facts(
+            rows=rows, source=source, months=y_months_list, sites=sites
+        )
         facts["leave_one_farm_out"] = {
             x: farm_leave_out(rows=rows, arm=x, months=y_months) for x in paths.CANDIDATES
         }

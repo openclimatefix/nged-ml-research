@@ -131,9 +131,9 @@ log_phase() {  # log_phase <phase> <device> <start epoch> <status>
     local end
     end=$(date +%s)
     if [[ ! -f "$DATA_DIR/time_log.csv" ]]; then
-        echo "job,device,start_utc,end_utc,seconds,status" >"$DATA_DIR/time_log.csv"
+        echo "job,device,start_utc,end_utc,seconds,status,peak_rss_mib" >"$DATA_DIR/time_log.csv"
     fi
-    echo "phase $1,$2,$(date -u -d "@$3" +%Y-%m-%dT%H:%M:%SZ),$(date -u -d "@$end" +%Y-%m-%dT%H:%M:%SZ),$((end - $3)),$4" \
+    echo "phase $1,$2,$(date -u -d "@$3" +%Y-%m-%dT%H:%M:%SZ),$(date -u -d "@$end" +%Y-%m-%dT%H:%M:%SZ),$((end - $3)),$4," \
         >>"$DATA_DIR/time_log.csv"
 }
 
