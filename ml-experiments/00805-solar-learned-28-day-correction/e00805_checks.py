@@ -464,6 +464,17 @@ def check_window_difference() -> dict[str, Any]:
     return {"passed": True, **out}
 
 
+KNOWN_ANSWER_TOLERANCE: Final[float] = 1e-4
+"""Largest allowed difference between the 28-day log ratio and experiment 795's E0B log ratio.
+
+Experiment 795's `trailing_ratios` sums the observed power in Float32 and accumulates it with a
+float32 `np.cumsum`, so its ratio carries a log error that grows with the history: 1e-6 in
+2025-08 and 4.3e-5 at most (2026-11). With that one accumulation cast to float64, the difference
+from this builder is 5.6e-17. The tolerance leaves a 2.3-fold margin over the 4.3e-5 observed and
+still catches a window or indexing error, which changes the ratio by 1e-3 or more.
+"""
+
+
 def check_known_answer_e0b() -> dict[str, Any]:
     """Return the check that the 28-day log ratio equals experiment 795's E0B ratio."""
     seeds = list(paths.SEEDS_795)
@@ -479,7 +490,10 @@ def check_known_answer_e0b() -> dict[str, Any]:
         .otherwise(0.0)
     )
     worst = float(joined.select((expected - pl.col("lr28")).abs().max()).item())
-    return {"passed": worst < 1e-9 and joined.height == theirs.height, "max_abs_difference": worst}
+    return {
+        "passed": worst < KNOWN_ANSWER_TOLERANCE and joined.height == theirs.height,
+        "max_abs_difference": worst,
+    }
 
 
 PROTECTED: Final[tuple[Path, ...]] = (
