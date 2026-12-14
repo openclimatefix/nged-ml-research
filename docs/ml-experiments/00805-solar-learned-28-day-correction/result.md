@@ -320,25 +320,27 @@ row's run. For at least 300 runs spread over all farms and months, the newest fo
 window may read is recomputed from the stored table with explicit filters and must match the stored
 value. A brute-force rebuild of the features of 60 farm-run pairs (10 runs spread over the whole
 period for each of the 6 farms) from the stored tables with explicit filters must match every
-window-dependent stored feature and the `valid28` flag to 1e-8, covering the 50-half-hour floor, the
-100-half-hour cell floor, and the staleness rule. A known-answer check builds the 28-day log ratio
-with the feature builder on experiment 795's refits only and reproduces
-`e00795_score.trailing_ratios` exactly; the features used for L include the extra refits, so
-September 2025's window can differ from E0B's, which the page states. The scored E0B is experiment
-795's published arm. A unit test places a fold start mid-month, and `test_e00805_units.py` holds the
-sign, verdict-branch, all-zero, window, and brute-force-equivalence tests. The scorer reproduces
-experiment 795's E0 and E0B numbers (B, MAE, and CRPS in D and Y, and in K at confirmation) to 0.001
-points, and verdict rule (b) depends on it. The page prints the share of rows in Y, D, and K whose
-28-day window differs from experiment 795's E0B window and the number of rows served as E0. A
-reused-fit check refits experiment 795's job (refit 2025-08-01, seed 310) into a scratch folder and
-matches 795's stored table to 0.10 points of mean error, which proves the reused fit code unchanged.
-An all-zero check shows that with all weights and intercepts zero, L equals E0 to 1e-9 in float64.
-The protected-tree hashes (see "Training data and folds") are compared around every phase. The
-write-up reports the largest absolute weight of every fit. Each fit stores its training loss, and
-each blocked-validation fit stores its validation loss, every 10 steps, for the loss figure. A
-seed-split null (fit the combiner on half of the seeds and score on the other half) is rejected as a
-control, because the 10 seeds of one refit share training data and a split of them leaks nothing a
-split of months does not already test.
+window-dependent stored feature and the `valid28` flag to 1e-5 (the tolerance reflects the float32
+observed power; the smoke's largest difference was 4e-7, while a window shifted by one half-hour
+differed by up to 0.029, in 26 of 27 features), covering the 50-half-hour floor, the 100-half-hour
+cell floor, and the staleness rule. A known-answer check builds the 28-day log ratio with the
+feature builder on experiment 795's refits only and reproduces `e00795_score.trailing_ratios`
+exactly; the features used for L include the extra refits, so September 2025's window can differ
+from E0B's, which the page states. The scored E0B is experiment 795's published arm. A unit test
+places a fold start mid-month, and `test_e00805_units.py` holds the sign, verdict-branch, all-zero,
+window, and brute-force-equivalence tests. The scorer reproduces experiment 795's E0 and E0B numbers
+(B, MAE, and CRPS in D and Y, and in K at confirmation) to 0.001 points, and verdict rule (b)
+depends on it. The page prints the share of rows in Y, D, and K whose 28-day window differs from
+experiment 795's E0B window and the number of rows served as E0. A reused-fit check refits
+experiment 795's job (refit 2025-08-01, seed 310) into a scratch folder and matches 795's stored
+table to 0.10 points of mean error, which proves the reused fit code unchanged. An all-zero check
+shows that with all weights and intercepts zero, L equals E0 to 1e-9 in float64. The protected-tree
+hashes (see "Training data and folds") are compared around every phase. The write-up reports the
+largest absolute weight of every fit. Each fit stores its training loss, and each blocked-validation
+fit stores its validation loss, every 10 steps, for the loss figure. A seed-split null (fit the
+combiner on half of the seeds and score on the other half) is rejected as a control, because the 10
+seeds of one refit share training data and a split of them leaks nothing a split of months does not
+already test.
 
 **Practices followed.** Every figure shows at most 4 lines per panel and about 7 days per
 time-series panel. The write-up lists every data bug found. Monthly refits; cleaned data (the

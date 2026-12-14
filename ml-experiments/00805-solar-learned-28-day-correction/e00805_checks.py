@@ -7,7 +7,8 @@ stored tables and run after the code review:
   stored forecast has a lead under 12 hours (so every forecast row in a window comes from a run
   before the row's run).
 - `brute_force`: the features of 60 (farm, run) pairs (10 spread runs of each of 6 farms) rebuilt
-  from the stored rows with explicit filters equal the stored features to 1e-8, with the
+  from the stored rows with explicit filters equal the stored features to 1e-5 (the tolerance
+  reflects the float32 observed power), with the
   `valid28` flag, the 50-half-hour floor, the cell floor, and the staleness rule.
 - `train_mask`: a fold that starts mid-month trains on no later run or valid time.
 - `window_difference`: the share of rows whose 28-day window differs from experiment 795's E0B
@@ -275,7 +276,14 @@ def check_look_ahead() -> dict[str, Any]:
     }
 
 
-BRUTE_TOLERANCE: Final[float] = 1e-8
+BRUTE_TOLERANCE: Final[float] = 1e-5
+"""Largest allowed difference between a rebuilt and a stored feature.
+
+The tolerance reflects the Float32 observed power (`obs_mw`) in the stored table: the rebuild sums
+it in float32 and the builder sums it per valid time and then in float64, which differs by about
+1e-7 relative (2.5e-7 at most in the smoke). A window or indexing error changes the features by
+far more than 1e-5.
+"""
 BRUTE_FEATURES: Final[tuple[str, ...]] = (
     *(f"lr{d}" for d in paths.WINDOW_DAYS),
     *(f"d{d}" for d in paths.WINDOW_DAYS),
