@@ -112,9 +112,9 @@ production_status: not-for-production
 adopted_in: none
 advice:
   - >-
-    Put a coverage target (about 90% inside the 5% to 95% band) into the loss or the stopping
-    rule of any calibrator on A2, because the pinball loss alone left 95.3% of observations inside
-    the band over 14 months and 98% to 99% in the first autumn (coverage table).
+    Train a calibrator on A2 only on recent, well-fitted refits, clean the daylight zero readings,
+    or recalibrate on a trailing window, because the coverage gap came from the shift between the
+    training months and the scored months, not from the loss (audit finding F3, coverage table).
   - >-
     Compare any new recalibration of A2 against A2S (experiment 796's trailing 28-day rescaling)
     first, because the interval for C-med's CRPS minus A2S's includes zero (-0.033, -0.125 to
@@ -153,9 +153,10 @@ also shift the median.
 **The verdict is `not supported`: C-med's 5% to 95% band holds 95.3% of the observations over the 14
 origin months (September 2025 to October 2026), and the pre-registered window was 85% to 95%.**
 C-med's CRPS is within 0.013 points of E0's 7.09, and C-med keeps A2's smaller autumn bias. C-med
-reaches E0's CRPS with a band wider than nominal. C-all's CRPS is 0.088 above E0's (7.18) with a
-band that holds 95.2%. In November 2026, the final month, the band holds 92.2% (C-med) and 92.5%
-(C-all) of the observations, inside the 85% to 95% window.
+reaches E0's CRPS with a band wider than nominal: its mean 5% to 95% band over the 14 months is 56.1
+points of capacity wide, against 50.3 for E0 and 52.8 for A2S. C-all's CRPS is 0.088 above E0's
+(7.18) with a band that holds 95.2%. In November 2026, the final month, the band holds 92.2% (C-med)
+and 92.5% (C-all) of the observations, inside the 85% to 95% window.
 
 **Experiments 795 and 796 had already scored every block for A2 and E0, and A2S had been scored on
 every block too, so the blocks are new only for the calibrator arms.** The idea of a calibrator on
@@ -225,11 +226,14 @@ taken first, and the block value is the equal-weight mean over the block's month
 points.** C-med holds 95.3% over Y and C-all 95.2%, against 88.9% for E0, 93.4% for A2S, and 71.6%
 for A2. For both calibrators, the point estimates of H over Y and over D are under the margin, the
 share above q99 is 0.62% (C-med) and 0.57% (C-all) against the 2.5% limit, and the step check
-passes. The coverage condition fails for both, so both candidates fall to the catch-all row g of the
-[verdict mapping](#verdict-mapping), which reads `not supported`. C-all would also miss `supported`
-on its interval alone, because the upper bound of its H over Y is +0.177, above the margin. Over K
-the bands hold 92.2% (C-med) and 92.5% (C-all) of the observations, inside the window, so a reader
-can judge how much the miss over Y matters.
+passes. The coverage condition fails for both, and the miss is small against its noise: the 95%
+interval of C-med's coverage over Y is 94.8% to 95.8%, and the pre-registered rule reads the point
+estimate. Clamping the quantiles at the stored capacity instead of at `new_mw` would lower every
+arm's coverage by 0.9 to 1.1 points (C-med 94.16%, inside the window). Both candidates fall to the
+catch-all row g of the [verdict mapping](#verdict-mapping), which reads `not supported`. C-all would
+also miss `supported` on its interval alone, because the upper bound of its H over Y is +0.177,
+above the margin. Over K the bands hold 92.2% (C-med) and 92.5% (C-all) of the observations, inside
+the window, so a reader can judge how much the miss over Y matters.
 
 **The calibrators' bands are widest in the first autumn, and C-med's coverage is close to 90% in
 spring.** Year 1 is September 2025 to August 2026, and year 2 begins in September 2026. The
@@ -421,33 +425,52 @@ power is near zero on days 4 to 7 while all the medians forecast 30% to 50% of c
   the median is in the bias table above. Against E0 over Y, C-med is 0.013 worse on CRPS and 0.31
   better on MAE (13.37 against 13.69), C-all is 0.088 worse on CRPS and 0.15 better on MAE (13.54),
   and A2S is 0.04 worse on CRPS and 0.31 better on MAE.
-- **Leave one farm out: H over Y keeps its place under the margin, and C-med's sign flips for one
-  farm.** H over Y with each farm removed (without refitting) runs from -0.011 to +0.054 for C-med
-  and from +0.064 to +0.130 for C-all, so C-all's maximum is above the +0.10 margin. The sign of
-  C-all's H never changes. C-med's H changes sign for the one farm that, removed, gives -0.011. Only
-  H was recomputed, not the coverage that decides the verdict.
+- **Leave one farm out: removing the one farm that most lowers coverage turns C-med's verdict to
+  `supported`.** H over Y with each farm removed (without refitting) runs from -0.011 to +0.054 for
+  C-med and from +0.064 to +0.130 for C-all, so C-all's maximum is above the +0.10 margin. The sign
+  of C-all's H never changes. C-med's H changes sign for the one farm that, removed, gives -0.011.
+  The audit recomputed coverage too: C-med's coverage over Y runs from 94.91% to 95.66% across the
+  six leave-one-out sets. With the farm that most lowers it removed, C-med's coverage is 94.91%, its
+  H over Y is +0.004 (97.5% interval -0.081 to +0.092), and the row-d conditions the audit checked
+  hold, so row d would read `supported` (the step check was not re-run). The verdict is therefore a
+  knife edge: the coverage is 95.28% against a limit of 95.0%. The pre-registered rule reads the
+  point estimate over all six farms, so `not supported` stands.
 - **Calibrator fits.** Each deciding candidate has 75 fits (15 folds times 5 seeds). The mean best
-  epoch is 3.0 (C-med) and 2.5 (C-all) of at most 30 epochs allowed, because training stops early
-  on the validation set. On average 1.95% (C-med) and 1.52% (C-all) of rows have quantiles that
-  cross before the sort. In the fit with the most crossings, C-med-nospread has 91.9% of its rows
-  crossing, against a mean of 5.3% for that arm. The training rows per fold run from 441,407
-  (September 2025) to 1,159,409 (November 2026). The mean factor that C-med multiplies A2's offsets
-  by is 2.08, and C-all's is 2.04.
-- **Audit triggers: five fired, and no audit has run.** The `ml-experiment` skill requires an audit
-  when a trigger fires, and the plan said an audit would run if one fired. The audit has not run
-  yet, and the manager decides whether it does.
+  epoch is 3.0 (C-med) and 2.5 (C-all) of at most 30 epochs allowed, because training stops early on
+  the validation set. On average 1.95% (C-med) and 1.52% (C-all) of rows have quantiles that cross
+  before the sort. One C-med-nospread fit is degenerate: 91.9% of its rows cross, against a mean of
+  5.3% for that arm. It affects only that descriptive ablation. The training rows per fold run from
+  441,407 (September 2025) to 1,159,409 (November 2026). The mean factor that C-med multiplies A2's
+  offsets by is 2.08, and C-all's is 2.04.
+- **Audit triggers: four fired, the audit has run, and it found no fault in the code.** An Opus
+  agent that did not write the experiment re-derived every figure of the page from the raw stored
+  tables with its own code, reproduced the stored calibrators' quantiles exactly, and found no
+  look-ahead. The report is the private file `data/ml-experiments/briefs/audit_806_2026-12-14.md`.
     - **Trigger 3 (CRPS and median error point in different directions)** fired for C-med and C-all
-      against E0 over Y, with the numbers in the bullet above. The direction is the starting point
-      of the experiment, because A2's median is better than E0's and C-med leaves that median alone.
-    - **Trigger 2 (a result contradicts its own prediction)** fired for coverage. The plan predicted
-      89% to 93% of observations inside the band over Y, and the calibrators hold 95.3% and 95.2%.
-      The share above q99 also missed its prediction (about 1.5% predicted, 0.62% for C-med). The
-      coverage-by-month table describes where the bands are wide, and the page has not tested why.
-    - **Trigger 4 (leaving one farm out flips a sign)** fired for C-med, whose H over Y has sign
-      -0.011 with one farm removed.
+      against E0 over Y. The direction is expected: C-med's median is better than E0's (median
+      pinball 6.687 against 6.844), and its tails are worse (q95 pinball 1.538 against 1.426).
+    - **Trigger 2 (a result contradicts its own prediction)** fired for coverage: the plan predicted
+      89% to 93% inside the band over Y, and the calibrators hold 95.3% and 95.2%. The audit traced
+      the gap to two causes. First, the calibrators train on months in which A2's band held 48% to
+      65% of observations, against 61% to 78% in the scored months, and C-med-late, trained without
+      the earliest refits, holds 93.1% over Y. Second, the zero readings described under "Data bugs"
+      teach the network to put its 5% quantile at zero (C-med's q05 is exactly zero on 57% of the
+      rows of Y). Coverage on the calibrators' own training rows is 91% to 94%.
+    - **Trigger 4 (leaving one farm out flips a sign)** fired for C-med, whose H over Y is -0.011
+      with one farm removed. The audit judged that value noise. It also found the verdict flip
+      described under "Leave one farm out".
     - **Trigger 5 (a nested arm with less input beats its parent)** fired for the month inputs:
       C-med-nm has CRPS 7.087 against C-med's 7.104 (three seeds), and C-all-nm 7.133 against
-      C-all's 7.180. The differences are inside the intervals.
+      C-all's 7.180. The differences are inside the intervals. The audit reads this as mild
+      seasonal overfitting, because the month inputs let the calibrator carry the over-widening of
+      a season in the weak early history into the same season later.
+- **Audit findings and their triage.** F1 (the verdict is a knife edge): accepted, and written under
+  "Leave one farm out" and in the Verdict section. F2 (zero readings): accepted, and listed under
+  "Data bugs". F3 (the cause of the coverage miss): accepted, and the advice and "What the next
+  experiment should answer" are rewritten. F4 (the `new_mw` clamp): accepted, and stated in the
+  Verdict section. F5 (the band widths): accepted, and quoted in the opening and under "Band
+  width". F6 (the degenerate C-med-nospread fit, 91.9% of rows crossing): accepted, and named under
+  "Calibrator fits".
 
 ## Data bugs found and how they were corrected
 
@@ -466,11 +489,15 @@ power is near zero on days 4 to 7 while all the medians forecast 30% to 50% of c
 - **Experiment 796's loader refuses its own stored A2S tables.** Experiment 796's code stamp hashes
   files that have since changed. We read the Parquet files directly, and the known-answer match
   against 796's committed numbers gates the verdict.
-- **A stretch of zero observed power.** In the example figure's run, one farm reports power near
-  zero on 4 consecutive days in the middle of a sunny forecast. The cleaning rule that
-  removes flagged half-hours from the scored rows did not flag this stretch, so it is in the scored
-  rows. We did not
-  investigate its cause and did not remove it.
+- **Unflagged readings of exactly zero power in daylight.** Found by the audit. With the sun at
+  least 5 degrees up, 3% to 11% of the scored rows in every month up to March 2026, and 0.04% to
+  0.9% from April 2026 on, read exactly zero. One farm holds 66% of them, and 27% fall in 100
+  farm-days on which at least 80% of the daylight half-hours read zero, which look like unflagged
+  outages. The cleaning rule did not flag them, so they are in the scored rows and in the
+  calibrators' training rows. Without them E0's share of observations below its 5th percentile falls
+  from 4.94% to 1.51%, and E0's coverage rises from 88.9% to 92.1%. The example figure's run shows
+  one such stretch. We did not investigate the cause or whether the change in April 2026 is a change
+  at the farm or in the data pipeline, and we did not remove the rows.
 
 ## Compute used
 
@@ -502,10 +529,18 @@ need](#what-a-production-port-would-need) in the Method section.
 
 ## What the next experiment should answer
 
-**Open question: can a calibrator reach E0's CRPS with coverage near 90%?** C-med's CRPS is within
-0.013 points of E0's with 95.3% of observations inside the 5% to 95% band, and A2S reaches 7.13
-with 93.4%. An experiment could add a coverage target to the calibrator's loss, or train the
-calibrator on a longer ENS history, and score each against A2S and C-med.
+**Open question: how does a calibrator reach E0's CRPS with coverage near 90%?** C-med's CRPS is
+within 0.013 points of E0's with 95.3% of observations inside the 5% to 95% band, and A2S reaches
+7.13 with 93.4%. The calibrators' coverage on their own training rows is already near nominal (91%
+to 94%). The excess comes from the shift between the training months, in which A2's band held 48% to
+65% of observations, and the scored months (61% to 78%), and from the zero readings described under
+"Data bugs". The options are weights that favour recent refits, dropping the weak early refits
+(C-med-late reaches 93.1% over Y), cleaning the zero readings, and a trailing-window recalibration.
+Each option can be scored against A2S and C-med.
+
+**Band width.** The mean width of the 5% to 95% band over Y, in points of capacity, is 50.3 for E0,
+34.6 for A2, 52.8 for A2S, 56.1 for C-med, and 56.6 for C-all. Over D it is 53.9, 37.1, 58.0, 64.8,
+and 65.7, and over K it is 39.0, 28.4, 44.3, 44.1, and 44.3.
 
 ## Method
 
@@ -796,8 +831,10 @@ history), seeds 310 to 319, and E0 is not refitted.
   rebuilt every fold. The first `score_confirm` run also exited after 2 seconds, before scoring
   November 2026, because the committed copy of `facts_dev.json` was missing. November 2026 was
   scored once, after the commit.
-- **Departure: no audit yet.** The plan said an audit would run if a trigger fired, and five fired
-  (see "Audit triggers" under "Checks"). The audit has not run.
+- **Departure: the audit ran after the first write-up.** Four triggers fired, and an audit by an
+  agent that did not write the experiment ran afterwards, as the `ml-experiment` skill requires. The
+  audit report is private (`data/ml-experiments/briefs/audit_806_2026-12-14.md`), and the findings
+  are triaged under "Checks".
 - **Reading the folder check.** The folder check runs after the last scoring phase and writes its
   result to `checks.json`. The write-up reads `checks.json` after that last check, and sets the
   verdict to `invalid` by hand if the folder check failed.
