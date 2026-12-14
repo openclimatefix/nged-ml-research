@@ -365,6 +365,10 @@ training history), seeds 310 to 319, and E0 is not refitted.
   the live 7.0 stop line, which stops the fits between jobs (exit 8), and the page reports the
   measured hours. The look-ahead check and the scoring of validation rows ran afterwards as separate
   commands, outside the phase script, with the same environment.
+- **Crossing share of the reference arms.** The crossing share of A2, A2S, and E0 in the descriptive
+  facts is counted over every stored half-hour of their tables, which include half-hours that are
+  not scored. The calibrators' crossing share counts the scored test rows only, so the two figures
+  cover different rows. No verdict uses either.
 - **Time log memory.** On a fit line of `time_log.csv`, `peak_rss_mib` is the peak memory of the worker
   process so far, not the peak of that one job.
 - **Departures:** B over K is descriptive for C-med (its median is A2's, so the value is A2's and
