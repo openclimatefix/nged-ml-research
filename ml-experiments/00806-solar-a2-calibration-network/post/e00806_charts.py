@@ -72,6 +72,11 @@ BLOCK_LABELS: Final[dict[str, str]] = {
 }
 
 
+def bold(title: str) -> alt.TitleParams:
+    """Return a bold panel title."""
+    return alt.TitleParams(title, fontWeight="bold", anchor="start")
+
+
 def save(*, chart: alt.TopLevelMixin, name: str) -> None:
     """Write the chart as SVG next to the write-up and optimise it with svgo."""
     OUT.mkdir(parents=True, exist_ok=True)
@@ -150,7 +155,11 @@ def figure_losses() -> alt.TopLevelMixin:
                     "series:N",
                     scale=alt.Scale(domain=[stored], range=[REFERENCE_COLOUR]),
                     legend=alt.Legend(
-                        title="Dot", orient="top", symbolType="circle", symbolSize=90
+                        title="Dot",
+                        orient="top",
+                        symbolType="circle",
+                        symbolSize=90,
+                        labelLimit=400,
                     ),
                 ),
             )
@@ -159,7 +168,7 @@ def figure_losses() -> alt.TopLevelMixin:
             alt.layer(line, dot)
             .resolve_scale(color="independent")
             .properties(  # ty: ignore[missing-attribute]
-                width=PLOT_WIDTH, height=190, title=ARM_NAMES[arm]
+                width=PLOT_WIDTH, height=190, title=bold(ARM_NAMES[arm])
             )
         )
     return (
@@ -211,11 +220,14 @@ def figure_reliability(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
                 y=alt.Y("share:Q", title="Observations below the quantile (%)"),
                 **encode,
             )
-            .properties(width=PLOT_WIDTH, height=220)  # ty: ignore[missing-attribute]
+            .properties(  # ty: ignore[missing-attribute]
+                width=PLOT_WIDTH, height=220, title=bold(ARM_NAMES[candidate])
+            )
         )
     return (
         alt.vconcat(*panels)  # ty: ignore[invalid-explicit-return]
-        .properties(
+        .resolve_scale(color="independent", strokeDash="independent")
+        .properties(  # ty: ignore[missing-attribute]
             title=alt.TitleParams(
                 "Reliability over the 14 origin months",
                 subtitle=[
@@ -251,10 +263,8 @@ def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> 
     colours = [ARM_COLOURS[a] for a in paths.CANDIDATES]
     scale = alt.Scale(domain=domain, range=colours)
     zero = pl.DataFrame({"series": ["Same CRPS as E0"], "x": [0.0]})
-    margin = pl.DataFrame(
-        {"series": ["Margin: candidate may be 0.10 worse"], "x": [paths.MARGIN_POINTS]}
-    )
-    rule_names = ["Same CRPS as E0", "Margin: candidate may be 0.10 worse"]
+    margin = pl.DataFrame({"series": ["Margin: 0.10 worse than E0"], "x": [paths.MARGIN_POINTS]})
+    rule_names = ["Same CRPS as E0", "Margin: 0.10 worse than E0"]
     rule_scale = alt.Scale(domain=rule_names, range=[REFERENCE_COLOUR, REFERENCE_COLOUR])
     dash_scale = alt.Scale(domain=rule_names, range=[SOLID, DASHED])
     rules = alt.layer(
@@ -280,7 +290,11 @@ def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> 
                 sort=list(BLOCK_LABELS.values()),
                 title="Block of origin months (interval level)",
             ),
-            x=alt.X("low:Q", title="CRPS minus E0's (points of capacity; smaller is better)"),
+            x=alt.X(
+                "low:Q",
+                title="CRPS minus E0's (points of capacity; smaller is better)",
+                axis=alt.Axis(values=[-0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3]),
+            ),
             x2="high:Q",
             color=alt.Color(
                 "arm:N",
@@ -302,6 +316,7 @@ def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> 
     )
     return (
         alt.layer(rules, bars, dots)  # ty: ignore[invalid-explicit-return]
+        .resolve_scale(color="independent", strokeDash="independent")
         .properties(  # ty: ignore[missing-attribute]
             width=PLOT_WIDTH,
             height=200,
@@ -318,38 +333,68 @@ def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> 
 
 
 def figure_steps(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
-    """Draw each arm's step statistics as a ratio to A2's, beside the 1.5 limit."""
+    """Draw each arm's step statistics as a ratio to A2's, in two panels, beside the 1.5 limit."""
     arms = [a for a in ("A2", "A2S", "E0", *paths.ARMS) if a in facts["step"]]
-    rows = [
-        {"arm": arm, "check": label, "ratio": facts["step"][arm][key]}
-        for arm in arms
-        for label, key in (
-            ("99th percentile of the width change", "p99_ratio_to_A2"),
-            ("Width change at the 24-hour steps", "edge_ratio_to_A2"),
+    dot_name, limit_name = "An arm's ratio to A2's value", "Limit: 1.5 times A2's value"
+    panels = []
+    for title, key in (
+        ("99th percentile of the width change between adjacent half-hours", "p99_ratio_to_A2"),
+        ("Width change at the 24-hour steps of the lead", "edge_ratio_to_A2"),
+    ):
+        data = pl.DataFrame(
+            {
+                "arm": arms,
+                "series": [dot_name] * len(arms),
+                "ratio": [facts["step"][arm][key] for arm in arms],
+            }
         )
-    ]
-    data = pl.DataFrame(rows)
-    limit = pl.DataFrame({"series": ["Limit: 1.5 times A2's"], "x": [paths.STEP_EDGE_RATIO_MAX]})
-    dots = (
-        alt.Chart(data)
-        .mark_point(aria=False, filled=True, size=70, color=ocf.DATA_BLUE)
-        .encode(  # ty: ignore[missing-attribute]
-            y=alt.Y("arm:N", sort=arms, title=None),
-            x=alt.X("ratio:Q", title="Ratio to A2's value (1 is A2; smaller is smoother)"),
+        limit = pl.DataFrame({"series": [limit_name], "x": [paths.STEP_EDGE_RATIO_MAX]})
+        dots = (
+            alt.Chart(data)
+            .mark_point(aria=False, filled=True, size=70)
+            .encode(  # ty: ignore[missing-attribute]
+                y=alt.Y("arm:N", sort=arms, title=None),
+                x=alt.X("ratio:Q", title="Ratio to A2's value (1 is A2; smaller is smoother)"),
+                color=alt.Color(
+                    "series:N",
+                    scale=alt.Scale(domain=[dot_name], range=[ocf.DATA_BLUE]),
+                    legend=alt.Legend(
+                        title="Dot",
+                        orient="top",
+                        symbolType="circle",
+                        symbolSize=70,
+                        labelLimit=400,
+                    ),
+                ),
+            )
         )
-    )
-    rule = (
-        alt.Chart(limit)
-        .mark_rule(aria=False, strokeDash=DASHED, color=REFERENCE_COLOUR)
-        .encode(x="x:Q")  # ty: ignore[missing-attribute]
-    )
+        rule = (
+            alt.Chart(limit)
+            .mark_rule(aria=False, strokeDash=DASHED, color=REFERENCE_COLOUR)
+            .encode(  # ty: ignore[missing-attribute]
+                x="x:Q",
+                strokeDash=alt.StrokeDash(
+                    "series:N",
+                    scale=alt.Scale(domain=[limit_name], range=[DASHED]),
+                    legend=alt.Legend(
+                        title="Rule", orient="top", symbolStrokeWidth=2, labelLimit=400
+                    ),
+                ),
+            )
+        )
+        panels.append(
+            alt.layer(rule, dots)
+            .resolve_scale(color="independent", strokeDash="independent")
+            .properties(  # ty: ignore[missing-attribute]
+                width=PLOT_WIDTH, height=200, title=bold(title)
+            )
+        )
     return (
-        alt.layer(rule, dots)  # ty: ignore[invalid-explicit-return]
-        .facet(row=alt.Row("check:N", title=None))  # ty: ignore[missing-attribute]
+        alt.vconcat(*panels)  # ty: ignore[invalid-argument-type, invalid-explicit-return]
         .properties(
             title=alt.TitleParams(
                 "Smoothness of the band width between adjacent half-hours",
-                subtitle=["Dots: each arm. Dashed line: the 1.5-times-A2 limit."],
+                subtitle=["Daylight half-hours, six farms, months of Y."],
             )
         )
         .configure_view(stroke=None)
@@ -403,7 +448,10 @@ def example_panel(
     lines = pl.concat(
         [
             window.filter(pl.col("arm") == "A2").select(
-                "day", series=pl.lit(observed), value=pl.col("y"), group=pl.col("day").floor()
+                "day",
+                series=pl.lit(observed),
+                value=pl.col("y").cast(pl.Float64),
+                group=pl.col("day").floor(),
             ),
             window.filter(pl.col("arm") == "A2").select(
                 "day",
@@ -478,7 +526,11 @@ def example_panel(
     return (
         alt.layer(shade, drawn)  # ty: ignore[invalid-explicit-return]
         .resolve_scale(color="independent")
-        .properties(width=PLOT_WIDTH, height=180)  # ty: ignore[missing-attribute]
+        .properties(  # ty: ignore[missing-attribute]
+            width=PLOT_WIDTH,
+            height=180,
+            title=bold(f"{candidate}: days {first} to {last} after the run"),
+        )
     )
 
 
@@ -498,6 +550,7 @@ def figure_examples() -> alt.TopLevelMixin:
                 subtitle=[
                     "Daylight half-hours only. The panels show days 1 to 7 and days 8 to 14 after",
                     "the run, for Cmed (top two) and Call (bottom two).",
+                    "Cmed's median is A2's, so one line hides the other.",
                 ],
             )
         )
