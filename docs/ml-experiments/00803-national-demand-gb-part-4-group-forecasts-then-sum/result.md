@@ -10,14 +10,14 @@ status: planned
 date: 2026-12-14
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: about 1,000 short chains (111 full-run pairs of
-  month and seed, each with 5 stage 1 fits for H1 and H2, 5 for H1-all15, 3 stage 2 fits, and a ridge
-  fit, plus the 12 screen pairs), their forecasts for the 14 groups and Great Britain, the model state files, and the
-  scores, all private. (2) More than one defensible design: yes (how the stage 2 training
-  forecasts are made out of fold, what the summation network reads, how the encoders are
-  trained), so each choice is fixed below with its reason. (3) Spans code whose callers cannot be
-  named without searching: yes, it imports experiment 799's world builder, network, trainer, and
-  scorer. New fit code, so the full review tier.
+  Anything else (not simple). (1) What gets stored: about 1,000 short chains (111 full-run pairs
+  of month and seed, each with 5 stage 1 fits for H1 and H2, 5 for H1-all15, 3 stage 2 fits, and a
+  ridge fit, plus the 12 screen pairs), their forecasts for the 14 groups and Great Britain, the
+  model state files, and the scores, all private. (2) More than one defensible design: yes (how
+  the stage 2 training forecasts are made out of fold, what the summation network reads, how the
+  encoders are trained), so each choice is fixed below with its reason. (3) Spans code whose
+  callers cannot be named without searching: yes, it imports experiment 799's world builder,
+  network, trainer, and scorer. New fit code, so the full review tier.
 hypothesis: >-
   A neural network that sums the forecasts of Great Britain's 14 grid supply point (GSP) groups,
   with the forecasts of each group made by experiment 799's K1 network trained on the 14 groups
@@ -32,30 +32,33 @@ prediction: >-
   682.9 MW for experiment 799's K1 (3.1% lower), so the plan expects `K1-Ns` to score 700 to 735
   MW over the 41 months against K1's 752 MW. C1 (`H1` minus `K1-Ns`): `H1`'s MAE between 3% below
   and 6% above `K1-Ns`'s; the most likely result is a difference inside the interval's half-width
-  of 62 to 100 MW. C2 (`H2` minus `K1-Ns`): 0% to 7% above. C3 (`H1-all15` minus `K1-Ns`) and C4 (`H1-all15` minus `H1`) were added after the screen, in which `H1-all15` scored 6.4% below `K1-Ns` (interim): C3 expects 6% below to 3% above, and C4 expects 0% to 4% below `H1`. C5 (`H1` minus `H2`): 0% to 3% below. D1 (`K1-Ns` minus K1,
-  descriptive): 2% to 7% below. D2 (`H1` minus K1, descriptive): 6% below to 3% above. The plain
-  sum of the 14 group medians has an MAE 8% to 20% above K1's, because the groups are netted AGV
-  demand and the national series is INDO. On the 4 screen months, `H1-ins` scores 2% to 10% above
-  `H1`, and `H1-held` scores 0% to 8% above `H1`. The direction of the bias that the out-of-fold
-  forecasts carry is not predicted; the plan measures it. Stage 1's group MAE is within 3% of
-  K1-Ns's group MAE.
+  of 62 to 100 MW. C2 (`H2` minus `K1-Ns`): 0% to 7% above. C3 (`H1-all15` minus `K1-Ns`) and C4
+  (`H1-all15` minus `H1`) were added after the screen, in which `H1-all15` scored 6.4% below
+  `K1-Ns` (interim): C3 expects 6% below to 3% above, and C4 expects 0% to 4% below `H1`. C5 (`H1`
+  minus `H2`): 0% to 3% below. D1 (`K1-Ns` minus K1, descriptive): 2% to 7% below. D2 (`H1` minus
+  K1, descriptive): 6% below to 3% above. The plain sum of the 14 group medians has an MAE 8% to
+  20% above K1's, because the groups are netted AGV demand and the national series is INDO. On the
+  4 screen months, `H1-ins` scores 2% to 10% above `H1`, and `H1-held` scores 0% to 8% above `H1`.
+  The direction of the bias that the out-of-fold forecasts carry is not predicted; the plan
+  measures it. Stage 1's group MAE is within 3% of K1-Ns's group MAE.
 decision_rule: >-
   Exploratory family of 5 contrasts (C1 to C5), each with a 99% interval (Bonferroni across 5)
   from 20,000 resamples of whole calendar months of target days over the seeds 0, 1, and 2,
   through `studies.bootstrap.bootstrap_difference_at_level`, and a t interval over the 41 monthly
   differences that must agree in sign at the same level. The verdict reads C1 as experiment 799's
-  C1 does, with `H1`'s MAE against 0.98 times `K1-Ns`'s: supported when the upper bound is below zero
-  and the t interval agrees; small gain when that interval contains zero and the plain
+  C1 does, with `H1`'s MAE against 0.98 times `K1-Ns`'s: supported when the upper bound is below
+  zero and the t interval agrees; small gain when that interval contains zero and the plain
   difference's upper bound is below zero; refuted when the plain difference's lower bound is above
   zero; inconclusive otherwise. C1 answers the practical question (does the two-stage system beat
   K1) and cannot attribute a difference to the route, because stage 1 trains on different rows
-  from K1 (C4, `H1-all15` minus `H1`, separates the two). A verdict of supported needs a
-  gain of roughly 10% to 15% (the 2% margin plus the half-width), because the interval's
-  half-width is 62 to 100 MW (8% to 13% of `K1-Ns`'s MAE), while the smallest gain worth adopting is
-  2%. The 2% threshold is set by the cost of adopting two networks (stage 1 and stage 2) and a GPU
-  refit of 5 stage 1 fits each month, where K1 needs one network. C3 reads the same rule with `H1-all15` in place of `H1` and carries its own label; C2, C4, and
-  C5 set no verdict, and each reports its interval and its sign. The screen-only controls (`H1-ins`, `H1-held`) and the
-  `H1-P` arm sit outside the family and use a 95% interval.
+  from K1 (C4, `H1-all15` minus `H1`, separates the two). A verdict of supported needs a gain of
+  roughly 10% to 15% (the 2% margin plus the half-width), because the interval's half-width is 62
+  to 100 MW (8% to 13% of `K1-Ns`'s MAE), while the smallest gain worth adopting is 2%. The 2%
+  threshold is set by the cost of adopting two networks (stage 1 and stage 2) and a GPU refit of 5
+  stage 1 fits each month, where K1 needs one network. C3 reads the same rule with `H1-all15` in
+  place of `H1` and carries its own label; C2, C4, and C5 set no verdict, and each reports its
+  interval and its sign. The screen-only controls (`H1-ins`, `H1-held`) and the `H1-P` arm sit
+  outside the family and use a 95% interval.
 benchmark: >-
   Experiment 802's `K1-Ns` (stored forecasts, same folds, seeds, and origin) is the comparator,
   and experiment 799's `K1` is the second reference. Experiment 793's stored `GK`, NESO's
