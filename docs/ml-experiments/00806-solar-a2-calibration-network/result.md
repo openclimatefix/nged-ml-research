@@ -357,6 +357,14 @@ training history), seeds 310 to 319, and E0 is not refitted.
 - **Data bugs:** the write-up lists every input bug found. The plan reviews found two before any
   fit: cloud-cover spread is NaN before 2025-11-21 (see "The calibrator"), and `new_mw` is 2% to 12%
   above the stored effective capacity at every farm (see "The training rows").
+- **Failed projection check in the smoke run.** The smoke run's CPU projection gave 10.4
+  CPU-process-hours for the 330 calibrator fits against the 7.0 stop line, and the phase script
+  stopped there. The projection multiplies a rate measured on 72,000 rows and 2 epochs, so each
+  fit's fixed cost inflates it, and the plan's estimate of about 5.5 hours came from the measured
+  epoch counts of experiment 795. The manager accepted the run on that reasoning. The real run keeps
+  the live 7.0 stop line, which stops the fits between jobs (exit 8), and the page reports the
+  measured hours. The look-ahead check and the scoring of validation rows ran afterwards as separate
+  commands, outside the phase script, with the same environment.
 - **Time log memory.** On a fit line of `time_log.csv`, `peak_rss_mib` is the peak memory of the worker
   process so far, not the peak of that one job.
 - **Departures:** B over K is descriptive for C-med (its median is A2's, so the value is A2's and
