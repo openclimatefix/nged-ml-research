@@ -6,14 +6,18 @@ stored tables and run after the code review:
 - `look_ahead`: every run's 28-day window ends at or before the day before its origin, and no
   stored forecast has a lead under 12 hours (so every forecast row in a window comes from a run
   before the row's run).
-- `brute_force`: the features of 60 (farm, run) pairs rebuilt from the stored rows with explicit
-  filters equal the stored features to 1e-9.
+- `brute_force`: the features of 60 (farm, run) pairs (10 spread runs of each of 6 farms) rebuilt
+  from the stored rows with explicit filters equal the stored features to 1e-8, with the
+  `valid28` flag, the 50-half-hour floor, the cell floor, and the staleness rule.
+- `train_mask`: a fold that starts mid-month trains on no later run or valid time.
+- `window_difference`: the share of rows whose 28-day window differs from experiment 795's E0B
+  ratio, and the rows served as E0, by block.
 - `known_answer_e0b`: the feature builder's 28-day log ratio, run on experiment 795's refits only,
   equals the log of `e00795_score.trailing_ratios`'s ratio for every run.
 - `reused_fit`: a refit of experiment 795's job (2025-08-01, seed 310) in a scratch folder matches
   experiment 795's stored table to 0.10 points, and experiment 795's folders are unchanged.
-- `reproduction`: experiment 795's E0 and E0B numbers (B, MAE, CRPS in D and Y) are reproduced to
-  0.001 points from the tables of this experiment's scorer.
+- `reproduction` (written by the scorer): experiment 795's E0 and E0B numbers (B, MAE, CRPS in D
+  and Y) are reproduced to 0.001 points from the tables of this experiment's scorer.
 
     PYTHONPATH=<folders of experiments 666, 742, 744, 745, 782, 788, 791, 792, 795, 796, and 805> \
         .venv/bin/python ml-experiments/00805-*/e00805_checks.py --check NAME [NAME ...]
@@ -22,7 +26,7 @@ stored tables and run after the code review:
 import argparse
 import hashlib
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
@@ -46,9 +50,21 @@ def merge_checks(*, name: str, content: dict[str, Any]) -> None:
     """Write one check's result into `checks.json`, keeping the others."""
     paths.CHECKS_PATH.parent.mkdir(parents=True, exist_ok=True)
     checks = json.loads(paths.CHECKS_PATH.read_text()) if paths.CHECKS_PATH.exists() else {}
+    content["passed"] = bool(content["passed"])
     checks[name] = content
-    paths.CHECKS_PATH.write_text(json.dumps(checks, indent=2, default=str))
+    paths.CHECKS_PATH.write_text(json.dumps(checks, indent=2, default=json_default))
     print(f"{name}: passed={content['passed']}", flush=True)
+
+
+def json_default(value: Any) -> Any:
+    """Return a JSON-safe value: NumPy booleans and numbers keep their type, others become text."""
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    return str(value)
 
 
 def fake_entry(*, point: float, half: float) -> dict[str, Any]:
@@ -174,8 +190,10 @@ def synthetic_windows() -> tuple[features.Windows, pl.DataFrame, np.ndarray]:
     keep = rng.uniform(size=len(times)) < 0.5
     times = times[keep]
     data = {c: rng.uniform(0.1, 2.0, size=len(times)) for c in features.AGG_COLUMNS}
-    series = pl.DataFrame({"time": times, **data}).with_columns(
-        pl.col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
+    series = (
+        pl.DataFrame({"time": times, **data})
+        .with_columns(pl.col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC"))
+        .with_columns(max_init=pl.col("time") - timedelta(hours=12))
     )
     runs = (np.datetime64("2025-02-20T00:00") + np.arange(30).astype("timedelta64[D]")).astype(
         "datetime64[us]"
@@ -207,58 +225,242 @@ def check_windows() -> dict[str, Any]:
         mask28 = (times >= origin - 28 * DAY_US) & (times <= end)
         latest = int(times[mask28].max()) if mask28.any() else -1
         latest_ok &= latest == int(got["window_latest_valid"][i]) and latest <= end
+        run_times = times[times <= end] - 12 * 3_600_000_000
+        latest_ok &= int(run_times.max()) == int(got["window_latest_run"][i]) < run
     return {"passed": worst < 1e-12 and latest_ok, "max_abs_difference": worst}
 
 
 def check_look_ahead() -> dict[str, Any]:
-    """Return the look-ahead result on the real features: windows end before their origins."""
+    """Return the look-ahead result on the real features.
+
+    Two parts. First, every stored run's windows end at or before the day before its origin and
+    read no forecast from a run that is not before the row's run. Second, for 300 runs spread over
+    all farms and months, the newest valid time and the newest run among the stored rows that the
+    window may read are recomputed from the stored forecast table with explicit filters, and must
+    equal the stored diagnostics.
+    """
     runs = pl.read_parquet(arms.RUNS_PATH)
     limit = runs["origin"] - DAY_US
-    latest = runs["window_latest_valid"]
-    previous = runs["window_latest_valid_prev"]
-    bad = int(((latest > limit) | (previous > limit - 28 * DAY_US)).sum())
+    run_us = runs["init_time"].dt.epoch("us")
+    bad_valid = int(
+        (
+            (runs["window_latest_valid"] > limit)
+            | (runs["window_latest_valid_prev"] > limit - 28 * DAY_US)
+        ).sum()
+    )
+    bad_run = int((runs["window_latest_run"] >= run_us).sum())
+    stored = features.stored_with_truth(tables=list(arms.e0_tables().values()))
+    sample = runs.sort("time_series_id", "init_time").gather_every(max(runs.height // 300, 1))
+    mismatches = 0
+    for row in sample.iter_rows(named=True):
+        end = row["init_time"] + timedelta(hours=paths.RUN_TO_ORIGIN_HOURS - 24)
+        farm = stored.filter(
+            (pl.col("time_series_id") == row["time_series_id"]) & (pl.col("time") <= end)
+        )
+        newest_run = (
+            int(farm.select(pl.col("init_time").max().dt.epoch("us")).item()) if farm.height else -1
+        )
+        if newest_run != int(row["window_latest_run"]):
+            mismatches += 1
+        if newest_run >= int(row["init_time"].timestamp() * 1_000_000):
+            mismatches += 1
     return {
-        "passed": bad == 0,
+        "passed": bad_valid == 0 and bad_run == 0 and mismatches == 0,
         "runs": runs.height,
-        "windows_ending_after_the_cutoff": bad,
+        "windows_ending_after_the_cutoff": bad_valid,
+        "windows_reading_a_run_not_before_the_row": bad_run,
+        "recomputed_runs": sample.height,
+        "recomputed_mismatches": mismatches,
         "minimum_lead_hours_asserted": 12.0,
     }
 
 
+BRUTE_TOLERANCE: Final[float] = 1e-8
+BRUTE_FEATURES: Final[tuple[str, ...]] = (
+    *(f"lr{d}" for d in paths.WINDOW_DAYS),
+    *(f"d{d}" for d in paths.WINDOW_DAYS),
+    "hi7",
+    "lo7",
+    "hi28",
+    "lo28",
+    "sd_ratio28",
+    "mae_ratio28",
+    "lr_prev",
+    "lr28_x_prev",
+    *(f"cell_{c}" for c in range(features.N_CELLS)),
+)
+
+
+def mean_of(frame: pl.DataFrame, column: str) -> float:
+    """Return the mean of one column as a float."""
+    return float(frame.select(pl.col(column).mean()).item())
+
+
+def brute_window_features(*, farm: pl.DataFrame, origin: datetime, cap_mw: float) -> dict[str, Any]:
+    """Return one run's past-error features from the stored rows, with explicit filters."""
+    end = origin - timedelta(days=paths.LAG_DAYS)
+
+    def window(*, start: datetime, stop: datetime) -> pl.DataFrame:
+        return farm.filter((pl.col("time") >= start) & (pl.col("time") <= stop))
+
+    def ratio_of(*, frame: pl.DataFrame, fallback: float = 0.0) -> float:
+        sq, sa = float(frame["q50"].sum()), float(frame["obs_mw"].sum())
+        if frame["time"].n_unique() < paths.MIN_WINDOW_TIMES or sq <= 0:
+            return fallback
+        return float(np.log(np.clip(sa / sq, *paths.RATIO_CLIP)))
+
+    out: dict[str, Any] = {}
+    frames = {d: window(start=origin - timedelta(days=d), stop=end) for d in paths.WINDOW_DAYS}
+    for days, frame in frames.items():
+        ok = frame["time"].n_unique() >= paths.MIN_WINDOW_TIMES
+        out[f"lr{days}"] = ratio_of(frame=frame)
+        out[f"d{days}"] = (
+            (float(frame["obs_mw"].sum()) - float(frame["q50"].sum())) / frame.height / cap_mw
+            if ok
+            else 0.0
+        )
+    for days in (7, 28):
+        frame = frames[days]
+        ok = frame["time"].n_unique() >= paths.MIN_WINDOW_TIMES
+        out[f"hi{days}"] = mean_of(frame, "above") - 0.05 if ok else 0.0
+        out[f"lo{days}"] = mean_of(frame, "below") - 0.05 if ok else 0.0
+    f28 = frames[28]
+    ok28 = f28["time"].n_unique() >= paths.MIN_WINDOW_TIMES
+    mean_err = mean_of(f28, "err")
+    variance = max(float(f28.select((pl.col("err") ** 2).mean()).item()) - mean_err**2, 1e-12)
+    mean_width = max(mean_of(f28, "width"), 1e-9)
+    out["sd_ratio28"] = (
+        float(np.log(np.sqrt(variance) / (mean_width / paths.NORMAL_WIDTH))) if ok28 else 0.0
+    )
+    out["mae_ratio28"] = (
+        float(
+            np.log(
+                max(float(f28.select(pl.col("err").abs().mean()).item()), 1e-9)
+                / (paths.NORMAL_MAE_OVER_WIDTH * mean_width)
+            )
+        )
+        if ok28
+        else 0.0
+    )
+    previous = window(
+        start=origin - timedelta(days=56), stop=origin - timedelta(days=paths.LAG_DAYS + 28)
+    )
+    out["lr_prev"] = ratio_of(frame=previous)
+    out["lr28_x_prev"] = out["lr28"] * out["lr_prev"]
+    for cell in range(features.N_CELLS):
+        in_cell = f28.filter(pl.col("cell") == cell)
+        sq, sa = float(in_cell["q50"].sum()), float(in_cell["obs_mw"].sum())
+        enough = in_cell["time"].n_unique() >= paths.MIN_CELL_TIMES and sq > 0
+        out[f"cell_{cell}"] = (
+            float(np.log(np.clip(sa / sq, *paths.RATIO_CLIP))) if enough else out["lr28"]
+        )
+    latest: datetime | None = f28.select(pl.col("time").max()).item() if f28.height else None
+    stale = latest is None or (end - latest) > timedelta(days=paths.STALE_DAYS)
+    out["valid28"] = bool(ok28 and float(f28["q50"].sum()) > 0 and not stale)
+    return out
+
+
 def check_brute_force() -> dict[str, Any]:
-    """Return the brute-force rebuild of the features of 60 (farm, run) pairs."""
-    tables = arms.e0_tables()
-    stored = features.stored_with_truth(tables=list(tables.values()))
-    runs = pl.read_parquet(arms.RUNS_PATH).filter(pl.col("valid28"))
-    months = arms.months_with_rows()
-    picks = []
-    for month in months[1::3][:20]:
-        in_month = runs.filter(pl.col("init_time").dt.truncate("1mo").dt.date() == month)
-        ordered = in_month.sort("init_time")
-        picks += [ordered[0], ordered[ordered.height // 2], ordered[-1]]
-    sample = pl.concat(picks).unique(subset=["time_series_id", "init_time"]).head(60)
+    """Return the brute-force rebuild of 60 (farm, run) pairs: 10 spread runs of each of 6 farms.
+
+    The rebuild compares all 25 stored past features that depend on the window (the 12 lead-band
+    cell ratios, the three levels and differences, the spreads, the earlier ratio, and the
+    interactions) and the `valid28` flag, including the 50-half-hour floor, the 100-half-hour cell
+    floor, and the staleness rule, with explicit filters on the stored forecast rows.
+    """
+    stored = features.stored_with_truth(tables=list(arms.e0_tables().values()))
+    runs = pl.read_parquet(arms.RUNS_PATH).sort("time_series_id", "init_time")
     cap = {
         int(r["time_series_id"]): float(r["cap_mw"])
         for r in stored.select("time_series_id", "cap_mw").unique().iter_rows(named=True)
     }
-    worst = 0.0
-    for row in sample.iter_rows(named=True):
-        origin = row["init_time"] + timedelta(hours=paths.RUN_TO_ORIGIN_HOURS)
-        end = origin - timedelta(days=paths.LAG_DAYS)
-        farm = stored.filter(pl.col("time_series_id") == row["time_series_id"])
-        for days in paths.WINDOW_DAYS:
-            start = origin - timedelta(days=days)
-            window = farm.filter((pl.col("time") >= start) & (pl.col("time") <= end))
-            assert window["init_time"].max() < row["init_time"], "a window uses a later run"
-            sum_obs = float(window.select(pl.col("obs_mw").sum()).item())
-            sum_q50 = float(window.select(pl.col("q50").sum()).item())
-            ratio = sum_obs / sum_q50
-            expected = float(np.log(np.clip(ratio, *paths.RATIO_CLIP)))
-            mean_difference = (sum_obs - sum_q50) / window.height / cap[int(row["time_series_id"])]
-            worst = max(
-                worst, abs(expected - row[f"lr{days}"]), abs(mean_difference - row[f"d{days}"])
-            )
-    return {"passed": worst < 1e-9, "pairs": sample.height, "max_abs_difference": worst}
+    worst: dict[str, float] = {}
+    flag_mismatch = 0
+    pairs = 0
+    for farm_id in runs["time_series_id"].unique().sort().to_list():
+        farm_runs = runs.filter(pl.col("time_series_id") == farm_id)
+        picks = np.unique(np.linspace(0, farm_runs.height - 1, 10).round().astype(int))
+        farm = stored.filter(pl.col("time_series_id") == farm_id)
+        for index in picks:
+            row = farm_runs[int(index)].to_dicts()[0]
+            origin = row["init_time"] + timedelta(hours=paths.RUN_TO_ORIGIN_HOURS)
+            rebuilt = brute_window_features(farm=farm, origin=origin, cap_mw=cap[int(farm_id)])
+            pairs += 1
+            flag_mismatch += int(rebuilt["valid28"] != bool(row["valid28"]))
+            for name in BRUTE_FEATURES:
+                worst[name] = max(worst.get(name, 0.0), abs(rebuilt[name] - row[name]))
+    biggest = max(worst.values())
+    return {
+        "passed": biggest < BRUTE_TOLERANCE and flag_mismatch == 0,
+        "pairs": pairs,
+        "features_compared": len(BRUTE_FEATURES) + 1,
+        "valid28_mismatches": flag_mismatch,
+        "max_abs_difference": biggest,
+        "max_abs_difference_by_feature": worst,
+    }
+
+
+def check_train_mask() -> dict[str, Any]:
+    """Return the check that a fold starting mid-month trains on no later run or valid time."""
+    first_run = datetime(2026, 1, 15, tzinfo=UTC)
+    cutoff = first_run - timedelta(hours=paths.RUN_TO_ORIGIN_HOURS)
+    days = [datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=k) for k in range(40)]
+    frame = pl.DataFrame(
+        {
+            "init_time": [d for d in days for _ in range(3)],
+            "time": [d + timedelta(hours=12 + 24 * k) for d in days for k in range(3)],
+            "valid28": [True] * (3 * len(days)),
+            "month_start": [
+                date(2026, 1, 1) if d.month == 1 else date(2026, 2, 1)
+                for d in days
+                for _ in range(3)
+            ],
+        }
+    )
+    kept = frame.filter(arms.train_mask(frame=frame, first_run=first_run, late=False, dropped=[]))
+    ok = (
+        kept.height > 0
+        and bool((kept["init_time"] < first_run).all())
+        and bool((kept["time"] <= cutoff).all())
+        and kept.height < frame.filter(pl.col("init_time") < first_run).height
+    )
+    dropped = frame.filter(
+        arms.train_mask(frame=frame, first_run=first_run, late=False, dropped=["2026-01"])
+    )
+    return {"passed": ok and dropped.height == 0, "kept_rows": kept.height}
+
+
+def check_window_difference() -> dict[str, Any]:
+    """Return the share of scored rows whose 28-day window differs from experiment 795's E0B ratio.
+
+    The features here include the 8 extra refits, so runs before 2025-09-13 (and any run whose
+    window the extra refits fill) can differ from experiment 795's ratio, which uses its own 16
+    refits only. The check also counts the rows served as E0 by block.
+    """
+    seeds = list(paths.SEEDS_795)
+    own = [e795.served(family="E0", refit=r, seeds=seeds) for r in p795.REFITS]
+    theirs = features.run_features(tables=own).select(
+        "time_series_id",
+        "init_time",
+        pl.col("lr28").alias("lr28_795"),
+        pl.col("valid28").alias("valid28_795"),
+    )
+    frame = arms.load_rows().join(theirs, on=["time_series_id", "init_time"], how="left")
+    differs = ((pl.col("lr28") - pl.col("lr28_795")).abs().fill_null(1.0) > 1e-9) | (
+        pl.col("valid28") != pl.col("valid28_795").fill_null(False)
+    )
+    out: dict[str, Any] = {}
+    for name, months in (("Y", paths.Y_MONTHS), ("D", paths.D_MONTHS), ("K", paths.K_MONTHS)):
+        block = frame.filter(pl.col("month_start").is_in(list(months)))
+        out[name] = {
+            "rows": block.height,
+            "rows_window_differs_from_795": int(block.filter(differs).height),
+            "share_window_differs_from_795": float(
+                block.filter(differs).height / max(block.height, 1)
+            ),
+            "rows_served_as_E0": int((~block["valid28"]).sum()),
+        }
+    return {"passed": True, **out}
 
 
 def check_known_answer_e0b() -> dict[str, Any]:
@@ -392,6 +594,8 @@ CHECKS: Final[dict[str, Any]] = {
     "windows": check_windows,
     "look_ahead": check_look_ahead,
     "brute_force": check_brute_force,
+    "train_mask": check_train_mask,
+    "window_difference": check_window_difference,
     "known_answer_e0b": check_known_answer_e0b,
     "tree_before": lambda: check_tree(when="before"),
     "tree_after": lambda: check_tree(when="after"),

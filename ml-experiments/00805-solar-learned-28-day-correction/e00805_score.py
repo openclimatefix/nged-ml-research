@@ -230,12 +230,27 @@ def decide(*, dev: dict[str, Any], confirm: dict[str, Any] | None, checks_ok: bo
         verdict, branch = "partly supported", "f"
     else:
         verdict, branch = "not supported", "g"
-    failed = [name for name, value in conditions.items() if not value and not name.endswith("cap")]
+    wanted = (
+        "crps_gain_vs_E0",
+        "crps_gain_vs_E0_at_least_bar",
+        "crps_gain_vs_E0B",
+        "crps_non_inferior_vs_E0",
+        "bias_gain_vs_E0",
+        "bias_gain_vs_E0_at_least_bar",
+        "bias_vs_E0B_point_non_negative",
+        "bias_vs_E0B_not_a_loss",
+        "K_conditions",
+        "calibrated",
+    )
+    unwanted = ("crps_loss_vs_E0", "crps_loss_vs_E0B", "calendar_cap")
+    failed = [name for name in wanted if not conditions[name]] + [
+        name for name in unwanted if conditions[name]
+    ]
     return {
         "verdict": verdict,
         "branch": branch,
         "conditions": conditions,
-        "failed_conditions_of_d": failed,
+        "failed_conditions": failed,
         "interim": confirm is None,
     }
 
@@ -269,8 +284,57 @@ def checks_pass() -> bool:
     if not paths.CHECKS_PATH.exists():
         return False
     checks = json.loads(paths.CHECKS_PATH.read_text())
-    needed = ("look_ahead", "brute_force", "known_answer_e0b", "all_zero", "reused_fit", "signs")
-    return all(k in checks and checks[k].get("passed") for k in needed)
+    needed = (
+        "look_ahead",
+        "brute_force",
+        "known_answer_e0b",
+        "all_zero",
+        "reused_fit",
+        "signs",
+        "train_mask",
+        "reproduction",
+    )
+    return all(k in checks and checks[k].get("passed") is True for k in needed)
+
+
+REPRODUCTION_TOLERANCE: Final[float] = 0.001
+REPRODUCED: Final[tuple[str, ...]] = ("B", "MAE", "CRPS")
+
+
+def reproduction(*, table: dict[str, Any], blocks: tuple[str, ...], part: str) -> dict[str, Any]:
+    """Return the check that E0 and E0B reproduce experiment 795's published numbers.
+
+    Args:
+        table: This scorer's arm table (`arm_table` output).
+        blocks: The blocks to compare (`Y` and `D` for development, `K` for confirmation).
+        part: `dev` or `confirm`, naming the facts file of experiment 795 to read.
+
+    Returns:
+        The result with every difference in points of capacity; it passes when all are within
+        0.001 points.
+    """
+    theirs = json.loads((p795.SCORE_DIR / f"facts_{part}.json").read_text())["arm_table"]
+    worst = 0.0
+    differences: dict[str, float] = {}
+    for arm in ("E0", "E0B"):
+        for block in blocks:
+            for label in REPRODUCED:
+                gap = abs(table[arm][block][label]["point"] - theirs[arm][block][label]["point"])
+                differences[f"{arm}_{block}_{label}"] = gap
+                worst = max(worst, gap)
+    return {
+        "passed": worst <= REPRODUCTION_TOLERANCE,
+        "max_abs_difference": worst,
+        "by_number": differences,
+    }
+
+
+def record_check(*, name: str, content: dict[str, Any]) -> None:
+    """Merge one check's result into `checks.json`, keeping the others."""
+    checks = json.loads(paths.CHECKS_PATH.read_text()) if paths.CHECKS_PATH.exists() else {}
+    checks[name] = {**content, "passed": bool(content["passed"])}
+    paths.CHECKS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    paths.CHECKS_PATH.write_text(json.dumps(checks, indent=2, default=str))
 
 
 def write_facts(*, part: str, facts: dict[str, Any]) -> None:
@@ -306,6 +370,10 @@ def run_part(*, part: str, months: list[date]) -> None:
         return
     if part == "dev":
         facts["arm_table"] = arm_table(stats=stats, arms=source.arms, blocks=["Y", "Y10", "D"])
+        facts["reproduction"] = reproduction(
+            table=facts["arm_table"], blocks=("Y", "D"), part="dev"
+        )
+        record_check(name="reproduction", content=facts["reproduction"])
         facts["deciding"] = deciding(stats=stats)
         facts["descriptive"] = descriptive(stats=stats)
         facts["lead_band_shares"] = e796.lead_band_shares(
@@ -317,6 +385,9 @@ def run_part(*, part: str, months: list[date]) -> None:
         dev = json.loads((paths.SCORE_DIR / "facts_dev.json").read_text())
         k = paths.K_MONTHS
         facts["arm_table"] = arm_table(stats=stats, arms=source.arms, blocks=["K"])
+        facts["reproduction_K"] = reproduction(
+            table=facts["arm_table"], blocks=("K",), part="confirm"
+        )
         facts["deciding_K"] = {
             key: contrast(stats=stats, other=other, months=k, level=paths.DECIDING_LEVEL, stat=stat)
             for key, other, stat in (
@@ -326,7 +397,11 @@ def run_part(*, part: str, months: list[date]) -> None:
                 ("bias_E0B_minus_L", "E0B", "bias"),
             )
         }
-        facts["decision"] = decide(dev=dev, confirm=facts, checks_ok=checks_pass())
+        facts["decision"] = decide(
+            dev=dev,
+            confirm=facts,
+            checks_ok=checks_pass() and facts["reproduction_K"]["passed"],
+        )
     write_facts(part=part, facts=facts)
 
 

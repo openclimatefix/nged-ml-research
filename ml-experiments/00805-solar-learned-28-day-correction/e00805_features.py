@@ -126,6 +126,7 @@ def per_time_sums(*, stored: pl.DataFrame) -> pl.DataFrame:
             w=pl.col("width").sum(),
             hi=pl.col("above").sum(),
             lo=pl.col("below").sum(),
+            max_init=pl.col("init_time").max(),
         )
         .sort("time_series_id", "time")
     )
@@ -137,9 +138,17 @@ class Windows:
     def __init__(self, *, series: pl.DataFrame) -> None:
         """Build the cumulative sums of `AGG_COLUMNS` for one farm, sorted by valid time."""
         self.times = series["time"].dt.epoch("us").to_numpy()
+        # Running maximum of the latest run that contributes at each valid time, so the newest
+        # forecast run among all rows up to a window's end is `run_cummax[hi - 1]`.
+        self.run_cummax = np.maximum.accumulate(series["max_init"].dt.epoch("us").to_numpy())
         matrix = series.select(list(AGG_COLUMNS)).to_numpy()
         self.cum = np.vstack([np.zeros((1, matrix.shape[1])), np.cumsum(matrix, axis=0)])
         self.col = {c: i for i, c in enumerate(AGG_COLUMNS)}
+
+    def latest_run(self, *, end: np.ndarray) -> np.ndarray:
+        """Return the newest forecast run among all rows with valid time at most `end` (or -1)."""
+        hi = np.searchsorted(self.times, end, side="right")
+        return np.where(hi > 0, self.run_cummax[np.maximum(hi - 1, 0)], -1)
 
     def query(self, *, start: np.ndarray, end: np.ndarray) -> tuple[np.ndarray, ...]:
         """Return the sums, the distinct-time count, and the latest valid time in each window.
@@ -199,6 +208,7 @@ def farm_features(*, windows: Windows, init: np.ndarray, cap_mw: float) -> dict[
             stale = (end - latest) > paths.STALE_DAYS * DAY_US
             out["valid28"] = (count >= paths.MIN_WINDOW_TIMES) & (c(sums=s, name="sq") > 0) & ~stale
             out["window_latest_valid"] = latest
+            out["window_latest_run"] = windows.latest_run(end=end)
             out["window_count28"] = count
     s28, count28 = sums[28]
     c = windows.column
@@ -250,10 +260,11 @@ def run_features(*, tables: list[pl.DataFrame]) -> pl.DataFrame:
 
     Returns:
         One row per (farm, run) with `time_series_id`, `init_time`, the past features, and the
-        window diagnostics `window_latest_valid` and `origin`.
+        window diagnostics `window_latest_valid`, `window_latest_run`, and `origin`.
 
     Raises:
-        AssertionError: If a window ends after the day before its origin.
+        AssertionError: If a window ends after the day before its origin, or reads a forecast from
+            a run that is not before the row's run.
     """
     stored = stored_with_truth(tables=tables)
     sums = per_time_sums(stored=stored)
@@ -281,6 +292,9 @@ def run_features(*, tables: list[pl.DataFrame]) -> pl.DataFrame:
         assert (latest <= origin - paths.LAG_DAYS * DAY_US).all(), (
             "a window ends after the day before its origin"
         )
+        assert (
+            features["window_latest_run"] < farm_runs["init_time"].dt.epoch("us").to_numpy()
+        ).all(), "a window reads a forecast from a run that is not before the row's run"
         frame = pl.DataFrame(
             {
                 "time_series_id": pl.Series([farm] * farm_runs.height, dtype=pl.Int8),

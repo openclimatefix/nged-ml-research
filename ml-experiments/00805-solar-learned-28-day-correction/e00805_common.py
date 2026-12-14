@@ -156,6 +156,8 @@ VALIDATION_BLOCKS: Final[int] = 2
 CONVERGENCE_TOLERANCE: Final[float] = 1e-3
 """A fit whose mean loss changes by more than this share over its last 50 steps is flagged."""
 CONVERGENCE_STEPS: Final[int] = 50
+HISTORY_EVERY: Final[int] = 10
+"""Steps between two logged points of a fit's training and validation loss."""
 assert STEPS > CONVERGENCE_STEPS
 
 # Verdict constants.

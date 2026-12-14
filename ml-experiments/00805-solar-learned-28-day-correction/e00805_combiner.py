@@ -91,6 +91,7 @@ def fit(
     upper_bound: np.ndarray,
     lam: float,
     outputs: int,
+    validation: dict[str, np.ndarray] | None = None,
 ) -> Fit:
     """Fit the combiner by Adam on the penalised pinball loss, in points of capacity.
 
@@ -101,9 +102,13 @@ def fit(
         upper_bound: The (rows,) cap on every corrected quantile in points of capacity.
         lam: The ridge penalty on the squared weights.
         outputs: 1 for `Lbias`, 3 for the full combiner.
+        validation: Optional held-out rows with the keys `x`, `q`, `y`, and `ub` (as the arguments
+            above). Their unpenalised loss is logged every `HISTORY_EVERY` steps and never enters
+            the fit.
 
     Returns:
-        The fitted weights, intercepts, feature scale, and a record of the loss history.
+        The fitted weights, intercepts, feature scale, and a record of the loss history (training
+        and, when `validation` is given, validation loss every `HISTORY_EVERY` steps).
 
     Raises:
         ValueError: If there are no rows.
@@ -119,8 +124,28 @@ def fit(
     weights = torch.zeros((x.shape[1], outputs), requires_grad=True)
     intercept = torch.zeros(outputs, requires_grad=True)
     optimiser = torch.optim.Adam([weights, intercept], lr=paths.LEARNING_RATE)
+    held = None
+    if validation is not None:
+        held = (
+            torch.as_tensor((validation["x"] / scale).astype(np.float32)),
+            torch.as_tensor(validation["q"].astype(np.float32)),
+            torch.as_tensor(validation["y"].astype(np.float32)),
+            torch.as_tensor(validation["ub"].astype(np.float32)),
+        )
     losses: list[float] = []
-    for _ in range(paths.STEPS):
+    validation_losses: list[float] = []
+    for step in range(paths.STEPS):
+        if held is not None and step % paths.HISTORY_EVERY == 0:
+            with torch.no_grad():
+                zv = held[0] @ weights + intercept
+                validation_losses.append(
+                    float(
+                        pinball(
+                            q=corrected(z=zv, q=held[1], upper_bound=held[3], outputs=outputs),
+                            y=held[2],
+                        )
+                    )
+                )
         optimiser.zero_grad()
         z = xs @ weights + intercept
         loss = pinball(q=corrected(z=z, q=qt, upper_bound=ub, outputs=outputs), y=yt)
@@ -138,7 +163,9 @@ def fit(
         "max_abs_weight": float(np.abs(weights.detach().numpy()).max()),
         "relative_change_last_50": change,
         "converged": bool(change <= paths.CONVERGENCE_TOLERANCE),
-        "loss_history": losses[:: paths.CONVERGENCE_STEPS // 5],
+        "history_every": paths.HISTORY_EVERY,
+        "train_loss_history": losses[:: paths.HISTORY_EVERY],
+        "validation_loss_history": validation_losses,
     }
     return Fit(
         weights=weights.detach().numpy(),

@@ -65,16 +65,18 @@ decision_rule: >-
   is one wholly below zero, and L is non-inferior to E0 on CRPS when the lower bound of the interval
   of E0 minus L is above -0.10 (the margin of experiment 796, 1.4% of E0's 7.09). Power check on
   stored tables (read-only, written to `scores/power_check.json`). Two real contrasts: E0 minus E0B
-  has 97.5% half-widths of 0.18 CRPS points over Y and 0.83 points of B over D. Two proxies for L,
-  each a shrunk correction (E0 times the square root of the 28-day ratio, "E0H"): E0H against E0
+  has 97.5% half-widths of 0.18 CRPS points over Y and 0.83 points of B over D. One proxy for L,
+  a shrunk correction (E0 times the square root of the 28-day ratio, "E0H"): E0H against E0
   has a CRPS point of -0.019 over Y with half-width 0.073, so non-inferiority at -0.10 is reachable
   but only just, and a B contrast point of +0.91 over D with half-width 0.40; E0B minus E0H has a
   CRPS point of +0.267 over Y and a B point of -1.118 over D, so a shrunk correction loses to E0B on
-  bias. A CRPS gain over E0 therefore needs a point estimate above about +0.15, and a bias gain over
-  E0 one above about 0.4 to 0.8. Smallest CRPS gain worth porting against E0: 0.15 points (2.1% of
-  7.09), because L adds a stage that needs 71 days of stored forecasts, observed power under a day
-  old, and eight months of stored forecasts to train on. Smallest bias gain worth porting: 1.0 point
-  of B in D, as in experiment 795.
+  bias. A CRPS contrast against E0 for a combiner of this kind therefore has a half-width of about
+  0.07 to 0.1 points, so a point estimate near +0.1 would be needed for the interval to exclude
+  zero; the 0.15 bar below is set by the cost of porting and is not derived from this power check.
+  Smallest CRPS gain worth porting against E0: 0.15 points (2.1% of 7.09), because L adds a stage
+  that needs 71 days of stored forecasts, observed power under a day old, and eight months of
+  stored forecasts to train on. Smallest bias gain worth porting: 1.0 point of B in D, as in
+  experiment 795.
 benchmark: >-
   Arm E0 (the 11-input network trained and fed on ENS, seeds 310 to 319) and arm E0B (E0 times its
   trailing 28-day ratio), both from experiment 795's stored quantile tables. Descriptive: L-bias (L
@@ -171,9 +173,10 @@ parameter count; the plan reviewer was asked to challenge the choice. The optimi
 deterministic), in torch 2.15.0 on the CPU. Each fit logs the mean loss in the last 50 steps and its
 relative change over them, and a fit whose change exceeds 1e-3 is flagged and listed.
 
-**λ is chosen by blocked validation on runs.** The grid is 1e-2, 1e-1, 1, and 10. A smoke test on
-the first fold showed that the largest value shrinks the weights visibly, so the grid spans from
-nearly unpenalised to heavily shrunk. For each fold, the last 2 whole months of the training window
+**λ is chosen by blocked validation on runs.** The grid is 1e-2, 1e-1, 1, and 10, which is meant
+to span from nearly unpenalised to heavily shrunk. The smoke test prints, for each λ, the number of
+weights above 0.05 and the largest absolute weight, and the grid is kept only if the largest λ
+visibly shrinks the weights. For each fold, the last 2 whole months of the training window
 are the validation blocks. For a block, the fit trains on rows whose valid time is at most the
 cutoff of the block's first run and whose run is before the block, and scores the block's rows, but
 only those whose valid time is also at most the fold's cutoff (validation rows stop at the fold
@@ -262,9 +265,10 @@ The code uses its own gain, loss, and non-inferiority helpers with a unit test f
   point estimates of the CRPS contrasts against E0 and E0B and of the B contrast against E0 are
   positive, and the B contrast against E0B is not a loss; both calibration conditions hold; and the
   calendar control does not cap.
-- **(e) `small gain`:** L is non-inferior to E0 on CRPS over Y, CRPS E0B minus L over Y gains, and
-  the bias, K, calibration, and calendar-control conditions of (d) hold, but the CRPS gain against
-  E0 is below +0.15 or not a gain. In (d) and (e) the "calendar control does not cap" condition
+- **(e) `small gain`:** CRPS E0 minus L over Y gains (its interval excludes zero) and CRPS E0B minus
+  L over Y gains, and the bias, K, calibration, and calendar-control conditions of (d) hold, but the
+  point estimate of the CRPS gain against E0 is below +0.15. Non-inferiority alone never gives
+  `small gain`. In (d) and (e) the "calendar control does not cap" condition
   means that CRPS of L-nocal minus L over Y is at most +0.05 and B of L-nocal minus B of L over D
   is at most +0.5 points.
 - **(f) `partly supported`:** L is non-inferior to E0 on CRPS over Y, B(E0) minus B(L) over D gains
@@ -278,42 +282,54 @@ reading is labelled post hoc and reported after the registered one.
 
 ## Production port check
 
-**A production version needs stored forecasts and fresh observed power, and serves E0 when either
-is missing.** Production serves the 18-input network of experiment 788's reference R, not E0, so the
+**A production version needs stored forecasts and fresh observed power, and serves E0 when either is
+missing.** Production serves the 18-input network of experiment 788's reference R, not E0, so the
 combiner's weights and the 8-month backfill must come from hindcasts of the served network, which
 needs monthly refits of that network over the same months; E0 is the research stand-in. The port
 must store the served network's 11 quantiles for every 00 UTC run, farm, and daylight half-hour, for
-at least 71 days before the run (the earlier ratio's window ends 28 days before the cutoff and
-spans 28 days, so the features reach back 56 days, plus 14.5 days of lead, because a valid time in
-the window is covered by up to 14 earlier runs), and each farm's observed power through 12:00 UTC on
-the day before the run. Against the production issue time of 09:00 UTC, the newest observation the
-combiner reads is 21 hours old; the plan assumes observed power is available by then. When a
-row's 28-day window holds fewer than 50 daylight half-hours, the row is served as E0 unchanged, so
-a total outage of observed power returns E0 exactly, and an outage shorter than a few days shrinks
-the 7-day and 14-day windows to their no-information values. The combiner's weights are a file of at
-most 78 numbers per arm per month. A port would take about 2 to 4 weeks of work, covering monthly
-hindcasts of experiment 788's 18-input network over the 8 training months, the stored-forecast
-archive, and the observed-power feed, followed by a 4-week shadow run that compares the shadow
-forecast with the served forecast and checks the feature windows against the live feed.
+at least 71 days before the run (the earlier ratio's window ends 28 days before the cutoff and spans
+28 days, so the features reach back 56 days, plus 14.5 days of lead, because a valid time in the
+window is covered by up to 14 earlier runs), and each farm's observed power through 12:00 UTC on the
+day before the run. Against the production issue time of 09:00 UTC, the newest observation the
+combiner reads is 21 hours old; the plan assumes observed power is available by then. When a row's
+28-day window holds fewer than 50 daylight half-hours, the row is served as E0 unchanged, so E0 is
+returned when observed power has been missing for so long that the 28-day window holds fewer than 50
+half-hours, or when the newest observation in the window is more than 7 days older than the cutoff
+(the staleness rule). A shorter outage does not return E0: the 7-day and 14-day features take their
+no-information values only when their own windows hold fewer than 50 half-hours, and the 28-day
+features keep using the older observations. The combiner's weights are a file of at most 78 numbers
+per arm per month. A port would take about 2 to 4 weeks of work, covering monthly hindcasts of
+experiment 788's 18-input network over the 8 training months, the stored-forecast archive, and the
+observed-power feed, followed by a 4-week shadow run that compares the shadow forecast with the
+served forecast and checks the feature windows against the live feed.
 
 ## Look-ahead, checks, and standing practices
 
 **Checks before any score.** Every feature row stores its window's latest observed valid time and
 latest forecast run; an assertion fails the phase unless both are before the row's cutoff and the
-row's run. A brute-force rebuild of the features of 60 rows (the first, middle, and last run of
-each of 20 origin months, six farms) from the stored tables with explicit filters must match the
-stored features to 1e-9. A known-answer check builds the 28-day log ratio with the feature builder
-on experiment 795's refits only and reproduces `e00795_score.trailing_ratios` exactly; the features
-used for L include the extra refits, so September 2025's window can differ from E0B's, which the
-page states. The scored E0B is experiment 795's published arm. A unit test places a fold start
-mid-month. A reused-fit check refits experiment 795's job (refit 2025-08-01, seed 310) into a
-scratch folder and matches 795's stored table to 0.10 points of mean error, which proves the reused
-fit code unchanged. An all-zero check shows that with all weights and intercepts zero, L equals E0
-to 1e-9 in float64. The protected-tree hashes (see "Training data and folds") are compared around
-every phase. The write-up reports the largest absolute weight of every fit. A seed-split null (fit
-the combiner on half of the seeds and score on the other half) is rejected as a control, because
-the 10 seeds of one refit share training data and a split of them leaks nothing a split of months
-does not already test.
+row's run. For 300 runs spread over all farms and months, the newest valid time and the newest
+forecast run that a window may read are recomputed from the stored table with explicit filters and
+must match the stored values. A brute-force rebuild of the features of 60 farm-run pairs (10 runs
+spread over the whole period for each of the 6 farms) from the stored tables with explicit filters
+must match every window-dependent stored feature and the `valid28` flag to 1e-8, covering the
+50-half-hour floor, the 100-half-hour cell floor, and the staleness rule. A known-answer check
+builds the 28-day log ratio with the feature builder on experiment 795's refits only and reproduces
+`e00795_score.trailing_ratios` exactly; the features used for L include the extra refits, so
+September 2025's window can differ from E0B's, which the page states. The scored E0B is experiment
+795's published arm. A unit test places a fold start mid-month, and `test_e00805_units.py` holds the
+sign, verdict-branch, all-zero, window, and brute-force-equivalence tests. The scorer reproduces
+experiment 795's E0 and E0B numbers (B, MAE, and CRPS in D and Y, and in K at confirmation) to 0.001
+points, and verdict rule (b) depends on it. The page prints the share of rows in Y, D, and K whose
+28-day window differs from experiment 795's E0B window and the number of rows served as E0. A
+reused-fit check refits experiment 795's job (refit 2025-08-01, seed 310) into a scratch folder and
+matches 795's stored table to 0.10 points of mean error, which proves the reused fit code unchanged.
+An all-zero check shows that with all weights and intercepts zero, L equals E0 to 1e-9 in float64.
+The protected-tree hashes (see "Training data and folds") are compared around every phase. The
+write-up reports the largest absolute weight of every fit. Each fit stores its training loss, and
+each blocked-validation fit stores its validation loss, every 10 steps, for the loss figure. A
+seed-split null (fit the combiner on half of the seeds and score on the other half) is rejected as a
+control, because the 10 seeds of one refit share training data and a split of them leaks nothing a
+split of months does not already test.
 
 **Practices followed.** Every figure shows at most 4 lines per panel and about 7 days per
 time-series panel. The write-up lists every data bug found. Monthly refits; cleaned data (the
@@ -344,7 +360,8 @@ experiments run ahead of the GB demand work.
   4 values of λ on 2 validation blocks and one final fit, which is about 9 fits per arm and about
   500 fits, at about 10 seconds each on 6 cores (to be measured in the smoke test), and about 1 hour
   for the feature tables: plan on 9 CPU-process-hours, warn at 12, stop at 16. The phases script
-  reads the time log and enforces both lines.
+  reads the time log, counts failed phases too, passes the remaining GPU budget to the fit script as
+  `--budget-seconds`, and ends any phase that exceeds its device's remaining budget with `timeout`.
 - **Memory.** The training table peaks at about 1.1 million rows of 40 `float32` columns, 0.2 GB;
   scoring streams one fold at a time. Expected peak under 6 GB, capped at 12 GB, to be measured.
 - **Wall clock.** About 6 hours from the first marker.

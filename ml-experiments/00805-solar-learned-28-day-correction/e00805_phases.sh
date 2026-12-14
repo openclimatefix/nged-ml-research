@@ -57,6 +57,7 @@ CORES="${CORES:-8-13}"
 FIT_STOP_SECONDS="${FIT_STOP_SECONDS:-5400}"   # the plan's stop line of 1.5 GPU-process-hours
 FIT_WARN_SECONDS="${FIT_WARN_SECONDS:-3600}"   # the warn line of 1 GPU-process-hour
 CPU_STOP_SECONDS="${CPU_STOP_SECONDS:-57600}"  # the stop line of 16 CPU-process-hours
+BUDGET_SECONDS=86400  # set by run_phase before each phase
 PY="$ROOT/.venv/bin/python"
 SCRATCH_FIT="$ROOT/.claude/scratch/805-reused-fit"
 
@@ -82,7 +83,7 @@ scoped() {  # scoped <cap> <command...>: run in a capped systemd scope on the sl
     local cap="$1"
     shift
     systemd-run --user --scope --quiet -p MemoryMax="$cap" -p MemorySwapMax=0 -p OOMPolicy=continue \
-        taskset -c "$CORES" "$@"
+        timeout --signal=TERM "${BUDGET_SECONDS:-86400}" taskset -c "$CORES" "$@"
 }
 
 gpu_free_or_exit() {  # exit 75 or 76 unless no other compute process runs and 12 GB are free
@@ -109,12 +110,20 @@ log_phase() {  # log_phase <phase> <device> <start epoch> <status>
         >>"$DATA_DIR/time_log.csv"
 }
 
-hours_spent() {  # hours_spent <device>: summed seconds of the finished phases of one device
+hours_spent() {  # hours_spent <device>: summed seconds of every logged phase of one device, failed ones too
     if [[ -f "$DATA_DIR/time_log.csv" ]]; then
-        awk -F, -v d="$1" '$2 == d && $6 == "ok" {s += $5} END {printf "%d", s}' "$DATA_DIR/time_log.csv"
+        awk -F, -v d="$1" '$2 == d {s += $5} END {printf "%d", s}' "$DATA_DIR/time_log.csv"
     else
         echo 0
     fi
+}
+
+budget_left() {  # budget_left <device>: seconds left before the device's stop line (at least 60)
+    local spent stop left
+    spent=$(hours_spent "$1")
+    if [[ "$1" == GPU ]]; then stop=$FIT_STOP_SECONDS; else stop=$CPU_STOP_SECONDS; fi
+    left=$((stop - spent))
+    echo $((left > 60 ? left : 60))
 }
 
 run_phase() {  # run_phase <phase> <device> <command...>
@@ -134,7 +143,11 @@ run_phase() {  # run_phase <phase> <device> <command...>
     start=$(date +%s)
     echo "== phase $PHASE: $(date -u +%H:%M:%SZ)" | tee -a "$DATA_DIR/run_log.txt"
     local rc=0
+    # A phase never runs past its device's stop line: `scoped` wraps the command in `timeout`
+    # with the seconds left (exit code 124 becomes 8).
+    BUDGET_SECONDS=$(budget_left "$device")
     "$@" 2>&1 | tee -a "$DATA_DIR/logs/$PHASE.log" || rc=${PIPESTATUS[0]}
+    if [[ $rc -eq 124 ]]; then rc=8; fi
     if [[ $rc -ne 0 ]]; then
         log_phase "$PHASE" "$device" "$start" "failed($rc)"
         echo "e00805_phases.sh: phase $PHASE failed with code $rc" | tee -a "$DATA_DIR/run_log.txt" >&2
@@ -164,13 +177,14 @@ if [[ $SMOKE == 1 ]]; then
     [[ -e "$DATA_DIR/e0_extra/inputs/analysis_half_hours" ]] \
         || ln -s "$REAL_795/inputs/analysis_half_hours" "$DATA_DIR/e0_extra/inputs/analysis_half_hours"
     gpu_free_or_exit
-    run_phase smoke_extra_fit GPU env E00795_DATA_DIR="$DATA_DIR/e0_extra" E00795_SMOKE=1 \
-        scoped "$FIT_CAP" "$PY" "$E/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/e00795_solar_fit.py" \
-        --families E0 --seeds 310 --refits 2025-07-01 --epochs 1 --sites A --init-to 2025-08-31
-    run_phase smoke_unit CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check signs all_zero windows
+    run_phase smoke_extra_fit GPU \
+        scoped "$FIT_CAP" env E00795_DATA_DIR="$DATA_DIR/e0_extra" E00795_SMOKE=1 "$PY" "$E/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/e00795_solar_fit.py" \
+        --families E0 --seeds 310 --refits 2025-07-01 --epochs 1 --sites A --init-to 2025-08-31 \
+        --budget-seconds "$(budget_left GPU)"
+    run_phase smoke_unit CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check signs all_zero windows train_mask
     run_phase smoke_features CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_arms.py" --part features
     run_phase smoke_arms CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_arms.py" --part arms
-    run_phase smoke_checks CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check look_ahead brute_force
+    run_phase smoke_checks CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check look_ahead brute_force train_mask window_difference
     run_phase smoke_score CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_score.py" --part dev
     guard_tree
     exit 0
@@ -181,7 +195,7 @@ if want tree_before; then
 fi
 if want unit_checks; then
     PHASE=unit_checks
-    run_phase unit_checks CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check signs all_zero windows
+    run_phase unit_checks CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check signs all_zero windows train_mask
 fi
 if want extra_fits; then
     PHASE=extra_fits
@@ -191,9 +205,9 @@ if want extra_fits; then
     [[ -e "$REAL_DIR/e0_extra/inputs/analysis_half_hours" ]] \
         || ln -s "$REAL_795/inputs/analysis_half_hours" "$REAL_DIR/e0_extra/inputs/analysis_half_hours"
     refits=(2024-12-01 2025-01-01 2025-02-01 2025-03-01 2025-04-01 2025-05-01 2025-06-01 2025-07-01)
-    run_phase extra_fits GPU env E00795_DATA_DIR="$REAL_DIR/e0_extra" \
-        scoped "$FIT_CAP" "$PY" "$E/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/e00795_solar_fit.py" \
-        --families E0 --refits "${refits[@]}"
+    run_phase extra_fits GPU \
+        scoped "$FIT_CAP" env E00795_DATA_DIR="$REAL_DIR/e0_extra" "$PY" "$E/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/e00795_solar_fit.py" \
+        --families E0 --budget-seconds "$(budget_left GPU)" --refits "${refits[@]}"
     guard_tree
 fi
 if want reused_fit; then
@@ -203,9 +217,9 @@ if want reused_fit; then
     mkdir -p "$SCRATCH_FIT/inputs"
     [[ -e "$SCRATCH_FIT/inputs/analysis_half_hours" ]] \
         || ln -s "$REAL_795/inputs/analysis_half_hours" "$SCRATCH_FIT/inputs/analysis_half_hours"
-    run_phase reused_fit_job GPU env E00795_DATA_DIR="$SCRATCH_FIT" \
-        scoped "$FIT_CAP" "$PY" "$E/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/e00795_solar_fit.py" \
-        --families E0 --seeds 310 --refits 2025-08-01
+    run_phase reused_fit_job GPU \
+        scoped "$FIT_CAP" env E00795_DATA_DIR="$SCRATCH_FIT" "$PY" "$E/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/e00795_solar_fit.py" \
+        --families E0 --seeds 310 --budget-seconds "$(budget_left GPU)" --refits 2025-08-01
     run_phase reused_fit_check CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check reused_fit --scratch "$SCRATCH_FIT"
     guard_tree
 fi
@@ -219,7 +233,7 @@ if want features; then
     PHASE=features
     need smoke_review fixed_code_review
     run_phase features CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_arms.py" --part features
-    run_phase feature_checks CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check look_ahead brute_force
+    run_phase feature_checks CPU scoped "$SCORE_CAP" "$PY" "$HERE/e00805_checks.py" --check look_ahead brute_force window_difference
     guard_tree
 fi
 if want arms; then

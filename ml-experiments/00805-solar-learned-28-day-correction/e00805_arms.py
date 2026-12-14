@@ -184,6 +184,7 @@ def choose_lambda(
     blocks = [p795.month_add(start=fold, months=-k) for k in range(paths.VALIDATION_BLOCKS, 0, -1)]
     grid: dict[float, list[float]] = {lam: [] for lam in paths.LAMBDAS}
     shrinkage: dict[float, list[tuple[int, float]]] = {lam: [] for lam in paths.LAMBDAS}
+    history: dict[float, dict[str, Any]] = {}
     for block in blocks:
         start = paths.month_start(month=block)
         train = frame.filter(train_mask(frame=frame, first_run=start, late=late, dropped=dropped))
@@ -201,7 +202,14 @@ def choose_lambda(
                 upper_bound=a_train["ub"],
                 lam=lam,
                 outputs=outputs,
+                validation=a_val,
             )
+            history[lam] = {
+                "block": f"{block:%Y-%m}",
+                "step_every": paths.HISTORY_EVERY,
+                "train": model.record["train_loss_history"],
+                "validation": model.record["validation_loss_history"],
+            }
             shrinkage[lam].append(
                 (int((np.abs(model.weights) > 0.05).sum()), float(np.abs(model.weights).max()))
             )
@@ -224,6 +232,7 @@ def choose_lambda(
             "validation_loss": v,
             "weights_above_0.05_by_block": [n for n, _ in shrinkage[lam]],
             "max_abs_weight_by_block": [m for _, m in shrinkage[lam]],
+            "loss_history_last_block": history.get(lam),
         }
         for lam, v in scored.items()
     }
@@ -307,6 +316,8 @@ def fit_folds(*, folds: list[date], arms: tuple[str, ...]) -> None:
                 "validation_loss_by_lambda": grid,
                 "training": counts(frame=train),
                 "scored_rows": target.height,
+                "rows_served_as_E0": int((~target["valid28"]).sum()),
+                "max_abs_weight": float(np.abs(weights).max()),
                 "weights_scaled": weights.tolist(),
                 "intercept": model.intercept.tolist(),
                 "scale": model.scale.tolist(),
