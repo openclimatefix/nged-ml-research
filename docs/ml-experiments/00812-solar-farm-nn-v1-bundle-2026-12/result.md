@@ -226,16 +226,20 @@ gives it as a count of rows and a coverage, with a wide interval.
 - The earlier `advice` lines about solar (cap at 1.025 times capacity, no cloud input, a coverage
   check beside CRPS) are followed. A synthetic world gallery is not needed: no data is simulated.
 
-## Questions for the manager
+## Decisions of the manager (2026-12-14)
 
-1. Experiment 785's weights are for a different network (PM30), so the plan refits A2. Say if the
-   bundle should instead hold PM30.
-2. The brief says "the 13 levels without the median"; the plan reads this as 13 delivery levels,
-   of which 12 are offsets.
-3. The plan sets `refit_time_utc` to the latest stage cut-off. Say if the solar serving session
-   wants the earliest.
-4. The pass limits (b) and (c) are proposed by the plan. Confirm or change them.
-5. Experiment 807 must merge, or its branch must be on `PYTHONPATH`, before the run.
+- **A2, not PM30.** The bundle holds A2 refitted at 2026-12-01 on experiment 808's inputs.
+- **Levels.** 13 delivery levels, of which 12 are offsets, plus the median fraction `q50_frac`.
+- **Cut-off.** `refit_time_utc` is the latest training cut-off of the two stages, `built_utc` is
+  separate, and `training_cutoff_rule` states how each stage's cut-off is set.
+- **Pass limits.** The limits in the decision rule stand. Experiment 807's V-clean numbers beside
+  them: inside90 89.7% and 0.58% above q99 (the page quotes them from experiment 807's facts files).
+- **Experiment 807's code.** It is imported unedited from its branch, pinned to one commit hash on
+  `PYTHONPATH`, and the manifest records that hash as the research commit.
+- **Slot.** CPU cores 20 to 23, and the GPU for the A2 refit when the guard admits the job.
+- **New input names.** The calibrator's four ensemble spreads and two day-of-year terms are the only
+  inputs beyond A2's 11 columns. The solar serving session confirms that production's loader builds
+  them before the export.
 
 ## Files
 
