@@ -44,7 +44,7 @@ needs the fits and the held-out scores, so it comes after the run.
 5. `--phase held-out` (100 fits) and `--phase wl` (100 fits), then `--stage held-out` (scores once).
 6. `--phase release` (20 fits), then `e00811_export_bundle.py`.
 
-Projected 4.0, stop line 5.5 GPU-process-hours (341 fits).
+Projected 4.0, stop line 6.5 GPU-process-hours, warn at 5.5 (341 fits).
 Check the printed seconds per fit after the first held-out refit.
 
 ## Decisions to keep

@@ -261,10 +261,14 @@ follows experiment 783 and issue 1733. No item is departed from.
 
 ## Cost, stop line, and guards
 
-**Projected 4.0 GPU-process-hours, stop line 5.5 GPU-process-hours.** Experiment 784's fits took
+**Projected 4.0 GPU-process-hours, stop line 6.5 (warn at 5.5).** Experiment 784's fits took
 about 42 seconds each (24 fits in 16.8 minutes). The plan needs 120 development fits (seeds 105 to
 119), 100 held-out fits of arm WS, 100 of arm WL, 20 release fits, and 1 gate fit, which is 341 fits,
 about 4.0 hours at 42 seconds each and up to 5.2 hours at 55 seconds.
+The manager raised the stop line from 5.5 to 6.5 GPU-process-hours on 2026-12-14, before k was
+chosen and before any held-out score was read, because the fits measured 62 seconds each against
+42 to 45 seconds planned (the CPU and the GPU are shared with other jobs). The release fits are
+the deliverable and must not wait for a later slot.
 CPU-only work (feature extension, read-outs, scoring, export) is under 2 CPU-hours. The driver
 prints seconds per fit after the first held-out refit as a stop-line check, because later fits may
 take about 55 s.
