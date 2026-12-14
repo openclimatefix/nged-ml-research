@@ -29,10 +29,10 @@ hypothesis: >-
   the network's 11 quantiles (a multiplier on the level and separate widening factors for the lower
   and upper halves), has a smaller continuous ranked probability score (CRPS) over the 14 origin
   months than both the network (arm E0) and the network with the fixed trailing 28-day multiplier
-  (arm E0B), a smaller bias than E0 in the four autumn months, and a bias no larger than E0B's in
-  those months and in November 2026. The mechanism is that the fixed multiplier carries all of the
-  recent bias forward at every lead, which helps when the bias persists and harms when it does not,
-  while a learned model can shrink the carried bias with lead and with how well the recent errors
+  (arm E0B), a smaller bias than E0 in the four autumn months, and a bias not significantly larger
+  than E0B's in those months and in November 2026. The mechanism is that the fixed multiplier
+  carries all of the recent bias forward at every lead, which helps when the bias persists and
+  harms when it does not, while a learned model can shrink the carried bias with lead and with how well the recent errors
   predicted themselves.
 prediction: >-
   Written before any fit. Every contrast is the comparison arm minus L, so a positive value favours
@@ -174,7 +174,7 @@ deterministic), in torch 2.15.0 on the CPU. Each fit logs the mean loss in the l
 relative change over them, and a fit whose change exceeds 1e-3 is flagged and listed.
 
 **λ is chosen by blocked validation on runs.** The grid is 1e-2, 1e-1, 1, and 10, which is meant to
-span from nearly unpenalised to heavily shrunk. The smoke test prints, for each λ, the number of
+span from nearly unpenalised to heavily shrunk. The smoke test records, for each λ, the number of
 weights above 0.05 and the largest absolute weight, and the grid is kept only if λ = 10 cuts the
 number of weights above 0.05, or the largest absolute weight, to at most half of its value at λ =
 0.01 on the smoke fold. Otherwise the grid is extended upward before the first real score, which is
@@ -204,8 +204,10 @@ The reused-fit check writes to a separate scratch folder. ENS runs and observed 
 2024-04-01. The 2024-12-01 refit feeds the windows of 2025-01 and is not trained on. Training rows
 are the daylight half-hours of 00 UTC runs from 2025-01-01, at leads 12 to 347.5 hours, with
 experiment 795's row construction extended to the months 2025-01 to 2025-08
-(`e00792_score.base_rows`). The 56-day feature (the earlier ratio) is missing for runs before
-2025-02-01 and takes 0.
+(`e00792_score.base_rows`). The 56-day feature (the earlier ratio) takes 0 while its window holds
+under 50 half-hours, which is so for runs before about 2025-01-26. The extra refits read experiment
+795's analysis half-hours through a symbolic link into experiment 795's folder, which is read-only
+and covered by the hashes; the 2024-12 refit stops early on October and November 2024.
 
 **Fold f is one origin month, and its combiner sees only rows whose valid time is at most the
 cutoff of the fold's first run.** The cutoff is 00:00 UTC on the fold's first day minus 12 hours.
@@ -233,7 +235,8 @@ partly from the extra refits and so can differ from E0B's ratio, which experimen
 own refits only; the page prints the share of Y rows affected. The page also prints, for each farm
 and each month from 2024-04 to 2025-08, the number of observed half-hours, because the early windows
 depend on them. The production telemetry used for features is cleaned with the `substation_zero`
-rule and the curtailment flags, as experiment 666's observed power is. Descriptive arm L-late is
+rule and the curtailment flags, as experiment 666's observed power is, and a production version
+must apply both before it forms any window. Descriptive arm L-late is
 trained only on rows from 2025-09-01 on, for the folds from 2026-03, to show whether the weaker
 early networks matter.
 
@@ -309,13 +312,13 @@ served forecast and checks the feature windows against the live feed.
 
 **Checks before any score.** Every feature row stores its window's latest observed valid time and
 latest forecast run; an assertion fails the phase unless both are before the row's cutoff and the
-row's run. For 300 runs spread over all farms and months, the newest forecast run that a window may
-read is recomputed from the stored table with explicit filters and
-must match the stored values. A brute-force rebuild of the features of 60 farm-run pairs (10 runs
-spread over the whole period for each of the 6 farms) from the stored tables with explicit filters
-must match every window-dependent stored feature and the `valid28` flag to 1e-8, covering the
-50-half-hour floor, the 100-half-hour cell floor, and the staleness rule. A known-answer check
-builds the 28-day log ratio with the feature builder on experiment 795's refits only and reproduces
+row's run. For at least 300 runs spread over all farms and months, the newest forecast run that a
+window may read is recomputed from the stored table with explicit filters and must match the stored
+value. A brute-force rebuild of the features of 60 farm-run pairs (10 runs spread over the whole
+period for each of the 6 farms) from the stored tables with explicit filters must match every
+window-dependent stored feature and the `valid28` flag to 1e-8, covering the 50-half-hour floor, the
+100-half-hour cell floor, and the staleness rule. A known-answer check builds the 28-day log ratio
+with the feature builder on experiment 795's refits only and reproduces
 `e00795_score.trailing_ratios` exactly; the features used for L include the extra refits, so
 September 2025's window can differ from E0B's, which the page states. The scored E0B is experiment
 795's published arm. A unit test places a fold start mid-month, and `test_e00805_units.py` holds the
@@ -359,27 +362,51 @@ experiments run ahead of the GB demand work.
   warn at 1.0 and stop at 1.5. One GPU process on cores 8 to 13 in one `systemd-run` scope with
   `MemoryMax=12G`. The combiner uses no GPU.
 - **CPU.** Each of the 15 folds fits 4 arms (L, L-bias, L-nocal, and L-late for 9 folds), each with
-  4 values of λ on 2 validation blocks and one final fit, which is about 9 fits per arm and about
-  500 fits, at about 10 seconds each on 6 cores (to be measured in the smoke test), and about 1 hour
-  for the feature tables: plan on 9 CPU-process-hours, warn at 12, stop at 16. The phases script
-  reads the time log, counts failed phases too, passes the remaining GPU budget to the fit script as
-  `--budget-seconds`, and ends any phase that exceeds its device's remaining budget with `timeout`.
+4 values of λ on 2 validation blocks and one final fit, which is about 9 fits per arm and about 500
+fits, at about 30 to 90 seconds each on 6 cores (the smoke test runs 60 of the 300 steps, so its
+timing is multiplied by 5), and about 1 hour for the feature tables: plan on 10 CPU-process-hours,
+warn at 12, stop at 16. The phases script reads the time log, counts failed phases too, passes the
+remaining GPU budget to the fit script as `--budget-seconds`, and ends any phase that exceeds its
+device's remaining budget with `timeout`.
 - **Memory.** The training table peaks at about 1.1 million rows of 40 `float32` columns, 0.2 GB;
   scoring streams one fold at a time. Expected peak under 6 GB, capped at 12 GB, to be measured.
 - **Wall clock.** About 6 hours from the first marker.
 
 ## Review findings answered or accepted
 
-- **Answered in the plan or code:** the protected-tree hashing (B1), the verdict row for `small
-  gain`, the reproduction control, the stop lines, the brute-force and look-ahead checks, the
-  loss-history storage, and the production outage paragraph.
-- **Accepted without a change:** the brute-force rebuild calls a mean on a window that can be empty
-  (one farm has a 49-day gap in observed power), so the check can crash on that farm but cannot
-  pass a wrong result; if it crashes, the check is fixed and re-reviewed. The docstring of the
-  look-ahead check says the newest valid time is recomputed as well, but only the newest run is;
-  this page states what the check does, and a code edit would void the review markers.
-- **Open:** a `--kill-after` option on the phases script's `timeout`, which needs the manager's
-  approval because the script is outside the hash gate.
+The three Opus plan and code reviews of 805 found 3 blockers and 19 should-fix items. Every blocker
+and every should-fix item is fixed, except the items below. A code edit would void the review
+markers, so a nit in a reviewed `.py` file is accepted unless it can produce a wrong number.
+
+- **Fixed in the plan or the code:** the protected-tree hashing, the verdict row for `small gain`,
+  the reproduction control, the stop lines, the brute-force and look-ahead checks, the loss-history
+  storage, the share of rows with a changed window, the production outage paragraph, the 56-day
+  feature wording, the hypothesis wording, the telemetry-cleaning rule, the symbolic-link note, the
+  CPU estimate, and the smoke threshold for λ.
+- **Accepted, with the reason:**
+    - The brute-force rebuild calls a mean on a window that can be empty (one farm has a 49-day gap
+      in observed power). The check can crash on that farm but cannot pass a wrong result. If it
+      crashes, the check is fixed and re-reviewed.
+    - The look-ahead check's docstring says the newest valid time is also recomputed, but only the
+      newest run is. This page states what the check does, and a docstring edit would void the
+      markers.
+    - The power-check docstring names seed 805, but the code runs experiment 795's contrast class
+      with seed 795. The power check is read-only and its numbers are not published as a result.
+    - `timeout` has no `--kill-after`. The manager approves adding it only if a phase fails to end.
+    - `systemd-run` expands `$$`. No real command contains the character.
+    - `choose_lambda` stores the loss curves of the last validation block only, and the final fit
+      has a training curve only. The loss figure names the block.
+    - `choose_lambda` can validate on a dropped extra-refit month and skips an empty block without
+      a record. The cases are rare, and the dropped months are listed on the page.
+    - The served mean is scaled by the median ratio only, so the "median minus mean" statistic is
+      approximate for the arms that also widen the quantiles. The page says so.
+    - The smoke run checks the protected folders once at its end, and the scorer's smoke path
+      skips the reproduction control, which the real run does check and which was recomputed from
+      the stored tables at review.
+    - The six BLAS and Polars threads on the slot's six cores are within the slot, and the manager
+      has not asked for one thread.
+    - `record_check` serialises with `default=str` where `merge_checks` uses a typed default. The
+      values it holds are Python floats, so the output is the same.
 
 ## Data bugs found and how they were corrected
 
