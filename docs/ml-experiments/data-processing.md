@@ -1366,6 +1366,18 @@ evidence is the audit of [experiment
 793](00793-national-demand-gb-part-1-data-benchmarks-and-gam/result.md), over January 2023 to May
 2026. The confidence is high.
 
+**Mask each history token of an Elexon regional series by the publication time of its newest
+settlement run at the forecast origin, and give each sample its own origin (provisional).**
+*Applies to: experiments and production.* Elexon's regional demand (AGV) for a grid supply point
+group reaches the public about 5 to 10 days after the settlement day, so a group's newest history
+days are unknown at the origin. On the 6,272 group-samples of [experiment
+801](00801-national-demand-gb-part-3-msa-network/result.md) the first fully visible history day
+was the sixth before the target day in 38.6%, the seventh in 14.3%, the eighth in 37.3%, and the
+ninth in 4.9%, against the second in 97.1% of the 448 samples of the national series, whose INDO
+is never revised. A grid that gave each region one cutoff would show regional values that a
+forecaster did not yet have. The evidence is the look-ahead test of experiment 801 over January
+2023 to May 2026. The confidence is high for the delay and medium for its effect on a forecast.
+
 ## Switching and the switching log
 
 **Mask switching with the 66 hand-filtered real transfers, and with nothing else.** The transfers
