@@ -34,6 +34,7 @@ import e00791_inputs as b791
 import e00795_common as p795
 import e00795_inputs as b795
 import polars as pl
+from e00808_common import as_float
 from studies.pv_dataset import pv_sites
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -63,7 +64,7 @@ def merge_era5_extras() -> None:
         keys = ["time", "latitude", "longitude"]
         joined = old_rows.join(new, on=keys, suffix="_new")
         worst = max(
-            float((joined[c] - joined[f"{c}_new"]).abs().max())
+            as_float((joined[c] - joined[f"{c}_new"]).abs().max())
             for c in ("dew_point_c", "pressure_hpa", "precipitation_mm", "wind_speed_ms")
         )
         print(
@@ -86,7 +87,7 @@ def compare_old_rows(*, new: pl.DataFrame, stored: pl.DataFrame, label: str) -> 
         if column == "time" or not stored[column].dtype.is_float():
             continue
         diff = (joined[column] - joined[f"{column}_new"]).abs().max()
-        worst = max(worst, float(diff or 0.0))
+        worst = max(worst, 0.0 if diff is None else as_float(diff))
     print(f"{label}: stored-row rebuild largest absolute difference {worst:.3g}", flush=True)
     if worst > TOLERANCE:
         msg = f"{label}: rebuilt rows differ from the stored rows by {worst}"

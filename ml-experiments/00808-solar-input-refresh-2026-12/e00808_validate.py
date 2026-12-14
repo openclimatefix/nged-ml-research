@@ -13,6 +13,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
+from e00808_common import as_float
 from studies.sources import CAMS_SITE_POINTS_DIR, ERA5_SITE_POINTS_DIR, ML_EXPERIMENTS_DATA_DIR
 
 OUT: Final[Path] = ML_EXPERIMENTS_DATA_DIR / "00808-solar-input-refresh-2026-12"
@@ -52,12 +53,12 @@ def check_analysis(*, label: str, table_dir: Path) -> None:
         note(
             f"{k}/nan_or_null_new",
             {
-                c: int(new[c].is_nan().sum() + new[c].is_null().sum())
+                c: int(as_float(new[c].is_nan().sum()) + as_float(new[c].is_null().sum()))
                 for c in floats
-                if new[c].is_nan().sum() + new[c].is_null().sum()
+                if as_float(new[c].is_nan().sum()) + as_float(new[c].is_null().sum())
             },
         )
-        rng = {c: [float(new[c].min()), float(new[c].max())] for c in floats}
+        rng = {c: [as_float(new[c].min()), as_float(new[c].max())] for c in floats}
         note(f"{k}/ranges_new", rng)
         # Hour-of-day ghi profile: new November against November 2025.
         prof = lambda f: {  # noqa: E731
@@ -93,7 +94,7 @@ def check_analysis(*, label: str, table_dir: Path) -> None:
         note(
             f"{k}/step_at_join_means_before_after",
             {
-                c: [round(float(a[c].mean()), 3), round(float(b[c].mean()), 3)]
+                c: [round(as_float(a[c].mean()), 3), round(as_float(b[c].mean()), 3)]
                 for c in (
                     "ghi_mean",
                     "temp_mean",
@@ -107,8 +108,8 @@ def check_analysis(*, label: str, table_dir: Path) -> None:
         note(
             f"{k}/ghi_max_new_vs_old_max",
             [
-                float(new["ghi_mean"].max()),
-                float(t.filter(pl.col("time") <= OLD_END)["ghi_mean"].max()),
+                as_float(new["ghi_mean"].max()),
+                as_float(t.filter(pl.col("time") <= OLD_END)["ghi_mean"].max()),
             ],
         )
         note(f"{k}/precip_negative_rows", int((new["precipitation"] < 0).sum()))
@@ -170,14 +171,18 @@ def check_ens() -> None:
         note(
             f"{k}/step_at_join_last7runs_vs_new3runs",
             {
-                c: [round(float(last7[c].mean()), 3), round(float(new[c].mean()), 3)]
+                c: [round(as_float(last7[c].mean()), 3), round(as_float(new[c].mean()), 3)]
                 for c in cmp_cols
                 if c in t.columns
             },
         )
         note(
             f"{k}/ranges_new",
-            {c: [float(new[c].min()), float(new[c].max())] for c in cmp_cols if c in t.columns},
+            {
+                c: [as_float(new[c].min()), as_float(new[c].max())]
+                for c in cmp_cols
+                if c in t.columns
+            },
         )
         note(
             f"{k}/ghi_night_positive_rows",
@@ -199,7 +204,7 @@ def check_raw() -> None:
     note(
         "raw/cams_hourly/ranges_w_m2",
         {
-            c: [float(cams[c].min()), float(cams[c].max())]
+            c: [as_float(cams[c].min()), as_float(cams[c].max())]
             for c in ("ghi_w_m2", "bhi_w_m2", "clear_sky_ghi_w_m2")
         },
     )
@@ -224,7 +229,10 @@ def check_raw() -> None:
     note("raw/open_meteo_temp/nulls", om.null_count().row(0, named=True))
     note(
         "raw/open_meteo_temp/ranges",
-        {c: [float(om[c].min()), float(om[c].max())] for c in ("ghi_w_m2", "bhi_w_m2", "temp_c")},
+        {
+            c: [as_float(om[c].min()), as_float(om[c].max())]
+            for c in ("ghi_w_m2", "bhi_w_m2", "temp_c")
+        },
     )
     note(
         "raw/open_meteo_temp/ghi_less_than_bhi_rows",
@@ -235,7 +243,7 @@ def check_raw() -> None:
     note(
         "raw/era5_extra/ranges",
         {
-            c: [float(ex[c].min()), float(ex[c].max())]
+            c: [as_float(ex[c].min()), as_float(ex[c].max())]
             for c in ("dew_point_c", "pressure_hpa", "precipitation_mm", "wind_speed_ms")
         },
     )
