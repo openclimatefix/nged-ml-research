@@ -131,10 +131,13 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   month's targets with random values and checks that every stored test forecast is unchanged.
 - **Folds, seeds, scorer.** The same 41 folds, 3 seeds, origin, scored rows, and metric as 799,
   through 799's scorer functions imported unedited. Seeds pair stage 1 seed to stage 2 seed.
-- **Screen, and the hold on the full run.** The screen runs on experiment 799's plain K1 recipe, with no pre-training. The full 41-fold run is held until the verdict of experiment 799's pre-training stage (D1) is known. If the pre-trained K1 (`K1-P`) wins, it becomes one extra arm. The 4 screen months of 799 with 3 seeds run first. The futility gate stops the
-  experiment when `H1`'s screen MAE exceeds K1's screen MAE (683 MW) by more than 8%, or when more
-  than 5% of chains fail. 799 showed a 4-month screen understated K1's gap to NESO, so the screen
-  gates futility only and supports no claim.
+- **Screen, and the hold on the full run.** The screen runs on experiment 799's plain K1 recipe,
+  with no pre-training. The full 41-fold run is held until the verdict of experiment 799's pre-
+  training stage (D1) is known. If the pre-trained K1 (`K1-P`) wins, it becomes one extra arm. The 4
+  screen months of 799 with 3 seeds run first. The futility gate stops the experiment when `H1`'s
+  screen MAE exceeds K1's screen MAE (683 MW) by more than 8%, or when more than 5% of chains fail.
+  799 showed a 4-month screen understated K1's gap to NESO, so the screen gates futility only and
+  supports no claim.
 - **Power.** Experiment 799's like-for-like paired intervals (the same network on the same rows) were
   about ±62 MW wide, 8% of K1's MAE, so a 2% gain (15 MW) cannot be resolved on 41 months of one
   national series. The prediction above says so before any fit.
