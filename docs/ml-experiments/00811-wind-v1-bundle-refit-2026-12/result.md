@@ -50,6 +50,14 @@ decision_rule: >-
   coverage above 93% reads as too wide and the verdict is `partly supported`. A coverage below 90%
   on the held-out months is `not supported`, and the release then ships with k raised one grid step
   and the report says so. Intervals: resample in blocks of one week of valid time, 95% two-sided.
+  Interpolation contrast (pre-registered, reported only): arm WL (the same network on production's
+  linear interpolation of the wind components, experiment 745's `wind_features/WC`) against arm WS
+  (PCHIP), both unwidened, seeds 100 to 104, on the five held-out refits. The report gives the paired
+  difference of the 13-level quantile score, WL minus WS, in points of capacity, with a 95% interval
+  (blocks of one week of valid time), by lead band, plus both arms' 5-95% coverage. The release stays
+  on arm WS whatever the gap, because the maintainer decides whether production adopts PCHIP for wind
+  (production's issue 1743); no rule switches the release to linear. The widening constant k is fixed
+  on arm WS's development block.
   Cap: the quantile cap is 1.025 times the capacity scale (solar's convention); the held-out score of
   cap 1.0 is reported beside it, and the cap changes to 1.0 only if cap 1.0's interval on the
   quantile score is wholly below cap 1.025's.
@@ -89,13 +97,15 @@ are held out for arm R.
   `e00745_wind_fit.py`); the bundle writer's hashing, manifest, `git_state`, and
   `library_versions` helpers of `e00785_export_bundle.py`.
 - **Built here.**
-    1. `e00811_extend_inputs.py`: extends experiment 745's `wind_features/WS` tables (stored to the
-       run of 2026-10-31, valid to 2026-11-15) to the run of 2026-11-30, with 745's unedited
+    1. `e00811_extend_inputs.py`: extends experiment 745's `wind_features/WS` and `WC` tables
+       (stored to the run of 2026-10-31, valid to 2026-11-15) to the run of 2026-11-30, with 745's
+       unedited
        builder on the local ECMWF ensemble table, which experiment 808 found holds all 51 members to
        2026-12-14. **No download is planned.** The ERA5 extension of experiment 784 is not needed,
        because arm R reads no mask.
     2. `e00811_fit.py`: a thin driver that calls `fit_and_predict` for arm R with no mask file,
-       seeds 100 to 119 at 2026-12-01 and seeds 100 to 109 at the five held-out refits. A
+       for arm WS (seeds 100 to 109 at the five held-out refits), arm WL (seeds 100 to 104 at the
+       same refits), and the release refit of arm WS (seeds 100 to 119 at 2026-12-01). A
        reproduction gate comes first: seed 100 at 2026-06-01 must equal experiment 784's stored
        quantiles to 1e-4 MW under the same stack (torch 2.15.0+cu132).
     3. `e00811_readout.py`: reads each stored network at the 13 levels of
@@ -137,34 +147,31 @@ quantile score; the mean absolute error of the median; each in four lead bands (
 by the private labels of experiment 784, so no wind farm name or dated series is published.
 
 **Bundle conventions copied from experiment 785.** The cap is 1.025 times the capacity scale, applied
-per seed and after the five-seed mean (here the 20-seed mean). `refit_time_utc` is the training cut-off
-and `built_utc` is the build time. The manifest holds a SHA-256 of every file, `model_release` (the
-current wind release plus one), `refit_month`, the research commit, `library_versions`, and the
+per seed and after the five-seed mean (here the 20-seed mean). `refit_time_utc` is the training
+cut-off
+and `built_utc` is the build time. The manifest holds a SHA-256 of every file, `model_release`
+(0, because no wind model is in production), `refit_month`, the research commit,
+`library_versions`, and the
 15 answers that `briefs/solar_cmed_bundle_answers_2026-12-14.md` lists, each answered for the wind
 network. The wind network uses no holiday calendar, so `holiday_calendar_sha256` and
 `holiday_calendar_years` are omitted. `reference_check.py` runs under `python -I`, and the export
 refuses to run on a dirty checkout.
 
-## Questions for the manager and the wind production worker
+## Answers from the wind production worker
 
-1. **The current wind `model_release`.** The brief says to bump by one but names no number.
-2. **Interpolation.** Arm R reads the `WS` features, which interpolate each member's wind components
-   with PCHIP, not production's linear `_upsample_nwp_to_half_hourly`. The bundle will say so and the
-   fixtures carry the half-hourly member values. Production must implement the PCHIP step; confirm
-   this is acceptable.
-3. **The climatology beyond the run's last lead (347.5 h).** The plan ships climatology tables as the
-   solar bundle does. Confirm wind production wants them.
-4. **Ids.** The plan took id 811 because the manager's briefs name 809 and 810 for the GB experiments.
-   `reserve_experiment` will now return 812 for the next caller, so the GB workers must create their
-   markers by hand.
+- **Release number:** no wind model is in production, so `model_release` is 0.
+- **Interpolation:** production already has PCHIP in `_upsample_nwp_to_half_hourly` (used for
+  long-wave radiation) and applies linear interpolation to wind components. The release stays on
+  PCHIP, and arm WL measures the gap to linear on the held-out refits, for the maintainer's decision.
+- **Climatology:** tables stop at the 347.5 h lead; nothing beyond it ships.
+- **Ids:** the plan took 811 because the briefs name 809 and 810 for the GB experiments.
 
 ## Cost and stop line
 
-**Projected 6.7 GPU-process-hours, stop line 8.** Experiment 784's fits took about 5.5 minutes each
-(three seeds in 16.5 minutes). The release needs 20 fits, the held-out block 50, and the reproduction
-gate 1, which is 71 fits and 6.5 hours, plus read-outs on the CPU. One GPU process at a time, on the
-cores the manager assigns. CPU-only work (feature extension, read-outs, scoring, export) is under 2
-CPU-hours.
+**Projected 8.8 GPU-process-hours, stop line 10.5.** Experiment 784's fits took about 5.5 minutes each.
+The plan needs 50 fits of arm WS and 25 of arm WL at the held-out refits, 20 release fits, and 1
+reproduction gate, which is 96 fits. One GPU process at a time, on the cores the manager assigns.
+CPU-only work (feature extension, read-outs, scoring, export) is under 2 CPU-hours.
 
 ## Standing practices
 
