@@ -243,11 +243,13 @@ CRPS by 0.515, so the scaling machinery does not earn the gain by itself.
 
 ![Mean factors of A2S by lead-day band and origin month](a2s-factors.svg)
 
-Panels 1, 2, and 3 of the example forecasts are drawn, in that order, from the runs of the first
-autumn, the second autumn, and November 2026. Each panel shows one random run at one random farm
-and carries no farm label.
+Periods 1, 2, and 3 of the example forecasts are drawn, in that order, from runs in the first
+autumn, the second autumn, and November 2026. Each period shows the first 7 days of one random run
+at one random farm and carries no farm label. Each panel holds one arm's median forecast and its 5%
+to 95% band against the observed power, so the lines in a panel are the observations and the one
+forecast they are judged against. A2W is left out because its median is A2's.
 
-![Example forecasts of four arms against observed power, one random farm in each of three periods](example-forecasts.svg)
+![Example forecasts of E0, A2, and A2S, one arm per panel, in three periods](example-forecasts.svg)
 
 ## Checks
 
