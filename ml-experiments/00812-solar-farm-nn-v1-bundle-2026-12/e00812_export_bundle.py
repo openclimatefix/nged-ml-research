@@ -1326,7 +1326,7 @@ quantiles, the A2 seed mean, the calibrator's per-seed quantiles and seed mean, 
 megawatts as a fraction of `power_scale_mw`, and the calibrator's raw inputs built from the A2 seed
 mean (`q50_frac` and the 12 `off_q` columns). The bound of 5e-4 applies to every row, and the
 share of 95% applies to each column and each origin separately. The check excludes no row from any
-comparison. The tolerance of 2e-5 itself did not change.
+comparison.
 
 **The check lists and counts the rows above 2e-5.** It prints, for each origin, the count for each
 column and the 20 largest gaps, each with its `time_series_id`, `valid_time`, column, and gap.

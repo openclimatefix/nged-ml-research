@@ -349,11 +349,14 @@ the quantile by about 3e-5. The raw outputs agreed to 2.6e-6, well inside their 
   `off_qXX`) take the same two-tier bound on their `raw__` columns, because they inherit the
   weather-to-power quantile gaps. Those columns are already fractions of `power_scale_mw`, so the
   bounds apply to them unchanged, with no unit translation. Their `std__` columns are not bounded
-  this way: every `std__` column is checked against the standardisation of the stored `raw__` value
-  with the bundle's mean and standard deviation, at a relative 1e-5. The contract columns are
-  compared as the gap in megawatts divided by the farm's `power_scale_mw`.
-- All other input columns keep their relative tolerance of 1e-5, and the standardised input columns
-  are still compared with the standardisation of the stored raw inputs.
+  this way. The check compares the `std__` columns of the A2 inputs with the standardisation of the
+  inputs that the check recomputes itself, and the `std__` columns of the calibrator inputs with the
+  standardisation of the stored `raw__` values, with the bundle's mean and standard deviation, at an
+  absolute 1e-5. (Amendment of 2026-12-14, made before any real run of this check: an earlier
+  wording said a relative 1e-5. The code applies the absolute 1e-5, which is the stricter check for
+  standardised values of magnitude above 1.) The contract columns are compared as the gap in
+  megawatts divided by the farm's `power_scale_mw`.
+- All other input columns keep their relative tolerance of 1e-5.
 
 **A first rule that excluded the ill-conditioned rows failed its own line, so it was dropped before
 any release.** That rule perturbed each of the 3 mixture weights by a relative 1e-5 and excluded a

@@ -551,7 +551,6 @@ def test_readme_states_the_comparison_rule_for_quantiles(export: ModuleType) -> 
         "within 5e-4 of `power_scale_mw` on every row",
         "within 2e-5 on at least 95% of the daylight rows where the model ran",
         "each column and each origin separately",
-        "The tolerance of 2e-5 itself did not change",
         "the 20 largest gaps",
         "`export_checks` (`reference_check`, `rows_above_2e5_by_origin`)",
     ):
@@ -573,3 +572,11 @@ def test_run_reference_check_stores_the_rows_above_2e_5_summary(
     assert result["passed"] is True
     assert result["rows_above_2e5_by_origin"] == summary
     assert "ill_conditioned_quantiles_by_origin" not in result
+
+
+def test_the_summary_prefix_is_the_same_in_the_export_and_the_reference_check(
+    export: ModuleType,
+) -> None:
+    """Check that the export parses the exact prefix that the shipped check prints."""
+    module = importlib.import_module("e00812_bundle_reference_check")
+    assert export.SUMMARY_PREFIX == module.SUMMARY_PREFIX

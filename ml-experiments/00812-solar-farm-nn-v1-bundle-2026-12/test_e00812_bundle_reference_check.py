@@ -457,37 +457,56 @@ def test_check_passes_on_a_synthetic_bundle(bundle: Path, check: ModuleType) -> 
 
 
 @pytest.mark.parametrize(
-    ("file", "column", "step"),
+    ("file", "column", "step", "message"),
     [
-        ("calibrator_quantiles.parquet", "seed8070__p50", 1e-3),
-        ("calibrator_quantiles.parquet", "mean__p50", 1e-3),
-        ("weather_to_power_quantiles.parquet", "seed310__p90", 1e-3),
-        ("weather_to_power_quantiles.parquet", "mean__p90", 1e-3),
-        ("weather_to_power_quantiles.parquet", "seed310__raw0", 1e-2),
-        ("outputs_contract.parquet", "power_fcst_p50", 1e-2),
-        ("calibrator_inputs.parquet", "raw__ghi_sd", 1.0),
+        ("calibrator_quantiles.parquet", "seed8070__p50", 1e-3, "hard bound"),
+        ("calibrator_quantiles.parquet", "mean__p50", 1e-3, "hard bound"),
+        ("weather_to_power_quantiles.parquet", "seed310__p90", 1e-3, "hard bound"),
+        ("weather_to_power_quantiles.parquet", "mean__p90", 1e-3, "hard bound"),
+        ("weather_to_power_quantiles.parquet", "seed310__raw0", 1e-2, "exceeds"),
+        ("outputs_contract.parquet", "power_fcst_p50", 1e-2, "hard bound"),
+        ("calibrator_inputs.parquet", "raw__ghi_sd", 1.0, "exceeds"),
+        ("calibrator_inputs.parquet", "raw__q50_frac", 6e-4, "hard bound"),
+        ("calibrator_inputs.parquet", "raw__off_q01", 6e-4, "hard bound"),
     ],
 )
 def test_check_fails_when_one_fixture_value_is_perturbed(
-    bundle: Path, check: ModuleType, file: str, column: str, step: float
+    bundle: Path, check: ModuleType, file: str, column: str, step: float, message: str
 ) -> None:
     """Check that check fails when one fixture value is perturbed."""
     origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
     path = origin / file
     frame = pl.read_parquet(path)
-    if "daylight" in frame.columns and "source" in frame.columns:
-        frame = frame.filter(pl.col("daylight") | (pl.col("source") == "model"))
-    else:
-        frame = frame.filter(pl.col(column).is_not_null())
-    index = frame.height // 2
+    candidates = np.flatnonzero(frame[column].is_not_null().to_numpy())
+    assert candidates.size > 0
+    index = int(candidates[candidates.size // 2])
     perturbed = frame.with_columns(
         pl.when(pl.int_range(pl.len()) == index)
         .then(pl.col(column) + step)
         .otherwise(pl.col(column))
         .alias(column)
     )
+    if (
+        column.startswith("raw__")
+        and file == "calibrator_inputs.parquet"
+        and message == "hard bound"
+    ):
+        # Move the matching `std__` column by the same amount in standardised units, so that only
+        # the quantile bound can fail and not the consistency check of the standardised inputs.
+        stage = bundle / "components" / COMPONENT / "calibrator"
+        names = [c["name"] for c in json.loads((stage / "columns.json").read_text())]
+        spread = json.loads((stage / "standardisers.json").read_text())["std"][
+            names.index(column.removeprefix("raw__"))
+        ]
+        std_column = column.replace("raw__", "std__", 1)
+        perturbed = perturbed.with_columns(
+            pl.when(pl.int_range(pl.len()) == index)
+            .then(pl.col(std_column) + step / spread)
+            .otherwise(pl.col(std_column))
+            .alias(std_column)
+        )
     perturbed.write_parquet(path)
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match=message):
         run_check(check=check, folder=bundle)
 
 
@@ -503,7 +522,7 @@ def test_check_fails_when_a_raw_member_value_changes(bundle: Path, check: Module
         .alias("dew_point")
     )
     frame.write_parquet(path)
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match=r"inputs.*exceeds"):
         run_check(check=check, folder=bundle)
 
 
@@ -511,7 +530,7 @@ def test_hash_check_detects_an_edited_file(bundle: Path, check: ModuleType) -> N
     """Check that hash check detects an edited file."""
     assert check.check_hashes(bundle=bundle) > 0
     (bundle / "farms.json").write_text("{}")
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match="SHA-256 differs"):
         check.check_hashes(bundle=bundle)
 
 
