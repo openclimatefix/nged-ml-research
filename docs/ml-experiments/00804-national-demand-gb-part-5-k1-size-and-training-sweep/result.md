@@ -26,7 +26,8 @@ prediction: >-
   Written before any fit. Screen: the best of the 13 one-change arms scores 5 to 40 MW below K1's
   screen MAE (K1's screen MAE is 683 MW, so 1% to 6%), and most arms lie within ±20 MW of K1; the
   best arm's screen score is biased low by the choice of the best of 13. Confirmation: the
-  confirmed arm's MAE is 0 to 25 MW below K1's on the 37 months (0% to 3.3%). The interval half-width
+  confirmed arm's MAE is 0 to 25 MW below K1's on the 37 months (0% to 3.3%). The interval
+  half-width
   is unknown until the stored rows are paired (the 62 MW of experiment 799 belongs to its contrast
   of K1-L against K1, not to two refitted networks); seed noise alone suggests about 20 MW, so a
   gain of 25 MW could clear zero. Both outcomes are plausible, and the plan makes no prediction of
@@ -35,7 +36,8 @@ prediction: >-
 decision_rule: >-
   Screen advance rule (set before any fit): an arm advances when its MAE over the 4 screen months
   and 3 seeds is at least 20 MW (about 3% of K1's 683 MW) below K1's on the same rows and is below
-  K1's in at least 3 of the 4 months (K1's screen mean carries one seed's outlier in 2025-01); the best
+  K1's in at least 3 of the 4 months (K1's screen mean carries one seed's outlier in 2025-01); the
+  best
   advancing arm of each axis (width and depth, dropout, learning rate, weight decay, batch size,
   series embedding) is kept, and a combined arm applies the kept arms of 2 or more axes together;
   at most the best single arm and the combined arm are confirmed. Confirmation: each confirmed arm
@@ -45,7 +47,8 @@ decision_rule: >-
   `studies.bootstrap.bootstrap_difference_at_level`, and a t interval over the 37 monthly
   differences at the same level. Supported when both upper bounds are below 0 MW for at least
   one confirmed arm. With two arms confirmed, the verdict is read from the better of the two, and
-  the other is reported. The threshold is 0 MW, because a change of sizes or settings adds no pipeline step; the refit time grows by at
+  the other is reported. The threshold is 0 MW, because a change of sizes or settings adds no
+  pipeline step; the refit time grows by at
   most the ratio reported, and an arm whose chain time exceeds 2 times K1's gets a threshold of
   -0.02 times K1's MAE instead. Not supported when no arm advances from the screen, or
   when a confirmed arm's upper bounds are both above 0 MW (no arm beat K1; a worse arm does not
@@ -79,10 +82,12 @@ substation demand in earlier experiments. Nobody has asked whether they suit nat
   and 2 seeds. No pre-registered change beat S1 by its margin. A width of 256 gained 0.042 points of
   CRPS on the screen and was a post hoc hint; its advice says not to adopt it on that evidence.
   S1 is a plain network without K1's lag encoder, so 447 does not settle K1.
-- **Experiment [397](../00397-plain-and-attention-mixture-density-network-for-primary-demand/result.md)**
+- **Experiment
+[397](../00397-plain-and-attention-mixture-density-network-for-primary-demand/result.md)**
   chose width 64, 2 layers, 3 mixture components, and dropout 0.1 from a small grid, which is where
   K1's sizes come from. Experiment 443 swept a solar network, and no earlier page sweeps K1 itself.
-- **Experiments [677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md)
+- **Experiments
+[677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md)
   and [591](../00591-shared-lag-encoder-auxiliary-shift-depth-loss/result.md)** (the K1 ladder and
   the shared lag encoder) added components and tested no widths, dropout, or optimiser settings.
 - **Experiments 779 to 781 (France)** tested only the epoch cap and weight decay of 0.001 (781's
@@ -177,7 +182,8 @@ chain; at the line the run stops and the manager decides.
   loading a `GbK1` state dict. Seeds 0, 1, and 2.
 - **Measurement:** as 799: MAE of the median against INDO at 09:00 UTC over the same hours, and
   CRPS over 11 quantiles, tail coverage and pinball loss. Intervals are month-block bootstrap and a
-  t interval, as in "Decision rule". The scorer of 799 is imported unedited; the 799 chain loop is not, because it names
+  t interval, as in "Decision rule". The scorer of 799 is imported unedited; the 799 chain loop is
+  not, because it names
   `GbK1`, `arm.steps`, 799's data folder, and 799's gate. The experiment owns its chain loop
   (`e00804_chain.py`), its output root under `data/ml-experiments/00804-.../`, and a fingerprint of
   the 804 folder plus the pinned sha256 of every imported 799 file. 799's row tables are read
