@@ -185,7 +185,8 @@ points of capacity, and the intervals include zero.
 contain the zero readings. More observations fall below its 5th and 1st percentiles: 7.08% fall
 below its 5th percentile (ideal 5%) and 2.76% below its 1st (ideal 1%), against 3.01% and 1.42% for
 C-med. This experiment cannot say whether the zero readings are faults in the telemetry or real
-outages and curtailment, and it did not score V-clean on rows without zeros.
+outages and curtailment. The sections "Why V-clean's coverage is lower than C-med's" and "What a
+production version would need" score V-clean on the rows without zero readings.
 
 ## Verdict
 
@@ -456,10 +457,13 @@ V-clean. Weighting the two groups by their share of the rows (2.56% zero rows ov
 the 4.0 points come from the zero rows and about 2.4 from the other rows. The zero readings pushed
 C-med's 5% quantile to exactly zero on 57.8% of the rows over Y, against 18.6% for V-clean (over Z,
 93.7% against 38.1%). On the rows without a zero reading, the share below q05 is 2.75% for C-med and
-5.25% for V-clean (ideal 5%), and the share above q95 is 3.26% and 3.19%. On those rows V-clean's
-CRPS is better than C-med's by 0.044 points (99.4% interval -0.076 to -0.015). The tie in CRPS over
-Y is therefore a balance: V-clean gains on the 97.4% of rows without a zero reading and loses on the
-2.6% with one, and the +0.037 over Z comes from the zero rows alone.
+5.25% for V-clean (ideal 5%), the figures of the audit's independent scoring. Pooled over the rows
+of Y, the shares on those rows are 2.90% and 5.47% below q05 and 3.33% and 3.25% above q95, which
+add to 100 with the inside90 figures of 93.77% and 91.28%. The audit's weighting differs from the
+pooled one, and this page did not trace it. The shares of 3.26% and 3.19% above q95 are over all
+rows. On those rows V-clean's CRPS is better than C-med's by 0.044 points (99.4% interval -0.076 to
+-0.015). The tie in CRPS over Y is therefore a balance: V-clean gains on the 97.4% of rows without a
+zero reading and loses on the 2.6% with one, and the +0.037 over Z comes from the zero rows alone.
 
 **The cloud arms and their placebos reach 90% over Y without cleaning, but the figure averages two
 wrong coverages.** Over Y, V-tcc holds 90.51% and its placebo 90.92%, and V-cov-tcc and its placebo
@@ -821,8 +825,9 @@ interval -0.0213 to +0.0382).** Inside90 is 93.78% against 93.51% for V-cov with
       `new_mw` on high-power rows.
     - T2 fired. V-clean and V-trail landed 3.8 and 1.8 points below their predicted ranges. The zero
       counts of experiments 806 and 807 reconcile. Experiment 806's audit counted `actual <= 1e-9`,
-      which includes small negative readings, and experiment 807 counts `actual == 0.0`. No R0 row
-      reads exactly zero after 2026-03-25 16:30 UTC at any elevation, and the 806 figure of 0.04% to
+      which includes small negative readings, and experiment 807 counts `actual == 0.0`. The last
+      exact zero with the sun at least 5 degrees up has a valid time of 2026-03-25 16:30 UTC, and no
+      R0 row reads exactly zero after 2026-03-26 at any elevation. The 806 figure of 0.04% to
       0.9% of scored rows from April 2026 is the negative readings (14 to 344 rows a month with the
       sun at least 5 degrees up). The 100 farm-days of experiment 806 with at least 80% zero
       readings span all 26 origin months, and the same rule gives 100 farm-days over the 26 months
@@ -877,8 +882,9 @@ interval -0.0213 to +0.0382).** Inside90 is 93.78% against 93.51% for V-cov with
       14, 344, 84, 20, 325, and 60 rows in 2026-04 to 2026-11), and the exact-zero counts agree to
       the row where both row sets overlap. The 100 farm-days of experiment 806 span all 26 origin
       months (65 over Y), while the 34 of this experiment span Y. The rule keeps the negative
-      near-zero readings and the near-zero outage days after the change (16 farm-days in 2026-07 and
-      15 in 2026-10, on which V-clean's inside90 is 90.8% and 88.9%).
+      near-zero readings and the farm-days after the change on which a farm reads
+      near zero all day (16 farm-days in 2026-07 and 15 in 2026-10, on which V-clean's inside90 is
+      90.8% and 88.9%).
 - **Total cloud cover is absent before 2025-11-21.** The ensemble's cloud field has no value for
   runs 2024-04-01 to 2025-11-20. *Detected:* the presence flag in the input tables, and the count of
   cloud run-days per fold in `step1.json` (0 in the folds up to 2026-01, 10 in 2026-02, 99 in
@@ -911,7 +917,8 @@ interval -0.0213 to +0.0382).** Inside90 is 93.78% against 93.51% for V-cov with
   end-of-file hook added a final newline, and its `json.loads` content is equal) from the indented file
   (796,575 bytes, SHA-256 `ea9b23b45041f14636e71407f24f6ee921e1c1823885a7bf9b2aa4e5c0317c18`), and
   the compact copy is committed beside this page. The private `scores/` folder keeps the indented
-  `facts_confirm.json` and the compact `facts_dev.json`.
+  `facts_confirm.json` and the compact `facts_dev.json`. A rerun of the confirm step would be
+  refused, because the committed and private copies of `facts_dev.json` differ by the final newline.
 
 ## Compute used
 
@@ -963,7 +970,7 @@ from the zero rows alone.
 from new data, so a retrain drops only the historical zeros. V-clean's lower tail is too tight in
 spring: on rows without a zero reading, the share below q05 is 11.2% in March 2026 and 9.0% in April
 2026 (C-med 4.4% and 5.9%). The 1.025 cap binds on q99 for 9.2% of V-clean's rows over Y. The rule
-keeps outage-like days that read near zero rather than exactly zero.
+keeps the days on which a farm reads near zero all day, rather than exactly zero.
 
 ## Method
 
@@ -1090,7 +1097,8 @@ farm's rows) rows differ by more than 1e-4 of `new_mw`. Two earlier read-only ch
 above 1e-4. The first tolerance change followed a smoke-test gap of 2.2e-4 of `new_mw`, and the
 second followed the first real A2 pass, which showed the row 6.3e-4 off. Both came before any
 calibrator fit or score, and after the A2 control's own result had been seen. The wording "to 1e-4"
-in row b of the verdict mapping at scoring time (commit 69b44596c) was superseded by this section:
+in row b of the verdict mapping at scoring time (commit 69b44596c) was superseded by this section.
+The table lists the off rows:
 
 | Refit | Level | Stored MW | Re-predicted MW | Gap, MW | Gap, share of `new_mw` | Lead, hours | Cumulative-distribution slope, per MW | Implied probability error |
 |---|---|---|---|---|---|---|---|---|
@@ -1151,7 +1159,8 @@ anonymised farms, torch 2.15.0. These practices do not apply: load-shift scenari
   `seed_tables/`, `losses/`, `models/`, `scores/` (`facts_dev.json`, `facts_confirm.json`,
   `step1.json`, `tc_months.json`, `analysis_807_private.json`), `selected_form.json`, `checks.json`,
   `time_log.csv`, `logs/`, and `review/`.
-- Committed beside this page: `facts_dev.json` (aggregates over Y, committed before K was scored),
+- Committed beside this page: `facts_dev.json` (aggregates over Y; the content was
+  committed before K was scored, and only the final newline came after),
   `facts_confirm.json` (the compact copy of the confirmatory facts), `analysis_807.json` (aggregates
   only), and the six SVG figures. `post/e00807_compact_facts.py` compacts a facts file.
 - Reused code, unchanged: experiments 666 (a one-year backtest of simple wind and solar neural

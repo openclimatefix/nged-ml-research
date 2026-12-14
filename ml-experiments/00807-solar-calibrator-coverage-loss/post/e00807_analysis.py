@@ -346,6 +346,15 @@ def decomposition(*, rows: pl.DataFrame) -> dict[str, Any]:
         arm: float(sub_y.filter(~zero).select(pl.col(f"inside90_{arm}").mean()).item())
         for arm in ("Cmed", "Vclean")
     }
+    out["Y_other_rows_shares"] = {
+        arm: {
+            "inside90": float(sub_y.filter(~zero).select(pl.col(f"inside90_{arm}").mean()).item()),
+            "below_q05": float(sub_y.filter(~zero).select(pl.col(f"below05_{arm}").mean()).item()),
+        }
+        for arm in ("Cmed", "Vclean")
+    }
+    for shares in out["Y_other_rows_shares"].values():
+        shares["above_q95"] = 100.0 - shares["inside90"] - shares["below_q05"]
     return out
 
 
@@ -411,9 +420,7 @@ def main() -> None:
     public: dict[str, Any] = {
         "note": (
             "Farms are ranked labels (Farm 1 has the highest share of exact-zero daylight "
-            "half-hours). No farm identifier and no per-farm date appears here. Row counts are "
-            "R0 rows before the reference-completion step of the scoring, so they can exceed "
-            "the scoring's counts by a few rows."
+            "half-hours). No farm identifier and no per-farm date appears here."
         ),
         "farm_ranking": "ranked by the share of exact-zero half-hours with the sun 5 degrees up, "
         "over Y and K",

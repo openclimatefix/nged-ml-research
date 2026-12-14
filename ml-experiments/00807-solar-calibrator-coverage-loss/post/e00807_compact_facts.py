@@ -5,7 +5,7 @@ with no whitespace between tokens (`json.dumps` with `separators=(",", ":")`), a
 `json.loads` of the output equals `json.loads` of the input. It prints the size and SHA-256 of both
 files. It changes no value and keeps the key order.
 
-Run it as `.venv/bin/python compact_facts.py INPUT OUTPUT`, where OUTPUT differs from INPUT.
+Run it as `.venv/bin/python e00807_compact_facts.py INPUT OUTPUT`, where OUTPUT differs from INPUT.
 """
 
 import hashlib
