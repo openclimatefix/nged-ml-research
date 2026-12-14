@@ -153,7 +153,7 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
 
 ## Arms
 
-- **C-med:** 806's calibrator, 19 inputs, refitted on the 13 delivery levels (below), so its stored
+- **C-med:** 806's calibrator with 21 inputs at 13 levels, refitted on the 13 delivery levels (below), so its stored
   11-level tables are not reused as the control. Every arm uses the same five seeds as C-med, so
   contrasts pair by seed, and the 75 C-med fits are in the projection.
 - **V-cov:** C-med plus the coverage term, form chosen by the selection rule below.
