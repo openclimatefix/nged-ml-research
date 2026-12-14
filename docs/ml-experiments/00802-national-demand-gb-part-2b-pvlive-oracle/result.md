@@ -53,8 +53,8 @@ decision_rule: >-
   the brief; the experiment gates no production change, because the oracle is never a candidate.
 benchmark: >-
   K1 (experiment 799's chains `k1`, same folds and seeds), K1-L (experiment 799's level-corrected
-  arm), NESO's National Demand Forecast at 09:00 UTC, and experiment 793's `GK`, all read from
-  stored files.
+  arm), NESO's National Demand Forecast at 09:00 UTC, and the `GK` additive model of experiment 793
+  (GB part 1: data, benchmarks, and GAM), all read from stored files.
 row_set_id: gb_national_d1_09utc_hourly_2023_01_to_2026_05
 metric: >-
   MAE of the median forecast in MW against INDO, hourly, with the MAPE, the MAE normalised by mean
@@ -85,12 +85,13 @@ take_home_message: >-
   If the neural network is told how much solar power was actually generated, its average error in
   forecasting next-day national demand falls by about 90 MW (12%), from 752 MW to 662 MW, which is
   nearly all of the 102 MW by which it trails the system operator's forecast. So solar is a main
-  part of the network's error in spring, summer, and autumn. Giving the network the system
-  operator's own solar forecast instead lowers its error by about 15 MW, a gain too small to tell
-  from none, so this experiment does not show whether a more accurate solar forecast would help.
-  Even with the actual solar generation, the neural network is still about 100 MW worse than the
-  system operator at night and 161 MW worse in winter, so the remaining gap lies there, not in
-  solar.
+  part of the network's error in spring, summer, and autumn. The system operator's own forecast does
+  not know the next day's solar either, so this does not show that solar is why the network trails
+  it. Giving the network the system operator's own solar forecast instead lowers its error by about
+  15 MW, a gain too small to tell from none, so this experiment does not show whether a more
+  accurate solar forecast would help. Even with the actual solar generation, the neural network is
+  still about 100 MW worse than the system operator at night and 161 MW worse in winter, so the
+  remaining gap lies there, not in solar.
 production_status: not-for-production
 adopted_in: none
 advice:
@@ -132,11 +133,11 @@ by not knowing how much solar power will be generated the next day.
 have.** We reran K1 with two extra inputs: the solar generation that Sheffield Solar's PV_Live
 service estimates actually happened in each hour of the forecast day, in megawatts and as a share of
 DC capacity. No forecast can know these values at 09:00 UTC on the day before, so the rerun is an
-oracle and never a forecast. If K1's error falls by at least 51 MW, half of its gap to NESO, solar
-generation is a main part of K1's error. We also gave K1 NESO's own forecast of embedded solar
-generation, to show how much a realistic solar forecast improves K1, and we gave K1 PV_Live values
-borrowed from another year as a control. We thank Sheffield Solar, NESO, and Elexon for publishing
-the solar, forecast, and demand data that this experiment reads.
+oracle and never a forecast. If the whole interval for `K1-O` minus K1 lies below -51 MW (half of
+K1's gap to NESO), solar generation is a main part of K1's error. We also gave K1 NESO's own
+forecast of embedded solar generation, to show how much a realistic solar forecast improves K1, and
+we gave K1 PV_Live values borrowed from another year as a control. We thank Sheffield Solar, NESO,
+and Elexon for publishing the solar, forecast, and demand data that this experiment reads.
 
 **Given the actual solar generation, K1's average error fell from 752 MW to 662 MW (12.0%), which
 closes 88% of the gap to NESO.** The verdict is `supported`. The oracle measures the error that
@@ -175,7 +176,9 @@ in winter against NESO's 667 MW, and 492 to 514 MW in hours 0 to 3 UTC against N
   day of the month in another year. It ran on the 4 screen months only (January, April, July, and
   October).
 - **`K1-L`** is experiment 799's level-corrected K1, shown as a second reference.
-- **NESO** is NESO's day-ahead National Demand Forecast, issued at 09:30 UTC.
+- **NESO** is NESO's day-ahead National Demand Forecast, in its newest issue published by 09:00 UTC
+  on the day before. Experiment 799 also scores the newest issue by 09:30 UTC as a sensitivity row,
+  and this page does not use that row.
 - **C1, C2, and C3** are the planned contrasts. C1 is `K1-O` minus K1, C2 is `K1-O` minus NESO, and
   C3 is `K1-Ns` minus K1. A negative number means the first arm has the smaller error.
 
@@ -215,7 +218,7 @@ below zero in 38 of the 41 monthly folds, and below -51 MW in 28.
 
 The scores are over 29,925 hours (3 seeds for the three K1 arms). A quantile that is well calibrated
 has a coverage equal to its level (5% and 95%). `K1-O` improves the 11-quantile score by 12.0%, the
-same share as its MAE, so the 11-quantile score improves by the same share as the median's MAE.
+same share as its MAE.
 
 ### Predictions, written before any fit, against the result
 
@@ -225,7 +228,7 @@ same share as its MAE, so the 11-quantile score improves by the same share as th
 - **The gain sits in the hours from 08:00 to 17:59 UTC:** yes (-210.5 MW over those hours, and no
   gain at night).
 - **The sunniest tenth of days shows a larger gain than all days:** no. The sunniest tenth of days
-  gained 71.4 MW (783.1 to 711.7 MW), against 90.3 MW over all days. The explanation is under
+  gained 71.4 MW (783.1 to 711.7 MW), against 90.2 MW (C1) over all days. The explanation is under
   "Checks" (the two slices tested).
 - **The evening peak shows a gain under 3%:** no. The 17:00 local hour gained 11.3% (921.0 to 816.9
   MW). The explanation is under "Checks" (the two slices tested).
@@ -295,10 +298,10 @@ Monday 31 July 2023 (298 GWh). National demand is public data, so the dates are 
 - **The two slices that went against the prediction, tested.** The evening-peak gain is -136.5 MW
   from April to September (K1 785.6 MW to `K1-O` 649.2 MW) and -73.0 MW from October to March,
   because 17:00 local time is 16:00 UTC in summer, when the sun is still up. The prediction of under
-  3% came from reading the peak as dark. The sunniest tenth of days gained less than all days which
-  is smaller than the gain on duller days. Ranking each day by PV_Live's energy within its month,
-  the gain is -111.5 MW on the dullest third of days, -88.2 MW on the middle third, and -72.2 MW on
-  the sunniest third (national row, 3 seeds).
+  3% came from reading the peak as dark. The sunniest tenth of days gained less than all days
+  because the gain falls as the day gets sunnier. Ranking each day by PV_Live's energy within its
+  month, the gain is -111.5 MW on the dullest third of days, -88.2 MW on the middle third, and -72.2
+  MW on the sunniest third (national row, 3 seeds).
 - **The positive control passed.** Over the 4 screen months, `K1-O`'s daylight MAE was 655 MW
   against K1's 912 MW, and `K1-O` was below K1 in April (568 against 800 MW) and in July (606
   against 886 MW), as the plan required. In January `K1-O` was 889 MW against 988 MW, and in October
@@ -344,10 +347,10 @@ Monday 31 July 2023 (298 GWh). National demand is public data, so the dates are 
   non-zero values at hour 3 UTC (at most 1.9 MW), which is dawn, so the check's night hours became
   22:00 to 02:59 UTC. The final download has 0 non-zero night rows, 0 negative rows, 0 missing
   half-hours, and 0 duplicate keys in 1,489,680 rows.
-- **`updated_at` does not date PV_Live's revisions.** All values of the download carry an
-  `updated_at` between 2026-11-23 16:18:29 and 16:19:16 UTC, so the whole table was re-estimated
-  within one minute, and the column cannot say when each half-hour was first estimated. The download
-  holds the latest revision of every value.
+- **`updated_at` cannot date PV_Live's revisions.** All values of the download carry an `updated_at`
+  between 2026-11-23 16:18:29 and 16:19:16 UTC, so the whole table was re-estimated within one
+  minute, and the column cannot say when each half-hour was first estimated. The download holds the
+  latest revision of every value.
 - **The 14 groups do not add up to the national series.** The sum of the 14 groups' PV_Live
   generation, divided by the national series, has a median of 1.025 over the 35,564 half-hours with
   generation, and ranges from 0.38 to 1.57. The oracle reads each series' own licence area and does
@@ -389,7 +392,13 @@ Monday 31 July 2023 (298 GWh). National demand is public data, so the dates are 
   zero at night, so the arm would repeat `K1-O`.
 - **The placebo borrows another year's day, not another day of the same month**, because of the lag
   leak above. The plan page was changed before any fit.
-- **The smoke scorer's `--mode` was left as it is** (data bugs).
+- **The smoke scorer's `--mode` was left as it is** ("Data bugs found and corrected").
+- **There is no hourly comparison of NESO's embedded solar forecast against PV_Live**, which the
+  plan listed. The page reports only how much `K1-Ns` gains.
+- **`K1-L` is missing from the error-by-hour figure and the slice table.** The page shows `K1-L`
+  only in the contrast `K1-O` minus `K1-L`.
+- **The page reports a contrast `K1-O` minus `K1-L`**, although the plan said `K1-L` would appear in
+  no contrast.
 - **Both planned stages ran**: stage A (36 chains) passed its gate, and stage B (222 chains) ran in
   full.
 
@@ -460,6 +469,42 @@ Christmas (2.7 times).
   MW, and `inconclusive` otherwise. The share of the gap is (K1 minus `K1-O`) divided by 102 MW.
 - **Gates before stage B:** the positive control (daylight MAE of `K1-O` below K1 pooled, in April,
   and in July), a placebo that moves K1's MAE by at most 5%, and at most 5% failed chains.
+
+## Appendix: downloading PV_Live
+
+**The download is one request per area and calendar month, 15 areas by 68 months.** The script
+`e00802_fetch_pv_live.py` makes the requests with a small thread pool, writes each month to its own
+file, and skips months already on disk. The sketch below fetches one area and one month. PV_Live
+labels each half-hour by its end, so the sketch subtracts 30 minutes. Area 0 is Great Britain, and
+areas 10 to 23 are the 14 GSP groups.
+
+```python
+from datetime import timedelta
+
+import polars as pl
+import requests
+
+URL = "https://api.pvlive.uk/pvlive/api/v4/pes/{pes_id}"  # also: .../pes_list
+params = {
+    "start": "2025-07-01T00:30:00Z",  # first half-hour of the month, labelled by its end
+    "end": "2025-08-01T00:00:00Z",
+    "extra_fields": "installedcapacity_mwp,capacity_mwp,updated_gmt",
+    "data_format": "json",
+}
+body = requests.get(URL.format(pes_id=0), params=params, timeout=60).json()
+frame = pl.DataFrame(body["data"], schema=dict.fromkeys(body["meta"], pl.String), orient="row")
+frame = frame.select(
+    time=pl.col("datetime_gmt").str.to_datetime(format="%Y-%m-%dT%H:%M:%SZ", time_zone="UTC")
+    - timedelta(minutes=30),
+    generation_mw=pl.col("generation_mw").cast(pl.Float64),
+    capacity_mwp=pl.col("capacity_mwp").cast(pl.Float64),
+)
+```
+
+The licence is [CC BY 4.0](https://www.solar.sheffield.ac.uk/pvlive/), and the attribution is
+"Sheffield Solar PV_Live". The script also checks the half-hour count of every month and checks
+`pes_list` against its own area table, and `e00802_validate_pv_live.py` runs the checks that the
+"Data bugs found and corrected" section describes.
 
 ## Files
 

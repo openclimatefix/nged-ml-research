@@ -758,7 +758,7 @@ list them. The data run to 2026-10-14 23:30 UTC. Evidence: [experiment
 medium, and the entry is provisional until the experiment has had its reviews.
 
 **Expect PV_Live's national and 14 licence-area series to be complete from 2020-10 to 2026-05, to
-carry no `updated_at` revision dates, and not to add up to the national series (provisional).**
+carry an `updated_at` that cannot date their revisions, and not to add up to the national series (provisional).**
 *Applies to: experiments.* The download of [experiment
 802](00802-national-demand-gb-part-2b-pvlive-oracle/result.md) has all 99,312 half-hours of each of
 the 15 series, with no duplicate key and no negative or night-time (22:00 to 02:59 UTC) value. Every

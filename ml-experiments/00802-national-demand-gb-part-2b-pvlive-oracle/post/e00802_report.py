@@ -41,6 +41,8 @@ SUMMER_MONTHS: Final[tuple[int, ...]] = (5, 6, 7, 8)
 PLOT_WIDTH_PX: Final[int] = CONTENT_WIDTH_PX - 90
 PANEL_HEIGHT_PX: Final[int] = 170
 LOSS_MONTH: Final[str] = "2025-07"
+TRAIN_LABEL: Final[str] = "training (includes the penalty)"
+VALID_LABEL: Final[str] = "validation (held-out weeks)"
 STEP_NAMES: Final[dict[str, str]] = {"ens": "ensemble pre-training", "finetune": "fine-tuning"}
 LOSS_FIRST_EPOCH: Final[dict[str, int]] = {"ens": 20, "finetune": 0}
 HOUR_TICKS: Final[list[int]] = [0, 6, 12, 18]
@@ -553,18 +555,17 @@ def contrast_chart(*, final: dict[str, Any]) -> alt.LayerChart | alt.FacetChart:
 
 
 def losses_chart(*, root: Path, reference: Path) -> alt.VConcatChart:
-    """Return the training and validation loss of K1, K1-O, and K1-Ns for one fold and seed."""
+    """Return the training and validation loss of K1 and K1-O for one fold and seed."""
     arms = {
         "k1": ("K1", BRAND_ORANGE, reference),
         "k1-o": ("K1-O", DATA_PURPLE, root),
-        "k1-ns": ("K1-Ns", DATA_GREEN, root),
     }
     records = []
     for arm, (name, _, base) in arms.items():
         path = base / "chains" / arm / LOSS_MONTH / "s0" / "losses.json"
         for step, entry in read_json(path=path).items():
             for epoch in entry["log"]:
-                for kind, key in (("training", "train_loss"), ("validation", "val_nll")):
+                for kind, key in ((TRAIN_LABEL, "train_loss"), (VALID_LABEL, "val_nll")):
                     records.append(
                         {
                             "arm": name,
@@ -583,7 +584,7 @@ def losses_chart(*, root: Path, reference: Path) -> alt.VConcatChart:
     )
     dash = alt.StrokeDash(
         "kind:N",
-        scale=alt.Scale(domain=["training", "validation"], range=[[1, 0], [5, 3]]),
+        scale=alt.Scale(domain=[TRAIN_LABEL, VALID_LABEL], range=[[1, 0], [5, 3]]),
         legend=alt.Legend(
             orient="top", labelLimit=0, title=None, symbolType="stroke", symbolStrokeColor=BLACK_1
         ),
@@ -593,13 +594,17 @@ def losses_chart(*, root: Path, reference: Path) -> alt.VConcatChart:
         part = frame.filter((pl.col("step") == step) & (pl.col("epoch") >= LOSS_FIRST_EPOCH[step]))
         lines = alt.Chart(part, mark=alt.MarkDef(type="line", strokeWidth=1.5)).encode(
             x=alt.X("epoch:Q", title="Epoch", axis=alt.Axis(tickMinStep=1, format="d")),
-            y=alt.Y("loss:Q", title="Loss (negative log-likelihood)", scale=alt.Scale(zero=False)),
+            y=alt.Y(
+                "loss:Q",
+                title="Loss (negative log-likelihood; training includes the penalty)",
+                scale=alt.Scale(zero=False),
+            ),
             color=colour,
             strokeDash=dash,
             detail="kind:N",
         )
         kept = alt.Chart(
-            part.filter(pl.col("kept") & (pl.col("kind") == "validation")).with_columns(
+            part.filter(pl.col("kept") & (pl.col("kind") == VALID_LABEL)).with_columns(
                 marker=pl.lit("stored epoch")
             ),
             mark=alt.MarkDef(type="point", filled=True, size=50),
@@ -628,8 +633,9 @@ def losses_chart(*, root: Path, reference: Path) -> alt.VConcatChart:
         title=alt.TitleParams(
             text="Training and validation loss (smaller is better)",
             subtitle=[
-                f"Test month {LOSS_MONTH}, seed 0. Solid line: training loss. Dashed line:",
-                "validation loss. The dot marks the stored epoch.",
+                f"Test month {LOSS_MONTH}, seed 0. Solid line: training loss, which includes the",
+                "penalty. Dashed line: validation loss on experiment 799's held-out weeks.",
+                "The dot marks the stored epoch. K1-Ns is not drawn.",
             ],
             anchor="start",
             offset=14,

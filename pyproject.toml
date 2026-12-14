@@ -1173,7 +1173,8 @@ include = [
 unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
-# Experiment 799's review markers hash these two files, so a `# ty: ignore` comment would void them.
+# Experiments 799 and 802 hash these files in their review markers, so a `# ty: ignore` comment
+# would void them.
 # Polars types `Series.max()` as a wide union, which `ty` rejects as an argument and as an operand.
 include = [
     "ml-experiments/00799-national-demand-gb-part-2-k1-network/e00799_chain.py",
