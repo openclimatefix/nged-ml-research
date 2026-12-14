@@ -757,6 +757,16 @@ list them. The data run to 2026-10-14 23:30 UTC. Evidence: [experiment
 756](00756-gsp-msa-level-following-arms-part-1/result.md), the two GSPs. The confidence is
 medium, and the entry is provisional until the experiment has had its reviews.
 
+**Expect PV_Live's national and 14 licence-area series to be complete from 2020-10 to 2026-05, to
+carry no `updated_at` revision dates, and not to add up to the national series (provisional).**
+*Applies to: experiments.* The download of [experiment
+802](00802-national-demand-gb-part-2b-pvlive-oracle/result.md) has all 99,312 half-hours of each of
+the 15 series, with no duplicate key and no negative or night-time (22:00 to 02:59 UTC) value. Every
+`updated_at` lies in one minute of 2026-11-23, so the column does not date each value's revision.
+The sum of the 14 licence areas has a median of 1.025 times the national series, and ranges from
+0.38 to 1.57, so use each area's own series and do not rescale the national value. The confidence is
+medium, and the entry is provisional until the experiment has had its reviews.
+
 ## Weather products
 
 **Find a grid supply point's (GSP's) region in NESO's boundary map or Sheffield Solar's PV_Live by

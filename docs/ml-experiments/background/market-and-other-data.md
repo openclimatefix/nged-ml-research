@@ -116,5 +116,12 @@ docs).
 - **PV_Live's `pv_live_gsp` file for both grid supply points misses 4 half-hours in the 730 days
   before 2026-05 and 7 in the 730 days before 2026-06, and has none missing for earlier folds.**
   The check lists counts, not times (exp 756; 2 supply points, 8 folds; provisional).
+- **The PV_Live download of experiment 802 covers Great Britain and its 14 licence areas, every
+  half-hour from 2020-10-01 to 2026-05-31, with no gap.** Its `updated_at` spans only one minute of
+  2026-11-23, and the 14 areas sum to 1.025 times the national series (median) (exp 802; 15 series;
+  provisional).
+- **Given the actual PV_Live generation, K1's national MAE falls 12.0% (752 to 662 MW), nearly all in
+  the daylight hours; K1 given NESO's own solar forecast gains 2.0%, which is not resolved** (exp
+  802; 41 monthly folds; oracle, so not a forecast).
 
-Last checked against experiment 757.
+Last checked against experiment 802.

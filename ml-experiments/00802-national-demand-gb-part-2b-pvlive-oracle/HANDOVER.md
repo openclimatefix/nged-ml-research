@@ -21,3 +21,11 @@
    (`e00802_launch.py smoke --smoke`), then the `smoke_review` marker.
 3. Stage A (`e00802_launch.py A`), `e00802_score.py --mode screen`, then stage B and
    `--mode final`.
+
+## State after stage B (2026-12-14)
+
+- Stages A and B finished (258 chains, 0 failed, 2.48 GPU-process-hours); `scores/verdict.json` says
+  `supported`. `post/e00802_report.py` prints the page's numbers and draws its four figures.
+- The page is written. Next: a Sonnet review of the page against the printed report, a prose review,
+  then a draft PR; report the PR number and head to the manager. No GPU process runs; cores 14 to 19
+  are free.

@@ -6,7 +6,7 @@ title: >-
   its error in forecasting Great Britain's national demand disappears?
 theme: hierarchy-and-pooling
 also_relevant_to: [demand-inputs, weather-products-and-blending]
-status: planned
+status: finished
 date: 2026-12-13
 kind: other
 size: >-
@@ -60,247 +60,422 @@ metric: >-
   MAE of the median forecast in MW against INDO, hourly, with the MAPE, the MAE normalised by mean
   demand, the 11-quantile score, and the coverage and pinball loss at the 1%, 5%, 95%, and 99%
   quantiles beside it, as in experiment 799.
+verdict: supported
+best_arm: >-
+  K1-O (K1 given PV_Live's solar generation for the target hour, an oracle): MAE 662 MW over 29,925
+  hours, against 752 MW for K1 and 650 MW for NESO's day-ahead forecast. C1 (`K1-O` minus K1) is
+  -90.2 MW, 98.33% bootstrap interval -137.8 to -53.5 MW, t interval -122.5 to -57.2 MW.
+headline: >-
+  Given the solar generation that actually happened, K1's mean absolute error falls from 752 MW to
+  662 MW (12.0%), which closes 88% of its 102.5 MW gap to NESO's forecast (52% to 135% across the
+  interval). Both intervals of C1 lie below the pre-registered -51 MW line, so the verdict is
+  supported. The fall is concentrated in the daylight hours (-210.5 MW, 21% of K1's daylight error)
+  and is largest in spring and summer; in winter K1-O is still 161 MW worse than NESO. Giving K1
+  NESO's own solar forecast lowers its error by 15.3 MW (interval -57.1 to +15.0 MW).
+lessons: >-
+  Solar generation is a main part of K1's error, but not the whole gap to NESO. The oracle removes
+  no error at night (hours 0 to 3 UTC: K1 489 to 503 MW, K1-O 492 to 514 MW, NESO 393 to 413 MW),
+  and in winter K1-O scores 829 MW against NESO's 667 MW, so K1 trails NESO for reasons that solar
+  does not explain. The gain was larger on the dullest third of days (-111.5 MW) than on the
+  sunniest third (-72.2 MW), because K1 already forecasts clear days well. October 2023 alone
+  contributes -484 MW to the monthly mean, and C1 without that month is still -80.0 MW. The oracle
+  measures the error that solar causes, not why K1 trails NESO, because NESO's forecast does not
+  know the next day's solar either.
+take_home_message: >-
+  If the demand network is told how much solar power was actually generated, its average error in
+  forecasting next-day national demand falls by about 90 MW (12%), from 752 MW to 662 MW, which is
+  nearly all of the 102 MW by which it trails the system operator's forecast. So solar is a main
+  reason the network is less accurate in spring and summer, and a better solar forecast would help
+  it there. Giving the network the system operator's own solar forecast instead lowers its error
+  by only about 15 MW, a gain too small to tell from none, so a better solar forecast than the
+  system operator's would be needed. The network is still 100 MW worse than the system operator at
+  night and 160 MW worse in winter, so the next experiment should look at those hours, not at
+  solar.
+production_status: not-for-production
+adopted_in: none
+advice:
+  - >-
+    Look for the rest of K1's gap to NESO in winter and at night, not in solar: with PV_Live's
+    actual solar, K1-O scores 829 MW in winter against NESO's 667 MW and 492 to 514 MW at hours 0
+    to 3 UTC against NESO's 393 to 413 MW (slice table, error by hour).
+  - >-
+    Expect a realistic solar forecast to give K1 a gain too small to resolve: K1 given NESO's own
+    solar forecast scored 15.3 MW lower with a 98.33% interval of -57.1 to +15.0 MW, and was still
+    87.2 MW worse than NESO (C3).
+  - >-
+    Test any new solar input on the dullest third of days as well as the sunniest third: the oracle
+    gained 111.5 MW on the dullest third and 72.2 MW on the sunniest, because clear days are
+    already forecast well (checks).
+  - >-
+    Run a leave-one-month-out check for a change scored over 41 monthly folds: October 2023 alone
+    contributes -484 MW to C1's monthly mean, and C1 without it is -80.0 MW (checks).
+  - >-
+    Never let a placebo borrow a date within the same month when the network reads lag slots up to
+    15 days back; take the same day of another year, and count rows whose lag slot reads the row's
+    own target hour (data bugs).
 ---
 
-**This page is the plan of GB part 2b of the GB national demand series, written before any fit.**
-Every table and figure it produces carries the word "oracle". We ask how much of K1's error in
-forecasting Great Britain's next-day electricity demand comes from not knowing the next day's solar
-generation. K1 is the neural network behind our Primary substation demand forecast, and [experiment
-799 (GB part 2: the K1 network)](../00799-national-demand-gb-part-2-k1-network/result.md) trained it
-on Great Britain's demand. We rerun K1 with one extra input: the solar generation that Sheffield
-Solar's PV_Live service estimates actually happened in each hour of the forecast day. The extra
-input
-is a deliberate cheat, because no forecast knows it at 09:00 UTC on the day before. If K1's error
-falls by a lot, solar generation is a main part of K1's error. If the error barely moves, solar
-generation is not the hard part. The National Energy System Operator's (NESO's) forecast does not
-know the next day's solar either, so we use NESO's MAE only as a yardstick for the size of the
-fall, and a second arm gives K1 NESO's own solar forecast to show what a realistic forecast helps.
-We thank NESO,
-Elexon, and Sheffield Solar for publishing the demand, forecast, and solar data this experiment
-reads.
+**We asked how much of the error in a neural network's forecast of Great Britain's next-day
+electricity demand comes from not knowing how much solar power will be generated.** The neural
+network, called K1, is the recipe behind our substation demand forecast, and [experiment 799 (GB
+part 2: the K1 network)](../00799-national-demand-gb-part-2-k1-network/result.md) trained it on the
+demand of Great Britain and of its 14 grid supply point (GSP) groups. A GSP group is one of the 14
+regions into which Great Britain's electricity transmission is split. K1 forecasts each hour of the
+next calendar day at 09:00 UTC (Coordinated Universal Time) on the day before. In experiment 799,
+K1's average error was 752 MW, which is 102 MW more than the 650 MW of the day-ahead forecast of the
+National Energy System Operator (NESO). Much of the demand that K1 forecasts is met by solar panels
+connected to the local distribution networks, which lowers the demand that the transmission network
+sees, so the maintainer's hypothesis is that solar is the hard part.
 
-## Plan
+**We tested the hypothesis by cheating on purpose.** We reran K1 with two extra inputs: the solar
+generation that Sheffield Solar's PV_Live service estimates actually happened in each hour of the
+forecast day, in megawatts and as a share of installed capacity. No forecast can know these values
+at 09:00 UTC on the day before, so the rerun is an oracle and never a forecast. If K1's error falls
+by a lot, solar generation is a main part of K1's error. We also gave K1 NESO's own forecast of
+embedded solar generation, to show what a realistic solar forecast is worth, and we gave K1 PV_Live
+values borrowed from another year as a control. We thank Sheffield Solar, NESO, and Elexon for
+publishing the solar, forecast, and demand data that this experiment reads.
 
-### What is new against experiment 799
+**Given the actual solar generation, K1's average error fell from 752 MW to 662 MW (12.0%), which
+closes 88% of the gap to NESO.** The verdict is `supported`. The oracle measures the error that
+solar causes. It does not say why K1 trails NESO, because NESO's forecast does not know the next
+day's solar either. The fall is concentrated in the daylight hours and in spring and summer. K1
+given the oracle is still worse than NESO at night and in winter, so solar explains only part of the
+gap.
 
-- **One input is added to K1's rows, and nothing else changes.** Each row is one series in one
-  target hour, as in experiment 799 (the national series and 14 GSP groups, pooled). The oracle adds
-  two columns to the weather encoder's inputs, in the way experiment 799's `neso-embedded` control
-  added NESO's embedded forecasts: `pv_live_generation_mw` (PV_Live's generation for the row's own
-  region, which is the national series for the Great Britain row and the group's licence area for a
-  group row) and `pv_live_load_factor` (that generation divided by the region's `capacity_mwp`).
-  Each is the mean of the two half-hours that form the target hour, grouped as experiment 793 groups
-  half-hours into `national_hourly.parquet`. PV_Live labels a half-hour by its end, so the code
-  subtracts 30 minutes first, as `data-processing.md` says.
-- **Training rows get the same column.** A network trained on the oracle must see the oracle during
-  training, so every training row carries PV_Live's value for its own target hour. This is
-  deliberate: the oracle is a test of what the network does with exact solar, not a forecast.
-- **Everything else is experiment 799's.** The 41 monthly folds (January 2023 to May 2026), the
-  09:00
-  UTC origin, the 3 seeds, the two-step recipe, the 100-epoch first step, the ENS and calendar
-  columns, the capacity columns, the day and week demand lags, and the scorer. Experiment 799's
-  chains for K1 are the reference, so the reference is not refitted.
+## Take-home message
 
-### The PV_Live data, and a blocker the plan resolves with a download
+**If the demand network is told how much solar power was actually generated, its average error falls
+by about 90 MW (12%), which is nearly all of the 102 MW by which it trails NESO.** Solar is
+therefore a main reason K1 is less accurate in spring and summer. The experiment does not show that
+solar is why K1 trails NESO, because NESO does not know the next day's solar either.
 
-**The national and GSP-group series are not on disk, so the experiment downloads them first.**
-The checked folders are `data/studies/downloads/market/pv_live/` (NGED's four licence areas, 2025-09
-to 2026-09 only) and `.../pv_live_gsp/` (two GSPs). Neither covers the national series or the other
-10 groups, and neither covers 2020-10 to 2025-08. The PV_Live v4 API is public and its `pes_list`
-holds the national series (`pes_id` 0) and 14 licence areas, which are the 14 GSP groups. A new
-script, `e00802_fetch_pv_live.py`, fetches the 15 series for 2020-10-01 to 2026-05-31 by month and
-area (about 1,000 requests, each checkpointed), writes `data/ml-experiments/00802-national-demand-
-gb-part-2b-pvlive-oracle/inputs/pv_live/`,
-and follows the `data-download` skill: one chunk measured first, the real parameter names (`pes_id`,
-`start`, `end`, `extra_fields=installedcapacity_mwp,capacity_mwp`), a generated README, and a
-lineage
-note. The `data-validation` skill's checklist then runs on it: gaps, duplicate keys, nulls, the hour
-profile (the daily maximum must fall at 12:00 UTC in June, which exposes a label error), night
-values (they must be exactly zero, which `K1-Of` below relies on), capacity steps, and the sum of
-the 14 areas against the national series. PV_Live's page states CC BY 4.0, credited to Sheffield
-Solar; the `pv_live_gsp` README of an earlier download records the same wording, and the fetch
-script's README quotes the page's text and date when it runs. A download that PV_Live refuses, or
-that finds the licence terms changed, stops the experiment and goes to the manager. The training
-window starts at experiment 799's first training row, and the plan checks coverage of 2020-10 to
-2026-05: any missing training month, or more than 0.1% missing half-hours in a month, is reported
-to the manager before the experiment goes on. The download holds PV_Live's latest revisions, not
-the values first published, which is acceptable for an oracle and is stated on the page.
+**A realistic solar forecast helps K1 much less than the oracle does.** K1 given NESO's own forecast
+of embedded solar generation (`K1-Ns`) lowered its error by 15.3 MW (2.0%), and the 98.33% interval
+runs from a fall of 57.1 MW to a rise of 15.0 MW. In plain terms, a gain of this size cannot be told
+apart from no gain, and `K1-Ns` stays 87.2 MW worse than NESO. Experiment 804's `K1-Ns` reference
+chains are the chains of this experiment's stage B, and they carry this reading.
 
-### Arms
+**The next experiment should look at winter and at night, not at solar.** With the oracle, K1 scores
+829 MW in winter against NESO's 667 MW, and 492 to 514 MW in hours 0 to 3 UTC against NESO's 393 to
+413 MW.
 
-- **`K1`:** the reference, experiment 799's `k1` chains and forecasts, read as stored.
-- **`K1-O`:** K1 plus `pv_live_generation_mw` and `pv_live_load_factor`, as above, 3 seeds, 41
-  folds.
-- **`K1-Of` is dropped.** The brief asks for an arm given the oracle only in daylight hours. PV_Live
-  reports exactly zero at night, which the validation step checks, so `K1-Of`'s inputs would equal
-  `K1-O`'s and the arm would repeat `K1-O`. The write-up says so.
-- **`K1-Ns`, replacing the synthetic noisy arm:** K1 plus NESO's real embedded solar forecast for
-  the target hour, from the newest issue at or before the origin (`embedded_solar_forecast_gw` of
-  experiment 799's `embedded_09utc.parquet`, solar only), 3 seeds, 41 folds. The brief proposed
-  multiplying PV_Live by a lognormal error with NESO's spread, to show what a realistic solar
-  forecast would help. NESO's real forecast does that with the real error, including its
-  correlation across the hours of one day and its bias, and costs no modelling of the noise.
-  Experiment 799's `neso-embedded` control already cut K1's screen-month MAE by about 7% with solar
-  and wind together. The arm's rows and fits differ from that control only by dropping the wind
-  column. The page also reports the spread of NESO's solar forecast against PV_Live, by hour of
-  day, over the daylight hours.
-- **`K1-Op`, a placebo control:** `K1-O` with the PV_Live columns of each date replaced by those of
-  the same calendar month and day of the month in another year, the same donor year for all 15
-  series, in training and test rows alike, 3 seeds (each seed shuffles the donor years with its own
-  random order), on the 4 screen months. A donor is never in the row's own year, so no lag slot (the
-  day lag and the week lag reach back up to 15 days) can read the true PV_Live of the row's own
-  target hour, and the look-ahead check counts the lit rows where it does and requires zero. The
-  network sees a solar-shaped input that tells it nothing about its own day. Its paired difference
-  from K1 (3 seeds against K1's 3 seeds, 95% interval over the weeks) is reported and is not a gate;
-  a placebo that moves K1's MAE by more than 5% stops the run for an audit, because it would mean
-  the extra columns change the network's behaviour for a reason other than information.
-- **Reference arms for the write-up:** K1-L (experiment 799's level-corrected arm) appears in the
-  error-by-hour plot and the slice table as a second reference, and in no contrast.
-- **Why not more arms:** an oracle for wind, for the day's temperature, or for demand lags is a
-  different question. Nothing else in the brief asks for it.
+## Arms and terms
 
-### Contrasts, thresholds, and decisions
+- **MAE** is the mean absolute error of the median forecast, in megawatts (MW), against the initial
+  national demand outturn (INDO) that Elexon publishes. Smaller is better. A change of 100 MW is
+  about 3.8% of Great Britain's mean demand of 26.3 GW.
+- **K1** is experiment 799's K1 chains, read as stored (3 seeds, 41 monthly folds from January 2023
+  to May 2026).
+- **`K1-O`** is K1 plus PV_Live's generation and load factor for the target hour (the oracle).
+- **`K1-Ns`** is K1 plus NESO's forecast of embedded solar generation for the target hour, from the
+  newest issue at or before 09:00 UTC. It is the realistic counterpart of the oracle.
+- **`K1-Op`** is the placebo: `K1-O` with each date's PV_Live values replaced by those of the same
+  day of the month in another year. It ran on the 4 screen months only.
+- **`K1-L`** is experiment 799's level-corrected K1, shown as a second reference.
+- **NESO** is NESO's day-ahead National Demand Forecast, issued at 09:30 UTC.
+- **C1, C2, and C3** are the planned contrasts. C1 is `K1-O` minus K1, C2 is `K1-O` minus NESO, and
+  C3 is `K1-Ns` minus K1. A negative number means the first arm has the smaller error.
 
-| Contrast | Difference | Prediction | Decision |
+## Verdict
+
+**The verdict is `supported`, because C1's bootstrap and t intervals both lie below the
+pre-registered -51 MW line.** The line is half of the 102 MW gap that experiment 799 measured, and
+the second line, at -20 MW, is the refuting line (one fifth of the gap). All intervals are 98.33%
+intervals (Bonferroni across the 3 planned contrasts), from 20,000 resamples of whole calendar
+months of target days over 3 seeds, with a t interval over the 41 monthly differences beside each.
+
+| Contrast | Estimate (MW) | Bootstrap interval (MW) | t interval (MW) |
 |---|---|---|---|
-| C1 | `K1-O` minus K1 | MAE 5% to 12% below K1's | Size of the gain from perfect solar; reads in MW and as a share |
-| C2 | `K1-O` minus NESO's 09:00 UTC forecast | `K1-O` 0% to 10% above NESO's | Whether perfect solar alone reaches NESO |
-| C3 | `K1-Ns` minus K1 | MAE 3% to 8% below K1's | How much NESO's own solar forecast would help |
-| Share | (K1 - `K1-O`) / 102 MW, national row | 36% to 90%, near 60% | Printed for the reader; the verdict reads C1 in MW |
+| C1: `K1-O` minus K1 | -90.2 | -137.8 to -53.5 | -122.5 to -57.2 |
+| C2: `K1-O` minus NESO | +12.3 | -64.2 to +98.9 | -71.6 to +95.5 |
+| C3: `K1-Ns` minus K1 | -15.3 | -57.1 to +15.0 | -32.9 to +2.5 |
+| `K1-Ns` minus NESO | +87.2 | +16.9 to +171.7 | +8.0 to +165.2 |
+| K1 minus NESO | +102.5 | +24.4 to +199.9 | +14.4 to +189.2 |
+| `K1-O` minus `K1-L` | -94.1 | -146.9 to -49.0 | -137.2 to -49.9 |
+| C1 over the daylight hours (08:00 to 17:59 UTC) | -210.5 | -287.5 to -146.0 | -270.4 to -149.7 |
 
-The thresholds are zero for every contrast, because the oracle never ports to production and no
-pipeline step is weighed; only the share's reading sets the verdict. Experiment 799 found that
-adding or removing one input column moved K1's MAE by up to 3% on the four screen months, with a
-paired interval of about ±30 MW, so a gain under about 4% is not resolved on the screen alone, and
-the full 41 folds resolve smaller effects (the like-pair half-width in experiment 799 is the guide).
-The page prints the measured half-widths.
+**C1 closes 88% of the measured gap to NESO, with an interval of 52% to 135%.** The share is (K1
+minus `K1-O`) divided by the plan's 102 MW. C2's interval contains zero, so with the oracle K1 and
+NESO are level on average: `K1-O` is 12.3 MW worse than NESO over all hours, and 98 MW better over
+the daylight hours (782 MW against 880 MW). C1 over the daylight hours is 21.2% of K1's daylight MAE
+of 992.8 MW. The 3 seeds agree: C1 is -84.0, -94.5, and -92.3 MW for seeds 0, 1, and 2. The change
+was below zero in 38 of the 41 months, and below -51 MW in 28.
 
-**Slices, as in experiment 799, with three added.** The slices are the hours of the day (one per
-hour), the evening peak (the 17:00 local-time hour, as in experiment 799), winter (December to
-February), the coldest tenth of days, and the sunniest tenth of days. The sunniest tenth is the top
-decile of the day's total PV_Live energy within each calendar month, so every season has sunny days
-in it; PV matters most in the middle of a sunny day. A sunniest-day gain is worth reading beside the
-all-days gain.
+### Scores of the four systems
 
-### Interpretation rule and the verdict mapping
-
-NESO's forecast does not know the next day's solar either, so the oracle removes solar error that
-NESO's forecast shares, and `K1-O` could close more than 100% of the gap while K1 handles solar as
-well as NESO does. The rule therefore reads C1 as how much of K1's error is solar, and `K1-Ns`
-(C3) with C2 as the answer to whether a realistic solar forecast would close the gap to NESO.
-
-- **C1's upper bound below -51 MW (bootstrap and t bounds both):** solar is a main part of K1's
-  error. Verdict `supported`.
-- **C1's lower bound above -20 MW (bootstrap and t bounds both):** solar is not a main part. Verdict
-  `refuted`, and the take-home message says the next experiment should look at the demand itself
-  (the lags, the calendar, the level), not at solar.
-- **Neither, and the point estimate from -51 to -20 MW:** solar is one of several contributors.
-  Verdict `partly supported`.
-- **Otherwise:** `inconclusive`.
-- **A positive control must pass first:** pooled over the four screen months, `K1-O`'s MAE in the
-  daylight hours (08:00 to 17:59 UTC) must be below K1's, and below K1's in April and July
-  separately; January has too little solar to require it. If it is not, the extra columns do not
-  reach the network and the run stops for an audit, because a null oracle that is really a bug looks
-  the same as a null result.
-- **K1 beats NESO under the oracle:** if `K1-O` is below NESO's MAE, the page says so and reads it
-  against the rules above without changing them.
-
-Every number printed before the final scoring is labelled interim.
-
-### Stages, stop lines, and GPU-process-hours
-
-**The experiment runs in two stages, and stops at 5 GPU-process-hours.** The estimate is about
-0.011 GPU-process-hours per chain, from experiment 799's `time_log.jsonl` (a mean of 32 seconds per
-chain in its stage B, at most 45, and 45 seconds in its stage A); 258 chains take about 2.9 hours.
-The first chain of each stage is timed against the estimate before the rest start.
-
-| Stage | Content | Chains | Estimate | Stop line | Starts when |
+| System | MAE (MW) | MAE as % of mean demand | 11-quantile score (MW) | q05 coverage | q95 coverage |
 |---|---|---|---|---|---|
-| A, screen | `K1-O`, `K1-Ns`, and `K1-Op` on the 4 screen months (3 seeds each) | 36 | 0.4 | 1 | Plan reviewed, code reviewed, smoke test passed, PV_Live validated |
-| B, full window | `K1-O` and `K1-Ns` on the other 37 months | 222 | 2.5 | 4 | Stage A passes its gate |
+| K1 | 752.2 | 2.86 | 214.1 | 7.3% | 94.5% |
+| `K1-O` | 661.9 | 2.52 | 188.5 | 6.6% | 94.5% |
+| `K1-Ns` | 736.9 | 2.80 | 209.0 | 7.5% | 94.6% |
+| NESO | 649.6 | 2.47 | not issued | not issued | not issued |
 
-**The futility gate of stage A** advances unless more than 5% of chains fail, or the positive
-control above fails, or the placebo moves K1's screen MAE by more than 5%. It does not stop the
-experiment because `K1-O` shows a small gain: a small oracle gain is the result the experiment is
-asking about, and the 41 folds are cheap enough to resolve it. The chains run one process at a time
-on the GPU, in one `systemd-run --user` unit with `MemoryMax=12G`, cores 14-19 set with `taskset`,
-`.venv/bin/python` and not `uv run`, one-thread BLAS, and torch 2.15.0. The scorer streams one fold
-at a time, with peak memory about 2 GB (one fold, 11 quantiles, 3 seeds, 15 series, 744 hours),
-and the write-up records the measured peak.
+The scores are over 29,925 hours (3 seeds for the three K1 arms). A quantile that is well calibrated
+has a coverage equal to its level (5% and 95%). `K1-O` improves the 11-quantile score by 11.9%, the
+same share as its MAE, so the whole forecast distribution improves and not only the median.
 
-### Look-ahead rules, each asserted row by row by a test
+### Predictions, written before any fit, against the result
 
-- **The only post-origin input is the PV_Live pair.** Every other column of a `K1-O` row is
-  compared with the same row of experiment 799's K1: a test hashes each non-PV_Live column of the
-  stored rows and asserts equality with the K1 rows, so the check proves that nothing else changed.
-  The look-ahead script then lists the two PV_Live columns, and only those, as post-origin, and its
-  output is the sentence the page prints.
-- **Experiment 799's rules keep holding** (INDO and NESO's forecasts, ENS runs, regional inputs,
-  ERA5-free training rows), each asserted by experiment 799's look-ahead script, which the new
-  script calls on the unchanged columns.
-- **PV_Live also reaches the network through the lag slots, and the plan states that channel.**
-  Experiment 799's `add_weather` columns enter `layout.expected`, and `expected_table` gives each
-  lag slot the column's value at the lag's own hour (the same hour a day and a week earlier). Those
-  hours precede the origin, so no look-ahead results, but the network gets PV_Live's past values
-  too. A test asserts that every `*_lag_time` that `expected_table` reads for a PV_Live column is at
-  or before the origin, and that the lag columns of the demand itself equal experiment 799's. The
-  page says which channel carries the gain only if a variant that masks the lagged PV_Live values
-  is run; it is not planned.
-- **A tested mapping joins PV_Live to the series.** PV_Live's `pes_id` 10 to 23 map to GSP group
-  letters through its `pes_list` (the numbers do not follow the letters), and a test asserts all 14
-  groups of `GB_REGIONS` are matched exactly once.
-- **The 14 group series are not weighted by a shortcut.** `K1-O`'s regional rows read their own
-  region's generation; the experiment does not rescale the national value by a share.
-- **Declared exception:** the PV_Live revisions are the latest, made after the target day, which
-  only strengthens an oracle.
+- **`K1-O` MAE of 660 to 715 MW:** 661.9 MW, at the lower edge of the range.
+- **5% to 12% below K1's:** 12.0%, at the upper edge.
+- **Closes 36% to 90% of the 102 MW gap, best guess near 60%:** 88%, near the top of the range.
+- **The gain sits in the hours from 08:00 to 17:59 UTC:** yes (-210.5 MW over those hours, and no
+  gain at night).
+- **The sunniest tenth of days shows a larger gain than all days:** no. The sunniest tenth of days
+  gained 71.4 MW (783.1 to 711.7 MW), against 90.3 MW over all days. The explanation is in the
+  Checks section.
+- **The evening peak shows a gain under 3%:** no. The 17:00 local hour gained 11.3% (921.0 to 816.9
+  MW). The explanation is in the Checks section.
+- **`K1-Ns` closes 15% to 40% of the gap, and cuts K1's MAE by 3% to 8%:** it closes 15% and cuts
+  2.0%, so the second figure is below the predicted range.
+- **The placebo moves K1's MAE by less than 2%:** -1.8% on the 4 screen months (interim).
 
-### Standing practices
+## Where the gain sits
 
-The experiment follows the `ml-experiment` skill's standing practices, with these exceptions.
-It does not clean for `substation_zero` or cut D15 and D18, because the target is national demand,
-as in experiment 799. It saves every fitted network and its loss history, writes a per-phase time
-log with each job's device, sends the manager a "fits starting" line before stage B, and plots the
-training and validation loss against epoch for one fold and seed of each arm. Every phase refuses to
-start without its review marker. The reviews are: an Opus review of this plan before any code runs;
-the full tier's Opus code review, fixed-code review, and smoke-test review, recorded by the manager;
-a real-environment smoke test of every arm for one epoch on the GPU and the real files (outputs in
-a scratch folder, validation rows only); a review of the write-up against the printed report; an
-audit when a trigger of the skill fires; and a prose review. A test asserts that every attribute
-imported from experiment 799's modules exists.
+**The gain is in the daylight hours and in spring and summer.** The three slices that matter are in
+the table below, with MAE in MW over all hours of each slice.
 
-**The advice of earlier experiments the plan follows:** experiment 799's design (one pooled
-network, the origin and the recipe), experiment 779's advice to read the level (`K1-L` stays a
-reference), and `data-processing.md`'s PV_Live entries (end-of-half-hour label, latest revisions,
-coverage per window). The plan departs from none of them.
+| Slice | Hours | K1 | `K1-O` | `K1-Ns` | NESO |
+|---|---|---|---|---|---|
+| All hours | 29,925 | 752.2 | 661.9 | 736.9 | 649.6 |
+| Daylight hours (08:00 to 17:59 UTC) | 12,470 | 992.8 | 782.2 | 961.5 | 880.2 |
+| Winter (December to February) | 7,919 | 880.6 | 828.9 | 861.2 | 667.5 |
+| Spring | 8,828 | 720.9 | 609.0 | 705.5 | 736.8 |
+| Summer | 6,623 | 611.0 | 521.8 | 629.6 | 555.0 |
+| Autumn | 6,555 | 781.8 | 673.1 | 737.3 | 606.3 |
+| Evening peak (17:00 local) | 1,247 | 921.0 | 816.9 | 896.0 | 741.1 |
+| Sunniest tenth of days | 3,934 | 783.1 | 711.7 | 766.8 | 683.7 |
+| Coldest tenth of days | 3,024 | 871.9 | 820.4 | 851.5 | 703.2 |
+| Days below 0 °C | 264 | 1,040.3 | 1,070.9 | 990.3 | 483.1 |
+| 24 December to 1 January | 671 | 2,161.9 | 2,156.6 | 2,125.3 | 804.9 |
 
-### The write-up lists
+**In spring and summer `K1-O` beats NESO, and in winter and autumn it does not.** `K1-O` is 17%
+below NESO in spring (609.0 MW against 736.8 MW) and 6% below in summer, and 24% above in winter and
+11% above in autumn. The oracle gains nothing on days below 0 °C (`K1-O` is 30.6 MW worse than K1)
+or over Christmas (5.3 MW better), where K1's error is largest.
 
-Every input bug found, how it was detected, and how it was corrected; every data source with its
-licence (Elexon, NESO, and Sheffield Solar's PV_Live under CC BY 4.0); the monthly differences of
-each planned contrast; plots of predicted against actual demand for a sunny week and a cloudy week
-in daylight hours for K1, `K1-O`, and NESO; and the error by hour of day for K1, `K1-O`, `K1-Ns`,
-K1-L (experiment 799's level-corrected arm, kept as a second reference), and NESO, with smoothly
-interpolated weather and no flat holds, so the forecasts look believable.
-Each figure and table carries "oracle". The tone toward NESO, Elexon, and Sheffield Solar is
-collegial.
+**The oracle removes no error at night.** In hours 0 to 3 UTC the MAE is 489 to 503 MW for K1, 492
+to 514 MW for `K1-O`, and 393 to 413 MW for NESO.
+
+**The scores of the 14 GSP groups are withheld.** Experiment 799 withheld them until Elexon's terms
+for its open settlement data (the source of the group targets) have been checked, and this page
+follows that decision. The oracle's gain is therefore reported for the national row only.
+
+## Figures
+
+![Planned contrasts](contrasts.svg)
+
+![Error by hour of the day](error_by_hour.svg)
+
+![A sunny week and a cloudy week](solar_weeks.svg)
+
+![Training and validation loss](losses.svg)
+
+**The weeks drawn are the sunniest and the cloudiest full weeks from May to August in the scored
+months** by PV_Live's total generation: the week from Monday 25 May 2026 (805 GWh) and the week from
+Monday 31 July 2023 (298 GWh). National demand is public data, so the dates are shown.
+
+## Checks
+
+- **The median forecast minus the mean forecast.** K1 outputs 11 quantiles and no mean, so the check
+  reads the mean error of the median forecast instead. The mean of INDO minus the median forecast
+  over 29,925 hours is -24.4 MW for K1, -13.2 MW for `K1-O`, -33.3 MW for `K1-Ns`, and -2.2 MW for
+  NESO. Each is under 5% of the MAE.
+- **The error of the median forecast beside the quantile-score contrast.** The MAE falls 12.0% and
+  the 11-quantile score falls 11.9% from K1 to `K1-O`, so the two agree in direction and size.
+- **Leave one month out.** October 2023 alone has a C1 of -483.8 MW, and the mean of the 41 months
+  is -89.9 MW. Without October 2023 the mean is -80.0 MW, which is still below the -51 MW line. The
+  three months with the smallest effect are December 2024 (+2.3 MW), June 2023 (+4.0 MW), and
+  November 2023 (+42.2 MW).
+- **The two slices that went against the prediction, tested.** The evening-peak gain is -136.5 MW
+  from April to September (K1 785.6 MW to `K1-O` 649.2 MW) and -73.0 MW from October to March,
+  because 17:00 local time is 16:00 UTC in summer, when the sun is still up. The prediction of under
+  3% came from reading the peak as dark. The sunniest tenth of days gained less than all days
+  because K1 already forecasts clear days well: ranking each day by PV_Live's energy within its
+  month, the gain is -111.5 MW on the dullest third of days, -88.2 MW on the middle third, and -72.2
+  MW on the sunniest third (national row, 3 seeds).
+- **The positive control passed.** Over the 4 screen months, `K1-O`'s daylight MAE was 655 MW
+  against K1's 912 MW, and `K1-O` was below K1 in April (568 against 800 MW) and in July (606
+  against 886 MW), as the plan required. In January `K1-O` was 889 MW against 988 MW, and in October
+  556 MW against 972 MW. All numbers are interim.
+- **The placebo passed.** `K1-Op` (3 seeds, 4 screen months, interim) moved K1's MAE by -12.5 MW,
+  which is -1.8% of K1's MAE and under the 5% limit. The 95% bootstrap interval is -61.8 to +41.1
+  MW, and the t interval is -28.6 to +8.6 MW, and both contain zero.
+- **The look-ahead audit.** The only post-origin inputs of `K1-O` rows are `pv_live_generation_mw`
+  and `pv_live_load_factor`. Every other column of the oracle rows equals experiment 799's row, the
+  lag slots end by the measured cutoff, and no lit placebo row has a lag slot that reads its own
+  target hour (0 rows for each of the 3 seeds, in both lag slots).
+- **Triggers of the audit rule.** One trigger fired: two slices contradicted the prediction, and the
+  session tested an explanation for each (above). No other trigger fired: no control failed, the MAE
+  and the quantile score agree, the leave-one-month-out check did not flip the sign or the verdict,
+  no nested arm beat the arm containing it, and the intervals are not comparable to a sister
+  experiment's. No audit agent ran.
+- **Stored epochs and the time ledger.** The mean stored epoch of the first step is 82.3 for `K1-O`,
+  78.7 for `K1-Ns`, and 78.3 for K1, and of fine-tuning 2.7, 2.1, and 1.6. The 258 chains took 2.48
+  GPU-process-hours (stage A 0.39, stage B 2.09), against the plan's estimate of 2.9, and none
+  failed. The launcher's peak was 3.6 GB, and the scorer's own peak memory was not measured
+  separately.
+
+## Data bugs found and corrected
+
+- **The placebo leaked the true PV_Live through the lag slots (code review 1, before any fit).** The
+  first placebo borrowed another date in the same month, and the day lag and the week lag read back
+  1 to 15 days, so 2.6% of lit rows read their own true generation through the day lag and 2.7%
+  through the week lag. The reviewer measured the leak on the real rows. The corrected placebo
+  borrows the same day of another year, so a donor is never in the row's own year, and the
+  look-ahead check now counts leaking rows and requires zero (0 for each seed).
+- **A first leak check counted coincidences.** The first version compared the values of the two
+  slots, and found 1 to 2 rows per lag column whose values were equal by chance (12.765 MW in one
+  group at two different dates). The check now compares the source time of the lag slot, not the
+  value.
+- **The placebo's donor fell before the PV_Live download starts.** The real-row look-ahead run found
+  15 rows (one hour of each series) whose donor, a local day that starts at 23:00 UTC on 30
+  September in summer time, fell on 30 September 2020, before the first downloaded half-hour. The
+  donor function now takes the range of dates whose whole local day the download covers, and skips
+  to the next year in the month's order when a donor falls outside.
+- **PV_Live's values at hour 3 UTC in May to July are not night.** The first validation run flagged
+  non-zero values at hour 3 UTC (at most 1.9 MW), which is dawn, so the check's night hours became
+  22:00 to 02:59 UTC. The final download has 0 non-zero night rows, 0 negative rows, 0 missing
+  half-hours, and 0 duplicate keys in 1,489,680 rows.
+- **`updated_at` does not date PV_Live's revisions.** All values of the download carry an
+  `updated_at` between 2026-11-23 16:18:29 and 16:19:16 UTC, so the whole table was re-estimated
+  within one minute, and the column cannot say when each half-hour was first estimated. The download
+  holds the latest revision of every value.
+- **The 14 groups do not add up to the national series.** The sum of the 14 licence areas over the
+  national series has a median of 1.025 over the 35,564 half-hours with generation, and ranges from
+  0.38 to 1.57. The oracle reads each series' own area and does not rescale.
+- **The smoke scorer ignores `--mode`.** With `--smoke`, `e00802_score.py` always scores the
+  held-out rows of the smoke chains, whatever `--mode` says. The real runs are not affected, and the
+  script was not edited, because an edit would have voided the review markers.
+- **The time-zone convention is a trap, not a bug found.** PV_Live labels each half-hour by its end,
+  so the code subtracts 30 minutes before it joins, as the [data-processing
+  page](../data-processing.md) says. The download's hour profile peaks at 12:00 UTC in June, which
+  confirms the shift.
+
+## Data sources and licences
+
+- **Sheffield Solar PV_Live**, for the solar generation of Great Britain and of its 14 GSP licence
+  areas, half-hourly from 2020-10-01 to 2026-05-31: [CC BY
+  4.0](https://www.solar.sheffield.ac.uk/pvlive/) (page read on 2026-12-13), with the attribution
+  "Sheffield Solar PV_Live".
+- **[Elexon's initial national demand outturn and NESO's day-ahead demand
+  forecast](https://bmrs.elexon.co.uk/demand-outturn)** from the Balancing Mechanism Reporting
+  Service: [Elexon's BMRS
+  licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/),
+  with the attribution "Contains BMRS data © Elexon Limited copyright and database right 2026".
+- **NESO's [historic demand data](https://www.neso.energy/data-portal/historic-demand-data) and
+  [embedded wind and solar
+  forecasts](https://www.neso.energy/data-portal/embedded-wind-and-solar-forecasts)**: [NESO Open
+  Data Licence v1.0](https://www.neso.energy/data-portal/neso-open-licence), with the attribution
+  "Supported by National Energy System Operator Open Data".
+- **[Elexon's open settlement data](https://elexon.co.uk/data/open-settlement-data)** (aggregated
+  GSP group take): the page states no licence, so this page withholds the GSP-group scores.
+- **The ECMWF ensemble forecasts, population weights, and bank holidays** are experiment 799's
+  inputs and are unchanged; their licences are listed on [experiment 799's
+  page](../00799-national-demand-gb-part-2-k1-network/result.md).
+
+## Departures from the plan
+
+- **`K1-Of` was dropped, as the plan said**: PV_Live is exactly zero at night, so the daylight-only
+  arm would repeat `K1-O`.
+- **The placebo borrows another year's day, not another day of the same month**, because of the lag
+  leak above. The plan page was changed before any fit.
+- **The smoke scorer's `--mode` was left as it is** (data bugs).
+- **All four planned stages ran as planned**: stage A (36 chains) passed its gate, and stage B (222
+  chains) ran in full.
+
+## What this experiment did not test
+
+- **It did not mask the lagged PV_Live values**, so it cannot say whether the gain comes from the
+  target hour's solar or from the same hour of the previous days.
+- **It did not test a forecast of solar built from PV_Live's own history**, only NESO's forecast.
+- **It did not test an oracle for wind, temperature, or demand lags**, which would answer the same
+  question for the other inputs.
+
+## What the next experiment should answer
+
+**Why K1 is 213 MW worse than NESO in winter and about 100 MW worse at night, where the oracle
+changes nothing.** A first step is to give K1 the actual demand lags of the target day's neighbours
+(an oracle for the demand lags and the calendar), or to compare K1's and NESO's errors in the
+coldest tenth of days and over Christmas, where K1's error is 2.7 times NESO's.
+
+## Method
+
+### Architecture
+
+- **The network is experiment 799's K1, unchanged**, one pooled network over the national series and
+  14 GSP groups. It reads ECMWF ensemble weather forecasts (population-weighted), a British
+  calendar, NESO's embedded-capacity columns, and day and week demand lags, and it outputs 11
+  quantiles of the hourly demand.
+- **`K1-O` adds two inputs to the weather encoder**: `pv_live_generation_mw` (the generation of the
+  row's own area, the national series for the Great Britain row and the GSP group's licence area for
+  a group row, averaged over the two half-hours of the target hour) and `pv_live_load_factor` (that
+  generation divided by the area's `capacity_mwp`).
+- **The PV_Live columns also reach the lag slots**: the expected-input table gives each lag slot the
+  column's value at the lag's own hour, a day and a week earlier. Those hours precede the origin, so
+  the lag slots carry no look-ahead.
+- **`K1-Ns` adds NESO's embedded solar forecast column** (`embedded_solar_forecast_gw`, solar only)
+  for the target hour, from the newest issue at or before 09:00 UTC. `K1-Op` is `K1-O` with every
+  date's PV_Live values taken from the same day of the month in another year, the same donor year
+  for all 15 series, with a separate shuffle of the donor years for each seed.
+- **Nothing is frozen or reused from an earlier fit.** K1's reference chains come from experiment
+  799's stored chains.
+
+### Training regime
+
+- **Training data:** experiment 799's rows for the national series and 14 GSP groups from October
+  2020, with the ensemble forecasts as weather, and PV_Live's values of the same hour in every
+  training row (an oracle in training as in testing).
+- **Recipe:** experiment 799's two steps (ensemble pre-training of at most 100 epochs, then
+  fine-tuning of at most 40 epochs), the same loss, optimiser, and early stopping, 3 seeds (0, 1,
+  and 2), and a monthly refit for each of the 41 test months from January 2023 to May 2026.
+- **Compute:** 258 chains (`K1-O` and `K1-Ns` on 41 months at 3 seeds, and `K1-Op` on 4 months at 3
+  seeds) took 2.48 GPU-process-hours on one GPU process, with cores 14 to 19, one-thread BLAS, and a
+  12 GB memory cap. The fitted networks and their loss histories are stored under `data/`.
+
+### Measurement
+
+- **Rows scored:** the hours of the next British calendar day, issued at 09:00 UTC on the day
+  before, from 1 January 2023 to 31 May 2026 (29,925 hours), for the national row, scored against
+  INDO. No row of 1 June 2026 or later is scored.
+- **Metrics:** the MAE of the median forecast (with the MAPE and the MAE as a share of mean demand),
+  the 11-quantile score, and the coverage and pinball loss at the 1%, 5%, 95%, and 99% quantiles.
+- **Intervals:** `studies.bootstrap.bootstrap_difference_at_level` at 98.33% (Bonferroni across 3
+  contrasts) with 20,000 resamples of whole calendar months over the 3 seeds, plus a t interval over
+  the 41 monthly differences; a verdict needs both to clear the line.
+- **Baselines:** K1, NESO, the debiased NESO forecast, `GK` and `G` (experiment 793's additive
+  models), the same hour of last week, and the climatology.
+- **Decision rule:** `supported` if C1's upper bounds are below -51 MW, `refuted` if its lower
+  bounds are above -20 MW, `partly supported` if neither holds and the estimate is from -51 to -20
+  MW, and `inconclusive` otherwise. The share of the gap is (K1 minus `K1-O`) divided by 102 MW.
+- **Gates before stage B:** the positive control (daylight MAE of `K1-O` below K1 pooled, in April,
+  and in July), a placebo that moves K1's MAE by at most 5%, and at most 5% failed chains.
 
 ## Files
 
-- `ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/` (written):
-  `e00802_fetch_pv_live.py` downloads PV_Live's 15 areas, and `e00802_validate_pv_live.py` runs the
-  data-validation checks on the download. `e00802_settings.py` holds the arms, stages, and verdict
-  lines, `e00802_paths.py` and `e00802_gate.py` the import folders and review markers, and
-  `e00802_inputs.py` the oracle columns, the placebo shuffle, and the look-ahead audit.
-  `e00802_lookahead.py` runs that audit on the real rows. `e00802_chain.py` fits one chain,
-  `e00802_launch.py` runs a stage, and `e00802_score.py` scores the screen and the full window.
-  `test_e00802_code.py` holds the CPU tests.
+- `ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/`:
+    - `e00802_fetch_pv_live.py` downloads PV_Live's 15 areas, and `e00802_validate_pv_live.py` runs
+      the data-validation checks on the download.
+    - `e00802_settings.py` holds the arms, stages, and verdict lines. `e00802_paths.py` and
+      `e00802_gate.py` hold the import folders, the review markers, and the pin of experiment 799's
+      files.
+    - `e00802_inputs.py` builds the oracle columns and the placebo donors, and audits the oracle
+      rows. `e00802_lookahead.py` runs the audit on the real rows and counts leaking lag slots.
+    - `e00802_chain.py` fits one chain, `e00802_launch.py` runs a stage, and `e00802_score.py`
+      scores the screen and the full window.
+    - `test_e00802_code.py` holds the CPU tests, and `HANDOVER.md` the state of the run.
+    - `post/e00802_report.py` prints every number of this page and draws its four figures.
 - `ml-experiments/00799-national-demand-gb-part-2-k1-network/` (imported, not edited): the world
   builder, network, chain, launcher, scorer, and look-ahead script of [experiment
-  799](../00799-national-demand-gb-part-2-k1-network/result.md).
+  799](../00799-national-demand-gb-part-2-k1-network/result.md). The gate pins each imported file to
+  its hash on the main branch.
 - `data/ml-experiments/00799-national-demand-gb-part-2-k1-network/` (read): `chains/k1/`, `tables/`,
   and `scores/final.json`.
 - `data/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/` (read): the NESO
   forecast tables and the embedded-forecast archive.
-- `data/ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/` (written):
-  `inputs/pv_live/`,
-  chains with models, loss histories, and predictions, and the scores.
+- `data/ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/` (written): `inputs/pv_live/`
+  (the download with its README, lineage note, and validation), `chains/` (fitted networks, loss
+  histories, and predictions), `lookahead/pv_live.json`, `review/` (the three review markers),
+  `logs/` (the time log), and `scores/` (the printed tables, `final.json`, `verdict.json`, and
+  `screen.json`).
