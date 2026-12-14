@@ -26,12 +26,16 @@ prediction: >-
   Written before any fit. Screen: the best of the 13 one-change arms scores 5 to 40 MW below K1's
   screen MAE (K1's screen MAE is 683 MW, so 1% to 6%), and most arms lie within ±20 MW of K1; the
   best arm's screen score is biased low by the choice of the best of 13. Confirmation: the
-  confirmed arm's MAE is 0 to 25 MW below K1's on the 37 months (0% to 3.3%), and its interval
-  contains zero. Experiment 447 found the Primary demand network insensitive to the same settings,
-  so the most likely verdict is inconclusive or not supported.
+  confirmed arm's MAE is 0 to 25 MW below K1's on the 37 months (0% to 3.3%). The interval half-width
+  is unknown until the stored rows are paired (the 62 MW of experiment 799 belongs to its contrast
+  of K1-L against K1, not to two refitted networks); seed noise alone suggests about 20 MW, so a
+  gain of 25 MW could clear zero. Both outcomes are plausible, and the plan makes no prediction of
+  which. Experiment 447 found the Primary demand network insensitive to the same settings,
+  so the probability that any arm is supported is about 25%.
 decision_rule: >-
   Screen advance rule (set before any fit): an arm advances when its MAE over the 4 screen months
-  and 3 seeds is at least 20 MW (about 3% of K1's 683 MW) below K1's on the same rows; the best
+  and 3 seeds is at least 20 MW (about 3% of K1's 683 MW) below K1's on the same rows and is below
+  K1's in at least 3 of the 4 months (K1's screen mean carries one seed's outlier in 2025-01); the best
   advancing arm of each axis (width and depth, dropout, learning rate, weight decay, batch size,
   series embedding) is kept, and a combined arm applies the kept arms of 2 or more axes together;
   at most the best single arm and the combined arm are confirmed. Confirmation: each confirmed arm
@@ -39,11 +43,14 @@ decision_rule: >-
   to those months, seeds 0, 1, and 2, 09:00 UTC, MAE of the median against INDO, a 97.5% interval
   (Bonferroni across the 2 contrasts) from 20,000 resamples of whole calendar months through
   `studies.bootstrap.bootstrap_difference_at_level`, and a t interval over the 37 monthly
-  differences at the same level. Supported when both upper bounds are below 0 MW. The threshold is
-  0 MW, because a change of sizes or settings adds no pipeline step; the refit time grows by at
+  differences at the same level. Supported when both upper bounds are below 0 MW for at least
+  one confirmed arm. With two arms confirmed, the verdict is read from the better of the two, and
+  the other is reported. The threshold is 0 MW, because a change of sizes or settings adds no pipeline step; the refit time grows by at
   most the ratio reported, and an arm whose chain time exceeds 2 times K1's gets a threshold of
-  -0.02 times K1's MAE instead. Refuted when both lower bounds are above 0 MW (the arm is worse).
-  Inconclusive otherwise. No small-gain verdict is defined.
+  -0.02 times K1's MAE instead. Not supported when no arm advances from the screen, or
+  when a confirmed arm's upper bounds are both above 0 MW (no arm beat K1; a worse arm does not
+  refute the hypothesis, because one chosen arm is one draw). Inconclusive when an upper bound
+  straddles 0 MW or the two bounds disagree. No small-gain verdict is defined.
 benchmark: >-
   The stored K1 of experiment 799 (arm `k1`, 09:00 UTC, seeds 0, 1, and 2), and its benchmarks
   (`GK` 870 MW, NESO's forecast 650 MW) read from experiment 799's stored scores.
@@ -136,14 +143,22 @@ chain; at the line the run stops and the manager decides.
 
 - **The screen ranks; it does not prove.** An arm's screen score is the best of 13 noisy numbers
   and is biased low, so no screen number is a finding, and every one is labelled interim.
-- **The 20 MW advance margin is below the noise.** 799's paired intervals over 41 months have
-  half-widths near 62 MW; on 4 months the half-width is larger, so the screen cannot tell a 20 MW
-  difference from chance. The margin keeps the number of confirmed arms small. It does not
-  establish a gain.
-- **The confirmation can show only a large gain.** On 37 months the paired half-width is expected
-  near 65 MW (about 8.6% of K1's MAE). A gain under about 65 MW is invisible, and the prediction
-  of 0 to 25 MW means the most likely outcome is inconclusive. A no-gain result here does not show
-  that K1's settings are optimal.
+- **The screen advances do-nothing arms by chance.** With 13 arms, 3 seeds, and 4 months, the
+  chance that an arm with no true effect passes the 20 MW rule is about 45% to 55% before the
+  3-of-4-months rule, and the best of 13 do-nothing arms sits about 17 MW below K1 by chance. The
+  3-of-4-months rule cuts that chance; the stage-C confirmation, not the screen, decides.
+- **The confirmation resolution is not yet known.** The 62 MW half-width of experiment 799 belongs
+  to its contrast of K1-L against K1. Two refitted networks share rows and differ by seed noise, for
+  which about 20 MW is a first guess. The stage-C report states the measured half-width, and a gain
+  under that width cannot be shown.
+- **Arms that keep K1's layer sizes start from K1's initial weights for the same seed.** The `lr`,
+  `wd`, `drop`, and `batch` arms differ from K1 only in the training settings. The width, depth,
+  and embedding arms change the weight shapes and cannot share K1's start, so the report lists each
+  arm's per-seed differences from K1 beside the pooled difference.
+- **`lr-down` mostly tests the epoch cap.** 33 of 126 K1 chains hit the 100-epoch cap of step 1, so
+  a halved learning rate would be stopped before it converges. `lr-down` raises the step 1 cap to
+  200 epochs, which makes it a test of both settings together, and the report gives the count of
+  chains at their cap for every arm and step.
 
 ## Method
 
@@ -153,19 +168,30 @@ chain; at the line the run stops and the manager decides.
   subclass of 799's `GbK1` that rebuilds the encoders, the lag encoder, the mixer, and the series
   embedding at the arm's widths and depths. Input columns, rows, and look-ahead rules are the 799
   K1's, asserted by a test that compares each arm's column list with K1's.
-- **Training regime:** experiment 710's two-step recipe as 799 runs it. Weight decay, batch size,
-  and learning rate are set by `e00804_train.py`, which sets the settings of 799's `train_step`
-  in the chain's own process (one arm per process) and has a test that K1's defaults reproduce 799's
-  training loss on one fold to 1e-6. Seeds 0, 1, and 2.
+- **Training regime:** experiment 710's two-step recipe as 799 runs it. The learning rates come
+  from `dataclasses.replace` on 799's steps. `e00804_train.py` patches `e00799_train.WEIGHT_DECAY`
+  and `e00799_train.BATCH` (the trainer copies them at import) in the chain's own process, one arm
+  per process. Tests prove that each setting takes effect (AdamW's weight decay matches, and
+  `batch4k` runs 4 times the optimiser steps per epoch), that K1's defaults reproduce 799's
+  training loss on a CPU fold, and that `Gb804K1` has `GbK1`'s parameter shapes and outputs after
+  loading a `GbK1` state dict. Seeds 0, 1, and 2.
 - **Measurement:** as 799: MAE of the median against INDO at 09:00 UTC over the same hours, and
   CRPS over 11 quantiles, tail coverage and pinball loss. Intervals are month-block bootstrap and a
-  t interval, as in "Decision rule". The scorer of 799 is imported unedited.
+  t interval, as in "Decision rule". The scorer of 799 is imported unedited; the 799 chain loop is not, because it names
+  `GbK1`, `arm.steps`, 799's data folder, and 799's gate. The experiment owns its chain loop
+  (`e00804_chain.py`), its output root under `data/ml-experiments/00804-.../`, and a fingerprint of
+  the 804 folder plus the pinned sha256 of every imported 799 file. 799's row tables are read
+  only, and their hash is recorded at launch.
 - **Standing practices followed:** the data cleaning and look-ahead tests of 799 (no input
   changes); a per-phase time log with device; the loss history saved for every chain, with a plot
   of one fold and one seed per arm; a streamed scorer (one seed at a time, peak memory under 4 GB,
   to be measured); model files saved in the data folder; a Checks list with the median-minus-mean
   forecast per series and the MAE beside every quantile-score contrast. There is no synthetic
   data, so no gallery is needed.
+- **Write-up contents:** a table of every setting against its screen MAE, a chart of the sweep,
+  plain-word definitions of every arm, each arm's mean chain time and count of chains at their
+  epoch cap, a list of every input bug found with how it was detected and corrected, and a
+  statement of what the sweep does not show.
 - **Review gate (full tier):** an Opus plan review; an Opus code review before any fit; an Opus
   review of the fixed code; a real-device smoke test (one epoch of every arm, on 2025-07 and
   seed 0, validation rows only, scratch folder); then the manager records the markers with
