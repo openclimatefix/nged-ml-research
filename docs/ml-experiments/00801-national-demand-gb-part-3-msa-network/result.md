@@ -451,6 +451,10 @@ after the settlement day.
   `fixed_code_review`, and `smoke_review` exist and that 18 script hashes match. The look-ahead
   report is current for the code, and the pinned hashes of 14 imported files of experiments 799,
   778, 713, 559, and 397 match their commit `66ce4d657`.
+- **Edit after the runs:** after all 369 chains finished, `test_e00801_code.py` lost one test (a
+  check for a workstation path, which the repository's own `tests/test_no_absolute_home_paths.py`
+  already makes), so the file's hash differs from the one the review markers record. No script a
+  chain runs changed, and the chain fingerprint in each `done.json` still matches.
 - **Compute:** the time log sums to 11.48 GPU-process-hours (screen 1.35, main 4.00, comparison
   6.13) against a plan of 38.2, and no stop line was reached. `M`'s first chain took 0.039
   GPU-process-hours against the 0.114 the plan estimated, because the plan scaled experiment 780's

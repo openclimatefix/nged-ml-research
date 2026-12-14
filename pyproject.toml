@@ -363,10 +363,6 @@ extra-paths = [
     "ml-experiments/00677-building-up-the-candidate-demand-network-one-component-at-a-time",
     "ml-experiments/00778-national-demand-france-part-1-data-benchmarks-and-gam",
     "ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam",
-    "ml-experiments/00397-plain-and-attention-mixture-density-network-for-primary-demand",
-    "ml-experiments/00559-m0-leak-ladder-three-step-schedule-frozen-encoders-and-penalty",
-    "ml-experiments/00713-msa-axial-attention-demand-network-part-1",
-    "ml-experiments/00799-national-demand-gb-part-2-k1-network",
     "scripts/mkdocs_hooks",
     "studies/beam_diffuse_split",
     "studies/embedded_battery_forecast",
@@ -716,6 +712,21 @@ include = [
 invalid-argument-type = "ignore"
 unsupported-operator = "ignore"
 invalid-explicit-return = "ignore"
+
+[[tool.ty.overrides]]
+# Experiment 801 imports the modules of experiments 799, 713, 559, and 397 by bare name, with those
+# folders on `PYTHONPATH` at run time, as experiments 779 and 780 do. Putting the folders on
+# `extra-paths` would pull those experiments' own files into `ty`'s resolution and report errors
+# in them, so the two folders of experiment 801 ignore the unresolved imports, and the
+# `forward_grid` call on a `ModuleList` item, which `ty` types as `Tensor | Module`.
+include = [
+    "ml-experiments/00801-national-demand-gb-part-3-msa-network/*.py",
+    "ml-experiments/00801-national-demand-gb-part-3-msa-figures/*.py",
+]
+
+[tool.ty.overrides.rules]
+import-not-found = "ignore"
+not-callable = "ignore"
 
 [[tool.ty.overrides]]
 # Triton's kernel decorators and `torch.autograd.Function`'s context object are not typed in a way

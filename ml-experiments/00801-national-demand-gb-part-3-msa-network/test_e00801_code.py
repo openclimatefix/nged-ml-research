@@ -414,14 +414,6 @@ def test_script_basenames_are_unique_across_the_repository() -> None:
     assert not [name for name in ours if names[name] > 1]
 
 
-def test_no_workstation_path_in_the_scripts() -> None:
-    """A script names no absolute path under /home/jack."""
-    for path in CODE_DIR.glob("*.py"):
-        if path.name == Path(__file__).name:
-            continue
-        assert "/home/jack" not in path.read_text(), path.name
-
-
 def test_the_chain_fingerprint_ignores_the_scripts_a_chain_does_not_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
