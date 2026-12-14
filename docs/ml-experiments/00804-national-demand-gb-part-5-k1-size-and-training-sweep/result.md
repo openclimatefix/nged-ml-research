@@ -78,7 +78,7 @@ on Great Britain's national demand.** K1 is the demand neural network of [experi
 41 months at 09:00 UTC. Experiment 799 took K1's sizes and settings unchanged from Primary
 substation demand in earlier experiments. The maintainer decided on 2026-12-14 that every Great
 Britain network takes NESO's embedded solar forecast as an input, so the base network of this sweep
-is K1-Ns of [experiment 802](../00802-national-demand-gb-part-2b-pvlive-oracle/result.md), which is
+is K1-Ns of experiment 802 (GB part 2b, the PV_Live oracle, whose page is not merged yet), which is
 K1 plus the column `embedded_solar_forecast_gw` (NESO's forecast of embedded solar output in
 gigawatts for the target hour) in the weather encoder. Nobody has asked whether K1's sizes and
 settings suit national demand.
