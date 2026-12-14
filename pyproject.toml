@@ -23,7 +23,12 @@ dependencies = [
     "xgboost_forecaster",
     "altair>=6.0.0",
     "deltalake",
-    "holidays>=0.106",
+    # Production pins `holidays==0.107`, and a bundle's manifest records the `holidays` version that
+    # built the bundle, so research uses the same version. Production cannot move to 0.110, which
+    # needs `python-dateutil>=4`, because `botocore` (through `dagster-aws` and `moto`) needs `<3`.
+    # England's holidays are identical in 0.107 and 0.110 for 1990 to 2050. Raise this pin only
+    # after production raises its own.
+    "holidays==0.107",
     "httpx",
     "numpy>=1.24",
     "openpyxl",
