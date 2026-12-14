@@ -71,9 +71,9 @@ row_set_id: >-
   stored power, from the runs of 2026-11-27 onward (a new row set; the page prints its row count).
   Not comparable with the leaderboard.
 metric: >-
-  Share of readings inside the 5% to 95% band, below q01, below q05, above q95, above q99, and at the cap; daylight CRPS
-  and the mean absolute error of the median in points of stored effective capacity (as experiment
-  807 defines them); mean band width.
+  Share of readings inside the 5% to 95% band, below q01, below q05, above q95, above q99, and at
+  the cap; daylight CRPS and the mean absolute error of the median in points of stored effective
+  capacity (as experiment 807 defines them); mean band width.
 ---
 
 **This plan builds the first production bundle of the solar forecast, and its scientific question is
