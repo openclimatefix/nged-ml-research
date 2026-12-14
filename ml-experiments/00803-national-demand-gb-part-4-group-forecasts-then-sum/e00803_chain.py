@@ -84,6 +84,7 @@ from e00799_world import (
 from e00803_gate import (
     EXIT_CHAIN_FAILED,
     EXIT_GATE,
+    EXIT_SHORT_FOLD,
     add_common_arguments,
     check_months,
     code_fingerprint,
@@ -141,8 +142,7 @@ def layout_arm(*, settings: RunSettings) -> Arm799:
 FIRST_SCORED_MONTH: Final[str] = "2023-01"
 """The first scored month; a smoke run may forecast a test month only before it."""
 EXIT_GATE_CODE: Final[int] = EXIT_GATE
-EXIT_SHORT_FOLD: Final[int] = 10
-"""The pair stopped because an out-of-fold network trains on too few hours (the plan's rule)."""
+"""The exit code of a pair that a review marker or a refused option stopped."""
 
 
 class ShortFoldError(RuntimeError):
@@ -211,6 +211,9 @@ def subset(*, arrays: Arrays, mask: np.ndarray) -> Arrays:
         keys=arrays.keys.filter(pl.Series(mask)),
         imputed=arrays.imputed,
     )
+
+
+ARM_ORDER: Final[dict[str, int]] = {name: i for i, name in enumerate(ARM_BY_NAME)}
 
 
 def keep_mask(*, keys: pl.DataFrame, group: int | None) -> np.ndarray:
@@ -471,6 +474,9 @@ def forecast_union(
     oof = np.full((union.x.shape[0], 9), np.nan, dtype=np.float32)
     for held_group, model in enumerate(networks):
         index = np.flatnonzero(group == held_group)
+        if keep_mask(keys=union.keys[index], group=held_group).any():
+            msg = f"network {held_group} would forecast rows it trained on"
+            raise RuntimeError(msg)
         oof[index] = predict_raw(
             model=model, x=x_block[index], series=union.series[index], device=device
         )
@@ -959,12 +965,14 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
     )
     arms = [ARM_BY_NAME[name] for name in arm_names]
     if any(a.joint for a in arms) and "h1" not in arm_names:
-        arms.insert(0, ARM_BY_NAME["h1"])
+        arms.append(ARM_BY_NAME["h1"])
+    arms.sort(key=lambda a: (a.joint, ARM_ORDER[a.name]))
     ens = build_frame(settings=settings, month=month, root=input_root())
     if canary:
         ens = scramble_test_targets(ens=ens, month=month)
+    for stale in destination.parent.glob(f".{destination.name}.*.tmp"):
+        shutil.rmtree(stale, ignore_errors=True)
     staging = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
-    shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     national_index = series_index(settings=settings)[NATIONAL_SERIES_ID]
     bundles: dict[str, Bundle] = {}
@@ -987,8 +995,9 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
     series = group_series_index(settings=settings).to(device)
     summaries: dict[str, dict] = {}
     losses: dict[str, list] = {
-        f"stage1_{name}": [asdict(r) for r in results]
-        for name, results in groups_bundle.results.items()
+        f"stage1_{mode}_{name}": [asdict(r) for r in results]
+        for mode, one in bundles.items()
+        for name, results in one.results.items()
     }
     h1_state: tuple[SummationNet, dict] | None = None
     references: pl.DataFrame | None = None
@@ -1087,17 +1096,19 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
             fit_stage1_out = None
             if arm.name == "h1":
                 h1_state = (copy.deepcopy(net), {})
-        frames = [
-            arm_predictions(
-                net=net,
-                data=held,
-                arrays=held_arrays,
-                keep=held_kept,
-                kind="val",
-                scale=bundle.fold.scale,
-                national_index=national_index,
+        frames = []
+        if not arm.joint:
+            frames.append(
+                arm_predictions(
+                    net=net,
+                    data=held,
+                    arrays=held_arrays,
+                    keep=held_kept,
+                    kind="val",
+                    scale=bundle.fold.scale,
+                    national_index=national_index,
+                )
             )
-        ]
         if forecast_test and bundle.test is not None and bundle.test_out is not None:
             test_out = bundle.test_out
             if fit_stage1_out is not None:
@@ -1145,6 +1156,9 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
                 )
         folder = staging / arm.name
         folder.mkdir()
+        torch.save(net.state_dict(), folder / "stage2.pt")
+        if fit_stage1_out is not None:
+            torch.save(fit_stage1_out.state_dict(), folder / "stage1_finetuned.pt")
         pl.concat(frames).write_parquet(folder / "predictions.parquet")
         summaries[arm.name] = {
             "train_hours": len(train),
@@ -1177,15 +1191,25 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
                 f"g{g}": int(
                     keep_mask(keys=bundle.fold.step_arrays[STEP_ENS.name][0].keys, group=g).sum()
                 )
-                // N_GROUPS
+                // (N_GROUPS + 1 if mode == "all15" else N_GROUPS)
                 for g in range(OOF_GROUPS)
             }
         }
         for mode, bundle in bundles.items()
     }
     write_atomic(path=staging / "diagnostics.json", text=json.dumps(diagnostics, indent=2))
+    for mode, one in diagnostics.items():
+        print(
+            f"Diagnostics ({mode}) {month} s{seed}: "
+            f"out-of-fold MAE {one.get('oof_group_mae_mw')} MW, "
+            f"test MAE {one.get('test_group_mae_mw')} MW, "
+            f"monthly mean-error sd {one.get('oof_monthly_mean_error_sd_mw')} MW, "
+            f"smallest out-of-fold training rows {min(one['oof_train_hours'].values())}.",
+            flush=True,
+        )
     write_atomic(path=staging / "losses.json", text=json.dumps(losses))
-    gpu_seconds = sum(b.gpu_seconds for b in bundles.values()) + joint_seconds
+    stage1_seconds = sum(b.gpu_seconds for b in bundles.values())
+    gpu_seconds = stage1_seconds + joint_seconds
     summary = {
         "month": month,
         "seed": seed,
@@ -1193,6 +1217,8 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
         "smoke": smoke,
         "device": device,
         "gpu_seconds": gpu_seconds,
+        "stage1_gpu_seconds": stage1_seconds,
+        "joint_gpu_seconds": joint_seconds,
         "seconds": time.monotonic() - started,
         "peak_gpu_gb": torch.cuda.max_memory_allocated() / 1e9
         if device.startswith("cuda")

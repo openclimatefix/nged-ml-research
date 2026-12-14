@@ -230,9 +230,9 @@ def test_the_national_loss_reaches_stage_one_and_the_gradient_is_finite() -> Non
 
 def test_ridge_recovers_a_linear_map() -> None:
     """Check that ridge recovers a linear map."""
+    pytest.importorskip("torch")
     from e00803_stage2 import fit_ridge
 
-    pytest.importorskip("torch")
     rng = np.random.default_rng(0)
     x = rng.normal(size=(500, 5))
     y = x @ np.array([1.0, -2.0, 0.5, 0.0, 3.0]) + 4.0
@@ -350,3 +350,66 @@ def test_the_contrasts_and_the_levels_match_the_plan() -> None:
     assert cfg.STAGE2_INPUTS == 42
     assert len(cfg.plan_jobs(stage="S")) == 12
     assert len(cfg.plan_jobs(stage="F")) == 111
+
+
+def test_keep_mask_selects_the_same_rows_as_drop_group() -> None:
+    """Check that the chain's row mask and the look-ahead check's filter keep the same dates."""
+    pytest.importorskip("torch")
+    from e00803_chain import keep_mask
+
+    dates = pl.date_range(date(2019, 1, 1), date(2021, 6, 30), "1d", eager=True)
+    frame = pl.DataFrame({"local_date": dates})
+    for group in range(cfg.OOF_GROUPS):
+        mask = keep_mask(keys=frame, group=group)
+        kept = e00803_oof.drop_group(frame=frame, group=group)
+        assert frame.filter(pl.Series(mask))["local_date"].to_list() == kept["local_date"].to_list()
+    assert keep_mask(keys=frame, group=None).all()
+
+
+def test_stop_lines_count_each_part_and_failed_pairs(tmp_path: Path) -> None:
+    """Check that stage F has separate stage 1 and fine-tune stop lines and counts failed time."""
+    import e00803_launch
+
+    log = tmp_path / "phases.jsonl"
+    base = {"stage": "F", "device": "cuda", "month": "2020-01", "seed": 0}
+    lines = [
+        {
+            **base,
+            "exit_code": 0,
+            "seconds": 9.0,
+            "gpu_seconds": 8.0,
+            "stage1_gpu_seconds": 8.0,
+            "joint_gpu_seconds": 0.0,
+        },
+        {
+            **base,
+            "exit_code": 1,
+            "seconds": 3600.0,
+            "gpu_seconds": 0.0,
+            "stage1_gpu_seconds": 0.0,
+            "joint_gpu_seconds": 0.0,
+        },
+    ]
+    log.write_text("\n".join(json.dumps(line) for line in lines) + "\n")
+    assert e00803_launch.logged_gpu_hours(log_path=log, stage="F") == pytest.approx(1 + 8 / 3600)
+    assert e00803_launch.logged_gpu_hours(log_path=log, stage="F", part="joint_gpu_seconds") == 0.0
+    assert e00803_launch.stop_line_reached(log_path=log, stage="F") is None
+    big = {
+        **base,
+        "exit_code": 0,
+        "seconds": 1.0,
+        "gpu_seconds": 3.1 * 3600,
+        "stage1_gpu_seconds": 0.0,
+        "joint_gpu_seconds": 3.1 * 3600,
+    }
+    log.write_text(json.dumps(big) + "\n")
+    assert "joint_gpu_seconds" in (e00803_launch.stop_line_reached(log_path=log, stage="F") or "")
+
+
+def test_score_final_refuses_a_missing_pair(tmp_path: Path) -> None:
+    """Check that the final scorer raises when a pair has no done file."""
+    pytest.importorskip("torch")
+    import e00803_score
+
+    bad = e00803_score.bad_pairs(root=tmp_path, months=["2023-01"], seeds=(0, 1))
+    assert bad == {("2023-01", 0), ("2023-01", 1)}

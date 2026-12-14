@@ -8,8 +8,8 @@ development months, 3 seeds, the four main arms). The launcher
   approval file `approvals/full.json` exists (the hold on experiment 799's pre-training verdict);
 - refuses when another process holds the GPU (`EXIT_GPU_BUSY`), and checks again before each pair;
 - stops at a pair boundary when a stop line of GPU-process-hours is reached (`EXIT_STOP_LINE`):
-  4 for the screen, 15 for the full run (12 for stage 1 and 3 for the fine-tunes, which one pair
-  does not separate), and 20 in all;
+  4 for the screen, 12 for the full run's stage 1 fits and 3 for its fine-tunes (each summed
+  separately, with a failed pair's wall seconds counted), and 20 in all;
 - starts each pair as a child process with one BLAS thread, and appends one line per pair to
   `logs/phases.jsonl`: the device, the start and end times, the pair's GPU seconds, and the exit
   code.
@@ -39,6 +39,7 @@ from e00803_gate import (
     EXIT_GATE,
     EXIT_GPU_BUSY,
     EXIT_PHASE_REFUSED,
+    EXIT_SHORT_FOLD,
     EXIT_STOP_LINE,
     add_common_arguments,
     gate_or_smoke,
@@ -64,40 +65,81 @@ SINGLE_THREAD_ENVIRONMENT: Final[dict[str, str]] = {
     "MKL_NUM_THREADS": "1",
     "OPENBLAS_NUM_THREADS": "1",
 }
-STAGE_STOP_LINES: Final[dict[str, float]] = {
-    "S": STOP_LINE_SCREEN_GPU_HOURS,
-    "F": STOP_LINE_FULL_STAGE1_GPU_HOURS + STOP_LINE_FULL_H3_GPU_HOURS,
-}
+STAGE_STOP_LINES: Final[dict[str, float]] = {"S": STOP_LINE_SCREEN_GPU_HOURS}
+"""The stop line on all of a stage's GPU time; stage `F` has two lines of its own, below."""
 LOOKAHEAD_REPORTS: Final[tuple[str, ...]] = ("09utc", "training_targets")
 """Experiment 799's look-ahead reports that 803 needs, each clean."""
+OWN_LOOKAHEAD_REPORTS: Final[tuple[str, ...]] = ("blocks", "canary")
+"""803's own look-ahead reports under the output root, each clean."""
 
 
-def logged_gpu_hours(*, log_path: Path, stage: str | None = None) -> float:
-    """Return the GPU-process-hours the log records, for one stage or for all."""
+def logged_gpu_hours(
+    *, log_path: Path, stage: str | None = None, part: str = "gpu_seconds"
+) -> float:
+    """Return the GPU-process-hours the log records, for one stage or for all.
+
+    A failed pair on the GPU counts its wall seconds, because the summary of a failed pair is
+    missing and its time was still spent.
+
+    Args:
+        log_path: The phase log.
+        stage: Only this stage, or None for all.
+        part: `gpu_seconds` (all of a pair), `stage1_gpu_seconds`, or `joint_gpu_seconds`.
+
+    Returns:
+        The GPU-process-hours.
+    """
     if not log_path.exists():
         return 0.0
     seconds = 0.0
     for line in log_path.read_text().splitlines():
         record = json.loads(line)
-        if record.get("exit_code") == 0 and (stage is None or record["stage"] == stage):
-            seconds += record["gpu_seconds"] if record["device"].startswith("cuda") else 0.0
+        if stage is not None and record["stage"] != stage:
+            continue
+        if not record["device"].startswith("cuda"):
+            continue
+        if record["exit_code"] != 0:
+            seconds += record["seconds"] if part != "joint_gpu_seconds" else 0.0
+        else:
+            seconds += record.get(part, 0.0)
     return seconds / 3600
 
 
 def stop_line_reached(*, log_path: Path, stage: str) -> str | None:
     """Return which stop line the log has reached, or None."""
-    if logged_gpu_hours(log_path=log_path, stage=stage) >= STAGE_STOP_LINES[stage]:
-        return f"stage {stage} reached its stop line of {STAGE_STOP_LINES[stage]} GPU-process-hours"
+    if stage in STAGE_STOP_LINES:
+        if logged_gpu_hours(log_path=log_path, stage=stage) >= STAGE_STOP_LINES[stage]:
+            return (
+                f"stage {stage} reached its stop line of {STAGE_STOP_LINES[stage]} "
+                "GPU-process-hours"
+            )
+    else:
+        for part, line in (
+            ("stage1_gpu_seconds", STOP_LINE_FULL_STAGE1_GPU_HOURS),
+            ("joint_gpu_seconds", STOP_LINE_FULL_H3_GPU_HOURS),
+        ):
+            if logged_gpu_hours(log_path=log_path, stage=stage, part=part) >= line:
+                return f"stage {stage} reached its {part} stop line of {line} GPU-process-hours"
     if logged_gpu_hours(log_path=log_path) >= STOP_LINE_TOTAL_GPU_HOURS:
         return f"the experiment reached its {STOP_LINE_TOTAL_GPU_HOURS} GPU-process-hours"
     return None
 
 
-def lookahead_problem() -> str | None:
-    """Return why experiment 799's look-ahead reports do not clear the run, or None."""
-    root = ML_EXPERIMENTS_DATA_DIR / INPUT_ROOT_SLUG
-    for name in LOOKAHEAD_REPORTS:
-        path = root / "lookahead" / f"{name}.json"
+def lookahead_problem(*, root: Path) -> str | None:
+    """Return why the look-ahead reports do not clear the run, or None.
+
+    Args:
+        root: 803's output root, whose `lookahead/` folder holds the `blocks` and `canary` reports.
+
+    Returns:
+        The reason, naming the report, or None when 799's reports and 803's both exist and are
+        clean.
+    """
+    paths = [
+        ML_EXPERIMENTS_DATA_DIR / INPUT_ROOT_SLUG / "lookahead" / f"{name}.json"
+        for name in LOOKAHEAD_REPORTS
+    ] + [root / "lookahead" / f"{name}.json" for name in OWN_LOOKAHEAD_REPORTS]
+    for path in paths:
         if not path.exists():
             return f"{path} is missing"
         report = json.loads(path.read_text())
@@ -110,7 +152,7 @@ def refuse_stage(*, root: Path, stage: str, smoke: bool) -> str | None:
     """Return why a stage may not start, or None."""
     if smoke:
         return None
-    problem = lookahead_problem()
+    problem = lookahead_problem(root=root)
     if problem:
         return problem
     if stage == "F":
@@ -203,11 +245,7 @@ def run_stage(
             check=False,
         )
         summary = pair_dir(root=root, month=job.month, seed=job.seed) / "summary.json"
-        gpu_seconds = (
-            json.loads(summary.read_text()).get("gpu_seconds", 0.0)
-            if done.returncode == 0 and summary.exists()
-            else 0.0
-        )
+        times = json.loads(summary.read_text()) if done.returncode == 0 and summary.exists() else {}
         record = {
             "stage": stage,
             "month": job.month,
@@ -216,7 +254,9 @@ def run_stage(
             "start": start.isoformat(),
             "end": datetime.now(UTC).isoformat(),
             "seconds": time.monotonic() - tick,
-            "gpu_seconds": gpu_seconds,
+            "gpu_seconds": times.get("gpu_seconds", 0.0),
+            "stage1_gpu_seconds": times.get("stage1_gpu_seconds", 0.0),
+            "joint_gpu_seconds": times.get("joint_gpu_seconds", 0.0),
             "exit_code": done.returncode,
         }
         with log_path.open("a") as handle:
@@ -224,6 +264,9 @@ def run_stage(
         if done.returncode != 0:
             failed += 1
             print(f"Pair {job.month} s{job.seed} exited {done.returncode}.", flush=True)
+            if done.returncode == EXIT_SHORT_FOLD:
+                print("Stopping: a short fold needs the manager's decision.", flush=True)
+                return EXIT_SHORT_FOLD
     return EXIT_CHAIN_FAILED if failed else 0
 
 

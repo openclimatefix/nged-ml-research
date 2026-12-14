@@ -70,8 +70,19 @@ PINNED_IMPORT_HASHES: Final[dict[str, str]] = {
     "e00560_model.py": "d087f1c5a91f86046f30c8e1eb080b46913137b699bd3addc08d840fd37d4273",
     "e00559_model.py": "c1c4c97768b66c80e99a8532970bf9ba333625d0dc901b4e5f597fb1a7075f9b",
     "e00397_models.py": "c93170a7cd0d1c1859f8ce91bf3bac4345899db538e1a3041a366c01c6eb265f",
+    "e00572_model.py": "7ed2388da51ad4cecfe9add2c549d235e6db0fcd3fee38f19ca0d022292c3331",
+    "e00574_model.py": "b3e775daae1684eb810c5ef348d4d750f47103fed916393652c2c2c7176df663",
+    "e00591_model.py": "33a2e8be6a4a617891e2bbe69cea645cc7f064a7951b0e54e4470c1c14aafaee",
+    "e00545_model.py": "d2e6183e6c0e2d7bf8ed873b66b0e5dfeef55e1aca500da00ce6a3a7588db266",
+    "e00778_settings.py": "a79dc10dfff6b0242c51414ca630dcbcae5e626d54b985b9995a06f984ba20af",
+    "e00778_tables.py": "5940036e531473206a8ed0d5a33366b39d90da619d0d79bf5ccd0564e32da205",
+    "e00799_paths.py": "1b7780047cabd1d049bb1acf3163a1318da619176c734a5b947683acd92e1276",
 }
-"""The sha256 of each imported file (experiments 799, 778, 677, 560, 559, 397) at 26868b5d0."""
+"""The sha256 of each imported file at commit 26868b5d0 (experiments 799, 778, 677, and earlier)."""
+
+
+EXIT_SHORT_FOLD: Final[int] = 10
+"""A pair stopped because a fold has too few hours for an out-of-fold network."""
 
 
 class GateError(RuntimeError):

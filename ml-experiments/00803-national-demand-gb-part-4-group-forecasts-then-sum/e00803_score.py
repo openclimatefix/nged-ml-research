@@ -50,6 +50,7 @@ from e00803_gate import (
     failure_path,
     gate_or_smoke,
     pair_dir,
+    pair_finished,
     write_atomic,
 )
 from e00803_settings import (
@@ -60,12 +61,14 @@ from e00803_settings import (
     CONTROL_LEVEL,
     DESCRIPTIVE_CONTRASTS,
     FAILED_CHAIN_SHARE,
+    FULL_RUN_STAGE1_FITS,
     FUTILITY_SHARE,
     INPUT_ROOT_SLUG,
     REFERENCE_ARM,
     REFERENCE_ROOT_SLUG,
     RUN,
     SCREEN_ARMS,
+    STOP_LINE_FULL_STAGE1_GPU_HOURS,
 )
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
@@ -160,7 +163,13 @@ def group_losses(
 
 
 def gather(
-    *, root: Path, months: list[str], seeds: tuple[int, ...], arms: list[str], source: Path
+    *,
+    root: Path,
+    months: list[str],
+    seeds: tuple[int, ...],
+    arms: list[str],
+    source: Path,
+    skip: frozenset[tuple[str, int]] = frozenset(),
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Read the pairs one month and one seed at a time and keep their losses.
 
@@ -170,15 +179,22 @@ def gather(
         seeds: The seeds.
         arms: The arms to read.
         source: Experiment 793's data folder.
+        skip: Pairs (month, seed) to leave out of every system, which the screen does for pairs
+            that failed; the final score allows none.
 
     Returns:
         The national losses (arms, K1, and the benchmarks) and the group losses (stage 1 and K1).
+
+    Raises:
+        FileNotFoundError: A pair that is not skipped lacks an arm's stored forecasts.
     """
     rows = scored_national_rows(source=source, origin=ORIGIN, months=months)
     national: list[pl.DataFrame] = []
     groups: list[pl.DataFrame] = []
     for month in months:
         for seed in seeds:
+            if (month, seed) in skip:
+                continue
             national.append(
                 national_chain_losses(
                     settings=RUN,
@@ -192,12 +208,11 @@ def gather(
             )
             national.append(k1ns_losses(month=month, seed=seed, rows=rows))
             for arm in arms:
-                if (
-                    pair_dir(root=root, month=month, seed=seed) / arm / "predictions.parquet"
-                ).exists():
-                    national.extend(
-                        [arm_losses(root=root, arm=arm, month=month, seed=seed, rows=rows)]
-                    )
+                path = pair_dir(root=root, month=month, seed=seed) / arm / "predictions.parquet"
+                if not path.exists():
+                    msg = f"{path} is missing: arm {arm} of {month} seed {seed} was not stored"
+                    raise FileNotFoundError(msg)
+                national.append(arm_losses(root=root, arm=arm, month=month, seed=seed, rows=rows))
             groups.extend(
                 group_losses(
                     root=root,
@@ -249,24 +264,80 @@ def reference_maes(
     }
 
 
-def failed_pairs(*, root: Path, months: list[str], seeds: tuple[int, ...]) -> tuple[int, int]:
-    """Return how many pairs failed or did not finish, and how many were planned."""
-    bad = sum(
-        1
+def bad_pairs(
+    *, root: Path, months: list[str], seeds: tuple[int, ...]
+) -> frozenset[tuple[str, int]]:
+    """Return the pairs that failed, did not finish, or finished under other code."""
+    return frozenset(
+        (month, seed)
         for month in months
         for seed in seeds
         if failure_path(root=root, month=month, seed=seed).exists()
-        or not (pair_dir(root=root, month=month, seed=seed) / "done.json").exists()
+        or not pair_finished(folder=pair_dir(root=root, month=month, seed=seed))
     )
-    return bad, len(months) * len(seeds)
+
+
+def diagnostics_table(*, root: Path, months: list[str], seeds: tuple[int, ...]) -> dict[str, Any]:
+    """Return each pair's out-of-fold and test-month diagnostics, keyed by month and seed."""
+    out: dict[str, Any] = {}
+    for month in months:
+        for seed in seeds:
+            path = pair_dir(root=root, month=month, seed=seed) / "diagnostics.json"
+            if path.exists():
+                out[f"{month}_s{seed}"] = json.loads(path.read_text())
+    return out
+
+
+def print_diagnostics(*, diagnostics: dict[str, Any]) -> None:
+    """Print one line per pair: out-of-fold against test-month group error, and the row count."""
+    for key, modes in diagnostics.items():
+        for mode, one in modes.items():
+            print(
+                f"{key} {mode}: out-of-fold group MAE {one['oof_group_mae_mw']:.1f} MW, "
+                f"test {one['test_group_mae_mw']} MW, "
+                f"monthly mean-error sd {one['oof_monthly_mean_error_sd_mw']} MW, "
+                f"smallest out-of-fold training rows {min(one['oof_train_hours'].values())}.",
+                flush=True,
+            )
+
+
+def projected_full_stage1_hours(*, root: Path, months: list[str], seeds: tuple[int, ...]) -> dict:
+    """Project the full run's stage 1 GPU-process-hours from the screen's measured fits."""
+    seconds: list[float] = []
+    for month in months:
+        for seed in seeds:
+            path = pair_dir(root=root, month=month, seed=seed) / "losses.json"
+            if not path.exists():
+                continue
+            for key, results in json.loads(path.read_text()).items():
+                if key.startswith("stage1_groups_"):
+                    seconds.append(sum(step["seconds"] for step in results))
+    if not seconds:
+        return {}
+    mean = sum(seconds) / len(seconds)
+    fits = FULL_RUN_STAGE1_FITS
+    return {
+        "measured_fits": len(seconds),
+        "mean_fit_seconds": mean,
+        "full_run_stage1_fits": fits,
+        "projected_stage1_gpu_hours": mean * fits / 3600,
+        "asks_manager": mean * fits / 3600 > STOP_LINE_FULL_STAGE1_GPU_HOURS,
+    }
 
 
 def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
     """Score the screen: arms' MAE, the futility gate, the descriptive controls, and the groups."""
     months = list(RUN.country.screen_months)
-    bad, total = failed_pairs(root=root, months=months, seeds=RUN.seeds)
+    bad = bad_pairs(root=root, months=months, seeds=RUN.seeds)
+    total = len(months) * len(RUN.seeds)
+    print(f"{len(bad)} of {total} pairs left out of every system: {sorted(bad)}", flush=True)
     losses, groups = gather(
-        root=root, months=months, seeds=RUN.seeds, arms=list(SCREEN_ARMS), source=source
+        root=root,
+        months=months,
+        seeds=RUN.seeds,
+        arms=list(SCREEN_ARMS),
+        source=source,
+        skip=bad,
     )
     table = metrics(rows=losses)
     mae = dict(zip(table["system"].to_list(), table["mae_mw"].to_list(), strict=True))
@@ -277,8 +348,8 @@ def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
             f"{mae[REFERENCE_ARM]:.1f} MW by more than "
             f"{FUTILITY_SHARE:.0%} on the same rows"
         )
-    if bad / total > FAILED_CHAIN_SHARE:
-        reasons.append(f"{bad} of {total} pairs failed ({bad / total:.1%})")
+    if len(bad) / total > FAILED_CHAIN_SHARE:
+        reasons.append(f"{len(bad)} of {total} pairs failed ({len(bad) / total:.1%})")
     controls = {
         f"{name}_minus_h1": contrast(
             losses=losses,
@@ -298,14 +369,10 @@ def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
         level=CONTROL_LEVEL,
         block="month",
     )
-    diagnostics = {
-        f"{month}_s{seed}": json.loads(
-            (pair_dir(root=root, month=month, seed=seed) / "diagnostics.json").read_text()
-        )
-        for month in months
-        for seed in RUN.seeds
-        if (pair_dir(root=root, month=month, seed=seed) / "diagnostics.json").exists()
-    }
+    diagnostics = diagnostics_table(root=root, months=months, seeds=RUN.seeds)
+    print_diagnostics(diagnostics=diagnostics)
+    projection = projected_full_stage1_hours(root=root, months=months, seeds=RUN.seeds)
+    print(f"Projected full-run stage 1 cost: {projection}", flush=True)
     result = {
         "advance": not reasons,
         "reasons": reasons,
@@ -314,6 +381,7 @@ def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
         "controls_descriptive": controls,
         "group_table": group_table(groups=groups).to_dicts(),
         "diagnostics": diagnostics,
+        "full_run_projection": projection,
         "references": reference_maes(
             root=root,
             months=months,
@@ -333,6 +401,10 @@ def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
 def score_final(*, root: Path, source: Path) -> dict[str, Any]:
     """Score the full run: the seven contrasts, the verdict, the references, and the groups."""
     months = list(RUN.country.dev_months)
+    bad = bad_pairs(root=root, months=months, seeds=RUN.seeds)
+    if bad:
+        msg = f"{len(bad)} pairs are missing, failed, or stale: {sorted(bad)}"
+        raise RuntimeError(msg)
     losses, groups = gather(
         root=root,
         months=months,
@@ -382,6 +454,7 @@ def score_final(*, root: Path, source: Path) -> dict[str, Any]:
         },
         "metrics": metrics(rows=losses).to_dicts(),
         "group_table": group_table(groups=groups).to_dicts(),
+        "diagnostics": diagnostics_table(root=root, months=months, seeds=RUN.seeds),
         "references": reference_maes(
             root=root,
             months=months,

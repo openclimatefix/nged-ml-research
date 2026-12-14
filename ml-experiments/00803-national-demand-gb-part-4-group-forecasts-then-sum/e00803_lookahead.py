@@ -38,6 +38,7 @@ from e00803_gate import SCRATCH_DIR, experiment_dir, write_atomic
 from e00803_oof import drop_group, in_embargo, oof_group
 from e00803_paths import CODE_DIR, pythonpath
 from e00803_settings import (
+    ARM_BY_NAME,
     HELD_WEEK_ANCHOR,
     OOF_EMBARGO_DAYS,
     OOF_GROUPS,
@@ -158,7 +159,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("check", choices=["blocks", "canary"])
     parser.add_argument("--month", default="2022-06")
-    parser.add_argument("--arms", default="h1,h2")
+    parser.add_argument("--arms", default=",".join(ARM_BY_NAME))
     args = parser.parse_args()
     sys.exit(
         run_blocks() if args.check == "blocks" else run_canary(month=args.month, arms=args.arms)

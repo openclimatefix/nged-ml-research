@@ -153,7 +153,8 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 - **Controls on the 4 screen months only:** `H1-ins` (stage 2 trained on stage 1's in-sample
   forecasts of its own training rows) shows the size of the training-data trap; `H1-held` (stage 2
   trained only on the one week in 12 that stage 1 held out for early stopping) tests the cheap
-  alternative to the out-of-fold forecasts; `H1-all15` (stage 1 is K1 trained on all 15 series,
+  alternative to the out-of-fold forecasts (it trains on the held weeks of even index and stops
+  early on those of odd index); `H1-all15` (stage 1 is K1 trained on all 15 series,
   national rows kept, and stage 2 reads only the 14 group outputs) measures the effect of the
   training rows, so `H1` minus `H1-all15` separates the training rows from the route.
 - **`H1-P` (descriptive, outside the family):** `H1` with a stage 1 pre-trained as experiment 799's
@@ -220,7 +221,8 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   through 799's scorer functions imported unedited. Stage 1 seed pairs with stage 2 seed.
 - **Screen and the hold on the full run.** The screen runs on 799's plain K1 recipe, with no
   pre-training, on the 4 screen months with 3 seeds. The futility gate compares `H1`'s 3-seed mean
-  MAE with K1's 3-seed mean on the same rows and stops the experiment when `H1` is more than 8%
+  MAE with `K1-Ns`'s 3-seed mean on the same rows (the comparator of C1, about 3% stricter than K1
+  would be) and stops the experiment when `H1` is more than 8%
   above, or when more than 5% of chains fail. 799 showed a 4-month screen understated K1's gap to
   NESO, so the screen gates futility and supports no claim. The screen-only controls are
   descriptive. Four months give 4 resampling units (a t interval with 3 degrees of freedom) and
@@ -234,8 +236,8 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 - **Power.** The ±62 MW of 799's K1-L minus K1 is the narrowest figure available, because K1-L is a
   post-processing of K1's own forecasts. `H1` and K1 are different networks trained on different
   rows, so their paired interval sits between ±62 MW and the ±90 to ±100 MW of 799's K1 against `GK`
-  and NESO, which is 8% to 13% of K1's MAE. A verdict of supported needs a gain of roughly 10% or
-  more, and a 2% gain (15 MW) cannot be resolved on 41 months of one national series.
+  and NESO, which is 8% to 13% of K1's MAE. A verdict of supported needs a gain of roughly 10% to
+  15%, and a 2% gain (15 MW) cannot be resolved on 41 months of one national series.
 
 ## Group-level and structure outputs
 
@@ -260,7 +262,12 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 - **What the summation learned:** the network has no attention, so the page plots the average
   derivative of the national median with respect to each group's mixture mean (over the test rows,
   per fold, with the spread over folds), the `H0` ridge coefficients beside them, and the same
-  derivative at each hour of the day.
+  derivative at each hour of the day. Every pair stores each arm's stage 2 network (`stage2.pt`)
+  and the fine-tuned stage 1 of `H3a` and `H3b` (`stage1_finetuned.pt`), so the figure needs no
+  refit. The figure's code lives in a separate folder (`ml-experiments/00803-.../figures/`), so
+  writing it changes no hashed top-level script and no finished pair becomes stale. `H3` stores no
+  held-week (`val`) rows, because its early-stop rows would need the fine-tuned stage 1, and the
+  scorer reads test rows only.
 - **Plots:** the national forecast against INDO for four winter days and four summer days, the
   losses of stage 1, stage 2, and `H3` for one fold and seed per arm, the monthly differences of
   each contrast, and the out-of-fold against test-month diagnostics. The write-up lists every input
