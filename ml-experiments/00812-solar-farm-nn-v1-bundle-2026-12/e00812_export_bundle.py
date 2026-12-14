@@ -76,6 +76,14 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 REPO_DIR: Final[Path] = CODE_DIR.parents[1]
 PINNED_807_COMMIT: Final[str] = "cb90043ba8ba93d3efc36e5187969a513562ba9e"
+MAIN_807_MERGE_COMMIT: Final[str] = "ffa3ab014"
+EXPERIMENT_807_STATEMENT: Final[str] = (
+    "Experiment 807's code was run from its reviewed pull-request commit "
+    f"{PINNED_807_COMMIT[:9]}. The pull request was later squash-merged into main as "
+    f"{MAIN_807_MERGE_COMMIT}. Experiment 807's top-level Python files in main differ from "
+    f"{PINNED_807_COMMIT[:9]} only in docstrings and one test string, and the code is "
+    "AST-identical."
+)
 FOLDER_807: Final[str] = "00807-solar-calibrator-coverage-loss"
 EXPERIMENT_PREFIXES: Final[tuple[str, ...]] = (
     "00666",
@@ -450,6 +458,8 @@ def research_commit() -> dict[str, object]:
     return {
         "commit": git_output(folder=REPO_DIR, args=["rev-parse", "HEAD"]),
         "experiment_807_checkout_commit": head_807,
+        "experiment_807_main_merge_commit": MAIN_807_MERGE_COMMIT,
+        "experiment_807_note": EXPERIMENT_807_STATEMENT,
         "clean_under_ml_experiments_and_docs": not dirty,
     }
 
@@ -1313,6 +1323,11 @@ rows per farm. The model did not run on night rows (apparent zenith at the end l
 minutes at or above 90 degrees), on rows beyond lead 347.5 hours, or on rows with a non-finite
 input. On every other row, all columns are non-null. `config.json` records the rule under
 `shared.fixtures.null_mask`.
+
+## Experiment 807's code
+
+**{EXPERIMENT_807_STATEMENT}** `manifest.json` records both commits under
+`research_git`.
 
 ## Training rows
 

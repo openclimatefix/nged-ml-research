@@ -530,3 +530,13 @@ def test_config_records_the_fixture_null_convention(export: ModuleType) -> None:
     assert fixtures["inputs_unmasked"] is False
     assert "null exactly on the rows where the model did not run" in fixtures["null_mask"]
     assert "## Fixture null convention" in export.readme_text(built_utc="x")
+
+
+def test_readme_and_constants_record_both_experiment_807_commits(export: ModuleType) -> None:
+    """Check that the README names the pinned commit, the main merge commit, and the statement."""
+    text = " ".join(export.readme_text(built_utc="2026-12-15T08:00:00Z").split())
+    assert export.PINNED_807_COMMIT[:9] == "cb90043ba"
+    assert export.MAIN_807_MERGE_COMMIT == "ffa3ab014"
+    assert " ".join(export.EXPERIMENT_807_STATEMENT.split()) in text
+    assert "only in docstrings and one test string" in text
+    assert "AST-identical" in text
