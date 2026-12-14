@@ -10,13 +10,14 @@ status: planned
 date: 2026-12-14
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: about 2,500 short chains (stage 1 fits, stage 2
-  fits, fine-tunes), their forecasts for the 14 groups and Great Britain, the model state files,
-  and the scores, all private. (2) More than one defensible design: yes (how the stage 2 training
-  forecasts are made out of fold, what the summation network reads, whether the encoders are
-  frozen copies), so each choice is fixed below with its reason. (3) Spans code whose callers
-  cannot be named without searching: yes, it imports experiment 799's world builder, network,
-  trainer, and scorer. New fit code, so the full review tier.
+  Anything else (not simple). (1) What gets stored: about 1,350 short chains (123 pairs of month and
+  seed, each with 5 stage 1 fits, 2 fine-tunes, 2 stage 2 fits, and a ridge fit, plus the screen
+  controls), their forecasts for the 14 groups and Great Britain, the model state files, and the
+  scores, all private. (2) More than one defensible design: yes (how the stage 2 training
+  forecasts are made out of fold, what the summation network reads, how the encoders are
+  trained), so each choice is fixed below with its reason. (3) Spans code whose callers cannot be
+  named without searching: yes, it imports experiment 799's world builder, network, trainer, and
+  scorer. New fit code, so the full review tier.
 hypothesis: >-
   A neural network that sums the forecasts of Great Britain's 14 grid supply point (GSP) groups,
   with the forecasts of each group made by experiment 799's K1 network trained on the 14 groups
@@ -25,15 +26,18 @@ hypothesis: >-
   (which forecasts the national series directly), over the 41 development months January 2023 to
   May 2026.
 prediction: >-
-  Written before any fit. Experiment 799's K1 scored 752 MW over the 41 months. C1 (`H1` minus K1):
-  `H1`'s MAE between 3% below and 6% above K1's, so 730 to 800 MW; the most likely result is a
-  difference inside the interval's half-width of about 62 MW. C2 (`H2` minus K1): 0% to 7% above.
-  C3 (`H3a` minus K1) and C4 (`H3b` minus K1): 4% below to 5% above. C5 (`H3a` minus `H1`) and C6
-  (`H3b` minus `H1`): 0% to 4% below. C7 (`H1` minus `H2`): 0% to 3% below. The plain sum of the 14
-  group medians has an MAE 8% to 20% above K1's, because the groups are netted AGV demand and the
-  national series is INDO. On the 4 screen months, the control whose stage 2 reads in-sample group
-  forecasts (`H1-ins`) scores 2% to 10% above `H1`. The group MAE of stage 1 is within 3% of
-  K1's group MAE.
+  Written before any fit. Experiment 799's K1 scored 752 MW over the 41 months. C1 (`H1` minus
+  K1): `H1`'s MAE between 3% below and 6% above K1's, so 730 to 800 MW; the most likely result is
+  a difference inside the interval's half-width of 62 to 100 MW. C2 (`H2` minus K1): 0% to 7%
+  above. C3 (`H3a` minus K1) and C4 (`H3b` minus K1): 4% below to 5% above. C5 (`H3a` minus `H1`)
+  and C6 (`H3b` minus `H1`): 0% to 2% below, because `H3` starts from `H1` with small learning
+  rates and keeps `H1`'s weights when the held-out loss does not improve. C7 (`H1` minus `H2`):
+  0% to 3% below. The plain sum of the 14 group medians has an MAE 8% to 20% above K1's, because
+  the groups are netted AGV demand and the national series is INDO. On the 4 screen months,
+  `H1-ins` (stage 2 reads in-sample group forecasts) scores 2% to 10% above `H1`, and
+  `H1-held` scores 0% to 8% above `H1`. The direction of the bias that the out-of-fold forecasts
+  carry is not predicted; the plan measures it (see "Design choices"). Stage 1's group MAE is
+  within 3% of K1's group MAE.
 decision_rule: >-
   Exploratory family of 7 contrasts (C1 to C7), each with a 99.29% interval (Bonferroni across 7)
   from 20,000 resamples of whole calendar months of target days over the seeds 0, 1, and 2, through
@@ -42,10 +46,15 @@ decision_rule: >-
   C1 does, with `H1`'s MAE against 0.98 times K1's: supported when the upper bound is below zero
   and the t interval agrees; small gain when that interval contains zero and the plain
   difference's upper bound is below zero; refuted when the plain difference's lower bound is above
-  zero; inconclusive otherwise. The 2% threshold is set by the cost of adopting two networks
-  (stage 1 and stage 2) and a GPU refit of 5 stage 1 fits each month, where K1 needs one network.
-  C2 to C7 set no verdict, and each reports its interval and its sign. The `H1-ins` and `H1-held`
-  controls are outside the family and use a 95% interval.
+  zero; inconclusive otherwise. C1 answers the practical question (does the two-stage system beat
+  K1) and cannot attribute a difference to the route, because stage 1 trains on different rows
+  from K1 (the screen-only control `H1-all15` separates the two). A verdict of supported needs a
+  gain of roughly 10% or more, because the interval's half-width is 62 to 100 MW (8% to 13% of
+  K1's MAE), while the smallest gain worth adopting is 2%. The 2% threshold is set by the cost of
+  adopting two networks (stage 1 and stage 2) and a GPU refit of 5 stage 1 fits each month, where
+  K1 needs one network. C2 to C7 set no verdict, and each reports its interval and its sign. The
+  controls (`H1-ins`, `H1-held`, `H1-all15`) and the `H1-P` arm sit outside the family and use a
+  95% interval.
 benchmark: >-
   Experiment 799's `K1` (stored forecasts, same folds, seeds, and origin), and experiment 793's
   stored `GK`, NESO's day-ahead forecast, the debiased NESO forecast, and the climatology, as
@@ -58,7 +67,9 @@ metric: >-
 verdict: null
 ---
 
-**Status: plan, awaiting the Opus plan review. No code has run and no number exists.**
+**Status: plan, revised after the first Opus plan review (4 blocking findings, 10 to fix, 6 nits;
+each answer is in `PLAN_REVIEW_TRIAGE.md` beside the code folder). No code has run and no number
+exists.**
 
 ## The question in plain words
 
@@ -73,104 +84,192 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 
 - **`K1` (reference):** experiment 799's stored chains, unchanged, plus experiment 793's stored GAM
   with a Kalman filter (`GK`) and NESO's stored forecasts.
-- **Stage 1 (shared by every `H` arm):** one K1 network (experiment 799's `GbK1`, the same two-step
-  recipe) trained on the 14 group series only, with no national rows. It forecasts each group's
-  hourly demand as a mixture of three Gaussians. Stage 1 differs from K1 in that its training
-  rows hold no national series, so `H1` minus K1 changes the route and the training rows together.
-- **`H1` (two stages, frozen group forecasters):** stage 2 is a summation network that reads (a)
-  for each of the 14 groups, five quantiles of its forecast (q05, q25, q50, q75, q95), standardised
-  with the group's training mean and standard deviation (70 inputs); (b) the lag block of
-  experiment 799's national row (the national demand one day and one week earlier, as known at
-  09:00 UTC, with the same vintage rules); and (c) the national population-weighted weather and the
-  British calendar columns of experiment 799's national row, read by a fresh weather encoder and a
-  fresh date-time encoder with K1's widths. The encoders are not copies of stage 1's: stage 1's
-  encoders take a group embedding as an input, and no national embedding exists because stage 1
-  has no national rows. The mixer is K1's two-layer mixer. The output is the national mixture of 3
-  Gaussians, and the three means add the prediction of a ridge regression of the standardised
-  national target on the 14 group medians, fitted on the stage 2 training rows only.
-- **`H2` (summation sees only the 14 forecasts):** `H1` without the weather and date-time encoders.
-  The ridge offset and the national lag block stay, because the 14 groups are netted AGV demand
-  and the national series is INDO, so the summation needs the national level to learn the mapping.
-  `H1` minus `H2` therefore asks whether the national weather and calendar add anything beyond the
-  group forecasts and the national lags.
-- **`H3a` and `H3b` (fine-tuned by the national task):** start from `H1`, unfreeze the stage 1
-  network, and train stage 1 and stage 2 together on the national negative log-likelihood, with the
-  group negative log-likelihood added at weight 0 (`H3a`) or 1 (`H3b`). Both run, because the cost
-  is about one stage 1 fit each.
+- **Stage 1 (shared by every `H` arm):** experiment 799's `GbK1` trained on the 14 group series
+  only,
+  with no national rows, through `e00799_train.train_step` unedited. Stage 1 therefore keeps 799's
+  behaviour of keeping the fine-tuned weights even when the held-out loss rose, for comparability
+  with K1. It forecasts each group's hourly demand as a mixture of three Gaussians. `H1` minus K1
+  changes the route and the training rows together.
+- **What stage 2 reads from stage 1:** for each group, the mean, the standard deviation, and the
+  skewness of the mixture, computed in closed form from the mixture's weights, means, and standard
+  deviations and standardised with the group's training mean and standard deviation (42 inputs
+  for the 14 groups). Three reasons set this choice. The three Gaussian components have no fixed
+  order, so two stage 1 networks (the 4 out-of-fold ones and the all-rows one) label them
+  differently, and raw component parameters would mean different things in training and in the test
+  month. The three moments do not depend on the labels. The moments are also differentiable, so the
+  national loss reaches stage 1 in `H3`, which quantiles found by bisection do not allow. The group
+  medians that the page scores still come from the quantiles.
+- **`H1` (two stages, frozen group forecasters):** stage 2 reads the 42 moment inputs; the lag
+  block of experiment 799's national row (the national demand one day and one week earlier as known
+  at 09:00 UTC, with the same vintage rules); and every other column that K1 reads for the national
+  row (the weather means and spreads, the embedded-capacity columns, the temperature-history
+  columns, the lead column, and the British calendar columns), through a fresh weather encoder and
+  a fresh date-time encoder with K1's widths, and K1's two-layer mixer. The encoders are not copies
+  of stage 1's, because stage 1's encoders take a group embedding and no national embedding exists.
+  The output is the national mixture of 3 Gaussians. The three means add the prediction of a ridge
+  regression of the standardised national target on the 14 mixture means, fitted on the stage 2
+  training rows only. The national series is used only for stage 2's targets, its lag block, and
+  its weather and calendar columns; no K1 network output enters stage 2.
+- **Stage 2's training recipe (`H1`, `H2`):** the rows are the national hours that have
+  out-of-fold forecasts; 799's held weeks (one in 12) are the early-stopping rows; one step with
+  flat
+  weights and no recency weighting; AdamW with learning rate 5e-4 and weight decay 1e-3 (799's
+  `BASE_LR` and `WEIGHT_DECAY`), batches of 2,048 rows, at most 200 epochs, patience 10, 799's
+  gradient clipping and minimum improvement. Stage 2 has no monthly offset knots of its own; the
+  national lags and the ridge offset carry the level. 799 showed that level error dominates K1's
+  error, so this is a stated risk of the design.
+- **`H2` (summation sees only the 14 forecasts and the lags):** `H1` without the weather and
+  date-time encoders and without the other national-row columns. The ridge offset and the national
+  lag block stay, because the groups are netted AGV demand and the national series is INDO, so the
+  summation needs the national level to learn the mapping. `H1` minus `H2` asks whether the national
+  weather and calendar columns add anything beyond the group forecasts and the national lags.
+- **`H3a` and `H3b` (fine-tuned by the national task):** start from `H1`'s stage 2 and the
+  all-rows stage 1 network, the network that forecasts the test month, because a fine-tuned
+  out-of-fold network would not be the network that forecasts the test month. Stage 1 and stage 2
+  then train together on the national negative log-likelihood, with the group negative
+  log-likelihood added at weight 0 (`H3a`) or 1 (`H3b`). The learning rate is 2e-5 for stage 1
+  and 1e-4 for stage 2, at most 15 epochs, patience 3. The early-stopping rows are 799's held weeks,
+  which the all-rows stage 1 network never trained on, so their group forecasts are out of sample.
+  The trainer keeps `H1`'s weights when no epoch lowers the held-out loss, so `H3` then equals `H1`.
+  The joint training rows carry in-sample stage 1 forecasts (the `H1-ins` condition), and the held
+  weeks are the only guard against that; the page says so. A unit test checks that the national loss
+  gives a non-zero gradient on stage 1's weights in `H3a`.
 - **Descriptive references, not arms:** the plain sum of the 14 group medians against INDO, and a
-  ridge regression of INDO on the 14 group medians and the national lags (`H0`), fitted on the
-  stage 2 training rows.
+  ridge regression of INDO on the 14 mixture means and the national lags (`H0`), fitted on the stage
+  2
+  training rows.
 - **Controls on the 4 screen months only:** `H1-ins` (stage 2 trained on stage 1's in-sample
   forecasts of its own training rows) shows the size of the training-data trap; `H1-held` (stage 2
   trained only on the one week in 12 that stage 1 held out for early stopping) tests the cheap
-  alternative to the out-of-fold forecasts.
+  alternative to the out-of-fold forecasts; `H1-all15` (stage 1 is K1 trained on all 15 series,
+  national rows kept, and stage 2 reads only the 14 group outputs) measures the effect of the
+  training rows, so `H1` minus `H1-all15` separates the training rows from the route.
+- **`H1-P` (descriptive, outside the family):** `H1` with a stage 1 pre-trained as experiment 799's
+  `K1-P`, run only when experiment 799's pre-training stage (D1) supports `K1-P` by 2026-12-19.
+  If D1 has not reported by then, the full run goes ahead on plain K1 and `H1-P` is dropped. The
+  family stays at 7 contrasts. Prediction: `H1-P` within 3% of `H1`. Its cost is not in the 20-hour
+  line below and needs the manager's agreement.
 
 ## Design choices that the plan fixes
 
-- **Stage 2's training forecasts are out of fold.** For each fold and seed, the training weeks
-  split into 4 interleaved groups of 4-week blocks (block number modulo 4), with a 3-day embargo
-  on each side of a block. For each group, a stage 1 network trains on the other three groups (with
-  experiment 799's held weeks for early stopping and its two steps) and forecasts the held group.
-  The 4 sets of forecasts together cover every stage 2 training row, and a fifth stage 1 network,
-  trained on all the training rows, forecasts the test month. The out-of-fold networks see 75% of
-  the rows, so their forecasts are slightly worse than the test month's, and stage 2 trusts the
-  group forecasts slightly too little. The cost is 5 stage 1 fits per fold and seed. `H1-ins` and
-  `H1-held` test that the choice matters.
+- **Stage 2's training forecasts are out of fold.** For each fold and seed, the training weeks split
+  into 4 groups of blocks of 4 weeks (block number modulo 4), with a 3-day embargo on each side of
+  a block. For each group, a stage 1 network trains on the other three groups (with 799's held
+  weeks for early stopping, and both of 799's steps, including step 2's weights over the last 730
+  days with a 90-day half-life) and forecasts the held group. A fifth stage 1 network, trained on
+  all the training rows, forecasts the test month. Every out-of-fold network reuses the fold's
+  standardiser and target scale, so stage 2's inputs sit on one scale; the held block adds
+  only a small amount of information to that scale (14 means and standard deviations over about 2
+  years of rows), which is acceptable.
+- **The 3-day embargo.** A held block's targets appear as lag inputs of training rows up to 14 days
+  after the block, because the group day lag searches up to 14 days back. Those targets are inputs
+  there and not labels, so the embargo does not protect against target leakage. The material channel
+  is the level of neighbouring days, which the knot rule below and the diagnostic address better
+  than a longer embargo. The embargo is 3 days, as 799's embargo before the fold's cutoff.
+- **K1's monthly offset knots can leak the held block's level.** An out-of-fold network fits the
+  knots of the held block's months from rows on both sides of the block, so the held rows would
+  read an interpolated level that a test month never has. The held block's rows therefore read the
+  value of the last knot before the block (the code clamps `knot_position`). The clamp reduces the
+  leak and does not remove it, because that knot is still fitted with rows after the block in the
+  same month. The page therefore prints, per fold, stage 1's group MAE and the spread of the monthly
+  mean errors on the out-of-fold rows beside the same figures on the test month, and by year,
+  because
+  step 2's 730-day weights make blocks near the cutoff differ from blocks in 2020 and 2021. The
+  futility gate prints this comparison. Whether the out-of-fold forecasts are better or worse than
+  the test month's, and so whether stage 2 weights the group forecasts too much or too little, is
+  not predicted; the comparison, `H1-ins`, and `H1-held` measure it.
 - **Training window.** The first ECMWF ensemble run on file (15 October 2020) binds, not the
   regional targets (from 10 August 2020) or the regional lags (from about 3 September 2020), so
-  stage 1's window equals experiment 799's. Lockdown days are dropped as in 799. The first fold,
-  January 2023, has about 14,000 national hours of out-of-fold forecasts for stage 2. The plan
-  stops if any fold has fewer than 10,000 hours, and the page prints the count per fold.
+  stage 1's window equals experiment 799's. Experiment 799 drops the first two weeks after 15
+  October 2020 for the temperature history, so target days start about 29 October 2020. January 2023
+  has target days to about 28 December 2022, which is about 790 days, minus the lockdown days
+  that 799 drops (about 90, to be printed), so about 700 days or 16,800 hours, less the embargo
+  hours. The page prints the exact count per fold. The plan stops if any fold has fewer than 10,000
+  hours. `H1-held` trains on about 1,400 hours in that fold, far below the rule, and is exempt.
 - **Targets and lags.** Every training target is its value as of the fold's training cutoff
-  (experiment 799's `apply_training_targets`). Group lags are the vintage-aware settlement runs of
-  799.
+  (799's `apply_training_targets`). Group lags are the vintage-aware settlement runs of 799. Group
+  scores use the SF settlement run, as 799 does.
 - **Look-ahead.** Every input is known at the 09:00 UTC origin, exactly as in 799, and the new code
   adds three checks to 799's `assert_known_at_origin` and look-ahead script: (a) no out-of-fold
   network's training rows touch the held block or its embargo; (b) every row's stage 2 input comes
-  from a network that did not train on that row's target day; (c) a canary run replaces the test
-  month's targets with random values and checks that every stored test forecast is unchanged.
+  from a network that did not train on that row's target day (except in `H3` and `H1-ins`, which
+  state it); (c) a canary run replaces the test month's targets with random values and checks that
+  every stored test forecast is unchanged.
 - **Folds, seeds, scorer.** The same 41 folds, 3 seeds, origin, scored rows, and metric as 799,
-  through 799's scorer functions imported unedited. Seeds pair stage 1 seed to stage 2 seed.
-- **Screen, and the hold on the full run.** The screen runs on experiment 799's plain K1 recipe,
-  with no pre-training. The full 41-fold run is held until the verdict of experiment 799's pre-
-  training stage (D1) is known. If the pre-trained K1 (`K1-P`) wins, it becomes one extra arm. The 4
-  screen months of 799 with 3 seeds run first. The futility gate stops the experiment when `H1`'s
-  screen MAE exceeds K1's screen MAE (683 MW) by more than 8%, or when more than 5% of chains fail.
-  799 showed a 4-month screen understated K1's gap to NESO, so the screen gates futility only and
-  supports no claim.
-- **Power.** Experiment 799's like-for-like paired intervals (the same network on the same rows) were
-  about ±62 MW wide, 8% of K1's MAE, so a 2% gain (15 MW) cannot be resolved on 41 months of one
-  national series. The prediction above says so before any fit.
+  through 799's scorer functions imported unedited. Stage 1 seed pairs with stage 2 seed.
+- **Screen and the hold on the full run.** The screen runs on 799's plain K1 recipe, with no
+  pre-training, on the 4 screen months with 3 seeds. The futility gate compares `H1`'s 3-seed mean
+  MAE with K1's 3-seed mean on the same rows and stops the experiment when `H1` is more than 8%
+  above, or when more than 5% of chains fail. 799 showed a 4-month screen understated K1's gap to
+  NESO, so the screen gates futility and supports no claim. The full 41-fold run waits for the
+  `H1-P` decision above.
+- **Power.** The ±62 MW of 799's K1-L minus K1 is the narrowest figure available, because K1-L is a
+  post-processing of K1's own forecasts. `H1` and K1 are different networks trained on different
+  rows, so their paired interval sits between ±62 MW and the ±90 to ±100 MW of 799's K1 against
+  `GK` and NESO, which is 8% to 13% of K1's MAE. A verdict of supported needs a gain of roughly
+  10% or more, and a 2% gain (15 MW) cannot be resolved on 41 months of one national series.
 
 ## Group-level and structure outputs
 
-- **Group scores:** the MAE of each group's median forecast from stage 1 against the group's settled
-  take, beside K1's stored group forecasts, as a table and a chart. Elexon's open settlement data
-  page states no licence. The maintainer agreed on 2026-12-14 that performance statistics derived
-  from Elexon data may be published, so the page attributes the source to Elexon and publishes
-  statistics only, with no raw Elexon series.
+- **Group scores (published):** for each group, the MAE and the mean error of stage 1's median
+  forecast
+  against the group's settled take (the SF run), beside K1's stored group forecasts, as a table and
+  a
+  chart of those statistics. The page states: "Group demand: Elexon, settlement data for the 14
+  GSP groups (the GSP group take of each settlement run), from [Elexon's open settlement
+  data](https://elexon.co.uk/data/open-settlement-data), read on [date]. The page states no
+  licence. With the maintainer's agreement of 2026-12-14, this page publishes only performance
+  statistics derived from the data, the mean absolute error and mean error of each group, and no
+  Elexon time series. We thank Elexon for publishing the data."
+- **Group time series (private):** the plots of the 14 group forecasts against the group actuals
+  stay
+  in the private report folder, because a forecast plotted against its actuals discloses them. The
+  page publishes the national panel (INDO is NESO data) and the group statistics only.
 - **What the summation learned:** the network has no attention, so the page plots the average
-  derivative of the national median with respect to each group's median (over the test rows, per
-  fold, with the spread over folds), the `H0` ridge coefficients beside them, and the same
-  derivative at the hours of the day.
-- **Plots:** the 14 group forecasts and the national forecast against actuals for four winter days
-  and four summer days, the losses of
-  stage 1, stage 2, and `H3` for one fold and seed per arm, the monthly differences of each
-  contrast, and a list of every input bug found.
+  derivative of the national median with respect to each group's mixture mean (over the test rows,
+  per fold, with the spread over folds), the `H0` ridge coefficients beside them, and the same
+  derivative at each hour of the day.
+- **Plots:** the national forecast against INDO for four winter days and four summer days, the
+  losses of stage 1, stage 2, and `H3` for one fold and seed per arm, the monthly differences of
+  each
+  contrast, and the out-of-fold against test-month diagnostics. The write-up lists every input bug
+  found, how each was detected, and how it was corrected.
+- **Sources and licences:** NESO's INDO and day-ahead forecast and embedded forecasts under the
+  [NESO Open Data Licence v1.0](https://www.neso.energy/data-portal/neso-open-licence), attributed
+  "Supported by National Energy System Operator Open Data"; the BMRS national demand outturn under
+  [Elexon's BMRS licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/);
+  [ECMWF ENS forecasts](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)
+  processed by dynamical.org under CC BY 4.0 and [ECMWF's terms of
+  use](https://apps.ecmwf.int/datasets/licences/general/); the population weights from the [2021
+  and 2022 Census output areas](https://www.nomisweb.co.uk/sources/census_2021) and [GOV.UK bank
+  holidays](https://www.gov.uk/bank-holidays) under the Open Government Licence v3.0.
 
 ## Compute
 
 - **Slots:** cores 26 to 31, one GPU process while the GPU is light, `systemd-run --user`,
   `.venv/bin/python` (no `uv run` inside the unit), torch 2.15.0, `taskset`, one BLAS thread,
   `MemoryMax=12G`.
-- **Estimate:** experiment 799's chains took 0.0094 to 0.046 GPU-process-hours each. The screen
-  holds 12 (month, seed) pairs of 5 stage 1 fits, 12 × 2 `H3` fine-tunes, and the stage 2 fits (on
-  the CPU), about 1.5 to 3 GPU-process-hours. The other 37 months hold 111 pairs, about 7 to 14
-  GPU-process-hours, with 4 to 8 for the `H3` fine-tunes. The stop line is 25 GPU-process-hours for
-  the whole experiment. If the first full chain projects above that, the plan drops the out-of-fold
-  folds from 4 to 3 and asks the manager first.
+- **Budget:** experiment 803 has its own line of at most 20 GPU-process-hours in total (screen, full
+  run, and `H3`), set by the manager, and draws nothing from experiment 799's part.
+- **Per-fit figures:** 799's chains took 0.0094 GPU-process-hours each over 273 chains (15 series,
+  all
+  rows, two steps). An out-of-fold stage 1 fit has 14 series and 75% of the rows, so about 0.0066
+  hours, and the all-rows fit about 0.0088; the plan uses 0.0094 as the central figure and 0.02 as
+  the upper figure (twice the central figure, since 799's first chain cost 0.046 before warm-up
+  effects settled). An `H3` fine-tune runs at most 15 epochs of two networks, about 0.005 hours
+  centrally and 0.01 at most. Stage 2 fits run on the CPU.
+- **Sums:** the screen has 12 pairs of month and seed: 60 stage 1 fits, 60 `H1-all15` fits, and 24
+  fine-tunes, which is 1.3 hours centrally and 3.2 at the upper figure. The full run has 111
+  pairs: 555 stage 1 fits (5.2 centrally, 11.1 at the upper figure) and 222 fine-tunes (1.1 and
+  2.2),
+  which is 6.3 and 13.3 in all. The total is 7.6 hours centrally and 16.5 at the upper figure.
+- **Stop lines:** 4 GPU-process-hours for the screen, 12 for the stage 1 fits of the full run, 3 for
+  the full run's fine-tunes, and 20 in all. If the first full chain projects above the line, the
+  plan
+  drops the out-of-fold folds from 4 to 3 and asks the manager first.
 - **Memory:** the scorer streams one fold and one seed at a time, as 799's does. The stage 2 rows
-  are about 14,000 to 40,000 rows of 90 inputs, so peak memory stays under the 12 GB cap.
+  are about 17,000 to 40,000 rows of a few hundred inputs, so peak memory stays under the 12 GB cap;
+  the run records the measured peak.
 - **Review gate:** full tier. Opus plan review, Opus code review, a fixed-code review, a real-device
   smoke test, and markers recorded by the manager, in `gate_record` format. The gate hashes the new
   folder's top-level `.py` files and checks the imported 799 files against pinned sha256 values,
@@ -182,15 +281,20 @@ Followed: cleaned data (799's tables), monthly refits, saved models, stored pred
 references, a screen first, tails and pinball loss, plots of the forecasts, loss plots, origin-time
 inputs by test, streamed scoring, a per-phase time log, a draft pull request, and a handover file.
 Not applicable: load-shift scenarios, synthetic data, and NGED generator data (none is involved).
-Prior advice followed: expect paired intervals of about ±62 MW and set no finer threshold; judge a
+Prior advice followed: expect paired intervals of 62 to 100 MW and set no finer threshold; judge a
 network against NESO on all 41 months, not the screen; run a control on 3 seeds before reading it.
 
 ## Files
 
-Planned, in `ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/`: `e00803_settings.py`
-(arms, stages, contrasts), `e00803_oof.py` (the 4-fold split with the embargo), `e00803_stage2.py`
-(summation network and ridge offset), `e00803_chain.py`, `e00803_launch.py`, `e00803_score.py`
-(wrapper over 799's scorer), `e00803_lookahead.py`, and `e00803_gate.py`. Imported unedited from
+Planned, in `ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/`:
+`e00803_settings.py` (arms, stages, contrasts), `e00803_oof.py` (the 4-fold split with the embargo
+and the knot clamp), `e00803_stage2.py` (summation network, mixture moments, and ridge offset),
+`e00803_chain.py`, `e00803_launch.py`, `e00803_score.py` (wrapper over 799's scorer),
+`e00803_lookahead.py`, `e00803_gate.py`, and `test_e00803_code.py` (the gradient test, the canary,
+that every attribute imported from 799 exists, that a failure record keeps the traceback, and that
+the exit codes differ). Imported unedited from
 `ml-experiments/00799-national-demand-gb-part-2-k1-network/`: the world, model, train, and score
-modules. Inputs: experiment 799's tables and stored chains and experiment 793's benchmarks, read only,
-under `DATA_PATH_INTERNAL`. Outputs: `data/ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/`.
+modules. Inputs: experiment 799's tables and stored chains and experiment 793's benchmarks, read
+only,
+under `DATA_PATH_INTERNAL`. Outputs:
+`data/ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/`.
