@@ -10,9 +10,9 @@ status: planned
 date: 2026-12-14
 kind: other
 size: >-
-  Anything else (not simple). (1) What gets stored: about 1,350 short chains (123 pairs of month and
-  seed, each with 5 stage 1 fits, 2 fine-tunes, 2 stage 2 fits, and a ridge fit, plus the screen
-  controls), their forecasts for the 14 groups and Great Britain, the model state files, and the
+  Anything else (not simple). (1) What gets stored: about 1,000 short chains (111 full-run pairs of
+  month and seed, each with 5 stage 1 fits for H1 and H2, 5 for H1-all15, 3 stage 2 fits, and a ridge
+  fit, plus the 12 screen pairs), their forecasts for the 14 groups and Great Britain, the model state files, and the
   scores, all private. (2) More than one defensible design: yes (how the stage 2 training
   forecasts are made out of fold, what the summation network reads, how the encoders are
   trained), so each choice is fixed below with its reason. (3) Spans code whose callers cannot be
@@ -32,10 +32,7 @@ prediction: >-
   682.9 MW for experiment 799's K1 (3.1% lower), so the plan expects `K1-Ns` to score 700 to 735
   MW over the 41 months against K1's 752 MW. C1 (`H1` minus `K1-Ns`): `H1`'s MAE between 3% below
   and 6% above `K1-Ns`'s; the most likely result is a difference inside the interval's half-width
-  of 62 to 100 MW. C2 (`H2` minus `K1-Ns`): 0% to 7% above. C3 (`H3a` minus `K1-Ns`) and C4 (`H3b`
-  minus `K1-Ns`): 4% below to 5% above. C5 (`H3a` minus `H1`) and C6 (`H3b` minus `H1`): 0% to 2%
-  below, because `H3` starts from `H1` with small learning rates and keeps `H1`'s weights when the
-  held-out loss does not improve. C7 (`H1` minus `H2`): 0% to 3% below. D1 (`K1-Ns` minus K1,
+  of 62 to 100 MW. C2 (`H2` minus `K1-Ns`): 0% to 7% above. C3 (`H1-all15` minus `K1-Ns`) and C4 (`H1-all15` minus `H1`) were added after the screen, in which `H1-all15` scored 6.4% below `K1-Ns` (interim): C3 expects 6% below to 3% above, and C4 expects 0% to 4% below `H1`. C5 (`H1` minus `H2`): 0% to 3% below. D1 (`K1-Ns` minus K1,
   descriptive): 2% to 7% below. D2 (`H1` minus K1, descriptive): 6% below to 3% above. The plain
   sum of the 14 group medians has an MAE 8% to 20% above K1's, because the groups are netted AGV
   demand and the national series is INDO. On the 4 screen months, `H1-ins` scores 2% to 10% above
@@ -43,7 +40,7 @@ prediction: >-
   forecasts carry is not predicted; the plan measures it. Stage 1's group MAE is within 3% of
   K1-Ns's group MAE.
 decision_rule: >-
-  Exploratory family of 7 contrasts (C1 to C7), each with a 99.29% interval (Bonferroni across 7)
+  Exploratory family of 5 contrasts (C1 to C5), each with a 99% interval (Bonferroni across 5)
   from 20,000 resamples of whole calendar months of target days over the seeds 0, 1, and 2,
   through `studies.bootstrap.bootstrap_difference_at_level`, and a t interval over the 41 monthly
   differences that must agree in sign at the same level. The verdict reads C1 as experiment 799's
@@ -52,12 +49,12 @@ decision_rule: >-
   difference's upper bound is below zero; refuted when the plain difference's lower bound is above
   zero; inconclusive otherwise. C1 answers the practical question (does the two-stage system beat
   K1) and cannot attribute a difference to the route, because stage 1 trains on different rows
-  from K1 (the screen-only control `H1-all15` separates the two). A verdict of supported needs a
+  from K1 (C4, `H1-all15` minus `H1`, separates the two). A verdict of supported needs a
   gain of roughly 10% to 15% (the 2% margin plus the half-width), because the interval's
   half-width is 62 to 100 MW (8% to 13% of `K1-Ns`'s MAE), while the smallest gain worth adopting is
   2%. The 2% threshold is set by the cost of adopting two networks (stage 1 and stage 2) and a GPU
-  refit of 5 stage 1 fits each month, where K1 needs one network. C2 to C7 set no verdict, and
-  each reports its interval and its sign. The controls (`H1-ins`, `H1-held`, `H1-all15`) and the
+  refit of 5 stage 1 fits each month, where K1 needs one network. C3 reads the same rule with `H1-all15` in place of `H1` and carries its own label; C2, C4, and
+  C5 set no verdict, and each reports its interval and its sign. The screen-only controls (`H1-ins`, `H1-held`) and the
   `H1-P` arm sit outside the family and use a 95% interval.
 benchmark: >-
   Experiment 802's `K1-Ns` (stored forecasts, same folds, seeds, and origin) is the comparator,
@@ -71,8 +68,33 @@ metric: >-
 verdict: null
 ---
 **Status: plan, revised after the first Opus plan review (4 blocking findings, 10 to fix, 6 nits;
-each answer is in `PLAN_REVIEW_TRIAGE.md` beside the code folder). No code has run and no number
-exists.**
+each answer is in `PLAN_REVIEW_TRIAGE.md` beside the code folder). Revised on 2026-12-14
+after the screen, which dropped the `H3` arms from the full run (see "Revision after the screen").**
+
+## Revision after the screen
+
+**The full run drops `H3a` and `H3b`, because the screen showed that they equal `H1`.** On the 4
+screen months and 3 seeds (12 pairs, interim, supporting no claim), the MAE of the median national
+forecast was 634.9 MW for `H1`, 642.4 for `H2`, 632.0 for `H1-ins`, 791.2 for `H1-held`, 618.7 for
+`H1-all15`, 661.4 for `K1-Ns`, and 682.9 for K1. The futility gate advanced.
+
+- **`H3` kept `H1`'s weights in all 12 pairs.** `joint_kept_stage1` is true for `H3a` and for `H3b`
+  in 12 of 12 pairs, so both arms forecast exactly what `H1` forecasts. In the pairs read, the
+  joint training loss fell in every epoch while the held-week loss rose after the first epoch, so
+  no epoch beat the starting point and the trainer's fallback fired. The cause is not known. Three
+  suspects are untested: the learning rates (2e-5 for stage 1, 1e-4 for stage 2), the in-sample
+  stage 1 forecasts in the joint training rows, and the clamped held weeks. `H3` therefore stays
+  untested: nothing in the screen says whether a joint fine-tune can help.
+- **`H1-all15` joins the family as a fourth arm; `H1` stays the verdict arm.** `H1-all15` trains
+  stage 1 on the national series too, so it is K1's national forecaster plus a summation, not a
+  group-first system. Its lower error says that the national rows help stage 1.
+- **The full run:** 37 development months outside the screen, 3 seeds, arms `H1`, `H2`, and
+  `H1-all15`, with `K1-Ns` and K1 as stored comparators. The family is C1 `H1` minus `K1-Ns`, C2
+  `H2` minus `K1-Ns`, C3 `H1-all15` minus `K1-Ns`, C4 `H1-all15` minus `H1`, and C5 `H1` minus `H2`.
+  C3 and C4 and their predictions were written after the screen, so the page labels them post hoc.
+  D1 and D2 stay descriptive. The full run projects to about 5.2 GPU-process-hours (the screen
+  measured 174 s per pair with both stage 1 bundles), and the whole experiment to about 5.8 of the
+  20.
 
 ## The question in plain words
 
@@ -134,20 +156,20 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   lag block stay, because the groups are netted AGV demand and the national series is INDO, so the
   summation needs the national level to learn the mapping. `H1` minus `H2` asks whether the national
   weather and calendar columns add anything beyond the group forecasts and the national lags.
-- **`H3a` and `H3b` (fine-tuned by the national task):** start from `H1`'s stage 2 and the all-rows
-  stage 1 network, the network that forecasts the test month, because a fine-tuned out-of-fold
-  network would not be the network that forecasts the test month. Stage 1 and stage 2 then train
-  together on the national negative log-likelihood, with the group negative log-likelihood added at
-  weight 0 (`H3a`) or 1 (`H3b`). The learning rate is 2e-5 for stage 1 and 1e-4 for stage 2, at most
-  15 epochs, patience 3. The early-stopping rows are 799's held weeks, which the all-rows stage 1
-  network never trained on, so their group forecasts are out of sample. The trainer keeps `H1`'s
-  weights when no epoch lowers the held-out loss, so `H3` then equals `H1`. Each pair's
-  `summary.json` records `joint_kept_stage1` for `H3a` and `H3b`, and the page reports the rate per
-  arm. On a pair where the flag is set, the contrasts C3 to C6 compare `H1` with itself. The ridge
-  offset stays fixed at its `H1` fit. Each `H3` chain logs its best epoch, whether the fallback to
-  `H1` fired, and the gap between the joint-training loss and the held-week loss. The joint training
-  rows carry in-sample stage 1 forecasts (the `H1-ins` condition), and the held weeks are the only
-  guard against that; the page says so. A unit test checks that the national loss gives a non-zero
+- **`H3a` and `H3b` (fine-tuned by the national task; screen only, dropped from the full run):**
+  start from `H1`'s stage 2 and the all-rows stage 1 network, the network that forecasts the test
+  month, because a fine-tuned out-of-fold network would not be the network that forecasts the test
+  month. Stage 1 and stage 2 then train together on the national negative log-likelihood, with the
+  group negative log-likelihood added at weight 0 (`H3a`) or 1 (`H3b`). The learning rate is 2e-5
+  for stage 1 and 1e-4 for stage 2, at most 15 epochs, patience 3. The early-stopping rows are 799's
+  held weeks, which the all-rows stage 1 network never trained on, so their group forecasts are out
+  of sample. The trainer keeps `H1`'s weights when no epoch lowers the held-out loss, so `H3` then
+  equals `H1`. Each pair's `summary.json` records `joint_kept_stage1` for `H3a` and `H3b`, and the
+  page reports the rate per arm. On a pair where the flag is set, `H3` equals `H1`. The ridge offset
+  stays fixed at its `H1` fit. Each `H3` chain logs its best epoch, whether the fallback to `H1`
+  fired, and the gap between the joint-training loss and the held-week loss. The joint training rows
+  carry in-sample stage 1 forecasts (the `H1-ins` condition), and the held weeks are the only guard
+  against that; the page says so. A unit test checks that the national loss gives a non-zero
   gradient on stage 1's weights in `H3a`.
 - **Descriptive references, not arms:** the plain sum of the 14 group medians against INDO, and a
   ridge regression of INDO on the 14 mixture means and the national lags (`H0`), fitted on the stage
@@ -156,13 +178,14 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   forecasts of its own training rows) shows the size of the training-data trap; `H1-held` (stage 2
   trained only on the one week in 12 that stage 1 held out for early stopping) tests the cheap
   alternative to the out-of-fold forecasts (it trains on the held weeks of even index and stops
-  early on those of odd index); `H1-all15` (stage 1 is K1 trained on all 15 series,
-  national rows kept, and stage 2 reads only the 14 group outputs) measures the effect of the
-  training rows, so `H1` minus `H1-all15` separates the training rows from the route.
+  early on those of odd index); these two controls run on the screen only. `H1-all15` is a full-run
+  arm: stage 1 is K1 trained on all 15 series, national rows kept, and stage 2 reads the 14 group
+  outputs, the national lags, and the national weather columns like `H1`. `H1-all15` minus `H1` (C4)
+  separates the training rows from the route.
 - **`H1-P` (descriptive, outside the family):** `H1` with a stage 1 pre-trained as experiment 799's
   `K1-P`, run only when experiment 799's pre-training stage (D1) supports `K1-P` by 2026-12-19. If
   D1 has not reported by then, the full run goes ahead on plain K1 and `H1-P` is dropped. The family
-  stays at 7 contrasts. Prediction: `H1-P` within 3% of `H1`. Its cost is not in the 20-hour line
+  has 5 contrasts. Prediction: `H1-P` within 3% of `H1`. Its cost is not in the 20-hour line
   below and needs the manager's agreement.
 
 ## Design choices that the plan fixes
@@ -248,10 +271,10 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 
 ## Group-level and structure outputs
 
-- **Effect of the NESO input on the plan:** the contrasts C1 to C4 now read against `K1-Ns` (so each
+- **Effect of the NESO input on the plan:** the contrasts C1 to C3 read against `K1-Ns` (so each
   tests the route and the stage 1 training rows, with the input held equal), and D1 (`K1-Ns` minus
   K1) and D2 (`H1` minus K1) are descriptive contrasts outside the family at the 95% interval. The
-  family stays at 7 contrasts. The power is unchanged at 62 to 100 MW, and may be a little narrower
+  family has 5 contrasts. The power is unchanged at 62 to 100 MW, and may be a little narrower
   because the two systems read the same input. The cost is unchanged, because the input is one more
   column and `K1-Ns`'s chains are stored.
 - **Group scores (published):** for each group, the MAE and
@@ -269,10 +292,10 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 - **What the summation learned:** the network has no attention, so the page plots the average
   derivative of the national median with respect to each group's mixture mean (over the test rows,
   per fold, with the spread over folds), the `H0` ridge coefficients beside them, and the same
-  derivative at each hour of the day. Every pair stores each arm's stage 2 network (`stage2.pt`)
-  and the fine-tuned stage 1 of `H3a` and `H3b` (`stage1_finetuned.pt`), so the figure needs no
-  refit. The figure's code lives in a separate folder (`ml-experiments/00803-.../figures/`), so
-  writing it changes no hashed top-level script and no finished pair becomes stale. `H3` stores held-week
+  derivative at each hour of the day. Every pair stores each arm's stage 2 network (`stage2.pt`) and
+  the fine-tuned stage 1 of `H3a` and `H3b` (`stage1_finetuned.pt`), so the figure needs no refit.
+  The figure's code lives in a separate folder (`ml-experiments/00803-.../figures/`), so writing it
+  changes no hashed top-level script and no finished pair becomes stale. `H3` stores held-week
   (`val`) rows from its fine-tuned stage 1, like every other arm.
 - **Plots:** the national forecast against INDO for four winter days and four summer days, the
   losses of stage 1, stage 2, and `H3` for one fold and seed per arm, the monthly differences of
@@ -294,8 +317,8 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 - **Slots:** cores 26 to 31, one GPU process while the GPU is light, `systemd-run --user`,
   `.venv/bin/python` (no `uv run` inside the unit), torch 2.15.0, `taskset`, one BLAS thread,
   `MemoryMax=12G`.
-- **Budget:** experiment 803 has its own line of at most 20 GPU-process-hours in total (screen, full
-  run, and `H3`), set by the manager, and draws nothing from experiment 799's part.
+- **Budget:** experiment 803 has its own line of at most 20 GPU-process-hours in total (screen and
+  full run), set by the manager, and draws nothing from experiment 799's part.
 - **Per-fit figures:** 799's chains took 0.0094 GPU-process-hours each over 273 chains (15 series,
   all rows, two steps). An out-of-fold stage 1 fit has 14 series and 75% of the rows, so about
   0.0066 hours, and the all-rows fit about 0.0088. The plan uses 0.0094 as the central figure and
@@ -304,16 +327,15 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   every forecast), before the full run
   starts. An `H3` fine-tune runs at most 15 epochs of two networks, about
   0.005 hours centrally and 0.01 at most. Stage 2 fits run on the CPU.
-- **Sums:** the screen has 12 pairs of month and seed: 60 stage 1 fits, 60 `H1-all15` fits, and 24
-  fine-tunes, which is 1.25 hours centrally and 2.6 at the upper figure. The full run has 111 pairs:
-  555 stage 1 fits (5.2 centrally, 11.1 at the upper figure) and 222 fine-tunes (1.1 and 2.2), which
-  is 6.3 and 13.3 in all. The total is 7.6 hours centrally and 15.9 at the upper figure.
-- **Stop lines:** 4 GPU-process-hours for the screen, 12 for the stage 1 fits of the full run, 3 for
-  the full run's fine-tunes, and 20 in all. The screen's measured mean time per fit projects the 555
-  full-run fits; if the projection exceeds the 12-hour line, the plan asks the manager before the
-  full run starts. Dropping from 4 to 3 out-of-fold groups saves a fifth of the fits and cuts the
-  out-of-fold training rows to two thirds, which worsens the 10,000-hour count, so it is an option
-  and not the default.
+- **Sums:** the screen took 0.58 GPU-process-hours (12 pairs, 60 stage 1 fits, 60 `H1-all15` fits,
+  and 24 fine-tunes). The full run has 111 pairs with 555 stage 1 fits and 555 `H1-all15` fits,
+  about 5.2 hours at the screen's measured 174 s per pair, and the whole experiment about 5.8 hours.
+- **Stop lines:** 4 GPU-process-hours for the screen, 12 for the stage 1 fits of the full run, and
+  20 in all (the fine-tune line of 3 is unused). The screen's measured mean time per fit projects
+  the 555 full-run fits; if the projection exceeds the 12-hour line, the plan asks the manager
+  before the full run starts. Dropping from 4 to 3 out-of-fold groups saves a fifth of the fits and
+  cuts the out-of-fold training rows to two thirds, which worsens the 10,000-hour count, so it is an
+  option and not the default.
 - **Memory:** the scorer streams one fold and one seed at a time, as 799's does. The stage 2 rows
   are about 17,000 to 40,000 rows of a few hundred inputs, so peak memory stays under the 12 GB cap;
   the run records the measured peak.

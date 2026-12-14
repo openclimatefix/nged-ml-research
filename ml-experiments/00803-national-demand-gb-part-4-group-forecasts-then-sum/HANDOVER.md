@@ -19,3 +19,10 @@
   before they start, because 799's folder and the earlier experiments' folders are not on the path.
 - `scores/*.json` holds `pairs_by_oof_groups` as counts only. Each pair's `diagnostics.json` names
   the month and the group count (`oof_groups`).
+- **Stage F arm set (decision of 2026-12-14): `H1`, `H2`, `H1-all15`, no `H3`.** The launcher cannot
+  run this set without a code edit: `FULL_ARMS` in `e00803_settings.py` is the arms of kind `main`
+  (`h1`, `h2`, `h3a`, `h3b`), `H1-all15` has kind `control`, and `CONTRASTS` and the final scorer
+  still hold the seven old contrasts. Two ways to restrict it: a settings edit (`FULL_ARMS`,
+  the kind of `h1-all15`, `CONTRASTS`) that needs a delta review, a smoke re-run, and a re-run of
+  the 12 screen pairs (about 0.6 GPU-hours), because the edit makes them stale; or a driver and a
+  scorer outside the hashed top-level files, which skip the launcher's guards.
