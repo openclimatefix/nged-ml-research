@@ -37,7 +37,8 @@ needs the fits and the held-out scores, so it comes after the run.
 1. `e00811_smoke.sh` (two epochs, every farm, arms WS and WL, development month 2026-03-01: the
    self-check, both fits, the read-out gate, the scoring path with the PCHIP verdicts, and the export
    with `reference_check.py`; scratch folder only, cleaned first under a path guard).
-2. `e00811_extend_inputs.py --check-overlap` (re-run: the earlier file is unreviewed), then `--build`, then `--merge` (CPU, no download).
+2. `e00811_extend_inputs.py --check-overlap` (re-run: the earlier file is unreviewed), then
+   `--build`, then `--merge` (CPU, no download).
 3. `e00811_fit.py --phase gate`, then `e00811_calibration.py --stage readout-gate`.
 4. `--phase dev` (120 fits), then `--stage choose-k` (writes `k_choice.json` once).
 5. `--phase held-out` (100 fits) and `--phase wl` (25 fits), then `--stage held-out` (scores once).
