@@ -258,7 +258,9 @@ over the same block (0.05 points at C-med's 11-level 7.10, rescaled to this metr
 
 **Cause claim.** If V-recent, V-clean, or V-trail passes row d or e and V-cov does not, the page says
 a coverage term did not close the gap and re-weighting, cleaning, or trailing recalibration did,
-scoped to these arms and settings. ## Cloud verdict
+scoped to these arms and settings.
+
+## Cloud verdict
 
 The cloud arms V-tcc, V-tcc-perm, V-cov-tcc, and V-cov-tcc-perm are scored on Y for the tables, but
 their verdict rests only on the cloud block Tc: the origin months whose fold has at least 100 run-days
@@ -296,7 +298,7 @@ and the MAE of the median beside every CRPS contrast.
   for the coverage form) to stay inside it.
 - **Memory:** scoring streams one fold; expected peak under 3 GB per process; the measured peak goes
   in the time log, which also records device, start, and end per job.
-- **Smoke test:** one epoch of every arm on real files, writing to `.claude/scratch/`, validation
+- **Smoke test:** two epochs of every arm on one farm, fold 2026-04 (nine A2 refits, 2025-08 to 2026-04) with validation month 2026-02, on real files, writing to `.claude/scratch/`, validation
   rows only.
 - **Look-ahead:** a test asserts that each row's run and valid time precede the fold's refit minus
   one day, that cloud inputs come from the row's own run, and that the permutation stays inside the
@@ -340,7 +342,7 @@ diagnostic arm C-med-806clip (2 folds, five seeds) trains on bases and outputs c
   separates the cap's effect on one arm.
 - **Stored 806 C-med covers R5 only** (49,037 rows against 61,032 in R0), so it is scored on R5 and
   compared with the rebuilt 13-level C-med on R5; the primary control is the rebuilt C-med.
-- **Trailing factors.** The trailing 28-day factors of A2S and of V-trail are fitted on R0. A
+- **Trailing factors.** The trailing 28-day factors of A2S and of V-trail are fitted on the rows with the sun at least 5 degrees up (experiment 796's `daylight_rows`) and applied to every R0 row. A
   check compares the rebuilt A2S with the stored A2S on the rows they share.
 
 ## Code changes the 13 levels need
