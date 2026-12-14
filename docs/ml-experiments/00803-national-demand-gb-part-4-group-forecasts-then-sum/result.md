@@ -333,6 +333,10 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 - **Sums:** the screen took 0.58 GPU-process-hours (12 pairs, 60 stage 1 fits, 60 `H1-all15` fits,
   and 24 fine-tunes). The full run has 111 pairs with 555 stage 1 fits and 555 `H1-all15` fits,
   about 5.2 hours at the screen's measured 174 s per pair, and the whole experiment about 5.8 hours.
+- **Known limit of the screen scorer's projection:** `projected_full_stage1_hours` measures only the
+  `groups` stage 1 bundle, so the re-run screen will report about 2.7 GPU-process-hours for the full
+  run's stage 1, where the real figure with both bundles (`groups` and `all15`) is about 5.2. The
+  12-hour stop line still holds.
 - **Stop lines:** 4 GPU-process-hours for the screen, 12 for the stage 1 fits of the full run, and
   20 in all (the fine-tune line of 3 is unused). The screen's measured mean time per fit projects
   the 555 full-run fits; if the projection exceeds the 12-hour line, the plan asks the manager
