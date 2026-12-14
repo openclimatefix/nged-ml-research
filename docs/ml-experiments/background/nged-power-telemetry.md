@@ -131,10 +131,19 @@ count
 - **Solar-farm outages are too rare to test an availability state.** Five of the six farms have at
   most 34 outage half-hours in the scored year, and the sixth has 165. An outage half-hour is a
   daylight half-hour with output under 5% of the physical power model's forecast (exp 301; 6 farms,
-  one year; provisional).
+  one year; provisional). Stretches of zero readings that look like outages, which the cleaning rule
+  does not flag, are described in the bullet on unflagged zero readings above.
 - **About 3.0% of the six farms' scored daylight half-hours read exactly zero.** Count the zeros
   before reading coverage at the 0.01 quantile: in own history, 1.2% to 1.4% of actual values fall
   strictly below it (exp 321; 6 farms, scored year; provisional).
+- **Unflagged readings of exactly zero in daylight make up 3% to 11% of the scored rows in every
+  month up to 2026-03, and 0.04% to 0.9% from 2026-04 on.** The rows are those with the sun at least
+  5 degrees up. One farm holds 66% of the zero readings, and 27% of them fall in 100 farm-days on
+  which at least 80% of the daylight half-hours read zero. Those farm-days look like outages that
+  the cleaning rule did not flag. Without the zero readings, the share of observations below the
+  ENS-trained network's 5th percentile falls from 4.94% to 1.51%. The cause, and whether the drop
+  in 2026-04 happened at the farm or in the data pipeline, are not known ([experiment
+  806](../00806-solar-a2-calibration-network/result.md); 6 farms; provisional).
 - **A metered solar farm can climb to its rated output in stages over months.** One farm took eight
   months ([network
 page](https://openclimatefix.github.io/nged-substation-forecast/background/network/#a-new-solar-farm-reaches-full-output-in-stages-over-months)).
@@ -160,5 +169,10 @@ page](https://openclimatefix.github.io/nged-substation-forecast/background/netwo
 - **Scores are in points of capacity, where capacity is the 99th percentile of the absolute power
   over the series' whole observed history.** One point is 1% of that value. See the
   [glossary](../glossary.md#capacity-and-points-of-capacity) (code).
+- **The capacity that the solar network's tables are scaled by (`new_mw`) is 2% to 12% above the
+  stored effective capacity at every farm, on 96.9% of rows.** The network's median exceeded the
+  stored capacity on 1,264 rows of one seed. Score in points of the stored capacity, and state which
+  of the two capacities clips the quantiles ([experiment
+  806](../00806-solar-a2-calibration-network/result.md); 6 farms; provisional).
 
 Last checked against experiment 760.

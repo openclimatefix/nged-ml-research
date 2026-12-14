@@ -123,5 +123,10 @@ docs).
 - **Given the actual PV_Live generation, K1's national MAE falls 12.0% (752 to 662 MW), nearly all in
   the daylight hours; K1 given NESO's own solar forecast gains 2.0%, which is not resolved** (exp
   802; 41 monthly folds; oracle, so not a forecast).
+- **PV_Live is itself an estimate of solar output, not a measurement, so the oracle of experiment 802
+  may not be a true upper bound.** K1 given PV_Live's value for the target hour has the estimate's
+  own error in its input. Read the 12.0% fall as what a good estimate of the day's solar generation
+  is worth, not as the most that a perfect solar input could give ([experiment
+  802](../00802-national-demand-gb-part-2b-pvlive-oracle/result.md); 41 monthly folds; provisional).
 
 Last checked against experiment 802.

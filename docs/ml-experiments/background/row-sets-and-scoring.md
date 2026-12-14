@@ -73,6 +73,15 @@ and terms are in the [glossary](../glossary.md).
   neural network.** The seed noise of two 30-seed forecasts, 0.0073 points, gives a half-width of
   about 0.0226, so compare against a control that reuses the same networks, or use the noise to set
   the limit (exp 777; 6 solar farms, 30 seeds; established).
+- **The coverage of a calibrated band depends on which capacity clamps its quantiles.** Clamping the
+  calibrator's quantiles at the stored effective capacity instead of at `new_mw` lowers the coverage
+  of every arm by 0.9 to 1.1 points: 94.16% instead of 95.28% for the median-calibrated network, which
+  moves it from above to inside the pre-registered coverage window of 85% to 95% ([experiment
+  806](../00806-solar-a2-calibration-network/result.md); 6 solar farms; provisional).
+- **A stored table of the solar network's forecasts holds every half-hour of every run, and the
+  scored rows are a subset.** One month's table has 61,032 rows while its scored rows number 49,037.
+  Restrict the table to the scored rows before comparing it with another table, and compare in both
+  directions ([experiment 806](../00806-solar-a2-calibration-network/result.md); 6 solar farms; provisional).
 
 ## Tails and curtailment
 
