@@ -143,13 +143,21 @@ SEASONS: Final[dict[str, tuple[int, ...]]] = {
 STOP_WINDOW_DAYS: Final[int] = 61
 REFIT_GAP_DAYS: Final[int] = 1
 MAX_LEAD_HOURS: Final[float] = 348.0
-MIN_ELEVATION_DEG: Final[float] = 5.0
-LOW_SUN_BANDS: Final[tuple[tuple[float, float], ...]] = (
-    (0.0, 1.0),
-    (1.0, 2.0),
-    (2.0, 3.0),
-    (3.0, 5.0),
+MIN_ELEVATION_DEG: Final[float] = 0.0
+"""Rows with the sun above this apparent elevation (strictly) form R0, the primary row set."""
+R5_ELEVATION_DEG: Final[float] = 5.0
+"""R5, experiment 806's row set, holds the R0 rows with the sun at least this high."""
+V_CLEAN_MIN_ELEVATION_DEG: Final[float] = 5.0
+"""V-clean drops exact-zero rows only where the sun is at least this high."""
+ELEVATION_BANDS: Final[tuple[tuple[float, float], ...]] = (
+    (0.0, 5.0),
+    (5.0, 15.0),
+    (15.0, 30.0),
+    (30.0, 91.0),
 )
+BAND_LABELS: Final[tuple[str, ...]] = ("0-5", "5-15", "15-30", ">30")
+MAX_MISSING_R0_SHARE: Final[float] = 0.001
+"""A stored reference table may lack at most this share of R0's rows (Step 1 check)."""
 
 LEVELS: Final[tuple[float, ...]] = (
     0.01,
@@ -306,6 +314,11 @@ def seed_path(*, arm: str, month: date, index: int) -> Path:
 def arm_path(*, arm: str, month: date) -> Path:
     """Return the seed-averaged quantile table of one fold."""
     return FIT_DIR / arm / f"refit={month:%Y-%m-01}.parquet"
+
+
+def a2_stored_levels_path(*, refit: datetime) -> Path:
+    """Return the 11-level A2 table (stored levels, ceiling `new_mw`) of one refit's own month."""
+    return A2_DIR / "stored_levels" / f"refit={refit:%Y-%m-%d}.parquet"
 
 
 def a2_path(*, refit: datetime) -> Path:

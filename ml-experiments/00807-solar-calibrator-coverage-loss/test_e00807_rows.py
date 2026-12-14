@@ -145,3 +145,31 @@ def test_zero_report() -> None:
     )
     assert len(report_list(report, "by_month")) >= 4
     assert report_dict(report, "by_farm_day")["farm_days_with_80_percent_zeros"] > 0
+
+
+def test_night_rule_serves_zero_quantiles() -> None:
+    """Rows with the sun at or below the horizon get zero quantiles; day rows keep theirs."""
+    table = pl.DataFrame(
+        {"mean_mw": [3.0, 3.0, 3.0], **{q: [2.0, 2.0, 2.0] for q in paths.QUANTILES}}
+    )
+    out = rows_module.zero_at_night(table=table, elevation=pl.Series([-5.0, 0.0, 0.01]))
+    for q in (*paths.QUANTILES, "mean_mw"):
+        assert out[q].to_list()[:2] == [0.0, 0.0]
+    assert out["q50"].to_list()[2] == 2.0
+    assert out["mean_mw"].to_list()[2] == 3.0
+
+
+def test_v_clean_keeps_low_sun_zeros() -> None:
+    """V-clean drops exact-zero rows only where the sun is at least 5 degrees up."""
+    frame = pl.DataFrame({"actual": [0.0, 0.0, 0.0, 0.2], "elevation_deg": [2.0, 4.9, 5.0, 30.0]})
+    kept, removed = rows_module.drop_zero_rows(frame=frame)
+    assert removed == 1
+    assert kept["elevation_deg"].to_list() == [2.0, 4.9, 30.0]
+    assert rows_module.zero_mask(rows=frame).tolist() == [False, False, True, False]
+
+
+def test_r0_constants() -> None:
+    """R0 is every row with the sun above the horizon; R5 is 806's 5-degree set."""
+    assert paths.MIN_ELEVATION_DEG == 0.0
+    assert paths.R5_ELEVATION_DEG == 5.0
+    assert paths.V_CLEAN_MIN_ELEVATION_DEG == 5.0

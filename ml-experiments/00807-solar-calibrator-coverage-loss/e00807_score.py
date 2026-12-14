@@ -1,12 +1,13 @@
 r"""Score experiment 807: selection, V-trail, step 1, and the development and confirmatory blocks.
 
-Rows, truth, and blocks are experiment 795's and 796's (`e00792_score.base_rows`). Statistics and
-contrasts are in `e00807_stats`. Parts:
+Truth and blocks are experiment 795's and 796's. The scored rows are R0, every row with the sun
+above the horizon (`rows_module.scored_rows`); R5, 806's rows with the sun at least 5 degrees up,
+is a secondary table. Statistics and contrasts are in `e00807_stats`. Parts:
 
 - `--part step1`: diagnostics with no fit (A2's coverage on training and scored rows, exact-zero
   rows, the cloud run-days per fold and the list Tc, coverage of the reference arms under three
-  clips). Writes `scores/step1.json` and `scores/tc_months.json`.
-- `--part low-sun`: A2's 13-level quantiles scored on the rows with the sun 0 to 5 degrees up.
+  clips, the count of R0 rows in the stored E0, A2, and A2S tables). Writes `scores/step1.json` and
+  `scores/tc_months.json`.
 - `--part select`: scores the five loss forms and C-med on block Z (three seeds, point estimates
   only), applies the selection rule, and writes `selected_form.json`. Reads no score outside Z.
 - `--part trail`: builds V-trail from C-med's tables (experiment 796's rule at 13 levels), and
@@ -528,7 +529,7 @@ def part_select(*, sites: list[str]) -> None:
     """Score the five loss forms and C-med on block Z and write the selected form."""
     months = list(paths.Z_MONTHS)
     refits = [month_refit(month=m) for m in months]
-    rows = e792.base_rows(refits=refits, sites=sites)
+    rows = rows_module.scored_rows(refits=refits, sites=sites)
     arms = ("Cmed", *paths.SELECTION_ARMS)
     scores: dict[str, dict[str, float]] = {}
     for arm in arms:
@@ -598,6 +599,7 @@ def trail_reproduction(*, sites: list[str]) -> dict[str, Any]:
         tables=a2, names=paths.STORED_QUANTILES, clip_factor=1.0, first_fold=None
     )
     months = list(paths.Y_MONTHS)
+    # The 7.13 check stays on R5 (experiment 796's rows) at the 11 stored levels.
     rows = e792.base_rows(refits=[month_refit(month=m) for m in months], sites=sites)
     values: dict[str, list[float]] = {"rebuilt": [], "stored": []}
     for m in months:
@@ -612,6 +614,126 @@ def trail_reproduction(*, sites: list[str]) -> dict[str, Any]:
         "crps_rebuilt": ours,
         "crps_stored_A2S": theirs,
         "passed": abs(ours - theirs) <= paths.KNOWN_ANSWER_TOLERANCE,
+    }
+
+
+def a2_rebuilt_tables() -> dict[datetime, pl.DataFrame]:
+    """Return A2S rebuilt by experiment 796's rule from the re-predicted 11-level A2 tables."""
+    a2 = {r: read_table(path=paths.a2_stored_levels_path(refit=r)) for r in paths.REFITS_795}
+    rebuilt, _ = stats_module.trail_tables(
+        tables=a2, names=paths.STORED_QUANTILES, clip_factor=1.0, first_fold=None
+    )
+    return rebuilt
+
+
+def reference_missing(
+    *, rows: pl.DataFrame, tables: dict[str, dict[datetime, pl.DataFrame]], months: list[date]
+) -> dict[str, dict[str, dict[str, float]]]:
+    """Return, per reference arm and month, the R0 rows its stored table lacks.
+
+    Args:
+        rows: The R0 rows.
+        tables: The stored tables of the reference arms E0, A2, and A2S, keyed by refit.
+        months: The origin months to count.
+
+    Returns:
+        By arm and month: the R0 rows, the rows with the sun 0 to 5 degrees up, the rows the table
+        lacks, and the lacking share of R0.
+    """
+    out: dict[str, dict[str, dict[str, float]]] = {}
+    for arm in REFERENCE_ARMS:
+        if arm not in tables:
+            continue
+        out[arm] = {}
+        for month in months:
+            sub = rows.filter(pl.col("month_start") == month)
+            table = tables[arm][month_refit(month=month)]
+            low = sub.filter(pl.col("elevation_deg") < paths.R5_ELEVATION_DEG)
+            lacking = stats_module.missing_share(rows=sub, table=table)
+            out[arm][f"{month:%Y-%m}"] = {
+                "r0_rows": float(sub.height),
+                "r0_rows_below_5_degrees": float(low.height),
+                "rows_below_5_degrees_present": float(
+                    low.height
+                    - round(stats_module.missing_share(rows=low, table=table) * low.height)
+                ),
+                "r0_rows_lacking": float(round(lacking * sub.height)),
+                "r0_share_lacking": lacking,
+            }
+    return out
+
+
+def complete_references(  # noqa: PLR0912
+    *, rows: pl.DataFrame, tables: dict[str, dict[datetime, pl.DataFrame]], months: list[date]
+) -> tuple[pl.DataFrame, dict[str, Any]]:
+    """Return R0 rows that every reference table covers, and a report of what was replaced.
+
+    A2's stored table lacks rows when the re-predicted 11-level table has them: the re-predicted
+    table is used then. A2S is rebuilt by experiment 796's rule from the re-predicted A2 when its
+    stored table lacks rows. E0 cannot be rebuilt: a month where E0 lacks more than
+    `MAX_MISSING_R0_SHARE` of R0 raises, and a smaller lack drops those rows for every arm.
+
+    Raises:
+        ValueError: If the stored E0 table lacks more than 0.1% of R0 in some month.
+    """
+    report: dict[str, Any] = {"replaced": {}, "dropped_rows": 0}
+    before = reference_missing(rows=rows, tables=tables, months=months)
+    rebuilt: dict[datetime, pl.DataFrame] | None = None
+    for arm in ("A2", "A2S"):
+        if arm not in tables:
+            continue
+        for month in months:
+            refit = month_refit(month=month)
+            if before[arm][f"{month:%Y-%m}"]["r0_share_lacking"] <= 0.0:
+                continue
+            if arm == "A2":
+                tables[arm][refit] = read_table(path=paths.a2_stored_levels_path(refit=refit))
+            else:
+                rebuilt = rebuilt or a2_rebuilt_tables()
+                tables[arm][refit] = rebuilt[refit]
+            report["replaced"].setdefault(arm, []).append(f"{month:%Y-%m}")
+    for month in months:
+        refit = month_refit(month=month)
+        if "E0" not in tables:
+            break
+        share = before["E0"][f"{month:%Y-%m}"]["r0_share_lacking"]
+        if share > paths.MAX_MISSING_R0_SHARE:
+            msg = f"E0 {month:%Y-%m}: the stored table lacks {share:.3%} of R0 (limit 0.1%)"
+            raise ValueError(msg)
+    keep = rows
+    for arm in tables:
+        if arm not in REFERENCE_ARMS:
+            continue
+        for month in months:
+            table = tables[arm][month_refit(month=month)].select(*KEYS).unique()
+            sub = keep.filter(pl.col("month_start") == month)
+            lacking = sub.join(table, on=KEYS, how="anti").select(*KEYS)
+            if lacking.height:
+                keep = keep.join(lacking, on=KEYS, how="anti")
+    report["dropped_rows"] = rows.height - keep.height
+    report["missing_before"] = before
+    return keep, report
+
+
+def reference_count_check(
+    *, rows: pl.DataFrame, tables: dict[str, dict[datetime, pl.DataFrame]]
+) -> dict[str, Any]:
+    """Step 1 check: count R0 rows with the sun 0 to 5 degrees up in each stored reference table.
+
+    The check fails for a reference whose stored table lacks more than 0.1% of R0 in any month.
+    """
+    months = [m for m in paths.Y_MONTHS if month_refit(month=m) in tables["A2"]]
+    counts = reference_missing(rows=rows, tables=tables, months=months)
+    failing = {
+        arm: [m for m, v in per.items() if v["r0_share_lacking"] > paths.MAX_MISSING_R0_SHARE]
+        for arm, per in counts.items()
+    }
+    return {
+        "counts": counts,
+        "limit_share_of_r0": paths.MAX_MISSING_R0_SHARE,
+        "months_over_limit": failing,
+        "passed": not any(failing.values()),
+        "e0_passed": not failing.get("E0"),
     }
 
 
@@ -637,8 +759,11 @@ def part_step1(*, sites: list[str]) -> None:
             for clip_stat in ("inside90", "inside90_nm", "inside90_cap"):
                 entry[f"A2_{name}_{clip_stat}"] = e795.mean_of(stats[clip_stat])
         coverage[f"{fold:%Y-%m}"] = entry
-    tables = build_source(months=list(paths.Y_MONTHS), arms=("E0", "A2", "A2S", "C806"))
-    scored = e792.base_rows(refits=[month_refit(month=m) for m in paths.Y_MONTHS], sites=sites)
+    months = list(paths.Y_MONTHS)
+    tables = build_source(months=months, arms=("E0", "A2", "A2S", "C806"))
+    scored = rows_module.scored_rows(refits=[month_refit(month=m) for m in months], sites=sites)
+    count_check = reference_count_check(rows=scored, tables=tables)
+    scored, replaced = complete_references(rows=scored, tables=tables, months=months)
     ref_coverage = {
         arm: {
             clip_stat: e795.mean_of(
@@ -648,7 +773,7 @@ def part_step1(*, sites: list[str]) -> None:
                             rows=scored.filter(pl.col("month_start") == m),
                             served=tables[arm][month_refit(month=m)],
                         )
-                        for m in paths.Y_MONTHS
+                        for m in months
                     ]
                 )[clip_stat]
             )
@@ -657,34 +782,30 @@ def part_step1(*, sites: list[str]) -> None:
         for arm in tables
     }
     zero = rows_module.zero_report(rows=rows)
+    by_month_and_band = (
+        rows.with_columns(band=stats_module.band_expression(), r5_flag=pl.col("r5"))
+        .group_by(pl.col("month_start").dt.strftime("%Y-%m").alias("month"), "band")
+        .agg(rows=pl.len(), r5_rows=pl.col("r5_flag").sum())
+        .sort("month", "band")
+        .to_dicts()
+    )
     write_facts(
         name="step1",
         facts={
             "tc": tc,
             "a2_coverage_by_fold": coverage,
-            "reference_arm_coverage_over_Y": ref_coverage,
+            "reference_arm_coverage_over_Y_on_R0": ref_coverage,
+            "reference_r0_count_check": count_check,
+            "reference_completion": replaced,
             "exact_zero_rows": zero,
             "rows": rows.height,
+            "r0_and_r5_rows_by_month_and_band": by_month_and_band,
             "code_head": head_sha(),
         },
     )
-
-
-def part_low_sun(*, sites: list[str]) -> None:
-    """Score A2's 13-level quantiles on the rows with the sun 0 to 5 degrees up."""
-    months = list(paths.Y_MONTHS)
-    refits = [month_refit(month=m) for m in months]
-    rows = rows_module.low_sun_rows(refits=refits, sites=sites)
-    write_facts(
-        name="low_sun",
-        facts={
-            "label": "A2 quantiles below 5 degrees are an extrapolation if A2's rows stop at 5 "
-            "degrees",
-            "table": stats_module.low_sun_table(rows=rows),
-            "rows": rows.height,
-            "months": [f"{m:%Y-%m}" for m in months],
-        },
-    )
+    if not count_check["e0_passed"]:
+        print("step 1 check failed: the stored E0 table lacks over 0.1% of R0", flush=True)
+        raise SystemExit(paths.FAILURE_EXIT_CODE)
 
 
 def read_tc() -> list[date]:
@@ -844,11 +965,14 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
     tc_sha = file_sha(path=paths.TC_PATH)
     tables = build_source(months=months)
     refits = [month_refit(month=m) for m in months]
-    rows = e792.base_rows(refits=refits, sites=sites)
+    rows = rows_module.scored_rows(refits=refits, sites=sites)
+    rows, completion = complete_references(rows=rows, tables=tables, months=months)
     rows = stats_module.add_statistics(rows=rows, tables=tables, months=months)
     arms = tuple(tables)
-    print(f"rows: {rows.height:,}; arms {arms}", flush=True)
+    print(f"R0 rows: {rows.height:,}; arms {arms}", flush=True)
     stats = stats_module.Contrasts807(rows=rows, arms=arms)
+    r5_rows = rows.filter(pl.col("r5"))
+    r5_stats = stats_module.Contrasts807(rows=r5_rows, arms=arms)
     blocks = {n: b for n, b in paths.BLOCKS.items() if n != "Z"}
     ok, invalid = controls()
     facts: dict[str, Any] = {
@@ -856,6 +980,9 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
         "head_sha": head_sha(),
         "rng_seed": paths.RNG_SEED,
         "rows": rows.height,
+        "r5_rows": r5_rows.height,
+        "row_set": "R0 (the sun above the horizon); the r5_* entries are R5 (806's rows)",
+        "reference_completion": completion,
         "months": [f"{m:%Y-%m}" for m in months],
         "tc_months": [f"{m:%Y-%m}" for m in tc],
         "tc_file_sha256": tc_sha,
@@ -869,13 +996,20 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
         arms=arms,
         blocks={n: b for n, b in blocks.items() if n in ("Y", "Y10", "D", "YZ", "K")},
     )
+    facts["r5_arm_table"] = stats_module.arm_table(
+        stats=r5_stats,
+        arms=arms,
+        blocks={n: b for n, b in blocks.items() if n in ("Y", "Y10", "D", "YZ", "K")},
+    )
+    facts["by_elevation_band"] = stats_module.band_table(rows=rows, arms=arms)
     facts["contrasts"] = candidate_contrasts(stats=stats, tc=tc, part=part)
+    facts["r5_contrasts"] = candidate_contrasts(stats=r5_stats, tc=tc, part=part)
     facts.update(per_month_and_season(stats=stats, arms=arms))
     medians_ok = all(
         v <= paths.EQUALITY_TOLERANCE for v in facts["medians_max_abs_difference_mw"].values()
     )
     if part == "dev":
-        facts["known_answer"] = known_answer(table=facts["arm_table"])
+        facts["known_answer"] = known_answer(table=facts["r5_arm_table"])
         steps = step_checks(
             rows=rows,
             tables=tables,
@@ -928,7 +1062,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--part",
-        choices=("step1", "low-sun", "select", "trail", "dev", "confirm"),
+        choices=("step1", "select", "trail", "dev", "confirm"),
         required=True,
     )
     parser.add_argument("--sites", nargs="+", default=None)
@@ -938,8 +1072,6 @@ def main() -> None:
     sites = args.sites or pv_sites()["site"].to_list()
     if args.part == "step1":
         part_step1(sites=sites)
-    elif args.part == "low-sun":
-        part_low_sun(sites=sites)
     elif args.part == "select":
         part_select(sites=sites)
     elif args.part == "trail":

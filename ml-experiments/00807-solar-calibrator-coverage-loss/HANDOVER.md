@@ -15,7 +15,7 @@ folder holds the code only. Nothing in it has run on real data.
    and `review/fixed_code_review`. Each holds a line `code_sha256: <hash>` from
    `e00807_phases.sh hash` and ends in `PASS`. Any edit to a `.py` file makes both stale (exit 5).
 5. Phases in order: `a2_predict`, `fit_cmed`, `select_fit`, `select`, `fit_deciding`, `trail`,
-   `step1`, `low_sun`, `checks_data`, `score_dev`, `score_confirm`, `verify_folders`.
+   `step1`, `checks_data`, `score_dev`, `score_confirm`, `verify_folders`.
 
 ## Exit codes
 
@@ -35,6 +35,22 @@ warns at 4.0), 75 and 76 pass through from the GPU guard. No process uses the GP
 - `e00807_stats.py`: the statistics, the contrasts (seed 807), and the V-trail rescaling.
 - `e00807_score.py`: the parts of scoring and the verdict code.
 - `e00807_checks.py`: the checks, including the CPU projection from the time log.
+
+## Row sets and night rule
+
+- R0 is every row with the sun above the horizon (apparent elevation above 0 degrees). The
+  calibrator is trained, stopped, and scored on R0, and the verdict reads R0. R5 (the sun at least
+  5 degrees up) is 806's row set; the facts files carry `r5_arm_table` and `r5_contrasts` as the
+  secondary table, and the A2S known answer against experiment 796 reads R5.
+- Rows with the sun at or below the horizon are not rows. The serving rule is zero quantiles
+  (`rows.zero_at_night`, after experiment 668's night clamp).
+- `by_elevation_band` in the facts files reports every arm and reference for the bands 0-5, 5-15,
+  15-30, and above 30 degrees. There is no separate low-sun phase.
+- V-clean drops exact-zero rows only where the sun is at least 5 degrees up.
+- Step 1 counts the R0 rows present in the stored E0, A2, and A2S tables and fails (exit 3) if the
+  stored E0 table lacks more than 0.1% of R0 in any month. The same count for A2 and A2S is
+  recorded, and a lacking table is replaced: A2 by the re-predicted 11-level table
+  (`a2_levels/stored_levels/`), A2S by experiment 796's rule applied to that table.
 
 ## Known points for the reviewer
 

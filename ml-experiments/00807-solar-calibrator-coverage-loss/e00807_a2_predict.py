@@ -3,8 +3,9 @@ r"""Predict A2's quantiles at the 13 delivery levels from the saved A2 networks 
 
 Each of the 26 A2 refits (experiment 795's 16 monthly refits and experiment 806's 10 extra refits)
 reloads its ten saved networks (seeds 310 to 319) and predicts, on the CPU, every daylight half-hour
-of its own month of runs: the scored rows (sun at least 5 degrees up) and the low-sun rows (sun 0 to
-5 degrees up). The ten seeds are averaged quantile by quantile and sorted, as experiment 795 does.
+of its own month of runs: every row with the sun above the horizon, which is R0 (the sun 0 to 5
+degrees up, and R5, the sun at least 5 degrees up). The ten seeds are averaged quantile by
+quantile and sorted, as experiment 795 does.
 The quantiles are capped at `CLIP_FACTOR` times `new_mw` for each seed and again after the mean.
 
 The known-answer check reads the same pass at experiment 795's 11 stored levels, with the stored
@@ -267,6 +268,7 @@ def known_answer(*, refit: datetime, narrow: pl.DataFrame) -> dict[str, float | 
         root=stored_fit_root(refit=refit),
     )
     joined = narrow.join(stored, on=paths.KEYS, how="inner", suffix="_stored", validate="1:1")
+    stored_missing = int(stored.height - joined.height)
     names = paths.STORED_QUANTILES
     gaps = np.stack(
         [
@@ -277,9 +279,11 @@ def known_answer(*, refit: datetime, narrow: pl.DataFrame) -> dict[str, float | 
     )
     capacity_gap = float(np.abs(joined["new_mw"] - joined["new_mw_stored"]).max())
     largest = float(gaps.max())
-    rows_match = joined.height == narrow.height == stored.height
+    rows_match = stored_missing == 0
     return {
         "rows": int(joined.height),
+        "pass_rows": int(narrow.height),
+        "stored_rows_the_pass_lacks": stored_missing,
         "rows_match": bool(rows_match),
         "max_gap_share_of_new_mw": largest,
         "max_new_mw_gap_mw": capacity_gap,
@@ -330,6 +334,9 @@ def main() -> None:
         wide, narrow = predict_refit(refit=refit, sites=sites)
         answer = known_answer(refit=refit, narrow=narrow)
         paths.write_atomic(frame=wide, path=path, files=paths.A2_FILES)
+        paths.write_atomic(
+            frame=narrow, path=paths.a2_stored_levels_path(refit=refit), files=paths.A2_FILES
+        )
         known = json.loads(KNOWN_ANSWER_PATH.read_text()) if KNOWN_ANSWER_PATH.exists() else {}
         known[f"{refit:%Y-%m}"] = answer
         paths.write_json_atomic(payload=known, path=KNOWN_ANSWER_PATH)

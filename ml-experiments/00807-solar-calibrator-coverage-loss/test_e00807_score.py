@@ -1,8 +1,11 @@
 """Tests of experiment 807's verdict code, selection rule, and CPU projection."""
 
+from datetime import UTC, date, datetime, timedelta
+
 import e00807_checks as checks
 import e00807_common as paths
 import e00807_score as score
+import polars as pl
 import pytest
 
 
@@ -85,3 +88,56 @@ def test_project_cpu_hours() -> None:
     assert out["fits_done"] == float(done)
     assert out["seconds_per_fit"] == pytest.approx(3600.0 / done)
     assert out["projected_cpu_process_hours"] == pytest.approx(10 * 3600.0 / done / 3600.0)
+
+
+def reference_rows(*, n: int) -> tuple[pl.DataFrame, datetime]:
+    """Return n constructed R0 rows of one month and the month's refit."""
+    refit = datetime(2025, 9, 1, tzinfo=UTC)
+    rows = pl.DataFrame(
+        {
+            "time_series_id": pl.Series([1] * n, dtype=pl.Int8),
+            "init_time": [refit] * n,
+            "time": [refit + timedelta(minutes=30 * i) for i in range(n)],
+            "month_start": [date(2025, 9, 1)] * n,
+            "elevation_deg": [2.0 if i % 2 else 20.0 for i in range(n)],
+        }
+    )
+    return rows, refit
+
+
+def test_reference_missing_and_completion() -> None:
+    """A reference lacking at most 0.1% of R0 loses those rows; one lacking more raises."""
+    rows, refit = reference_rows(n=3000)
+    month = date(2025, 9, 1)
+    keys = rows.select(*paths.KEYS)
+    full = {"E0": {refit: keys}, "A2": {refit: keys}}
+    assert (
+        score.reference_missing(rows=rows, tables=full, months=[month])["E0"]["2025-09"][
+            "r0_share_lacking"
+        ]
+        == 0.0
+    )
+    kept, report = score.complete_references(rows=rows, tables=dict(full), months=[month])
+    assert kept.height == rows.height
+    assert report["dropped_rows"] == 0
+    one_short = {"E0": {refit: keys.head(2999)}, "A2": {refit: keys}}
+    kept, report = score.complete_references(rows=rows, tables=one_short, months=[month])
+    assert kept.height == 2999
+    assert report["dropped_rows"] == 1
+    many_short = {"E0": {refit: keys.head(2900)}}
+    with pytest.raises(ValueError, match="lacks"):
+        score.complete_references(rows=rows, tables=many_short, months=[month])
+
+
+def test_reference_count_check() -> None:
+    """The Step 1 count check fails a reference that lacks more than 0.1% of R0 in a month."""
+    rows, refit = reference_rows(n=3000)
+    keys = rows.select(*paths.KEYS)
+    tables = {"E0": {refit: keys}, "A2": {refit: keys.head(2000)}, "A2S": {refit: keys}}
+    check = score.reference_count_check(rows=rows, tables=tables)
+    assert check["e0_passed"]
+    assert not check["passed"]
+    assert check["months_over_limit"]["A2"] == ["2025-09"]
+    low = check["counts"]["E0"]["2025-09"]
+    assert low["r0_rows_below_5_degrees"] == 1500.0
+    assert low["rows_below_5_degrees_present"] == 1500.0

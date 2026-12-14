@@ -120,25 +120,34 @@ def test_trail_rescale_identity_and_median() -> None:
             assert np.allclose(values, t.select(list(paths.QUANTILES)).to_numpy())
 
 
-def test_low_sun_table() -> None:
-    """The low-sun table counts rows and the share of zero readings by elevation band."""
+def test_band_table() -> None:
+    """The band table counts rows and scores each arm by sun-elevation band."""
     n = 8
-    t0 = datetime(2025, 9, 1, tzinfo=UTC)
     frame = pl.DataFrame(
         {
-            "elevation_deg": [0.5] * 4 + [4.0] * 4,
-            "actual": [0.0, 0.0, 0.1, 0.2, 0.0, 0.3, 0.3, 0.3],
-            "cap_mw": [10.0] * n,
-            "new_mw": [10.0] * n,
-            "time": [t0] * n,
-            **{q: [3.0] * n for q in paths.QUANTILES},
+            "elevation_deg": [0.5, 4.0, 6.0, 10.0, 20.0, 25.0, 40.0, 60.0],
+            "actual": [0.0, 0.1, 0.0, 0.2, 0.3, 0.3, 0.3, 0.3],
+            "crps_A": [1.0] * n,
+            "inside90_A": [100.0] * 4 + [0.0] * 4,
+            "above99_A": [0.0] * n,
+            "err_A": [0.5] * n,
         }
     )
-    out = stats.low_sun_table(rows=frame)
-    assert out["0-1"]["rows"] == 4.0
-    assert out["0-1"]["share_zero"] == 50.0
-    assert out["3-5"]["rows"] == 4.0
-    assert out["1-2"]["rows"] == 0.0
+    out = stats.band_table(rows=frame, arms=("A",))["A"]
+    assert out["0-5"]["rows"] == 2.0
+    assert out["0-5"]["share_zero"] == 50.0
+    assert out["5-15"]["rows"] == 2.0
+    assert out["5-15"]["inside90"] == 100.0
+    assert out["15-30"]["inside90"] == 0.0
+    assert out[">30"]["rows"] == 2.0
+    assert out[">30"]["bias"] == 0.5
+
+
+def test_missing_share() -> None:
+    """The share of rows whose keys a stored table lacks."""
+    rows = table(levels=(0.5,), value=5.0, rows=4)
+    assert stats.missing_share(rows=rows, table=rows.head(3)) == 0.25
+    assert stats.missing_share(rows=rows, table=rows) == 0.0
 
 
 def test_clip_binding() -> None:

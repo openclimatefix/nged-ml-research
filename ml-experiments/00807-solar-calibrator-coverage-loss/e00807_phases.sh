@@ -6,7 +6,7 @@
 #   ml-experiments/00807-*/e00807_phases.sh [--smoke] [phase ...]
 #
 # Phases, in order: checks_cheap, a2_predict, smoke, fit_cmed, select_fit, select, fit_deciding,
-# trail, step1, low_sun, checks_data, score_dev, score_confirm, verify_folders.
+# trail, step1, checks_data, score_dev, score_confirm, verify_folders.
 #
 # Review markers are text files in <data folder>/review/. Each must end in the line `PASS`. The
 # files `fixed_code_review` and `smoke_review` must also hold `code_sha256: <hash>` with the current
@@ -176,10 +176,6 @@ for PHASE in "${PHASES[@]}"; do
         step1)
             need fixed_code_review hashed; need smoke_review hashed
             run_phase step1 "$PY" "$HERE/e00807_score.py" --part step1
-            ;;
-        low_sun)
-            need fixed_code_review hashed; need smoke_review hashed
-            run_phase low_sun "$PY" "$HERE/e00807_score.py" --part low-sun
             ;;
         checks_data)
             need fixed_code_review hashed; need smoke_review hashed

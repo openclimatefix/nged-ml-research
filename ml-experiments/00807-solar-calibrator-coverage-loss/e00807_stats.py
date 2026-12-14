@@ -411,41 +411,61 @@ def trail_tables(
 # ---------------------------------------------------------------------------------------------
 
 
-def low_sun_table(*, rows: pl.DataFrame) -> dict[str, dict[str, float]]:
-    """Return A2's 13-level quantiles scored on low-sun rows, by elevation band.
+def band_expression() -> pl.Expr:
+    """Return an expression naming the sun-elevation band of a row (0-5, 5-15, 15-30, >30)."""
+    elevation = pl.col("elevation_deg")
+    return (
+        pl.when(elevation < paths.ELEVATION_BANDS[0][1])
+        .then(pl.lit(paths.BAND_LABELS[0]))
+        .when(elevation < paths.ELEVATION_BANDS[1][1])
+        .then(pl.lit(paths.BAND_LABELS[1]))
+        .when(elevation < paths.ELEVATION_BANDS[2][1])
+        .then(pl.lit(paths.BAND_LABELS[2]))
+        .otherwise(pl.lit(paths.BAND_LABELS[3]))
+    )
+
+
+def band_table(
+    *, rows: pl.DataFrame, arms: tuple[str, ...]
+) -> dict[str, dict[str, dict[str, float]]]:
+    """Return, for every arm and sun-elevation band, the rows and the scores of that band.
 
     Args:
-        rows: Rows with `elevation_deg`, `actual`, `cap_mw`, `new_mw`, and the 13 quantiles in MW.
+        rows: The scored rows with `elevation_deg`, `actual`, and the columns `<stat>_<arm>` that
+            `add_statistics` adds.
+        arms: The arms (references and candidates) to report.
 
     Returns:
-        By band label: the row count, the share with exactly zero observed power, the mean observed
-        power and mean median forecast in points of capacity, the pinball loss at q05, q50, and q95,
-        inside90, and the share above q99 (all under the 1.025 clip).
+        By arm and band label: `rows`, `CRPS` (points of capacity), `inside90` (percent),
+        `share_above_q99` (percent), `bias` (points of capacity), and `share_zero` (percent of the
+        band's rows with exactly zero observed power).
     """
-    y = 100.0 * pl.col("actual")
-    out: dict[str, dict[str, float]] = {}
-    for low, high in paths.LOW_SUN_BANDS:
-        sub = rows.filter((pl.col("elevation_deg") >= low) & (pl.col("elevation_deg") < high))
-        label = f"{low:g}-{high:g}"
-        if sub.height == 0:
-            out[label] = {"rows": 0.0}
-            continue
-        stats = sub.select(
-            rows=pl.len().cast(pl.Float64),
-            share_zero=(pl.col("actual") == 0.0).mean() * 100.0,
-            mean_observed=y.mean(),
-            mean_median=clipped(name="q50", clip="prod").mean(),
-            pinball_q05=pinball(y=y, q_pts=clipped(name="q05", clip="prod"), level=0.05).mean(),
-            pinball_q50=pinball(y=y, q_pts=clipped(name="q50", clip="prod"), level=0.50).mean(),
-            pinball_q95=pinball(y=y, q_pts=clipped(name="q95", clip="prod"), level=0.95).mean(),
-            inside90=(
-                (clipped(name="q05", clip="prod") <= y) & (y <= clipped(name="q95", clip="prod"))
-            ).mean()
-            * 100.0,
-            above99=(y > clipped(name="q99", clip="prod")).mean() * 100.0,
-        )
-        out[label] = {k: float(v) for k, v in stats.row(0, named=True).items()}
+    banded = rows.with_columns(band=band_expression())
+    out: dict[str, dict[str, dict[str, float]]] = {}
+    for arm in arms:
+        out[arm] = {}
+        for label in paths.BAND_LABELS:
+            sub = banded.filter(pl.col("band") == label)
+            if sub.height == 0:
+                out[arm][label] = {"rows": 0.0}
+                continue
+            row = sub.select(
+                rows=pl.len().cast(pl.Float64),
+                CRPS=pl.col(f"crps_{arm}").mean(),
+                inside90=pl.col(f"inside90_{arm}").mean(),
+                share_above_q99=pl.col(f"above99_{arm}").mean(),
+                bias=pl.col(f"err_{arm}").mean(),
+                share_zero=(pl.col("actual") == 0.0).mean() * 100.0,
+            ).row(0, named=True)
+            out[arm][label] = {k: float(v) for k, v in row.items()}
     return out
+
+
+def missing_share(*, rows: pl.DataFrame, table: pl.DataFrame) -> float:
+    """Return the share of `rows`' keys that `table` lacks."""
+    present = table.select(*KEYS).unique()
+    lacking = rows.select(*KEYS).join(present, on=KEYS, how="anti").height
+    return lacking / max(rows.height, 1)
 
 
 def clip_binding(*, table: pl.DataFrame) -> dict[str, int]:

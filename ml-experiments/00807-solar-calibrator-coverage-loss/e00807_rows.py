@@ -76,8 +76,9 @@ def scored_rows_between(
 ) -> pl.DataFrame:
     """Return the rows of experiment 792's cleaning with the sun between `low` and `high` degrees.
 
-    This is `e00792_score.base_rows` with the elevation band as arguments. Over the band 5 to 90
-    degrees it returns `base_rows`' rows (a check compares the two on real files).
+    This is `e00792_score.base_rows` with the elevation band as arguments. Over the band 5 to 91
+    degrees it returns `base_rows`' rows (a check compares the two on real files). Rows with the
+    sun at or below the horizon (apparent elevation 0 or less) are never returned.
 
     Args:
         refits: The first days of the origin months.
@@ -86,7 +87,8 @@ def scored_rows_between(
         high: The highest sun elevation kept, in degrees (exclusive).
 
     Returns:
-        The rows with `month_start`, `cap_mw`, `actual`, `block`, and `lead_hours`.
+        The rows with `month_start`, `cap_mw`, `actual`, `block`, `lead_hours`, and the flag `r5`
+        (the sun at least 5 degrees up).
     """
     meta = pv_sites().filter(pl.col("site").is_in(sites))
     capacity = meta.select(pl.col("time_series_id").cast(pl.Int8), cap_mw="effective_capacity_mw")
@@ -118,12 +120,14 @@ def scored_rows_between(
         .join(observed, on=["time_series_id", "time"], how="inner")
         .filter(
             (pl.col("elevation_deg") >= low)
+            & (pl.col("elevation_deg") > 0.0)
             & (pl.col("elevation_deg") < high)
             & ~pl.col("init_time").dt.date().is_between(e788.GAP_FIRST, e788.GAP_LAST)
             & (pl.col("init_time") + pl.duration(hours=e788.HORIZON_HOURS) <= last_observed)
         )
     )
     return frame.with_columns(
+        r5=pl.col("elevation_deg") >= paths.R5_ELEVATION_DEG,
         block=((pl.col("init_time").dt.day() - 1) // 7).clip(upper_bound=e792.N_BLOCKS - 1),
         lead_hours=(pl.col("time") - pl.col("init_time")).dt.total_minutes() / 60.0,
     )
@@ -162,18 +166,40 @@ def join_inputs(
     )
 
 
+def scored_rows(*, refits: list[datetime] | tuple[datetime, ...], sites: list[str]) -> pl.DataFrame:
+    """Return R0: every row with the sun above the horizon, with the flag `r5` (R5 is 806's set)."""
+    return scored_rows_between(
+        refits=list(refits), sites=sites, low=paths.MIN_ELEVATION_DEG, high=91.0
+    )
+
+
 def calibration_rows(
     *, refits: tuple[datetime, ...] | list[datetime], sites: list[str]
 ) -> pl.DataFrame:
-    """Return the scored rows of the origin months with A2's 13 quantiles, spreads, and cloud."""
-    rows = e792.base_rows(refits=list(refits), sites=sites)
-    return join_inputs(rows=rows, refits=refits, sites=sites)
+    """Return the R0 rows of the origin months with A2's 13 quantiles, spreads, and cloud."""
+    return join_inputs(rows=scored_rows(refits=refits, sites=sites), refits=refits, sites=sites)
 
 
-def low_sun_rows(*, refits: list[datetime], sites: list[str]) -> pl.DataFrame:
-    """Return the rows with the sun 0 to 5 degrees up, with A2's 13-level quantiles."""
-    rows = scored_rows_between(refits=refits, sites=sites, low=0.0, high=paths.MIN_ELEVATION_DEG)
-    return join_inputs(rows=rows, refits=refits, sites=sites)
+def zero_at_night(*, table: pl.DataFrame, elevation: pl.Series) -> pl.DataFrame:
+    """Return `table` with every quantile and the mean set to zero where the sun is not above 0.
+
+    This is the serving rule for half-hours with the sun at or below the horizon (apparent
+    elevation 0 degrees or less): zero quantiles, as experiment 668's night clamp does. Such rows
+    are not scored, and no fitted table contains them; the function states the rule for a table
+    that does.
+
+    Args:
+        table: Rows with the quantile columns and `mean_mw`, in the same order as `elevation`.
+        elevation: The apparent sun elevation in degrees, one value per row of `table`.
+
+    Returns:
+        The table with zeros at night.
+    """
+    night = elevation <= 0.0
+    columns = [c for c in (*paths.QUANTILES, "mean_mw") if c in table.columns]
+    return table.with_columns(
+        [pl.when(night).then(0.0).otherwise(pl.col(c)).alias(c) for c in columns]
+    )
 
 
 def feature_frame(*, rows: pl.DataFrame) -> pl.DataFrame:
@@ -313,13 +339,20 @@ def recent_weights(*, train: pl.DataFrame, fold_month: date) -> tuple[np.ndarray
 
 
 def zero_mask(*, rows: pl.DataFrame) -> np.ndarray:
-    """Return True for rows whose observed power is exactly zero."""
-    return (rows["actual"] == 0.0).to_numpy()
+    """Return True for rows with the sun at least 5 degrees up and exactly zero observed power."""
+    return (
+        (rows["actual"] == 0.0) & (rows["elevation_deg"] >= paths.V_CLEAN_MIN_ELEVATION_DEG)
+    ).to_numpy()
 
 
 def drop_zero_rows(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, int]:
-    """Return the rows without exact-zero observed power, and how many were removed."""
-    keep = frame.filter(pl.col("actual") != 0.0)
+    """Return the rows without exact-zero power at 5+ degrees of sun, and the count removed.
+
+    Zero power with the sun lower than 5 degrees can be real, so those rows stay.
+    """
+    keep = frame.filter(
+        (pl.col("actual") != 0.0) | (pl.col("elevation_deg") < paths.V_CLEAN_MIN_ELEVATION_DEG)
+    )
     return keep, frame.height - keep.height
 
 
@@ -331,15 +364,19 @@ def zero_report(*, rows: pl.DataFrame) -> dict[str, object]:
     once. Farms are ranked by their share of zero rows and carry no identifier.
 
     Args:
-        rows: The scored rows (sun at least 5 degrees up).
+        rows: R0 rows; only those with the sun at least 5 degrees up are counted.
 
     Returns:
         The counts under the keys `by_month`, `by_farm_rank`, and `by_farm_day`.
     """
-    unique = rows.unique(subset=["time_series_id", "time"]).with_columns(
-        zero=pl.col("actual") == 0.0,
-        date=pl.col("time").dt.date(),
-        month=pl.col("time").dt.strftime("%Y-%m"),
+    unique = (
+        rows.filter(pl.col("elevation_deg") >= paths.V_CLEAN_MIN_ELEVATION_DEG)
+        .unique(subset=["time_series_id", "time"])
+        .with_columns(
+            zero=pl.col("actual") == 0.0,
+            date=pl.col("time").dt.date(),
+            month=pl.col("time").dt.strftime("%Y-%m"),
+        )
     )
     by_month = (
         unique.group_by("month")
