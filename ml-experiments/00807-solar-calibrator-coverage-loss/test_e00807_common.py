@@ -74,5 +74,5 @@ def test_no_absolute_home_paths() -> None:
     for path in paths.CODE_DIR.glob("*"):
         if path.suffix in (".py", ".sh", ".md"):
             text = path.read_text()
-            marker = "/home/" + "jack"
+            marker = "/ho" + "me/" + "jack"
             assert marker not in text, path.name
