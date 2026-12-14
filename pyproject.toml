@@ -360,6 +360,7 @@ extra-paths = [
     "ml-experiments/00792-solar-network-extra-ens-weather-inputs",
     "ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens",
     "ml-experiments/00796-solar-a2-band-recalibration",
+    "ml-experiments/00807-solar-calibrator-coverage-loss",
     "ml-experiments/00742-solar-backtest-with-interpolated-cloudiness",
     "ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models",
     "ml-experiments/00775-solar-effective-capacity-part-1",
@@ -736,6 +737,19 @@ include = [
 [tool.ty.overrides.rules]
 import-not-found = "ignore"
 not-callable = "ignore"
+
+[[tool.ty.overrides]]
+# Experiment 807's calibrator files import `torch`, which CI does not install (the optional `gpu`
+# group), so `ty` cannot resolve it there. Only the unresolved import is ignored.
+include = [
+    "ml-experiments/00807-solar-calibrator-coverage-loss/e00807_a2_predict.py",
+    "ml-experiments/00807-solar-calibrator-coverage-loss/e00807_calibrator.py",
+    "ml-experiments/00807-solar-calibrator-coverage-loss/e00807_checks.py",
+    "ml-experiments/00807-solar-calibrator-coverage-loss/e00807_fit.py",
+]
+
+[tool.ty.overrides.rules]
+import-not-found = "ignore"
 
 [[tool.ty.overrides]]
 # Triton's kernel decorators and `torch.autograd.Function`'s context object are not typed in a way

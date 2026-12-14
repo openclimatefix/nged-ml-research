@@ -172,6 +172,18 @@ cause is known, do not compare a score over the rows present before and after la
 score the generators on the rows present, and also on a version that fills solar night half-hours
 with 0.
 
+**Drop a solar farm's exact-zero daytime readings from a calibrator's training and stopping rows
+(medium confidence, provisional).** Over the 14 origin months 2025-09 to 2026-10, 2.84% of the
+scored rows with the sun at least 5 degrees up read exactly 0 (19,336 of 680,326), concentrated in
+two of the six farms (11.98% and 3.19%), and none falls in an origin month from 2026-04 on. A
+calibrator that trained on them held 93.73% of observations inside its 5% to 95% band over Y, and
+the same calibrator trained without them held 89.74%, at an unchanged CRPS (5.331 against 5.332
+points of capacity). Cleaning also raised the share of observations below the 5th percentile from
+3.01% to 7.08%, and whether the zeros are faults or real events is not settled. Applies to
+experiments, and to production if the zeros are faults. Evidence: [experiment
+807](00807-solar-calibrator-coverage-loss/result.md), 6 farms, 2025-09 to 2026-11. The rule is
+`drop_zero_rows` in `e00807_rows.py`: `actual == 0.0` and sun elevation at least 5 degrees.
+
 **Do not clip a solar farm's forecast or reading at 100% of capacity (medium confidence,
 provisional).** In the stored solar forecasts of experiment 430, 11.3% of the daylight rows (those
 whose stored median is above zero) have a stored q95 above 100% of capacity, and 2.3% of the
@@ -983,6 +995,17 @@ named them `init_time=...%2000%3A00...`. Every script that builds a folder name 
 experiments that rebuild ENS summaries. Evidence: [experiment
 751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
 equal experiment 633's stored summaries on the overlap.
+
+**Check the row count of every table that a builder from experiment 666 rebuilds, because its sun
+grid ends on 2026-11-17 and its callers filter the grid without raising.** *Applies to:
+experiments.* A rebuild of the solar neural network's analysis-weather tables that reuses experiment
+666's `sun_grid` stopped silently at 2026-11-17 05:30, with 781 new rows per farm instead of the
+1,440 that 30 days of half-hours give. Move `SOLAR_GRID_END` past the last wanted stamp, and raise
+unless the number of new rows equals the number of half-hours. The grid of experiment 792's ENS
+builder ends on 2026-12-14 and needs the same care: the half-hours of each ENS run reach 347.5 hours
+after the run, so a run on 2026-11-30 passes the grid end. Evidence: [the refresh of the solar
+neural network's research inputs, experiment
+808](https://github.com/openclimatefix/nged-ml-research/pull/557).
 
 **Take the mean of the stamps at `t` and `t + 1 h` for an instantaneous ERA5 variable that you join to
 an ECMWF ensemble (ENS) hourly row labelled `t` (provisional; moderate confidence).** *Applies to:

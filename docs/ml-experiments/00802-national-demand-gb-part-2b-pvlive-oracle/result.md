@@ -133,11 +133,13 @@ by not knowing how much solar power will be generated the next day.
 have.** We reran K1 with two extra inputs: the solar generation that Sheffield Solar's PV_Live
 service estimates actually happened in each hour of the forecast day, in megawatts and as a share of
 DC capacity. No forecast can know these values at 09:00 UTC on the day before, so the rerun is an
-oracle and never a forecast. If the whole interval for `K1-O` minus K1 lies below -51 MW (half of
-K1's gap to NESO), solar generation is a main part of K1's error. We also gave K1 NESO's own
-forecast of embedded solar generation, to show how much a realistic solar forecast improves K1, and
-we gave K1 PV_Live values borrowed from another year as a control. We thank Sheffield Solar, NESO,
-and Elexon for publishing the solar, forecast, and demand data that this experiment reads.
+oracle and never a forecast. PV_Live is itself an estimate of solar generation, not a metered value,
+so the oracle input carries the estimate's own error, and the oracle may not be a true upper bound
+on what a perfect solar input would give. If the whole interval for `K1-O` minus K1 lies below -51
+MW (half of K1's gap to NESO), solar generation is a main part of K1's error. We also gave K1 NESO's
+own forecast of embedded solar generation, to show how much a realistic solar forecast improves K1,
+and we gave K1 PV_Live values borrowed from another year as a control. We thank Sheffield Solar,
+NESO, and Elexon for publishing the solar, forecast, and demand data that this experiment reads.
 
 **Given the actual solar generation, K1's average error fell from 752 MW to 662 MW (12.0%), which
 closes 88% of the gap to NESO.** The verdict is `supported`. The oracle measures the error that
