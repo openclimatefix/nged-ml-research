@@ -2,11 +2,14 @@
 
 from datetime import UTC, date, datetime, timedelta
 
-import e00807_checks as checks
 import e00807_common as paths
 import e00807_score as score
 import polars as pl
 import pytest
+
+pytest.importorskip("torch")  # e00807_checks imports torch; CI has none
+
+import e00807_checks as checks
 
 
 @pytest.mark.parametrize(("name", "inputs", "expected"), checks.verdict_cases())
@@ -141,3 +144,33 @@ def test_reference_count_check() -> None:
     low = check["counts"]["E0"]["2025-09"]
     assert low["r0_rows_below_5_degrees"] == 1500.0
     assert low["rows_below_5_degrees_present"] == 1500.0
+
+
+def test_smoke_loads_only_the_validation_month() -> None:
+    """The step check reads only the Y months that were loaded, as in a one-month smoke run."""
+    months = [date(2026, 2, 1)]
+    assert score.loaded_y_months(months=months) == (date(2026, 2, 1),)
+    refit = datetime(2026, 2, 1, tzinfo=UTC)
+    n = 8
+    rows = pl.DataFrame(
+        {
+            "time_series_id": pl.Series([1] * n, dtype=pl.Int8),
+            "init_time": [refit] * n,
+            "time": [refit + timedelta(hours=34.5 + 0.5 * i) for i in range(n)],
+            "month_start": [date(2026, 2, 1)] * n,
+            "cap_mw": [10.0] * n,
+            "lead_hours": [34.5 + 0.5 * i for i in range(n)],
+        }
+    )
+    table = rows.select(*paths.KEYS).with_columns(
+        q05=pl.Series([1.0, 1.1, 1.0, 1.2, 1.0, 1.1, 1.0, 1.2]),
+        q95=pl.Series([3.0, 3.2, 3.1, 3.0, 3.3, 3.0, 3.1, 3.2]),
+    )
+    tables = {arm: {refit: table} for arm in ("A2", "A2S", "E0", "Cmed")}
+    out = score.step_checks(
+        rows=rows,
+        tables=tables,
+        months=score.loaded_y_months(months=months),
+        arms=("Cmed",),
+    )
+    assert out["Cmed"]["p99_ratio_to_A2"] == pytest.approx(1.0)

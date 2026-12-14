@@ -645,10 +645,13 @@ def check_low_sun_filter(*, sites: list[str]) -> None:
     )
 
 
-def check_folders(*, mode: str) -> None:
+def check_folders(*, mode: str, force: bool = False) -> None:
     """Write or verify the content hashes of the data folders of experiments 795, 796, and 806."""
     now = {str(f): paths.folder_fingerprint(folder=f) for f in paths.EARLIER_FOLDERS}
     if mode == "write":
+        if paths.FINGERPRINT_PATH.exists() and not force:
+            msg = f"{paths.FINGERPRINT_PATH} exists; pass --force to reset the baseline"
+            raise RuntimeError(msg)
         paths.write_json_atomic(payload=now, path=paths.FINGERPRINT_PATH)
         print(f"wrote {paths.FINGERPRINT_PATH}", flush=True)
         return
@@ -688,6 +691,7 @@ def main() -> None:  # noqa: PLR0912
         required=True,
     )
     parser.add_argument("--mode", choices=("write", "verify"), default="verify")
+    parser.add_argument("--force", action="store_true", help="Let `--mode write` overwrite.")
     parser.add_argument("--from-month", default="2024-10")
     parser.add_argument("--months", nargs="+", default=None)
     parser.add_argument("--sites", nargs="+", default=None)
@@ -727,7 +731,7 @@ def main() -> None:  # noqa: PLR0912
     if args.part == "projection":
         check_projection()
     if args.part == "folders":
-        check_folders(mode=args.mode)
+        check_folders(mode=args.mode, force=args.force)
 
 
 if __name__ == "__main__":

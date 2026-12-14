@@ -1,6 +1,8 @@
 """Put the experiment folders that experiment 807 imports on `sys.path` for its tests."""
 
+import atexit
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -20,7 +22,10 @@ FOLDERS = (
     "00796-solar-a2-band-recalibration",
 )
 # Tests never write the real data folder: every writer refuses without a scratch folder.
-os.environ.setdefault("E00807_DATA_DIR", tempfile.mkdtemp(prefix="e00807-test-"))
+if "E00807_DATA_DIR" not in os.environ:
+    _scratch = tempfile.mkdtemp(prefix="e00807-test-")
+    os.environ["E00807_DATA_DIR"] = _scratch
+    atexit.register(shutil.rmtree, _scratch, ignore_errors=True)
 for _folder in (*(EXPERIMENTS / f for f in FOLDERS), HERE):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))

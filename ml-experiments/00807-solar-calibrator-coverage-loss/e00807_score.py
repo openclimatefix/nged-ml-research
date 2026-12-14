@@ -589,7 +589,10 @@ def part_select(*, sites: list[str], months: list[date] | None = None) -> None:
 
 
 def part_trail(*, months: list[date] | None = None) -> None:
-    """Build V-trail from C-med's tables (the factors are fitted on R0 rows).
+    """Build V-trail from C-med's tables.
+
+    The factors are fitted on experiment 796's `daylight_rows` (the sun at least 5 degrees up) and
+    applied to every R0 row.
 
     `months` is every fold unless a smoke test names the one validation month it fitted.
     """
@@ -1073,6 +1076,11 @@ def reference_cap_check(*, tables: dict[str, dict[datetime, pl.DataFrame]]) -> d
     return out
 
 
+def loaded_y_months(*, months: list[date]) -> tuple[date, ...]:
+    """Return the Y months among `months` (a smoke test loads only its validation month)."""
+    return tuple(m for m in paths.Y_MONTHS if m in months)
+
+
 def run_part(*, part: str, sites: list[str], months: list[date]) -> None:  # noqa: PLR0915
     """Score the development or the confirmatory block and write its facts file."""
     paths.assert_environment()
@@ -1084,6 +1092,10 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:  # noq
     rebuild = a2s_rebuild_check(stored=tables["A2S"], months=months)
     reference_caps = reference_cap_check(tables=tables)
     rows, completion = complete_references(rows=rows, tables=tables, months=months)
+    # The rebuild check decides the verdict only when a rebuilt A2S was used in scoring; otherwise
+    # it is recorded alone, because a grid-search factor can flip on a tiny re-prediction gap.
+    rebuild["decides_verdict"] = "A2S" in completion["replaced"]
+    rebuild_ok = bool(rebuild["passed"] or not rebuild["decides_verdict"])
     rows = stats_module.add_statistics(rows=rows, tables=tables, months=months)
     arms = tuple(tables)
     print(f"R0 rows: {rows.height:,}; arms {arms}", flush=True)
@@ -1141,7 +1153,7 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:  # noq
         steps = step_checks(
             rows=rows,
             tables=tables,
-            months=paths.Y_MONTHS,
+            months=loaded_y_months(months=months),
             arms=(*paths.CANDIDATES, "Cmed"),
         )
         facts["step"] = steps
@@ -1172,11 +1184,7 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:  # noq
         facts["verdict_inputs"] = inputs
         all_known = all(v["passed"] for v in facts["known_answer"].values())
         controls_ok = (
-            ok
-            and all_known
-            and medians_ok
-            and facts["trail_reproduction"]["passed"]
-            and rebuild["passed"]
+            ok and all_known and medians_ok and facts["trail_reproduction"]["passed"] and rebuild_ok
         )
         facts["decision_interim"] = decide(inputs=inputs, controls_ok=controls_ok, invalid=invalid)
     else:
@@ -1193,11 +1201,7 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:  # noq
         }
         all_known = all(v["passed"] for v in dev["known_answer"].values())
         controls_ok = (
-            ok
-            and all_known
-            and medians_ok
-            and dev["trail_reproduction"]["passed"]
-            and rebuild["passed"]
+            ok and all_known and medians_ok and dev["trail_reproduction"]["passed"] and rebuild_ok
         )
         facts["decision"] = decide(inputs=inputs, controls_ok=controls_ok, invalid=invalid)
     write_facts(name=f"facts_{'dev' if part == 'dev' else 'confirm'}", facts=facts)

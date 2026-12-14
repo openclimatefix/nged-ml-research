@@ -58,6 +58,11 @@ if [[ $SMOKE == 1 ]]; then
     export E00807_DATA_DIR="${E00807_SMOKE_DIR:-$ROOT/.claude/scratch/807-smoke}"
     unset E00807_REAL_RUN
     DATA_DIR="$E00807_DATA_DIR"
+    # The smoke folder is deleted below, so it must lie under this repository's .claude/scratch.
+    case "$(realpath -m "$DATA_DIR")" in
+        "$ROOT/.claude/scratch/"?*) ;;
+        *) echo "E00807_SMOKE_DIR must be under $ROOT/.claude/scratch; got $DATA_DIR" >&2; exit 2 ;;
+    esac
     # A smoke run starts from an empty scratch folder, so no earlier output is reused or read.
     [[ $DRY == 1 ]] || rm -rf "$DATA_DIR"
 else
@@ -175,6 +180,16 @@ want() {  # want <phase>: true when no phase was named or this one was
     return 1
 }
 REQUESTED=("$@")
+PHASE_NAMES=(checks_cheap a2_predict fit_cmed select_fit select fit_deciding trail step1 checks_data score_dev score_confirm verify_folders)
+for p in "${REQUESTED[@]}"; do
+    if [[ $SMOKE == 1 ]]; then
+        [[ "$p" == smoke ]] && continue
+    fi
+    if [[ ! " ${PHASE_NAMES[*]} " == *" $p "* ]]; then
+        echo "e00807_phases.sh: unknown phase $p" >&2
+        exit 2
+    fi
+done
 
 if [[ $SMOKE == 1 ]]; then
     PHASE=smoke
@@ -200,7 +215,10 @@ fi
 if want checks_cheap; then
     PHASE=checks_cheap
     run_phase checks_cheap "$PY" "$HERE/e00807_checks.py" --part all-cheap
-    run_phase fingerprints "$PY" "$HERE/e00807_checks.py" --part folders --mode write
+    # A resumed run keeps its baseline: the fingerprints are written once.
+    if [[ ! -f "$DATA_DIR/earlier_experiment_fingerprints.json" ]]; then
+        run_phase fingerprints "$PY" "$HERE/e00807_checks.py" --part folders --mode write
+    fi
 fi
 if want a2_predict; then
     PHASE=a2_predict

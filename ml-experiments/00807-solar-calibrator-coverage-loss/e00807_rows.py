@@ -360,8 +360,8 @@ def zero_report(*, rows: pl.DataFrame) -> dict[str, object]:
     """Return the counts of exact-zero daylight rows: by origin month, farm rank, and farm-day.
 
     Rows are first reduced to one per farm and valid time, so a half-hour seen by several runs
-    counts
-    once. Farms are ranked by their share of zero rows and carry no identifier.
+    counts once (in the month of its earliest run). Farms are ranked by their share of zero rows and
+    carry no identifier.
 
     Args:
         rows: R0 rows; only those with the sun at least 5 degrees up are counted.
@@ -371,7 +371,8 @@ def zero_report(*, rows: pl.DataFrame) -> dict[str, object]:
     """
     unique = (
         rows.filter(pl.col("elevation_deg") >= paths.V_CLEAN_MIN_ELEVATION_DEG)
-        .unique(subset=["time_series_id", "time"])
+        .sort("init_time")
+        .unique(subset=["time_series_id", "time"], keep="first", maintain_order=True)
         .with_columns(
             zero=pl.col("actual") == 0.0,
             date=pl.col("time").dt.date(),

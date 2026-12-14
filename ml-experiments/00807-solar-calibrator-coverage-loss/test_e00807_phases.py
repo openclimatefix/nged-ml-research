@@ -194,3 +194,37 @@ def test_placebo_seeds_are_distinct_across_folds() -> None:
         for split in ("train", "stop", "test")
     ]
     assert len(seeds) == len(set(seeds))
+
+
+def test_unknown_phase_exits_2(tmp_path: Path) -> None:
+    """A misspelt phase name is rejected, not ignored."""
+    assert run_phases(root=tmp_path, args=["score-dev"]).returncode == 2
+
+
+def test_smoke_folder_must_be_under_scratch(tmp_path: Path) -> None:
+    """The smoke folder is deleted, so a path outside .claude/scratch is refused."""
+    env = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("E00807")},
+        "DATA_PATH_INTERNAL": str(tmp_path),
+        "E00807_PHASES_DRY": "1",
+        "E00807_SMOKE_DIR": str(tmp_path / "elsewhere"),
+    }
+    done = subprocess.run(
+        ["bash", str(SCRIPT), "--smoke"], capture_output=True, text=True, env=env, check=False
+    )
+    assert done.returncode == 2, done.stderr
+
+
+def test_fingerprints_are_not_overwritten(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """`--mode write` refuses when the baseline exists, unless forced."""
+    pytest.importorskip("torch")
+    import e00807_checks as checks
+
+    path = tmp_path / "fingerprints.json"
+    path.write_text("{}")
+    monkeypatch.setattr(paths, "FINGERPRINT_PATH", path)
+    monkeypatch.setattr(paths, "folder_fingerprint", lambda *, folder: str(folder))
+    with pytest.raises(RuntimeError, match="exists"):
+        checks.check_folders(mode="write")
+    checks.check_folders(mode="write", force=True)
+    assert path.read_text() != "{}"

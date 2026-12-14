@@ -15,8 +15,7 @@ ceiling at `new_mw`, and compares it with the stored A2 tables: the largest gap,
 
 The imported functions are experiment 795's and 791's: `MixtureHead` (666), `capacity_before` (666),
 `design` and `mixture_mean` (791), `served` (795). The read-out of the mixture at arbitrary levels
-is
-experiment 785's `read_out` method (40 bisection steps over a half-width of 2.0), which takes a
+is experiment 785's `read_out` method (40 bisection steps over a half-width of 2.0), which takes a
 levels argument; it is written out here because experiment 785's module is not in this checkout, and
 a unit test compares it with experiment 666's 11-level function.
 
