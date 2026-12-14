@@ -39,8 +39,8 @@ prediction: >-
   because earlier experiments 792 and 711 found no gain from cloud.
 decision_rule: >-
   Written before any score. See "Verdict mapping". Primary: inside90 of the best candidate over Y
-  between 87% and 93% with the upper clip at 1.025 times `new_mw` (the capacity A2's tables are scaled by; 1.0 times `new_mw`, 806's clip, and the stored effective capacity are sensitivities), and CRPS(candidate) minus CRPS(C-med) over Y with a 97.5% interval upper
-  bound of at most +0.05 points of capacity. A cloud-cover gain counts only against the permuted-cloud placebo, on the same rows.
+  between 87% and 93% with the upper clip at 1.025 times `new_mw` (the capacity A2's tables are scaled by; 1.0 times `new_mw`, 806's clip, and the stored effective capacity are sensitivities), and CRPS(candidate) minus CRPS(C-med) over Y with a 99.4% interval upper
+  bound of at most +0.7% of C-med's CRPS (about 0.05 points of capacity). A cloud-cover gain counts only against the permuted-cloud placebo, on the same rows.
 benchmark: >-
   C-med (experiment 806's calibrator, rebuilt on the same rows), E0, A2, A2S, and the permuted-cloud
   placebo arms.
@@ -211,13 +211,13 @@ a target of 0.85 on training rows and requires in-sample coverage within 1 point
 - **F3:** F1a plus F2.
 - **F4:** C-med's loss with early stopping on p + 10 (s - 0.90)^2 over the stopping rows.
 
-**Selection settings.** F1 to F3 stop on their own training loss and F4 differs from F1a only in its
+**Selection settings.** F1 to F3 stop on their own training loss and F4 differs from C-med only in its
 stopping loss. Z is scored on the 3-seed averaged table by CRPS point estimate, and the chosen form is
 then refitted with the five deciding seeds.
 
 **Selection rule, fixed now.** The selection block Z is origin months 2025-09 to 2026-02 (6 months),
 three seeds. The chosen form has the inside90 nearest 90% on Z (mean of the two clamps) among forms
-whose CRPS minus C-med's on Z is at most +0.05; ties go to the lower CRPS. No score outside Z is read
+whose CRPS minus C-med's on Z is at most +0.05; ties go to the lower CRPS. If no form is within +0.05 of C-med's CRPS on Z, the lowest-CRPS form is chosen and the page flags it. No score outside Z is read
 before the form is chosen. Y minus Z (8 months) is the block the verdict reads for V-cov. Z holds the first autumn, where
 coverage was 98% to 99% and zero readings were heaviest, so the form nearest 90% on Z may overcorrect
 on Y minus Z; the page reports that.
@@ -250,8 +250,8 @@ over the same block (0.05 points at C-med's 11-level 7.10, rescaled to this metr
 |---|---|---|
 | a | Leakage check, environment assertion, or folder check fails | `invalid` |
 | b | A control fails (A2, E0, A2S known answers; the re-predicted A2 mixture matches stored A2 at the 11 stored levels to 1e-4; the median equals A2's to 1e-9) | `inconclusive` |
-| c | inside90 over Y outside 85% to 95% under the 1.025 clip, or the 97.5% interval of CRPS(x) minus CRPS(C-med) over Y has a lower bound above +0.05 | `refuted` |
-| d | inside90 over Y in 87% to 93% under the 1.025 clip, the interval upper bound of CRPS(x) minus CRPS(C-med) at most +0.05, share above q99 at most 2.5%, the step check passes, and inside90 over K in 85% to 95% | `supported` |
+| c | inside90 over Y outside 85% to 95% under the 1.025 clip, or the 99.4% interval of CRPS(x) minus CRPS(C-med) over Y has a lower bound above the margin | `refuted` |
+| d | inside90 over Y in 87% to 93% under the 1.025 clip, the 99.4% interval's upper bound of CRPS(x) minus CRPS(C-med) at most the margin (+0.7% of C-med's CRPS), share above q99 at most 2.5%, the step check passes, and inside90 over K in 85% to 95% | `supported` |
 | e | Row d holds except that confirmatory inside90 is outside 85% to 95%,  leaving out one farm puts inside90 over Y outside 85% to 95%, or the step check fails (V-trail's 24-hour factor bands may fail it; experiment 806 found 1.67 times A2's statistic for A2S, limit 1.5) | `partly supported` |
 | f | inside90 over Y in 85% to 87% or 93% to 95% under the 1.025 clip, the CRPS condition holds, at least one of the two clips outside 87% to 93%, and x is closer to 90% than C-med under both clips | `small gain` |
 | g | Otherwise | `not supported` |
@@ -267,7 +267,7 @@ commits the list before any score. The folds before Tc are not read (the presenc
 constant in training there and constant 1 at test). Verdict: `supported` if the real-cloud arm beats
 its permuted-cloud arm over Tc by a CRPS gain of at least 0.7% with the 99.4% interval's upper bound
 below 0; `small gain` if the interval is below 0 but the gain is under 0.7%; `inconclusive` if the
-interval includes 0; `refuted` if the lower bound is above +0.7%. The coverage contrast (inside90
+interval includes 0; `refuted` if the lower bound is above +0.7%; `inconclusive` if the interval lies above 0 but its lower bound is not above +0.7%. The coverage contrast (inside90
 real minus placebo, over Tc, descriptive 95% interval) is reported beside it.
 
 ## Secondary reports (descriptive)
@@ -331,6 +331,17 @@ training inputs (A2's median and offsets, which the calibrator divides by `new_m
 and scored outputs use the 1.025 cap. Experiment 806 capped A2's quantiles at 1.0 times `new_mw`. The
 diagnostic arm C-med-806clip (2 folds, five seeds) trains on bases and outputs capped at 1.0 times
 `new_mw` and so reports the effect of the old cap on one arm; it is within the stop line.
+
+## Stored references and trailing factors
+
+- **Stored references are capped at 1.0 times `new_mw`.** The stored E0, A2, and A2S tables were
+  made with the 1.0 cap, so the 1.025 clip does nothing to them. Their contrasts with the 1.025-capped
+  arms therefore mix the arm's change and the cap; the page says so, and the C-med-806clip diagnostic
+  separates the cap's effect on one arm.
+- **Stored 806 C-med covers R5 only** (49,037 rows against 61,032 in R0), so it is scored on R5 and
+  compared with the rebuilt 13-level C-med on R5; the primary control is the rebuilt C-med.
+- **Trailing factors.** The trailing 28-day factors of A2S and of V-trail are fitted on R0. A
+  check compares the rebuilt A2S with the stored A2S on the rows they share.
 
 ## Code changes the 13 levels need
 
