@@ -8,4 +8,5 @@
 - Next: code review (manager), fixed-code review, real-device smoke, screen stage S, then scoring.
 - Stage F also needs the manager's `approvals/full.json` and a passed screen.
 - Run with `.venv/bin/python`, cores 26-31, one GPU process only when the GPU is light.
-- Known risks: out-of-fold level leak through monthly knots (clamped, measured in diagnostics); 802 stage B chains must finish before full contrasts.
+- Known risk: the out-of-fold level leak through monthly knots is clamped and measured.
+- Known risk: 802 stage B chains must finish before the full contrasts can be scored.
