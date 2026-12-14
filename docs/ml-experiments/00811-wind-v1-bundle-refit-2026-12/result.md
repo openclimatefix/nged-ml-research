@@ -119,7 +119,8 @@ lessons: >-
   pre-registered window of 90% to 93%. The widening raised the score by 0.003 points and cut the
   share above q99 from 1.09% to 0.61%. PCHIP interpolation of the wind components scored 0.0025
   points worse than production's linear interpolation, pooled over the five held-out months (a
-  95% interval from -0.0001 to +0.0054), which fails the pre-registered "no worse" rule, whose limit was +0.001 points.
+  95% interval from -0.0001 to +0.0054), which fails the pre-registered "no worse" rule, whose limit
+  was +0.001 points.
 take_home_message: >-
   The wind forecast that production will ship is built and passes its checks. On the five months we
   held back, its uncertainty bands are wider than they need to be: they hold 95% of the readings
