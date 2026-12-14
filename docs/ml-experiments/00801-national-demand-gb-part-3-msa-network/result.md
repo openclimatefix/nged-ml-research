@@ -68,11 +68,11 @@ headline: >-
   error than the K1 neural network of experiment 799 on Great Britain's national demand (MAE 770 MW
   against 752 MW, a difference of +18 MW with a 98.33% interval of -50 to +95 MW), so the experiment
   cannot say that either is better. Replacing 12 of its 14 history days with random days 15 to 365
-  days older raises the error by 64 MW (C2, interval -125 to -17 MW), so the recent days matter. The
-  same network without attention scores 799 MW, and the interval of the difference (-78 to +42 MW)
-  contains zero, so nothing here credits the attention. NESO's day-ahead forecast scores 650 MW,
-  better than every neural network here, and the attention network's 5% to 95% band holds the
-  demand in 80% of hours, not 90%.
+  days older makes the error 64 MW higher than M's (C2, M minus the placebo, interval -125 to -17
+  MW), so the recent days matter. The same network without attention scores 799 MW, and the interval
+  of the difference (-78 to +42 MW) contains zero, so nothing here credits the attention. NESO's
+  day-ahead forecast scores 650 MW, better than every neural network here, and the attention
+  network's 5% to 95% band holds the demand in 80% of hours, not 90%.
 lessons: >-
   The paired 98.33% interval of the plain difference between M and K1 runs from -50 MW to +95 MW,
   so a gain of 2% of K1's MAE (15 MW) cannot be resolved on 41 months of national demand. The
@@ -90,7 +90,7 @@ take_home_message: >-
   forecast the next day's national demand better than the simpler K1 network, and the experiment
   could not tell the two apart (770 MW against 752 MW average error, with an interval for the
   difference of -50 MW to +95 MW). The recent days do matter, because random older days made the
-  forecast worse, but attention itself earns no credit, and NESO's own forecast (650 MW) is better
+  forecast worse, but nothing here shows that attention helps, and NESO's own forecast (650 MW) is better
   than both networks. The result narrows the next step to cheaper changes to K1 and to its inputs,
   not a bigger network.
 production_status: not-for-production
@@ -124,46 +124,53 @@ advice:
 
 **We asked whether a neural network that looks back across the last 14 days of Great Britain's
 electricity demand forecasts the next day's national demand better than a simpler neural network.**
-The simpler network is "K1" of [experiment 799 (national demand GB part 2: the K1 neural network on
-Great Britain)](../00799-national-demand-gb-part-2-k1-network/result.md). It reads only yesterday
-morning and the same day of last week. The look-back network uses attention, a mechanism that lets
-the network weight the past days whose weather and day of the week resemble the day being forecast.
-Axial attention applies the attention within each day and then across the days. The look-back
-network follows the design of [experiment 713 (an axial-attention demand
-network)](../00713-msa-axial-attention-demand-network-part-1/result.md), which forecast six NGED
-(National Grid Electricity Distribution) substations slightly better than NGED's production
+We call the look-back network `M`. The simpler network is "K1" of [experiment 799 (national demand
+GB part 2: the K1 neural network on Great
+Britain)](../00799-national-demand-gb-part-2-k1-network/result.md). K1 reads only yesterday morning
+and the same day of last week.
+
+**`M` uses attention, a mechanism that lets the network weight the past days whose weather and day
+of the week resemble the day being forecast.** Axial attention applies the attention within each day
+and then across the days. `M` follows the design of [experiment 713 (an axial-attention demand
+network)](../00713-msa-axial-attention-demand-network-part-1/result.md), which forecast six
+substations of National Grid Electricity Distribution (NGED) slightly better than a reference
 forecast, as rebuilt for France in [experiment 780 (national demand France part 3: the
 axial-attention network)](../00780-national-demand-france-part-3-msa-network/result.md). We thank
 the National Energy System Operator (NESO) and Elexon for publishing the demand, forecast, and
 settlement data that this experiment reads.
 
-**We trained the look-back network as K1 was trained (experiment 799's stored forecasts) on the same
-weather forecasts, and scored their forecasts for every hour from 1 January 2023 to 31 May 2026.**
-Each forecast covers the next British calendar day and is issued at 09:00 UTC (Coordinated Universal
+**We trained `M` as K1 was trained, on the same weather forecasts, and scored both for every hour
+from 1 January 2023 to 31 May 2026.** K1's forecasts are those stored by experiment 799. Each
+forecast covers the next British calendar day and is issued at 09:00 UTC (Coordinated Universal
 Time) on the day before. We scored each forecast against the national demand that NESO measures in
 real time, which Elexon publishes as "INDO" (the initial national demand outturn). We also tested
-two changes to the look-back network: replacing 12 of the 14 most recent days with random days that
-are 15 to 365 days older, and removing the attention. The maintainer asked for this experiment
-although the series plan's gate for it was not met, because the French experiment 780 was
-inconclusive, so the experiment is exploratory.
+two changes to `M`: replacing 12 of the 14 most recent days with random days that are 15 to 365 days
+older, and removing the attention.
 
 **The two networks forecast about equally well, and the experiment could not tell them apart.** The
-look-back network's average error was 770 megawatts (MW) against 752 MW for K1. The difference of
-+18 MW has a 98.33% interval of -50 to +95 MW, and a positive difference means the look-back network
-was worse. Replacing 12 of the 14 most recent days with random older days made the look-back network
-worse by 64 MW (interval -125 to -17 MW), so the network does use the recent days. Removing the
-attention changed the error by -29 MW (interval -78 to +42 MW), which is within the noise, so we
-cannot credit the attention itself. NESO's own day-ahead forecast scored 650 MW, better than every
-neural network here. The look-back network's bands were also too narrow: its 5% to 95% band held the
-measured demand in 80% of hours, not 90%, against 87% for K1.
+error is the mean absolute error (MAE) of the median hourly forecast. `M`'s average MAE was 770
+megawatts (MW) against 752 MW for K1. The difference of +18 MW has a 98.33% interval of -50 to +95
+MW, which is the range that 98.33% of resamples of whole calendar months give, and a positive
+difference means `M` was worse. Replacing 12 of the 14 most recent days with random older days made
+`M` worse by 64 MW (interval -125 to -17 MW), so the recent days carry information that older random
+days do not. Removing the attention changed the error by -29 MW (interval -78 to +42 MW). That
+interval includes zero, so we cannot credit the attention itself. NESO's own day-ahead forecast
+scored 650 MW, better than every neural network here. `M`'s forecast band between its 5% and 95%
+quantiles held the measured demand in 80% of hours, where a calibrated band holds 90%, against 87%
+for K1.
 
 **The interval rules out a gain larger than about 50 MW from reading the last 14 days with
 attention, and it narrows the next step to changes that are cheaper than a new network.** The
-look-back network is slower to train and to serve than K1, and the experiment found no gain to
-justify the extra work. The verdict is **inconclusive**.
+maintainer asked for this experiment although the series plan said to run it only if the French
+experiment 780 had succeeded, so the experiment is exploratory. `M` is slower to train and to serve
+than K1, and the experiment found no gain to justify the extra work. The verdict is
+**inconclusive**.
 
 ## Terms used on this page
 
+- **Chain:** one training run of one arm, for one monthly fold and one seed, in two steps.
+- **GB:** Great Britain. **ECMWF:** the European Centre for Medium-Range Weather Forecasts.
+  **BMRS:** Elexon's Balancing Mechanism Reporting Service.
 - **Token:** one hour of one series on one day of the grid, holding that hour's demand, weather, and
   calendar values.
 - **Grid:** the table that one forecast reads, with 25 hour columns and 15 day rows. Row 0 is the
@@ -226,18 +233,18 @@ epoch, so its kept state can be worse than the state before the fine-tune. That 
 `M` chains (52 of 123), 54.5% of `Q` chains (67 of 123), and 48.8% of `K` chains (60 of 123). The
 audit tested whether the rule costs error: within each month, chains that kept a worse state score
 no worse on the test MAE (-38.6 ± 23.8 MW for `M`, +1.7 ± 27.7 MW for `Q`, and -47.3 ± 25.2 MW for
-`K`), and C2 stays negative in every subset of chain pairs. The rule therefore shows no cost in MW.
-The gap is smaller than in experiment 780 (61% of `M` chains against 88% of `Q` chains), and C2's
-upper bound of -17.2 MW sits below zero in every resampling. The `Q` arm also shows the GSP groups
-older visible demand than `M` does, because the groups' newest history rows are usually still hidden
-(see Visibility under Checks), but only the national series is scored, and its rows are almost
-always visible, so the difference acts on the scored forecast only through the training of the
-pooled groups.
+`K`), and C2 stays negative in every subset of chain pairs. The rule therefore shows no loss of
+accuracy. The gap is smaller than in experiment 780 (61% of `M` chains against 88% of `Q` chains),
+and C2's upper bound of -17.2 MW sits below zero in every resampling. The `Q` arm also shows the GSP
+groups older visible demand than `M` does, because the groups' newest history rows are usually still
+hidden (see Visibility under Checks), but only the national series is scored, and its rows are
+almost always visible, so the difference acts on the scored forecast only through the training of
+the pooled groups.
 
 **On the three-seed average of the median, `M` is 5.6 MW ahead of K1 (post hoc, no interval).** The
 planned contrasts use the mean of the per-seed MAEs, which is 770.4 MW for `M` and 752.2 MW for K1.
-The MAE of the mean of the three seeds' medians is 727.6 MW for `M` and 733.2 MW for K1. The
-three `M` seeds disagree more than the three K1 seeds, so averaging them recovers more (43 MW
+The MAE of the mean of the three seeds' medians is 727.6 MW for `M` and 733.2 MW for K1. The three
+`M` seeds disagree more than the three K1 seeds, so averaging them lowers the MAE more (by 43 MW
 against 19 MW), and a deployment that averaged seeds would see a smaller gap than the planned
 contrast does. The gap of 5.6 MW is far inside the interval of the plain difference.
 
@@ -333,11 +340,11 @@ data names no licence for re-publication.
 ### Read-out weights and attention
 
 **The read-out copies the day a week before the target day most, and the day type changes which
-weeks it prefers.** On a Tuesday to Friday target the largest weight is on row 7 (0.149), and on a
-Sunday it is 0.311, with a second peak on row 14 (0.232), two weeks back. On bank holidays, the day
-after one, and the Christmas period, the largest weight falls on row 8 (0.173). The attention maps
-of five target days show the largest cell at 0.17 to 0.29, on a history row 3 to 14 days before the
-target day in every panel, and the mean weight on the target row itself is 0.02 to 0.03. Both
+weeks it weights most.** On a Tuesday to Friday target the largest weight is on row 7 (0.149), and
+on a Sunday it is 0.311, with a second peak on row 14 (0.232), two weeks back. On bank holidays, the
+day after one, and the Christmas period, the largest weight falls on row 8 (0.173). The attention
+maps of five target days show the largest cell at 0.17 to 0.29, on a history row 3 to 14 days before
+the target day in every panel, and the mean weight on the target row itself is 0.02 to 0.03. Both
 figures are seed 0 and describe where this network looks, not that looking helps: C3 gives no credit
 to the attention.
 
@@ -503,21 +510,21 @@ bounds within about 1 MW. Leaving out any one month flips no contrast's sign. Tr
 finding:
 
 1. **Trigger 2 (a result contradicts its prediction) fires, in size only:** C2 is -7.6% against a
-    predicted -8% to -20%, and C3 is -3.6% against a prediction within 3%. The page's first
-    explanation, the fine-tune rule, was asserted and not tested. The audit tested it and found no
-    cost in MW, so the page now says the rule does not explain C2 and that no other cause was found.
+    predicted -8% to -20%, and C3 is -3.6% against a prediction within 3%. The first explanation,
+    the fine-tune rule, had been asserted and not tested. The audit tested it and found no loss of
+    accuracy, so the rule does not explain C2, and no other cause was found.
 2. **The quantile score was labelled CRPS:** it is the mean pinball loss over the 11 quantiles,
-    about half a CRPS approximated from them. The page now says "quantile score". Rankings and signs
+    about half a CRPS approximated from them. The label is now "quantile score". Rankings and signs
     are unchanged.
-3. **"Median of the three seeds' forecasts" is the mean of the seeds' medians:** the page now says
-    so. The true median gives 731.7 MW for `M` and 737.3 MW for K1, the same gap of 5.6 MW.
+3. **"Median of the three seeds' forecasts" is the mean of the seeds' medians:** the label is now
+    correct. The true median gives 731.7 MW for `M` and 737.3 MW for K1, the same gap of 5.6 MW.
 4. **Seed pairing between `M` and K1 is arbitrary,** because the two networks share nothing. The
-    published pairing gives the widest of the 6 possible intervals (half-widths 59 to 72 MW), and all
-    6 contain zero. C2's pairing is real, and C2 excludes zero by the two methods that do not depend
-    on pairing. No change to the verdict.
+    published pairing gives the widest of the 6 possible intervals (half-widths 59 to 72 MW), and
+    all 6 contain zero. C2's pairing is real, and C2 excludes zero by the two methods that do not
+    depend on pairing. No change to the verdict.
 5. **Trigger 7 partly fires:** the GB series plan drops `M` as a finalist because the result is
     inconclusive. That means "not shown better", not "worse", and the seed-averaged median puts `M`
-    5.6 MW ahead of K1 (post hoc, interval -50 to +43 MW). The page says this in the verdict section.
+    5.6 MW ahead of K1 (post hoc, interval -50 to +43 MW). The verdict section says this.
 6. **Triggers 3, 5, and 6 do not fire:** the quantile-score contrasts have the signs of the MAE
     contrasts (`M` minus K1 +5.0 MW, C2 -21.3 MW, C3 -9.2 MW), `K` does not beat `M` over the 41
     months, and the plain interval's half-width of 72.6 MW is 0.79 times experiment 780's and 1.16
