@@ -160,3 +160,10 @@ estimated rows were dropped (experiment 773; 50 GSPs; provisional).
   769; 2 GSPs; provisional).
 - **State the run when quoting an Elexon share or value.** The latest run for the newest months is
   `II` or `SF`, and an estimate there may be replaced later (experiment 773; provisional).
+- **Elexon's regional values reach the public about 5 to 10 days after the settlement day, so a
+  group's newest 6 to 8 history days are hidden at a 09:00 UTC origin.** A history grid must mask
+  each token by the publication time of its newest settlement run (experiment 801; 14 GSP groups,
+  448 origins; provisional).
+- **Elexon's national INDO is never revised and is published at least 60 minutes after each
+  hour.** Every national history token that ends by the measured cutoff is visible at the origin
+  (experiment 801; 448 origins; provisional).
