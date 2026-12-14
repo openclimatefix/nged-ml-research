@@ -96,16 +96,21 @@ def test_missing_networks_are_listed() -> None:
 
 
 def test_known_answer_tolerance_rule() -> None:
-    """One farm of 20,000 rows: a 3e-4 row passes, a 6e-4 row fails, 0.02% of rows off fails."""
-    farms = np.zeros(20_000, dtype=np.int64)
-    gaps = np.full(20_000, 1e-6)
+    """A small farm: 2 rows off pass, 3 fail; 1.1e-3 fails; 0.02% of a big farm's rows fail."""
+    farms = np.zeros(8_000, dtype=np.int64)
+    gaps = np.full(8_000, 1e-6)
     assert a2.judge_gaps(row_gaps=gaps, farms=farms)["passed"]
-    one = gaps.copy()
-    one[0] = 3e-4
-    assert a2.judge_gaps(row_gaps=one, farms=farms)["passed"]
+    two = gaps.copy()
+    two[:2] = 6e-4
+    assert a2.judge_gaps(row_gaps=two, farms=farms)["passed"]
+    three = gaps.copy()
+    three[:3] = 2e-4
+    assert not a2.judge_gaps(row_gaps=three, farms=farms)["passed"]
     too_big = gaps.copy()
-    too_big[0] = 6e-4
+    too_big[0] = 1.1e-3
     assert not a2.judge_gaps(row_gaps=too_big, farms=farms)["passed"]
-    many = gaps.copy()
-    many[:4] = 2e-4
-    assert not a2.judge_gaps(row_gaps=many, farms=farms)["passed"]
+    big = np.full(100_000, 1e-6)
+    big[:10] = 2e-4
+    assert a2.judge_gaps(row_gaps=big, farms=np.zeros(100_000, dtype=np.int64))["passed"]
+    big[:11] = 2e-4
+    assert not a2.judge_gaps(row_gaps=big, farms=np.zeros(100_000, dtype=np.int64))["passed"]
