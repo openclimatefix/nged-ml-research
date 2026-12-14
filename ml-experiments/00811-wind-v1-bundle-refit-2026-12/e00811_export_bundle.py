@@ -363,7 +363,10 @@ def write_origin(*, name: str, run: datetime, context: dict) -> dict:
                 .select(
                     part.columns[:3]
                     + ["source"]
-                    + [pl.col(n).clip(lower_bound=0.0) for n in paths.LEVEL_COLUMNS]
+                    + [
+                        pl.col(n).clip(lower_bound=0.0).cast(pl.Float64)
+                        for n in paths.LEVEL_COLUMNS
+                    ]
                 )
             )
             part = pl.concat([part, late.select(part.columns)])
