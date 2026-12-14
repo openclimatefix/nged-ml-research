@@ -173,17 +173,19 @@ parameter count; the plan reviewer was asked to challenge the choice. The optimi
 deterministic), in torch 2.15.0 on the CPU. Each fit logs the mean loss in the last 50 steps and its
 relative change over them, and a fit whose change exceeds 1e-3 is flagged and listed.
 
-**λ is chosen by blocked validation on runs.** The grid is 1e-2, 1e-1, 1, and 10, which is meant
-to span from nearly unpenalised to heavily shrunk. The smoke test prints, for each λ, the number of
-weights above 0.05 and the largest absolute weight, and the grid is kept only if the largest λ
-visibly shrinks the weights. For each fold, the last 2 whole months of the training window
-are the validation blocks. For a block, the fit trains on rows whose valid time is at most the
-cutoff of the block's first run and whose run is before the block, and scores the block's rows, but
-only those whose valid time is also at most the fold's cutoff (validation rows stop at the fold
-cutoff as well). The λ with the smallest mean pinball loss over the two blocks is refitted on all
-training rows with the same 300 steps. The chosen λ, the number of weights above 0.05 in absolute
-value, the largest absolute weight, and the number of fits whose loss had not converged are printed
-for every fold and arm.
+**λ is chosen by blocked validation on runs.** The grid is 1e-2, 1e-1, 1, and 10, which is meant to
+span from nearly unpenalised to heavily shrunk. The smoke test prints, for each λ, the number of
+weights above 0.05 and the largest absolute weight, and the grid is kept only if λ = 10 cuts the
+number of weights above 0.05, or the largest absolute weight, to at most half of its value at λ =
+0.01 on the smoke fold. Otherwise the grid is extended upward before the first real score, which is
+a plan amendment made before any real number exists. For each fold, the last 2 whole months of the
+training window are the validation blocks. For a block, the fit trains on rows whose valid time is
+at most the cutoff of the block's first run and whose run is before the block, and scores the
+block's rows, but only those whose valid time is also at most the fold's cutoff (validation rows
+stop at the fold cutoff as well). The λ with the smallest mean pinball loss over the two blocks is
+refitted on all training rows with the same 300 steps. The chosen λ, the number of weights above
+0.05 in absolute value, the largest absolute weight, and the number of fits whose loss had not
+converged are printed for every fold and arm.
 
 ## Training data and folds
 
@@ -307,8 +309,8 @@ served forecast and checks the feature windows against the live feed.
 
 **Checks before any score.** Every feature row stores its window's latest observed valid time and
 latest forecast run; an assertion fails the phase unless both are before the row's cutoff and the
-row's run. For 300 runs spread over all farms and months, the newest valid time and the newest
-forecast run that a window may read are recomputed from the stored table with explicit filters and
+row's run. For 300 runs spread over all farms and months, the newest forecast run that a window may
+read is recomputed from the stored table with explicit filters and
 must match the stored values. A brute-force rebuild of the features of 60 farm-run pairs (10 runs
 spread over the whole period for each of the 6 farms) from the stored tables with explicit filters
 must match every window-dependent stored feature and the `valid28` flag to 1e-8, covering the
@@ -365,6 +367,19 @@ experiments run ahead of the GB demand work.
 - **Memory.** The training table peaks at about 1.1 million rows of 40 `float32` columns, 0.2 GB;
   scoring streams one fold at a time. Expected peak under 6 GB, capped at 12 GB, to be measured.
 - **Wall clock.** About 6 hours from the first marker.
+
+## Review findings answered or accepted
+
+- **Answered in the plan or code:** the protected-tree hashing (B1), the verdict row for `small
+  gain`, the reproduction control, the stop lines, the brute-force and look-ahead checks, the
+  loss-history storage, and the production outage paragraph.
+- **Accepted without a change:** the brute-force rebuild calls a mean on a window that can be empty
+  (one farm has a 49-day gap in observed power), so the check can crash on that farm but cannot
+  pass a wrong result; if it crashes, the check is fixed and re-reviewed. The docstring of the
+  look-ahead check says the newest valid time is recomputed as well, but only the newest run is;
+  this page states what the check does, and a code edit would void the review markers.
+- **Open:** a `--kill-after` option on the phases script's `timeout`, which needs the manager's
+  approval because the script is outside the hash gate.
 
 ## Data bugs found and how they were corrected
 
