@@ -134,7 +134,7 @@ Choices the plan left open, for the write-up:
    `K1-cheat` minus `K1` has a point estimate below -15 MW. The launcher does not run the cheat
    stages. The cheat runner appends every chain, the reproduction chains included, to
    `logs/time_log.jsonl` under the phases `cheat-a`, `cheat-b-k1`, and `cheat-b-k1p`. Before each
-   chain it checks the stage's logged hours (across restarts) against its line (A 2.0, B K1 1.5, B K1-P
+   chain it checks the stage's logged hours (across restarts) against its line (A 1.6, B K1 1.5, B K1-P
    3.5 GPU-process-hours) and all phases against the part's 42. It refuses with exit 7 when more than
    2 other processes hold the GPU, stops after 3 failed chains, and uses 1 torch thread.
 

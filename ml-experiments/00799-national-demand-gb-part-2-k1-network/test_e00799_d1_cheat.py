@@ -224,8 +224,8 @@ def test_option_b_trains_k1p_only_if_k1_cheat_gains_over_15_mw(tmp_path: Path) -
 
 
 def test_the_stop_lines_are_the_amendments() -> None:
-    """Option A stops at 2.0, option B K1 at 1.5, option B K1-P at 3.5 GPU-process-hours."""
-    assert cheat.STOP_LINES == {"a": 2.0, "b-k1": 1.5, "b-k1p": 3.5}
+    """Option A stops at 1.6, option B K1 at 1.5, option B K1-P at 3.5 GPU-process-hours."""
+    assert cheat.STOP_LINES == {"a": 1.6, "b-k1": 1.5, "b-k1p": 3.5}
 
 
 def test_the_share_of_the_gap_and_the_option_wording() -> None:
@@ -436,7 +436,7 @@ def test_cheat_chains_are_logged_and_the_stop_lines_count_across_restarts(tmp_pa
         )
     reason = cheat.cheat_stop_reason(root=tmp_path, key="a")
     assert reason is not None
-    assert "stop line 2.0" in reason
+    assert "stop line 1.6" in reason
     assert cheat.cheat_stop_reason(root=tmp_path, key="b-k1") is None  # another phase
     entries = [
         json.loads(line) for line in (tmp_path / "logs" / "time_log.jsonl").read_text().splitlines()

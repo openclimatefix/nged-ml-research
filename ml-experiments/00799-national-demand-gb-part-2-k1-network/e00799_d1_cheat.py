@@ -75,7 +75,7 @@ RATIO_CAP: Final[float] = 3.0
 """Every ratio lies in 0 to this."""
 REPRODUCTION_TOLERANCE_MW: Final[float] = 1.0
 """Every quantile of a reproduced chain lies within this of the stored one (float16 table, GPU)."""
-STOP_LINES: Final[dict[str, float]] = {"a": 2.0, "b-k1": 1.5, "b-k1p": 3.5}
+STOP_LINES: Final[dict[str, float]] = {"a": 1.6, "b-k1": 1.5, "b-k1p": 3.5}
 """GPU-process-hours: option A, option B for `K1`, and option B for `K1-P`."""
 K1P_TRIGGER_MW: Final[float] = -15.0
 """Option B for `K1-P` runs when `K1-cheat` minus `K1` has a point estimate below this."""

@@ -13,7 +13,7 @@ passed explicitly. After every chain the stored chain's `predictions.parquet`, `
   `cheat/a/reproduction.json`, and option A refuses a fingerprint that has not been reproduced.
 - `--option a --mode run --arm k1|k1-p`: score the stored `model_finetune.pt` of every chain on
   cheat rows, shift-corrected (folder `k1`, `k1-p`) and uncorrected (`k1-uncorrected`,
-  `k1-p-uncorrected`). Stop line 2.0 GPU-process-hours.
+  `k1-p-uncorrected`). Stop line 1.6 GPU-process-hours.
 - `--option b --mode run --arm k1|k1-p`: the ENS step and the fine-tune on cheat rows (`K1-P` also
   runs step 0 as `K1-P` does). Stop line 1.5 for `K1` and 3.5 for `K1-P`; `K1-P` runs only when
   `scores/cheat_b.json` has `K1-cheat` minus `K1` below -15 MW.
