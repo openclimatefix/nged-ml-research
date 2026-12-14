@@ -6,7 +6,9 @@ Every real stage starts only if the three review markers, the pins, and the tabl
 (`e00804_gate.require_markers`). Four further refusals come before any chain starts:
 
 - another process holds the GPU (`e00799_launch.gpu_is_busy`): exit `EXIT_GPU_BUSY`;
-- stage `S2` or `C` lacks `scores/screen.json` (and stage `C` lacks arms to confirm): exit
+- stage `R` lacks `scores/reference_source.json` naming `804`, or stage `S2` or `C` lacks
+  `scores/screen.json` (or stage `C` lacks arms to confirm, or the combined arm's screen is not
+  scored): exit
   `EXIT_PHASE_REFUSED`;
 - the stage's logged GPU-process-hours reach its stop line, or the sweep's reach theirs: exit
   `EXIT_STOP_LINE`;
@@ -53,6 +55,7 @@ from e00804_gate import (
     chain_dir,
     chain_finished,
     gate_or_smoke,
+    reference_source,
 )
 from e00804_paths import pythonpath
 from e00804_settings import (
@@ -62,6 +65,9 @@ from e00804_settings import (
     STAGE_BY_NAME,
     SWEEP_STOP_LINE_GPU_HOURS,
     Job,
+    SweepArm,
+    arm_by_name,
+    arm_fingerprint,
     plan_jobs,
 )
 
@@ -96,7 +102,13 @@ def screen_record(*, root: Path) -> dict | None:
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def refuse_phase(*, root: Path, phase: str) -> str | None:
+def combined_arm(*, root: Path) -> SweepArm | None:
+    """Return the combined arm from `scores/combined_arm.json`, or None."""
+    path = root / "scores" / "combined_arm.json"
+    return SweepArm(**json.loads(path.read_text())) if path.exists() else None
+
+
+def refuse_phase(*, root: Path, phase: str) -> str | None:  # noqa: PLR0911
     """Return why a stage cannot start, or None.
 
     Args:
@@ -106,11 +118,20 @@ def refuse_phase(*, root: Path, phase: str) -> str | None:
     Returns:
         The reason, or None.
     """
-    if phase in ("S1", "smoke"):
+    if phase in ("S1", "smoke", "repro"):
+        return None
+    if phase == "R":
+        if reference_source(root=root) != "804":
+            return (
+                "stage R refits K1-Ns only after scores/reference_source.json names `804`, "
+                "because experiment 802's chains never arrived"
+            )
         return None
     record = screen_record(root=root)
     if record is None:
         return f"stage {phase} needs {root / 'scores' / 'screen.json'}, which is missing"
+    if phase == "C" and record.get("combined") and not record.get("combined_row"):
+        return "the combined arm's screen is not scored yet: run stage S2, then score the screen"
     if phase == "S2" and not record.get("combined"):
         return "the screen kept no arms of 2 or more axes, so there is no combined arm to run"
     if phase == "C" and not record.get("confirm"):
@@ -123,7 +144,7 @@ def jobs_of(*, root: Path, phase: str) -> list[Job]:
 
     Args:
         root: The output folder.
-        phase: `S1`, `S2`, `C`, or `smoke`.
+        phase: `S1`, `S2`, `C`, `repro`, `R`, or `smoke`.
 
     Returns:
         The jobs.
@@ -190,7 +211,7 @@ def append_log(*, log_path: Path, job: Job, device: str, start: datetime, end: d
 def main() -> None:  # noqa: PLR0915
     """Run the phase and exit with the launcher's code."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=["S1", "S2", "C", "smoke"])
+    parser.add_argument("phase", choices=["S1", "S2", "C", "repro", "R", "smoke"])
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--smoke-dir", type=Path, default=SMOKE_DIR)
     parser.add_argument("--gpu-share-gb", type=float, default=3.0)
@@ -209,11 +230,13 @@ def main() -> None:  # noqa: PLR0915
         sys.exit(EXIT_GPU_BUSY)
     log_path = root / "logs" / "time_log.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    combined = combined_arm(root=root)
     jobs = [
         job
         for job in jobs_of(root=root, phase=args.phase)
         if not chain_finished(
-            folder=chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed)
+            folder=chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed),
+            arm_sha=arm_fingerprint(arm=arm_by_name(name=job.arm, combined=combined)),
         )
     ]
     stage = STAGE_BY_NAME.get("S1" if args.phase == "smoke" else args.phase)
@@ -223,6 +246,9 @@ def main() -> None:  # noqa: PLR0915
     failed, stopped = 0, False
     started = datetime.now(tz=UTC)
     for number, job in enumerate(jobs):
+        if args.device.startswith("cuda") and gpu_is_busy(processes=gpu_processes()):
+            print("Stop: another process holds the GPU.", flush=True)
+            sys.exit(EXIT_GPU_BUSY)
         stop = None if args.smoke else stop_reason(log_path=log_path, phase=args.phase)
         if stop:
             print(f"Stop: {stop}", flush=True)

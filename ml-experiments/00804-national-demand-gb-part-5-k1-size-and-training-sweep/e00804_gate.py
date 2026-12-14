@@ -21,6 +21,7 @@ failure code.
 
 import argparse
 import hashlib
+import importlib
 import json
 import sys
 from pathlib import Path
@@ -37,8 +38,12 @@ from e00799_gate import (
     remove_stale_staging,
     write_atomic,
 )
-from e00804_paths import EXPERIMENT_IDS, REPO_ROOT
-from e00804_settings import BASE_EXPERIMENT_SLUG, EXPERIMENT_SLUG
+from e00804_paths import REPO_ROOT
+from e00804_settings import (
+    BASE_EXPERIMENT_SLUG,
+    EXPERIMENT_SLUG,
+    REFERENCE_EXPERIMENT_SLUG,
+)
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 __all__ = [
@@ -77,20 +82,30 @@ def code_fingerprint() -> str:
     return hashlib.sha256(json.dumps(script_hashes(), sort_keys=True).encode()).hexdigest()
 
 
-def imported_files() -> list[Path]:
-    """Return every top-level Python file of the folders this experiment imports."""
-    files: list[Path] = []
-    for experiment_id in EXPERIMENT_IDS:
-        folder = min((REPO_ROOT / "ml-experiments").glob(f"{experiment_id}-*"))
-        files += sorted(folder.glob("*.py"))
-    return files
+def import_closure() -> list[Path]:
+    """Return every module file under `ml-experiments/` (outside this folder) that is loaded now.
+
+    Import every 804 script first, so the closure holds what a chain, the launcher, and the report
+    load at run time.
+    """
+    root = (REPO_ROOT / "ml-experiments").resolve()
+    files = {
+        Path(name).resolve()
+        for module in list(sys.modules.values())
+        if (name := getattr(module, "__file__", None))
+    }
+    return sorted(
+        path
+        for path in files
+        if path.is_relative_to(root) and CODE_DIR.resolve() not in path.parents
+    )
 
 
-def imported_hashes() -> dict[str, str]:
-    """Return the sha256 of every imported file, keyed by `<folder>/<file>`."""
+def disk_hashes(*, files: list[Path]) -> dict[str, str]:
+    """Return the sha256 of each file, keyed by `<folder>/<file>`."""
     return {
         f"{path.parent.name}/{path.name}": hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in imported_files()
+        for path in files
     }
 
 
@@ -104,9 +119,16 @@ def pinned_hashes() -> dict[str, str]:
 
 
 def check_pins() -> list[str]:
-    """Return the imported files that differ from their pin, or are new or gone."""
-    pins, now = pinned_hashes(), imported_hashes()
-    return sorted(name for name in set(pins) | set(now) if pins.get(name) != now.get(name))
+    """Return the pinned files that differ from the disk now, or are gone, or the pins are empty."""
+    pins = pinned_hashes()
+    if not pins:
+        return ["no pins"]
+    changed = []
+    for name, digest in sorted(pins.items()):
+        path = REPO_ROOT / "ml-experiments" / name
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            changed.append(name)
+    return changed
 
 
 def experiment_dir() -> Path:
@@ -117,6 +139,23 @@ def experiment_dir() -> Path:
 def rows_root() -> Path:
     """Return experiment 799's data folder, whose `tables/` the chains only read."""
     return ML_EXPERIMENTS_DATA_DIR / BASE_EXPERIMENT_SLUG
+
+
+def reference_source(*, root: Path) -> str:
+    """Return where the K1-Ns reference chains are read from: `802` (default) or `804`.
+
+    `804` is chosen by writing `scores/reference_source.json` with `{"source": "804"}`, after
+    experiment 802's stage B stopped early; stage `R` then refits K1-Ns under this folder.
+    """
+    path = root / "scores" / "reference_source.json"
+    return json.loads(path.read_text())["source"] if path.exists() else "802"
+
+
+def reference_root(*, root: Path) -> Path:
+    """Return the data folder whose `chains/k1-ns` the contrasts read as the reference."""
+    if reference_source(root=root) == "804":
+        return root
+    return ML_EXPERIMENTS_DATA_DIR / REFERENCE_EXPERIMENT_SLUG
 
 
 def tables_hash() -> str:
@@ -224,9 +263,22 @@ def chain_fingerprint(*, folder: Path) -> str | None:
     return recorded if isinstance(recorded, str) else None
 
 
-def chain_finished(*, folder: Path) -> bool:
-    """Return whether a chain finished under the code (and pins) as they are now."""
-    return chain_fingerprint(folder=folder) == code_fingerprint()
+def chain_finished(*, folder: Path, arm_sha: str | None = None) -> bool:
+    """Return whether a chain finished under the code as it is now, and under the given arm.
+
+    Args:
+        folder: The chain's folder.
+        arm_sha: The arm's `e00804_settings.arm_fingerprint`; a chain that recorded another one
+            (a combined arm whose parts changed) counts as unfinished. None skips the check.
+
+    Returns:
+        Whether `done.json` records the current code fingerprint and the arm's hash.
+    """
+    if chain_fingerprint(folder=folder) != code_fingerprint():
+        return False
+    if arm_sha is None:
+        return True
+    return json.loads((folder / "done.json").read_text()).get("arm_sha") == arm_sha
 
 
 def main() -> None:
@@ -243,10 +295,13 @@ def main() -> None:
         "",
     ]
     lines += ["PINNED_SHA256: dict[str, str] = {"]
-    lines += [f'    "{name}": "{digest}",' for name, digest in sorted(imported_hashes().items())]
+    for module in ("e00804_chain", "e00804_launch", "e00804_report", "e00804_figures"):
+        importlib.import_module(module)
+    pins = disk_hashes(files=import_closure())
+    lines += [f'    "{name}": "{digest}",' for name, digest in sorted(pins.items())]
     lines += ["}", ""]
     PINS_FILE.write_text("\n".join(lines))
-    print(f"Wrote {PINS_FILE} with {len(imported_hashes())} pins.")
+    print(f"Wrote {PINS_FILE} with {len(pins)} pins.")
 
 
 if __name__ == "__main__":

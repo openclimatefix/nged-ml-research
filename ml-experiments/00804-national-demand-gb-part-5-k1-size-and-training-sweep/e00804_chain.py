@@ -63,20 +63,21 @@ from e00804_gate import (
 )
 from e00804_model import Gb804K1, patched_training
 from e00804_settings import (
+    BASE_ARM_799,
     CONFIRM_MONTHS,
-    REFERENCE_ARM,
     RUN_SETTINGS,
     SCREEN_MONTHS,
     SweepArm,
     arm_by_name,
+    arm_fingerprint,
 )
 
 __all__ = ["QUANTILE_COLUMNS", "run_chain"]
 
 
 def base_arm() -> Arm:
-    """Return experiment 799's arm `k1`, whose origin, columns, and lags every sweep arm shares."""
-    return RUN_SETTINGS.arm(name=REFERENCE_ARM)
+    """Return K1-Ns as a 799 `Arm`: the origin, columns, and lags every sweep arm shares."""
+    return BASE_ARM_799
 
 
 def run_chain(  # noqa: PLR0915
@@ -221,13 +222,24 @@ def run_chain(  # noqa: PLR0915
         "seconds": time.monotonic() - started,
     }
     (staging / "summary.json").write_text(json.dumps(summary, indent=1, default=str))
-    _finish_files(staging=staging, destination=destination, fingerprint=code_fingerprint())
+    _finish_files(
+        staging=staging,
+        destination=destination,
+        fingerprint=code_fingerprint(),
+        arm_sha=arm_fingerprint(arm=sweep),
+    )
 
 
-def _finish_files(*, staging: Path, destination: Path, fingerprint: str) -> None:
-    """Write `done.json` (with this folder's fingerprint) last, then rename the staging folder."""
+def _finish_files(*, staging: Path, destination: Path, fingerprint: str, arm_sha: str) -> None:
+    """Write `done.json` (with the code fingerprint and the arm's hash) last, then rename."""
     (staging / "done.json").write_text(
-        json.dumps({"finished_utc": datetime.now(tz=UTC).isoformat(), "fingerprint": fingerprint})
+        json.dumps(
+            {
+                "finished_utc": datetime.now(tz=UTC).isoformat(),
+                "fingerprint": fingerprint,
+                "arm_sha": arm_sha,
+            }
+        )
     )
     if destination.exists():
         shutil.rmtree(destination)
@@ -260,14 +272,10 @@ def main() -> None:
     combined = None
     if args.combined_json is not None:
         combined = SweepArm(**json.loads(args.combined_json.read_text()))
-    sweep = (
-        base_sweep_arm()
-        if args.arm == REFERENCE_ARM
-        else arm_by_name(name=args.arm, combined=combined)
-    )
+    sweep = arm_by_name(name=args.arm, combined=combined)
     destination = chain_dir(root=root, arm=sweep.name, month=args.month, seed=args.seed)
     failure = failure_path(root=root, arm=sweep.name, month=args.month, seed=args.seed)
-    if chain_finished(folder=destination):
+    if chain_finished(folder=destination, arm_sha=arm_fingerprint(arm=sweep)):
         print(f"Skipped: {destination} is finished under the current code.", flush=True)
         return
     if args.device.startswith("cuda") and args.gpu_memory_gb is not None:
@@ -302,11 +310,6 @@ def main() -> None:
         sys.exit(EXIT_CHAIN_FAILED)
     failure.unlink(missing_ok=True)
     print(f"Finished: {destination}", flush=True)
-
-
-def base_sweep_arm() -> SweepArm:
-    """Return K1 itself as a sweep arm (no change), for a smoke run of the unchanged network."""
-    return SweepArm(REFERENCE_ARM, "reference", "K1 of experiment 799")
 
 
 if __name__ == "__main__":

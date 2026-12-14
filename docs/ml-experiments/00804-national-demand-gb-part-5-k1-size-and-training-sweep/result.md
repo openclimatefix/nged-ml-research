@@ -47,15 +47,16 @@ decision_rule: >-
   09:00 UTC, MAE of the median against INDO, a 97.5% interval
   (Bonferroni across the 2 contrasts) from 20,000 resamples of whole calendar months through
   `studies.bootstrap.bootstrap_difference_at_level`, and a t interval over the 37 monthly
-  differences at the same level. Supported when both upper bounds are below 0 MW for at least
-  one confirmed arm. With two arms confirmed, the verdict is read from the better of the two, and
-  the other is reported. The threshold is 0 MW, because a change of sizes or settings adds no
-  pipeline step; the refit time grows by at
-  most the ratio reported, and an arm whose chain time exceeds 2 times K1's gets a threshold of
-  -0.02 times K1's MAE instead. Not supported when no arm advances from the screen, or
-  when a confirmed arm's upper bounds are both above 0 MW (no arm beat K1; a worse arm does not
-  refute the hypothesis, because one chosen arm is one draw). Inconclusive when an upper bound
-  straddles 0 MW or the two bounds disagree. No small-gain verdict is defined.
+  differences at the same level. Each confirmed arm is read on its own: it is better when both
+  upper bounds are below its threshold, worse when both lower bounds are above 0 MW, and unresolved
+  otherwise. The verdict is supported when at least one confirmed arm is better; inconclusive when
+  no arm is better and at least one is unresolved; not supported when every confirmed arm is worse,
+  or when no arm advanced from the screen (nothing is confirmed, and the screen alone cannot support
+  anything). One chosen arm is one draw, so a worse arm does not refute the hypothesis for the other
+  settings. The threshold is 0 MW, because a change of sizes or settings adds no pipeline step; an
+  arm whose mean chain time exceeds 2 times K1-Ns's (taken from the time log of the folder that
+  holds the reference chains) gets a threshold of -0.02 times K1-Ns's MAE instead. No small-gain
+  verdict is defined.
 benchmark: >-
   The stored K1-Ns of experiment 802 (arm `k1-ns`, 09:00 UTC, seeds 0, 1, and 2, commit
   `e611216e4` of its branch `ml-exp-pvlive-oracle-gb-part-2b`), as the reference of every
@@ -146,6 +147,37 @@ Experiment 802's commit `e611216e4` defines K1-Ns as the 799 arm `k1` with
 `add_weather=("embedded_solar_forecast_gw",)`; the sweep builds that arm from 799's own `Arm` class,
 and a check compares its layout with the layout stored in a K1-Ns chain's `summary.json`.
 
+## Reference chains, checks, and what happens if they do not arrive
+
+- **Scoring the screen waits for experiment 802's 12 screen chains** (4 months, 3 seeds, arm
+  `k1-ns`); stage S1 can run before them. The confirmation waits for all 111 chains of the 37 other
+  months. Experiment 802's stage B is gated on its own screen and can stop early. If it stops
+  without the 37 months, the reference is refitted here: stage R refits K1-Ns on all 41 months with
+  3 seeds (123 chains, about 1.2 GPU-process-hours, stop line 2), after
+  `scores/reference_source.json`
+  names `804`. The screen is then scored against stage R's chains, and the 12 screen chains of
+  experiment 802 are no longer used.
+- **Before S1, one reproduction check.** Stage `repro` refits K1-Ns once (2025-07, seed 0) with this
+  experiment's code, and `e00804_report.py repro` compares it with experiment 802's stored chain.
+  The layout, the standardiser, the target scale, the number of knots, and the row counts must be
+  equal; each step's epochs may differ by at most 3, and the test MAE by at most 15 MW (below the
+  20 MW advance margin; GPU arithmetic is not exactly reproducible). A failure stops the sweep and
+  goes to the manager.
+- **Provenance.** `e00804_report.py provenance` compares the code fingerprint recorded in each
+  reference chain's `done.json` with the fingerprint of experiment 802's folder at commit
+  `e611216e4`, and the code review diffs the K1-Ns path of 802's chain script against 799's chain. A
+  mismatch is disclosed on the page.
+- **Reference chain checks.** A reference chain is refused if it is unfinished, from a smoke run,
+  capped in epochs or rows, or not of the arm `k1-ns`. The screen records the sha256 of the 12
+  screen chains' `summary.json` and `predictions.parquet`, and the confirmation records them for
+  all 111 chains and compares the 12 screen chains with the screen's record.
+- **Descriptive contrast.** Beside each confirmed contrast, the page reports the arm's MAE minus
+  the stored K1's of experiment 799 and K1-Ns minus K1 (experiment 802's contrast C3 reports the
+  same difference with an interval), with no verdict. The per-seed differences of the arms that
+  change a layer size are descriptive, because those arms start from other initial weights.
+- **Where K1-Ns's chain time comes from.** The mean chain time of K1-Ns is read from the time log
+  of the folder that holds the reference chains.
+
 ## Stages, cost, and stop lines
 
 | Stage | Content | Chains | Estimate (GPU-process-hours) | Stop line |
@@ -153,9 +185,12 @@ and a check compares its layout with the layout stored in a K1-Ns chain's `summa
 | S1 | the 13 one-change arms, 4 screen months (2025-01, 2025-04, 2025-07, 2025-10), 3 seeds | 156 | 3.3 | 5 |
 | S2 | `combined`, 4 screen months, 3 seeds | 12 | 0.3 | 0.5 |
 | C | the best single arm and `combined`, 37 other months, 3 seeds | up to 222 | 5.5 | 8 |
+| repro | K1-Ns refitted once (2025-07, seed 0) | 1 | 0.01 | 0.05 |
+| R | K1-Ns on all 41 months, 3 seeds, only if experiment 802's chains never arrive | 123 | 1.2 | 2 |
 
 **Estimates use 799's measured 32 to 65 s a chain (mean about 50 s) times 1.5 for wider or deeper
-networks.** Stage C runs only if an arm advances. The sweep has no stage D. Cores 26 to 31 and 1 GPU
+networks.** Stage C runs only if an arm advances. The sweep stops at 15.55 GPU-process-hours in all.
+Cores 26 to 31 and 1 GPU
 process while the GPU is light; the chains run one at a time. A stop line is checked after each
 chain; at the line the run stops and the manager decides.
 
@@ -219,10 +254,23 @@ chain; at the line the run stops and the manager decides.
   to be measured); model files saved in the data folder; a Checks list with the median-minus-mean
   forecast per series and the MAE beside every quantile-score contrast. There is no synthetic
   data, so no gallery is needed.
+- **Selection files are recomputed.** The confirmation recomputes the choice of arms from the screen
+  scores instead of trusting `scores/screen.json`; a combined chain finished under another
+  `combined_arm.json` counts as unfinished; stage C is refused until the combined arm's screen is
+  scored; and a chain finished under another code fingerprint is refused at scoring.
+- **Outputs of the report code:** each arm's MAE, its per-seed differences from K1-Ns, the count of
+  chains at their epoch cap for each step, the median kept epoch, the mean chain time, the
+  11-quantile
+  score (CRPS), coverage and pinball loss at the 1%, 5%, 95%, and 99% quantiles, and the median
+  minus the mean of the 11 stored quantiles per series. The figure code draws a chart of the sweep
+  and
+  the loss curves of one fold and one seed per arm.
 - **Write-up contents:** a table of every setting against its screen MAE, a chart of the sweep,
   plain-word definitions of every arm, each arm's mean chain time and count of chains at their
   epoch cap, a list of every input bug found with how it was detected and corrected, and a
   statement of what the sweep does not show.
+- **Pins.** Only the modules that the 804 scripts import at run time are pinned (the closure of
+  their imports under `ml-experiments/`), not every file of the imported folders.
 - **Review gate (full tier):** an Opus plan review; an Opus code review before any fit; an Opus
   review of the fixed code; a real-device smoke test (one epoch of every arm, on 2025-07 and
   seed 0, validation rows only, scratch folder); then the manager records the markers with
@@ -234,8 +282,10 @@ chain; at the line the run stops and the manager decides.
 - `ml-experiments/00804-national-demand-gb-part-5-k1-size-and-training-sweep/e00804_settings.py`:
   the arm table, stages, and advance rule.
 - `e00804_model.py`: `Gb804K1`, the sized subclass of 799's `GbK1`.
-- `e00804_chain.py`, `e00804_launch.py`, `e00804_gate.py`, `e00804_report.py`: the chain, launcher
-  with its phase and marker checks, and the report and figures.
+- `e00804_chain.py`, `e00804_launch.py`, `e00804_gate.py`, `e00804_report.py`,
+  `e00804_figures.py`, `e00804_pins.py`: the chain, the launcher with its phase and marker checks,
+  the scoring, checks, provenance, and reproduction report, the sweep chart and loss curves, and
+  the pins of the imported modules.
 - Imported unedited from `ml-experiments/00799-national-demand-gb-part-2-k1-network/`: the world
   builder, trainer, scorer, and paths. Reads the stored K1-Ns chains of experiment 802, the stored
   K1 chains and row tables of experiment 799, and the 793 tables from `data/ml-experiments/`;

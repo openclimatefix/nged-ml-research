@@ -9,8 +9,10 @@ arm on the screen months), and `C` (the confirmed arms on the 37 other developme
 reads `scores/screen.json`, which `e00804_report.py screen` writes by the advance rule below.
 """
 
-from dataclasses import dataclass, replace
-from typing import Final, Literal
+import hashlib
+import json
+from dataclasses import asdict, dataclass, replace
+from typing import Any, Final, Literal
 
 from e00799_settings import (
     BASE_LR,
@@ -20,6 +22,7 @@ from e00799_settings import (
     STEP_ENS,
     STEP_FINETUNE,
     WEIGHT_DECAY,
+    Arm,
     RunSettings,
     Step,
 )
@@ -28,8 +31,23 @@ EXPERIMENT_ID: Final[int] = 804
 EXPERIMENT_SLUG: Final[str] = "00804-national-demand-gb-part-5-k1-size-and-training-sweep"
 BASE_EXPERIMENT_SLUG: Final[str] = "00799-national-demand-gb-part-2-k1-network"
 """The folder of experiment 799's data, whose `tables/` and stored K1 chains 804 only reads."""
-REFERENCE_ARM: Final[str] = "k1"
-"""The 799 arm every contrast is made against."""
+K1_ARM: Final[str] = "k1"
+"""Experiment 799's plain K1, the second, descriptive reference."""
+REFERENCE_ARM: Final[str] = "k1-ns"
+"""K1-Ns, K1 plus NESO's embedded solar forecast, which every contrast is made against."""
+REFERENCE_EXPERIMENT_SLUG: Final[str] = "00802-national-demand-gb-part-2b-pvlive-oracle"
+"""The folder of experiment 802's data, whose stored `k1-ns` chains 804 reads as the reference."""
+REFERENCE_COMMIT: Final[str] = "e611216e4"
+"""The commit of experiment 802's branch `ml-exp-pvlive-oracle-gb-part-2b` that defines K1-Ns."""
+REFERENCE_CODE_FOLDER: Final[str] = "ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle"
+NESO_SOLAR_COLUMNS: Final[tuple[str, ...]] = ("embedded_solar_forecast_gw",)
+"""NESO's embedded solar forecast of the target hour, the one column K1-Ns adds to K1."""
+REPRO_MONTH: Final[str] = "2025-07"
+REPRO_SEED: Final[int] = 0
+REPRO_MAE_TOLERANCE_MW: Final[float] = 15.0
+"""The reproduction check passes if the refit's test MAE is this close to the stored one."""
+REPRO_EPOCH_TOLERANCE: Final[int] = 3
+"""... and each step's epochs differ by at most this many."""
 SEEDS: Final[tuple[int, ...]] = (0, 1, 2)
 SCREEN_MONTHS: Final[tuple[str, ...]] = GB_799.country.screen_months
 CONFIRM_MONTHS: Final[tuple[str, ...]] = tuple(
@@ -133,6 +151,18 @@ ONE_CHANGE_ARMS: Final[tuple[SweepArm, ...]] = (
 """The 13 arms of stage S1, in the order the launcher runs them."""
 COMBINED_ARM: Final[str] = "combined"
 ARM_NAMES: Final[tuple[str, ...]] = (*(arm.name for arm in ONE_CHANGE_ARMS), COMBINED_ARM)
+REFERENCE_SWEEP_ARM: Final[SweepArm] = SweepArm(
+    REFERENCE_ARM, "reference", "K1-Ns, K1 plus NESO's embedded solar forecast"
+)
+"""K1-Ns as a sweep arm with no change; stages `R` and `repro` refit it."""
+BASE_ARM_799: Final[Arm] = Arm(
+    name=REFERENCE_ARM,
+    label="K1-Ns (NESO's embedded solar forecast)",
+    origin="09utc",
+    kind="main",
+    add_weather=NESO_SOLAR_COLUMNS,
+)
+"""The 799 `Arm` that every 804 chain trains: 802's definition of K1-Ns, built from 799's class."""
 
 
 def combine(*, kept: tuple[SweepArm, ...]) -> SweepArm:
@@ -186,6 +216,8 @@ def arm_by_name(*, name: str, combined: SweepArm | None = None) -> SweepArm:
     Raises:
         KeyError: If the name is unknown, or is `combined` and no combined arm is given.
     """
+    if name == REFERENCE_ARM:
+        return REFERENCE_SWEEP_ARM
     if name == COMBINED_ARM:
         if combined is None:
             msg = "the combined arm exists only after the screen has chosen its parts"
@@ -221,9 +253,15 @@ STAGES: Final[tuple[Stage, ...]] = (
     Stage("S1", "the 13 one-change arms on the 4 screen months, 3 seeds", 156, 3.3, 5.0),
     Stage("S2", "the combined arm on the 4 screen months, 3 seeds", 12, 0.3, 0.5),
     Stage("C", "the confirmed arms on the 37 other months, 3 seeds", 222, 5.5, 8.0),
+    Stage(
+        "repro", "K1-Ns refitted once (2025-07, seed 0) to compare with 802's chain", 1, 0.01, 0.05
+    ),
+    Stage(
+        "R", "K1-Ns refitted on all 41 months, 3 seeds, if 802's chains never arrive", 123, 1.2, 2.0
+    ),
 )
 STAGE_BY_NAME: Final[dict[str, Stage]] = {stage.name: stage for stage in STAGES}
-SWEEP_STOP_LINE_GPU_HOURS: Final[float] = 13.5
+SWEEP_STOP_LINE_GPU_HOURS: Final[float] = 15.55
 """Every stage's stop line summed: the sweep stops here."""
 ESTIMATE_OVERRUN_FACTOR: Final[float] = 2.0
 """The first chain of a stage may take this many times the plan's estimate per chain."""
@@ -250,7 +288,7 @@ def plan_jobs(*, phase: str, confirm_arms: tuple[str, ...] = ()) -> list[Job]:
     """Return the chains of a stage, in the order the launcher starts them.
 
     Args:
-        phase: `S1`, `S2`, or `C`.
+        phase: `S1`, `S2`, `C`, `repro`, or `R`.
         confirm_arms: The arms stage `C` confirms (from `scores/screen.json`).
 
     Returns:
@@ -264,6 +302,10 @@ def plan_jobs(*, phase: str, confirm_arms: tuple[str, ...] = ()) -> list[Job]:
         months = SCREEN_MONTHS
     elif phase == "S2":
         names, months = (COMBINED_ARM,), SCREEN_MONTHS
+    elif phase == "repro":
+        names, months = (REFERENCE_ARM,), (REPRO_MONTH,)
+    elif phase == "R":
+        names, months = (REFERENCE_ARM,), (*SCREEN_MONTHS, *CONFIRM_MONTHS)
     elif phase == "C":
         if not confirm_arms:
             msg = "stage C needs the arms that the screen advanced"
@@ -275,10 +317,49 @@ def plan_jobs(*, phase: str, confirm_arms: tuple[str, ...] = ()) -> list[Job]:
     return [
         Job(phase=phase, arm=name, month=month, seed=seed)
         for month in months
-        for seed in SEEDS
+        for seed in ((REPRO_SEED,) if phase == "repro" else SEEDS)
         for name in names
     ]
 
 
 RUN_SETTINGS: Final[RunSettings] = GB_799
 """Experiment 799's run settings, unchanged: the rows, folds, and inputs of K1."""
+
+
+def arm_fingerprint(*, arm: SweepArm) -> str:
+    """Return a sha256 of an arm's settings, which a finished chain records in its `done.json`.
+
+    Args:
+        arm: The sweep arm.
+
+    Returns:
+        The hash; a chain finished under other settings of the same arm name counts as unfinished.
+    """
+    return hashlib.sha256(json.dumps(asdict(arm), sort_keys=True).encode()).hexdigest()
+
+
+def choose(*, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Apply the advance rule: keep the best advancing arm per axis, and pick the arms to confirm.
+
+    Args:
+        rows: The screen rows of the one-change arms (`arm`, `axis`, `difference_mw`,
+            `advances`).
+
+    Returns:
+        `kept` (arm names), `best_single` (the best advancing arm, or None), `combined` (the
+        combined arm's fields when 2 or more axes are kept, else None), and `confirm` (the best
+        single arm, or nothing).
+    """
+    kept: dict[str, dict[str, Any]] = {}
+    for row in sorted(rows, key=lambda r: r["difference_mw"]):
+        if row["advances"] and row["axis"] not in kept:
+            kept[row["axis"]] = row
+    best = min(kept.values(), key=lambda r: r["difference_mw"]) if kept else None
+    arms = tuple(next(a for a in ONE_CHANGE_ARMS if a.name == r["arm"]) for r in kept.values())
+    combined = asdict(combine(kept=arms)) if len(arms) >= 2 else None
+    return {
+        "kept": [r["arm"] for r in kept.values()],
+        "best_single": best["arm"] if best else None,
+        "combined": combined,
+        "confirm": [best["arm"]] if best else [],
+    }

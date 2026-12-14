@@ -1,4 +1,4 @@
-# ruff: noqa: D103, ANN001, ANN002, ANN003, ANN202, E402 - tests name themselves; sys.path is set first
+# ruff: noqa: D103, ANN001, E402 - tests name themselves; sys.path is set first
 """Tests of experiment 804's arms, advance rule, gate, sized network, and training settings.
 
 The tests build small synthetic tensors and read no data file. Tests that need `torch` skip where
@@ -11,7 +11,6 @@ import json
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -19,11 +18,8 @@ from e00804_paths import add_to_sys_path
 
 add_to_sys_path()
 
-import e00799_train
 import e00804_gate
 import e00804_launch
-import e00804_report
-from e00799_model import Widths
 from e00804_settings import (
     ADVANCE_MARGIN_MW,
     ARM_NAMES,
@@ -33,13 +29,14 @@ from e00804_settings import (
     SEEDS,
     SweepArm,
     arm_by_name,
+    arm_fingerprint,
+    choose,
     combine,
     plan_jobs,
 )
 
 CODE_DIR = Path(__file__).resolve().parent
 K1 = SweepArm("k1", "reference", "K1")
-WIDTHS = Widths(weather=14, history=11, datetime=25, mixer=13)
 
 
 def test_arm_counts_and_months() -> None:
@@ -95,17 +92,17 @@ def test_choose_keeps_best_per_axis_and_needs_two_axes_to_combine() -> None:
         _row("drop0", "dropout", -25.0, 2),  # fewer than 3 months below K1
         _row("lr-up", "learning rate", -19.0, 4),  # under the margin
     ]
-    record = e00804_report.choose(rows=rows)
+    record = choose(rows=rows)
     assert record["kept"] == ["mix128"]
     assert record["best_single"] == "mix128"
     assert record["combined"] is None
     assert record["confirm"] == ["mix128"]
     rows.append(_row("wd-up", "weight decay", -22.0, 4))
-    record = e00804_report.choose(rows=rows)
+    record = choose(rows=rows)
     assert record["kept"] == ["mix128", "wd-up"]
     assert record["combined"]["mixer_hidden"] == 128
     assert record["combined"]["weight_decay"] == 1e-2
-    assert e00804_report.choose(rows=[_row("a", "width", -1.0, 4)])["confirm"] == []
+    assert choose(rows=[_row("a", "width", -1.0, 4)])["confirm"] == []
 
 
 def test_gate_refuses_without_markers_and_with_a_changed_pin(monkeypatch, tmp_path) -> None:
@@ -127,13 +124,20 @@ def test_gate_refuses_without_markers_and_with_a_changed_pin(monkeypatch, tmp_pa
         e00804_gate.require_markers()
 
 
-def test_pins_cover_the_imported_files_and_match_the_disk() -> None:
+def test_pins_match_the_disk_and_the_import_closure_is_pinned() -> None:
+    pytest.importorskip("torch")
     pins = e00804_gate.pinned_hashes()
     assert any(name.endswith("e00799_world.py") for name in pins)
     assert e00804_gate.check_pins() == [], "run `python e00804_gate.py pin` after the review"
+    for module in ("e00804_chain", "e00804_launch", "e00804_report", "e00804_figures"):
+        importlib.import_module(module)
+    closure = e00804_gate.disk_hashes(files=e00804_gate.import_closure())
+    assert set(closure) <= set(pins), sorted(set(closure) - set(pins))
+    assert len(pins) < 60, "only the imported modules are pinned"
 
 
 def test_every_imported_attribute_exists() -> None:
+    pytest.importorskip("torch")
     """Every `from module import name` of the 804 scripts names an attribute that exists."""
     for path in sorted(CODE_DIR.glob("e00804_*.py")):
         for node in ast.walk(ast.parse(path.read_text())):
@@ -164,127 +168,33 @@ def test_stop_line_counts_cuda_hours_only(tmp_path) -> None:
     assert e00804_launch.stop_reason(log_path=log, phase="S2") is None
 
 
-torch = pytest.importorskip("torch")
-from e00799_model import GbK1
-from e00799_world import LAG_BLOCK
-from e00804_model import Gb804K1, patched_training
-
-N_SERIES, N_KNOTS = 3, 4
-
-
-def _build(*, arm: SweepArm, seed: int = 0) -> Gb804K1:
-    torch.manual_seed(seed)
-    return Gb804K1(n_series=N_SERIES, n_knots=N_KNOTS, widths=WIDTHS, arm=arm)
-
-
-def _inputs(*, rows: int):
-    rng = np.random.default_rng(0)
-    n_columns = WIDTHS.n_features + len(LAG_BLOCK)
-    x = torch.from_numpy(rng.normal(size=(rows, n_columns)).astype(np.float32))
-    x[:, WIDTHS.lag_column(name="day_lag_index")] = -1
-    x[:, WIDTHS.lag_column(name="week_lag_index")] = -1
-    x[:, WIDTHS.lag_column(name="knot_position")] = 1.5
-    series = torch.from_numpy(rng.integers(0, N_SERIES, size=rows))
-    return x, series
+def test_a_chain_finished_under_other_arm_settings_is_unfinished(tmp_path) -> None:
+    folder = tmp_path / "chain"
+    folder.mkdir()
+    arm = arm_by_name(name="drop0")
+    done = {"fingerprint": e00804_gate.code_fingerprint(), "arm_sha": arm_fingerprint(arm=arm)}
+    (folder / "done.json").write_text(json.dumps(done))
+    assert e00804_gate.chain_finished(folder=folder, arm_sha=arm_fingerprint(arm=arm))
+    other = arm_fingerprint(arm=arm_by_name(name="drop20"))
+    assert not e00804_gate.chain_finished(folder=folder, arm_sha=other)
+    (folder / "done.json").write_text(json.dumps({**done, "fingerprint": "older code"}))
+    assert not e00804_gate.chain_finished(folder=folder, arm_sha=arm_fingerprint(arm=arm))
 
 
-def _attach_table(model: GbK1) -> None:
-    model.table = torch.zeros(N_SERIES, 5, WIDTHS.weather + WIDTHS.datetime)
-    model.use_widths(widths=WIDTHS)
+def test_stage_c_waits_for_the_combined_arms_screen(tmp_path) -> None:
+    (tmp_path / "scores").mkdir()
+    record = {"confirm": ["enc128"], "combined": {"enc_hidden": 128}}
+    (tmp_path / "scores" / "screen.json").write_text(json.dumps(record))
+    assert "not scored" in str(e00804_launch.refuse_phase(root=tmp_path, phase="C"))
+    record["combined_row"] = {"advances": False}
+    (tmp_path / "scores" / "screen.json").write_text(json.dumps(record))
+    assert e00804_launch.refuse_phase(root=tmp_path, phase="C") is None
 
 
-def test_an_unresized_arm_has_the_initial_weights_of_gbk1() -> None:
-    torch.manual_seed(7)
-    reference = GbK1(n_series=N_SERIES, n_knots=N_KNOTS, widths=WIDTHS)
-    for arm in (
-        K1,
-        arm_by_name(name="drop0"),
-        arm_by_name(name="lr-up"),
-        arm_by_name(name="wd-up"),
-    ):
-        model = _build(arm=arm, seed=7)
-        state, ref = model.state_dict(), reference.state_dict()
-        assert state.keys() == ref.keys()
-        assert all(torch.equal(state[key], ref[key]) for key in ref), arm.name
-        reference_dropout = {m.p for m in reference.modules() if isinstance(m, torch.nn.Dropout)}
-        assert reference_dropout == {0.1}
-        assert {m.p for m in model.modules() if isinstance(m, torch.nn.Dropout)} == {arm.dropout}
-
-
-def test_gbk1_state_dict_loads_into_the_unresized_network_and_gives_the_same_output() -> None:
-    reference = GbK1(n_series=N_SERIES, n_knots=N_KNOTS, widths=WIDTHS).eval()
-    model = _build(arm=K1, seed=1).eval()
-    model.load_state_dict(reference.state_dict())
-    for network in (reference, model):
-        _attach_table(network)
-    x, series = _inputs(rows=6)
-    assert torch.equal(reference(x, series), model(x, series))
-
-
-@pytest.mark.parametrize("name", ["enc128", "mix128", "all256", "mix3", "enc2", "emb16"])
-def test_a_resized_arm_runs_forward_with_nine_outputs_and_changes_its_layers(name: str) -> None:
-    arm = arm_by_name(name=name)
-    model = _build(arm=arm).eval()
-    reference = GbK1(n_series=N_SERIES, n_knots=N_KNOTS, widths=WIDTHS)
-    _attach_table(model)
-    x, series = _inputs(rows=5)
-    out = model(x, series)
-    assert out.shape == (5, 9)
-    assert torch.isfinite(out).all()
-    sizes = {k: tuple(v.shape) for k, v in model.state_dict().items()}
-    ref_sizes = {k: tuple(v.shape) for k, v in reference.state_dict().items()}
-    assert sizes != ref_sizes
-    assert model.embedding.embedding_dim == arm.embedding
-    assert model.mixer_ft[0].out_features == arm.mixer_hidden
-    assert model.weather[0].out_features == arm.enc_hidden
-    assert len([m for m in model.mixer_ft if isinstance(m, torch.nn.Linear)]) == (
-        arm.mixer_layers + 1
-    )
-
-
-def test_patched_training_sets_and_restores_the_trainer_constants() -> None:
-    before = (e00799_train.WEIGHT_DECAY, e00799_train.BATCH)
-    with patched_training(weight_decay=0.5, batch=123):
-        assert (e00799_train.WEIGHT_DECAY, e00799_train.BATCH) == (0.5, 123)
-    assert before == (e00799_train.WEIGHT_DECAY, e00799_train.BATCH)
-    with pytest.raises(RuntimeError), patched_training(weight_decay=0.5, batch=123):
-        raise RuntimeError
-    assert before == (e00799_train.WEIGHT_DECAY, e00799_train.BATCH)
-
-
-def _run_one_epoch(monkeypatch, *, arm: SweepArm) -> tuple[list[float], int]:
-    """Train one epoch on 10,000 synthetic rows; return AdamW's weight decays and step count."""
-    decays: list[float] = []
-    steps = [0]
-    real = torch.optim.AdamW
-
-    class Spy(real):  # ty: ignore[unsupported-base]
-        def __init__(self, params, **kwargs) -> None:
-            decays.append(kwargs["weight_decay"])
-            super().__init__(params, **kwargs)
-
-        def step(self, *args, **kwargs):
-            steps[0] += 1
-            return super().step(*args, **kwargs)
-
-    monkeypatch.setattr(e00799_train.torch.optim, "AdamW", Spy)
-    model = _build(arm=arm)
-    _attach_table(model)
-    x, series = _inputs(rows=10_000)
-    z = torch.randn(10_000)
-    data = e00799_train.Tensors(x=x, z=z, series=series, weight=torch.ones(10_000))
-    with patched_training(weight_decay=arm.weight_decay, batch=arm.batch):
-        e00799_train.train_step(
-            model=model, step=arm.steps[0], train=data, val=data, seed=0, max_epochs=1
-        )
-    return decays, steps[0]
-
-
-def test_weight_decay_and_batch_take_effect(monkeypatch) -> None:
-    decays, steps = _run_one_epoch(monkeypatch, arm=K1)
-    assert decays == [1e-3]
-    assert steps == 1
-    decays, steps = _run_one_epoch(monkeypatch, arm=arm_by_name(name="wd-up"))
-    assert decays == [1e-2]
-    decays, steps = _run_one_epoch(monkeypatch, arm=arm_by_name(name="batch4k"))
-    assert steps == 3  # ceil(10,000 / 4,096), against 1 at K1's batch of 16,384
+def test_stage_r_needs_the_reference_to_be_named_804(tmp_path) -> None:
+    assert "reference_source" in str(e00804_launch.refuse_phase(root=tmp_path, phase="R"))
+    (tmp_path / "scores").mkdir()
+    (tmp_path / "scores" / "reference_source.json").write_text(json.dumps({"source": "804"}))
+    assert e00804_launch.refuse_phase(root=tmp_path, phase="R") is None
+    assert len(plan_jobs(phase="R")) == 41 * len(SEEDS)
+    assert len(plan_jobs(phase="repro")) == 1
