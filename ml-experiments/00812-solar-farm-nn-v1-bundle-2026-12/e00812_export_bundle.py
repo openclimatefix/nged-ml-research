@@ -75,6 +75,8 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 
 CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 REPO_DIR: Final[Path] = CODE_DIR.parents[1]
+EXCLUSION_PREFIX: Final[str] = "excluded ill-conditioned quantiles by origin: "
+"""The start of the line of `reference_check.py`'s output that holds the exclusion summary."""
 PINNED_807_COMMIT: Final[str] = "cb90043ba8ba93d3efc36e5187969a513562ba9e"
 MAIN_807_MERGE_COMMIT: Final[str] = "ffa3ab014"
 EXPERIMENT_807_STATEMENT: Final[str] = (
@@ -1315,6 +1317,32 @@ continuous integration also runs it is the serving session's decision, because i
 `pvlib` in production's environment. The export also compares production's sun-position call with
 research's at every fixture half-hour, and stops above 0.01 degrees.
 
+## Comparison rule for ill-conditioned quantiles
+
+**The check skips a quantile that a tiny change of the mixture weights moves by more than the
+tolerance.** A quantile is ill-conditioned where a mixture component's weight is almost exactly the
+quantile's level, so a change of 1e-7 in the weight moves the quantile by 3e-5. The rule was fixed
+before the check ran on the real fit. For each A2 seed, row, and quantile level, the check
+multiplies one of the 3 mixture weights by 1 + 1e-5, renormalises the 3 weights to sum to 1, and
+repeats the bisection. It does the same with 1 - 1e-5, for each of the 3 weights, which makes 6
+perturbed mixtures. The quantile is ill-conditioned when the largest shift of its offset from the
+unperturbed offset, as a fraction of `power_scale_mw`, is at least 2e-5. The tolerance of 2e-5 does
+not change.
+
+**An ill-conditioned cell removes its whole row from every comparison built on the A2 seed mean.**
+The check compares a seed's quantile at a level only where that seed is well-conditioned, and
+compares the seed mean only where every seed is well-conditioned at that level. A row with any
+excluded level is left out of the calibrator's recomputed inputs, of the calibrator's raw outputs
+and quantiles (each seed and the mean), and of the contract's megawatts. The check still compares
+every row in the A2 raw outputs, the A2 standardised inputs, the calibrator's standardised inputs
+(recomputed from the stored raw inputs), the climatology rows, the null mask, the keys, and the
+hashes. The raw-output tolerance of 1e-4 and the other tolerances are unchanged.
+
+**The check fails when more than 0.5% of an origin's daylight rows are excluded.** It prints, for
+each origin, the number of excluded cells at each level, the number and share of excluded rows,
+and the first 20 excluded cells. `manifest.json` records the same counts under `export_checks`
+(`reference_check`, `ill_conditioned_quantiles_by_origin`).
+
 ## Fixture null convention
 
 **In the four stage fixture files, every input and quantile column is null exactly on the rows
@@ -1485,7 +1513,13 @@ def run_reference_check(*, partial: Path) -> dict:
         msg = f"reference_check.py failed:\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}"
         raise AssertionError(msg)
     lines = result.stdout.strip().splitlines()
-    return {"passed": True, "largest_differences_by_origin": json.loads(lines[-2])}
+    prefix = EXCLUSION_PREFIX
+    summary = next(line for line in lines if line.startswith(prefix))
+    return {
+        "passed": True,
+        "largest_differences_by_origin": json.loads(lines[-2]),
+        "ill_conditioned_quantiles_by_origin": json.loads(summary.removeprefix(prefix)),
+    }
 
 
 def last_observed(*, farms: list[dict]) -> str:

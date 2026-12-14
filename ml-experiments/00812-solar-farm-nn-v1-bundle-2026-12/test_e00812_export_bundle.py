@@ -540,3 +540,21 @@ def test_readme_and_constants_record_both_experiment_807_commits(export: ModuleT
     assert " ".join(export.EXPERIMENT_807_STATEMENT.split()) in text
     assert "only in docstrings and one test string" in text
     assert "AST-identical" in text
+
+
+def test_readme_states_the_comparison_rule_for_ill_conditioned_quantiles(
+    export: ModuleType,
+) -> None:
+    """Check that the README states the rule, its propagation, the fail line, and the counts."""
+    text = " ".join(export.readme_text(built_utc="x").split())
+    assert "## Comparison rule for ill-conditioned quantiles" in text
+    for phrase in (
+        "1 + 1e-5",
+        "1 - 1e-5",
+        "6 perturbed mixtures",
+        "The tolerance of 2e-5 does not change",
+        "whole row",
+        "more than 0.5% of an origin's daylight rows",
+        "`export_checks`",
+    ):
+        assert phrase in text, phrase
