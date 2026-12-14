@@ -16,7 +16,6 @@ from typing import Final
 import e00792_score as e792
 import e00795_common as paths
 import e00795_score as e795
-import polars as pl
 from studies.pv_dataset import pv_sites
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
