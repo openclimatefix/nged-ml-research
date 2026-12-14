@@ -84,6 +84,13 @@ the range of the plotted data out to human divisions, such as 6 to 18 for a few 
 0 to 24. Give the domain explicitly with `scale=alt.Scale(domain=[6, 18])`, set `clip=True` on the
 mark so nothing is drawn outside it, and say in the subtitle that daylight hours only are drawn.
 
+**Draw no more than 4 lines in one panel, unless the lines are clearly separated.** A panel with
+5 or more overlapping lines cannot be read, and a reader cannot follow which line is which. Where a
+chart needs more series, split them across panels that share an axis, or drop the series that the
+conclusion does not need. For a time series, show about 7 days per panel, so that each day's shape
+is visible. The example forecasts of experiment 796 drew too many lines over too long a period for
+the reader to see what the arms did.
+
 ## Comparing several systems across slices of the data
 
 **Compare up to about five systems over many slices with staggered dots on striped rows.** A slice
