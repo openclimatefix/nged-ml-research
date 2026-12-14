@@ -131,7 +131,7 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   month's targets with random values and checks that every stored test forecast is unchanged.
 - **Folds, seeds, scorer.** The same 41 folds, 3 seeds, origin, scored rows, and metric as 799,
   through 799's scorer functions imported unedited. Seeds pair stage 1 seed to stage 2 seed.
-- **Screen.** The 4 screen months of 799 with 3 seeds run first. The futility gate stops the
+- **Screen, and the hold on the full run.** The screen runs on experiment 799's plain K1 recipe, with no pre-training. The full 41-fold run is held until the verdict of experiment 799's pre-training stage (D1) is known. If the pre-trained K1 (`K1-P`) wins, it becomes one extra arm. The 4 screen months of 799 with 3 seeds run first. The futility gate stops the
   experiment when `H1`'s screen MAE exceeds K1's screen MAE (683 MW) by more than 8%, or when more
   than 5% of chains fail. 799 showed a 4-month screen understated K1's gap to NESO, so the screen
   gates futility only and supports no claim.
@@ -142,12 +142,10 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 ## Group-level and structure outputs
 
 - **Group scores:** the MAE of each group's median forecast from stage 1 against the group's settled
-  take, beside K1's stored group forecasts, as a table and a chart. The maintainer has agreed that
-  performance statistics on Elexon data may be published. The write-up names
-  [Elexon's BMRS licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/)
-  with the attribution "Contains BMRS data © Elexon Limited copyright and database right 2026". 799
-  recorded that the open settlement data page states no licence, so the plan checks Elexon's terms
-  for that data before the page publishes the table.
+  take, beside K1's stored group forecasts, as a table and a chart. Elexon's open settlement data
+  page states no licence. The maintainer agreed on 2026-12-14 that performance statistics derived
+  from Elexon data may be published, so the page attributes the source to Elexon and publishes
+  statistics only, with no raw Elexon series.
 - **What the summation learned:** the network has no attention, so the page plots the average
   derivative of the national median with respect to each group's median (over the test rows, per
   fold, with the spread over folds), the `H0` ridge coefficients beside them, and the same
