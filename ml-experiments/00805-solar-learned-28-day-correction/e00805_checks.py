@@ -326,22 +326,15 @@ def brute_window_features(*, farm: pl.DataFrame, origin: datetime, cap_mw: float
         out[f"lo{days}"] = mean_of(frame, "below") - 0.05 if ok else 0.0
     f28 = frames[28]
     ok28 = f28["time"].n_unique() >= paths.MIN_WINDOW_TIMES
-    mean_err = mean_of(f28, "err")
-    variance = max(float(f28.select((pl.col("err") ** 2).mean()).item()) - mean_err**2, 1e-12)
-    mean_width = max(mean_of(f28, "width"), 1e-9)
-    out["sd_ratio28"] = (
-        float(np.log(np.sqrt(variance) / (mean_width / paths.NORMAL_WIDTH))) if ok28 else 0.0
-    )
-    out["mae_ratio28"] = (
-        float(
-            np.log(
-                max(float(f28.select(pl.col("err").abs().mean()).item()), 1e-9)
-                / (paths.NORMAL_MAE_OVER_WIDTH * mean_width)
-            )
-        )
-        if ok28
-        else 0.0
-    )
+    out["sd_ratio28"] = 0.0
+    out["mae_ratio28"] = 0.0
+    if ok28:
+        mean_err = mean_of(f28, "err")
+        variance = max(float(f28.select((pl.col("err") ** 2).mean()).item()) - mean_err**2, 1e-12)
+        mean_width = max(mean_of(f28, "width"), 1e-9)
+        out["sd_ratio28"] = float(np.log(np.sqrt(variance) / (mean_width / paths.NORMAL_WIDTH)))
+        mean_abs = max(float(f28.select(pl.col("err").abs().mean()).item()), 1e-9)
+        out["mae_ratio28"] = float(np.log(mean_abs / (paths.NORMAL_MAE_OVER_WIDTH * mean_width)))
     previous = window(
         start=origin - timedelta(days=56), stop=origin - timedelta(days=paths.LAG_DAYS + 28)
     )

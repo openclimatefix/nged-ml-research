@@ -185,7 +185,11 @@ block's rows, but only those whose valid time is also at most the fold's cutoff 
 stop at the fold cutoff as well). The λ with the smallest mean pinball loss over the two blocks is
 refitted on all training rows with the same 300 steps. The chosen λ, the number of weights above
 0.05 in absolute value, the largest absolute weight, and the number of fits whose loss had not
-converged are printed for every fold and arm.
+converged are printed for every fold and arm. **Observed in a first smoke run, not a verdict:** on
+fold 2026-01 with 60 steps (the fits had not converged), the weights above 0.05 in the two
+validation blocks fell from 33 and 25 at λ = 0.01 to 0 and 0 at λ = 10, so the rule above is met,
+and the validation loss fell at every step up the grid (2.64, 2.57, 2.53, 2.49). The grid is not
+changed on this evidence, because 60 steps is not the real setting.
 
 ## Training data and folds
 

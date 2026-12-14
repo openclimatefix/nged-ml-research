@@ -110,3 +110,33 @@ def test_brute_force_rebuild_equals_the_cumulative_sum_features() -> None:
     assert compared > 0
     assert bool(got["valid28"][50])
     assert (got["window_latest_run"] < runs.dt.epoch("us").to_numpy()).all()
+
+
+def test_brute_force_and_builder_agree_on_an_empty_28_day_window() -> None:
+    """A farm with a 49-day gap (as farm 23 has) leaves some runs with an empty 28-day window."""
+    stored = _synthetic_stored()
+    gap_start = datetime(2025, 1, 25, tzinfo=UTC)
+    gap_end = gap_start + timedelta(days=49)
+    gapped = stored.filter((pl.col("time") < gap_start) | (pl.col("time") >= gap_end))
+    sums = features.per_time_sums(stored=gapped)
+    runs = stored["init_time"].unique().sort()
+    got = features.farm_features(
+        windows=features.Windows(series=sums), init=runs.dt.epoch("us").to_numpy(), cap_mw=5.0
+    )
+    empty = [
+        i
+        for i, run in enumerate(runs)
+        if gapped.filter(
+            (pl.col("time") >= run + timedelta(hours=paths.RUN_TO_ORIGIN_HOURS - 28 * 24))
+            & (pl.col("time") <= run + timedelta(hours=paths.RUN_TO_ORIGIN_HOURS - 24))
+        ).height
+        == 0
+    ]
+    assert empty, "the synthetic gap must leave at least one run with an empty window"
+    for index in (empty[0], empty[-1], len(runs) - 1):
+        origin = runs[index] + timedelta(hours=paths.RUN_TO_ORIGIN_HOURS)
+        rebuilt = checks.brute_window_features(farm=gapped, origin=origin, cap_mw=5.0)
+        assert rebuilt["valid28"] == bool(got["valid28"][index])
+        for name in checks.BRUTE_FEATURES:
+            assert abs(rebuilt[name] - got[name][index]) < checks.BRUTE_TOLERANCE, (index, name)
+    assert not bool(got["valid28"][empty[0]])
