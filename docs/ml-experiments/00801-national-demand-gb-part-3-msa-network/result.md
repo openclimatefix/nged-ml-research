@@ -88,10 +88,11 @@ lessons: >-
 take_home_message: >-
   Reading the last 14 days of Great Britain's electricity demand as a grid with attention did not
   forecast the next day's national demand better than the simpler K1 network, and the experiment
-  could not tell the two apart (770 MW against 752 MW average error, with an interval for the difference of -50 MW to +95 MW). The recent days do matter, because random older days made the forecast worse,
-  but attention itself earns no credit, and NESO's own forecast (650 MW) is better than both
-  networks. The result narrows the next step to cheaper changes to K1 and to its inputs, not a
-  bigger network.
+  could not tell the two apart (770 MW against 752 MW average error, with an interval for the
+  difference of -50 MW to +95 MW). The recent days do matter, because random older days made the
+  forecast worse, but attention itself earns no credit, and NESO's own forecast (650 MW) is better
+  than both networks. The result narrows the next step to cheaper changes to K1 and to its inputs,
+  not a bigger network.
 production_status: not-for-production
 adopted_in: none
 advice:
