@@ -285,8 +285,11 @@ EXAMPLE_ARMS: Final[tuple[str, ...]] = ("E0", "A2", "A2S")
 EXAMPLE_DAYS: Final[int] = 7
 OBSERVED_COLOUR: Final[str] = "#333333"
 BAND_OPACITY: Final[float] = 0.25
-KEY_NEUTRAL: Final[str] = "#777777"
+FORECAST_COLOUR: Final[str] = ocf.DATA_BLUE
+"""Every panel draws its median and its band in this colour; the panel title names the arm."""
 PANEL_HEIGHT_PX: Final[int] = 88
+PANEL_GAP_PX: Final[int] = 30
+"""White space between one panel's x-axis and the title of the panel below it."""
 
 
 def example_panel(*, data: pl.DataFrame, arm: str, title: str, last: bool) -> Any:
@@ -317,20 +320,22 @@ def example_panel(*, data: pl.DataFrame, arm: str, title: str, last: bool) -> An
     y_axis = alt.Axis(values=[0, 50, 100])
     y_scale = alt.Scale(domain=[0, 100])
     base = alt.Chart(frame)
-    band = base.mark_area(aria=False, opacity=BAND_OPACITY, color=ARM_COLOURS[arm]).encode(  # ty: ignore[missing-attribute]
+    band = base.mark_area(aria=False, opacity=BAND_OPACITY, color=FORECAST_COLOUR).encode(  # ty: ignore[missing-attribute]
         x=x,
         y=alt.Y("lo:Q", scale=y_scale, axis=y_axis, title="Power (%)"),
         y2="hi:Q",
         detail="group:N",
     )
-    median = base.mark_line(aria=False, strokeWidth=1.5, color=ARM_COLOURS[arm], clip=True).encode(  # ty: ignore[missing-attribute]
+    median = base.mark_line(aria=False, strokeWidth=1.5, color=FORECAST_COLOUR, clip=True).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("median:Q", scale=y_scale), detail="group:N"
     )
     observed = base.mark_line(aria=False, strokeWidth=1.2, color=OBSERVED_COLOUR, clip=True).encode(  # ty: ignore[missing-attribute]
         x=x, y=alt.Y("observed:Q", scale=y_scale), detail="group:N"
     )
     return alt.layer(band, median, observed).properties(  # ty: ignore[missing-attribute]
-        width=PLOT_WIDTH, height=PANEL_HEIGHT_PX, title=alt.TitleParams(title, fontSize=11)
+        width=PLOT_WIDTH,
+        height=PANEL_HEIGHT_PX,
+        title=alt.TitleParams(title, fontSize=11, fontWeight="bold", offset=4),
     )
 
 
@@ -338,8 +343,8 @@ def key_chart() -> alt.LayerChart:
     """Draw the key: one glyph and one label for each kind of mark, in the marks' own styles."""
     entries = [
         ("line", OBSERVED_COLOUR, 1.2, "Observed power"),
-        ("line", KEY_NEUTRAL, 1.5, "Median forecast (arm's colour)"),
-        ("band", KEY_NEUTRAL, 0.0, "5% to 95% band (arm's colour)"),
+        ("line", FORECAST_COLOUR, 1.5, "Median forecast"),
+        ("band", FORECAST_COLOUR, 0.0, "5% to 95% band of the forecast"),
     ]
     glyph_px, gap_px, char_px = 26, 24, 5.8
     x = 0.0
@@ -403,7 +408,7 @@ def figure_examples() -> alt.TopLevelMixin:
             for arm in EXAMPLE_ARMS
         )
     return (
-        alt.vconcat(*panels, spacing=4)  # ty: ignore[invalid-explicit-return]
+        alt.vconcat(*panels, spacing=PANEL_GAP_PX)  # ty: ignore[invalid-explicit-return]
         .properties(
             title=alt.TitleParams(
                 "Example forecasts against observed power, one arm per panel",

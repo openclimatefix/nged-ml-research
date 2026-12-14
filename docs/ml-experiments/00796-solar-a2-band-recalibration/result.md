@@ -247,7 +247,9 @@ Periods 1, 2, and 3 of the example forecasts are drawn, in that order, from runs
 autumn, the second autumn, and November 2026. Each period shows the first 7 days of one random run
 at one random farm and carries no farm label. Each panel holds one arm's median forecast and its 5%
 to 95% band against the observed power, so the lines in a panel are the observations and the one
-forecast they are judged against. A2W is left out because its median is A2's.
+forecast they are judged against. Every panel draws the median forecast and its band in the same
+blue and the observed power in dark grey, and the panel title names the arm. A2W is left out because
+its median is A2's.
 
 ![Example forecasts of E0, A2, and A2S, one arm per panel, in three periods](example-forecasts.svg)
 
