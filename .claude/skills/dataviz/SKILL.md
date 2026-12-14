@@ -87,7 +87,9 @@ mark so nothing is drawn outside it, and say in the subtitle that daylight hours
 **Draw no more than 4 lines in one panel, unless the lines are clearly separated.** A panel with
 5 or more overlapping lines cannot be read, and a reader cannot follow which line is which. Where a
 chart needs more series, split them across panels that share an axis, or drop the series that the
-conclusion does not need. For a time series, show about 7 days per panel, so that each day's shape
+conclusion does not need. Group the lines of each panel by meaning: put the forecasts that answer
+one question together, for example the median forecasts of the arms being compared, and the
+observations with the one forecast they are judged against. For a time series, show about 7 days per panel, so that each day's shape
 is visible. The example forecasts of experiment 796 drew too many lines over too long a period for
 the reader to see what the arms did.
 
