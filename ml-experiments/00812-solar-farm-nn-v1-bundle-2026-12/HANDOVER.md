@@ -36,3 +36,17 @@ names a checkout of branch `serve-solar-forecast-1755` with its own `.venv`. The
 - Nothing here writes into the data folder of experiment 785, 795, 806, 807, or 808
   (`e00812_common.safe_output`).
 - December rows are never in a training or stopping set, and the December check is scored once.
+
+## Finished (2026-12-14)
+
+All phases ran, every gate passed, and the December check was scored once. The verdict is
+`inconclusive`, because the pre-registered floor of at least 4 farms with observed power for at
+least half of their December half-hours was not met (0 of 6 farms). The floor could not be met: it
+divided by all 653 half-hours of December to date, night included, although the cleaned power drops
+the night readings, so the six farms' shares are 0.361, 0.331, 0.299, 0.273, 0.265, and 0.092. The
+floor is a defect in the pre-registration, not a finding about the data. The December numbers are
+96.449% of readings inside the 5% to 95% band, 1.888% below q01, and 0.235% above q99. Post hoc, had
+the floor been met, the lower tail would have read `not supported`, with the excess at two of six
+farms. The bundle is delivered to the serving session as a candidate. The write-up is
+`docs/ml-experiments/00812-solar-farm-nn-v1-bundle-2026-12/result.md`. Do not rerun any phase or the
+December scoring.

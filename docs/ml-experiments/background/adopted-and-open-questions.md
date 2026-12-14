@@ -26,6 +26,15 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
   six signed-MW Primaries it is +0.017 [-0.014, +0.048], which rules out a gain of 0.03 points. Owner:
   [retraining and training history](../themes/retraining-and-training-history/index.md) (exp 766;
   series 28, 20 folds, 10 seeds, and 6 Primaries, 8 refits, 5 seeds; provisional).
+- **Solar farms:** the bundle "Solar farm neural net v1" (arm A2, the solar neural network trained
+  on analysis weather and fed forecast weather, plus the V-clean calibrator, a second neural
+  network that widens or narrows its band, refitted at 2026-12-01) is delivered to the serving
+  session as the first production candidate, but its band is not validated. The December check was
+  inconclusive, because its pre-registered floor of 4 farms with power for half of December's
+  half-hours could not be met: night half-hours were counted and the cleaned power drops them. On
+  the 14 valid days scored, 96.449% of readings fell inside the 5% to 95% band and 1.888% fell below
+  q01. Owner: [generator forecasting](../themes/generator-forecasting/index.md) (experiment 812, the
+  Solar farm neural net v1 bundle; 6 solar farms, 14 valid days; provisional).
 - **Solar and wind farms:** the pooled mixture over ensemble members, the solar spread factor, and
   the wind power-curve base margin (experiments 2, 16, 20). Owner: [calibration and
   uncertainty](../themes/calibration-and-uncertainty/index.md) (docs).
@@ -91,4 +100,4 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
   [differentiable physics: demand, calendar and
   weather](../themes/differentiable-physics-demand-calendar-and-weather/index.md) (docs).
 
-Last checked against experiment 225.
+Last checked against experiment 812.
