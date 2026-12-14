@@ -904,7 +904,9 @@ interval -0.0213 to +0.0382).** Inside90 is 93.78% against 93.51% for V-cov with
   indented copy. The script rewrites a json file with `json.dumps` and `separators=(',', ':')` and
   checks that `json.loads` of the two files is equal. Running it on `facts_confirm.json` gave a
   compact copy (436,401 bytes, SHA-256
-  `f5bbbcfc6b82380b7f9c9cff44096749b392c4f8725a9e9029425dd294401536`) from the indented file
+  `f5bbbcfc6b82380b7f9c9cff44096749b392c4f8725a9e9029425dd294401536`; the committed copy is 436,402
+  bytes, SHA-256 `13af130512b0dd811c8678d11f6116b4be0e4630e8116c518d8ca8280dcde7cf`, because the
+  end-of-file hook added a final newline, and its `json.loads` content is equal) from the indented file
   (796,575 bytes, SHA-256 `ea9b23b45041f14636e71407f24f6ee921e1c1823885a7bf9b2aa4e5c0317c18`), and
   the compact copy is committed beside this page. The private `scores/` folder keeps the indented
   `facts_confirm.json` and the compact `facts_dev.json`.
