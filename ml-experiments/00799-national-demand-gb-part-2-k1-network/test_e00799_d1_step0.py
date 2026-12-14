@@ -23,6 +23,7 @@ from e00799_paths import add_to_sys_path
 add_to_sys_path()
 
 import e00799_d1_score
+import e00799_d1_settings
 import e00799_d1_step0
 import e00799_d1_weather as weather_module
 import e00799_gate
@@ -44,6 +45,8 @@ from e00799_d1_settings import (
     D1_STAGES,
     EXIT_WEATHER_TABLES_ABSENT,
     GB_799_D1,
+    NESO_SOLAR_COLUMN,
+    NS_ARM,
     P_3MONTH_ARM,
     P_ARM,
     PLACEBO_ARM,
@@ -1847,3 +1850,114 @@ def test_the_pw_wording_follows_the_bounds_of_the_amendment() -> None:
     assert against == (
         "pre-training with recency weighting is 40.0 MW (95% interval -70.0 to -10.0) below K1"
     )
+
+
+# --- K1-P-Ns: NESO's embedded solar forecast as an input ----------------------------------------
+
+
+def test_k1_p_ns_adds_the_neso_solar_column_to_the_weather_block_of_every_step() -> None:
+    """The column joins the weather block as in 802's `k1-ns`; no wind column is added."""
+    arm = next(candidate for candidate in D1_ARMS if candidate.name == NS_ARM)
+    assert arm.add_weather == (NESO_SOLAR_COLUMN,)
+    assert arm.step0_source == "era5"
+    assert arm.corrected_holidays
+    for step in arm.steps:
+        layout = step0_layout(settings=SETTINGS, arm=arm, step=step)
+        assert layout.weather[-1] == NESO_SOLAR_COLUMN
+        assert "embedded_wind_forecast_gw" not in layout.features
+        plain = step0_layout(settings=SETTINGS, arm=P, step=step)
+        assert len(layout.weather) == len(plain.weather) + 1
+        assert NESO_SOLAR_COLUMN not in plain.features
+    reference = e00799_d1_settings.NS_REFERENCE_ARM_SETTINGS
+    assert reference.add_weather == arm.add_weather
+    assert reference.name not in {candidate.name for candidate in D1_ARMS}
+
+
+def test_step_0_of_k1_p_ns_holds_the_neso_column_at_its_ens_step_mean() -> None:
+    """The column is 0 after standardising in step 0, and the ENS statistics are the kept ones."""
+    torch = pytest.importorskip("torch")
+    e00799_d1_chain = pytest.importorskip("e00799_d1_chain")
+    arm = next(candidate for candidate in D1_ARMS if candidate.name == NS_ARM)
+    month = "2021-03"
+    full = step0_layout(settings=SETTINGS, arm=arm, step=STEPS_PRETRAINED[1])
+    columns = [*full.features]
+    ens = synthetic_ens(layout_columns=columns).with_columns(
+        **{NESO_SOLAR_COLUMN: pl.col(NESO_SOLAR_COLUMN) * 3.0 + 7.0}
+    )
+    step0 = synthetic_step0_frame(ens=ens, layout_columns=columns)
+    seen: list[Any] = []
+    real = e00799_d1_chain.train_step
+
+    def recording(**kwargs: Any) -> Any:
+        seen.append(kwargs["train"].x.clone())
+        return real(**kwargs)
+
+    e00799_d1_chain.train_step = recording
+    try:
+        fitted = e00799_d1_chain.fit_chain(
+            settings=SETTINGS,
+            arm=arm,
+            month=month,
+            seed=0,
+            device="cpu",
+            ens=ens,
+            step0=step0,
+            max_epochs=1,
+            limit_days=20,
+        )
+    finally:
+        e00799_d1_chain.train_step = real
+    position = full.features.index(NESO_SOLAR_COLUMN)
+    mean, std = fitted.standardiser[NESO_SOLAR_COLUMN]
+    assert mean == pytest.approx(7.0, abs=0.5)
+    assert std == pytest.approx(3.0, abs=0.5)
+    assert float(seen[0][:, position].abs().max()) < 1e-3  # step 0: the constant, 0 standardised
+    assert float(seen[1][:, position].abs().max()) > 0.5  # the ENS step: the real forecast
+    assert fitted.step0["neso_solar_constant"] == pytest.approx(7.0, abs=0.5)
+    assert torch.isfinite(seen[0]).all()
+
+
+def test_the_ns_reference_check_names_every_missing_or_unaccepted_chain(tmp_path: Path) -> None:
+    """802's `k1-ns` chains must all exist, record a fingerprint, and be accepted."""
+    months = ["2025-01", "2025-02"]
+    seeds = (0, 1)
+    problems = e00799_d1_score.ns_reference_problems(
+        ref_root=tmp_path, months=months, seeds=seeds, accepted=frozenset()
+    )
+    assert len(problems) == 4
+    assert all("no done.json" in problem for problem in problems)
+    for month in months:
+        for seed in seeds:
+            folder = e00799_gate.chain_dir(root=tmp_path, arm="k1-ns", month=month, seed=seed)
+            folder.mkdir(parents=True)
+            fingerprint = {} if (month, seed) == ("2025-02", 1) else {"fingerprint": "abc"}
+            (folder / "done.json").write_text(json.dumps(fingerprint))
+    problems = e00799_d1_score.ns_reference_problems(
+        ref_root=tmp_path, months=months, seeds=seeds, accepted=frozenset()
+    )
+    assert len(problems) == 4
+    assert sum("records no fingerprint" in problem for problem in problems) == 1
+    assert sum("is not accepted" in problem for problem in problems) == 3
+    problems = e00799_d1_score.ns_reference_problems(
+        ref_root=tmp_path, months=months, seeds=seeds, accepted=frozenset({"abc"})
+    )
+    assert problems == ["k1-ns 2025-02 s1: done.json records no fingerprint"]
+
+
+def test_the_ns_stages_are_planned_on_the_screen_and_the_rest_and_gated(tmp_path: Path) -> None:
+    """D1ns is 12 chains with stop 0.3; D1nsb is the other 37 months and needs D1ns finished."""
+    screen = plan_jobs_d1(settings=SETTINGS, phase="D1ns")
+    rest = plan_jobs_d1(settings=SETTINGS, phase="D1nsb")
+    assert {job.arm for job in screen + rest} == {NS_ARM}
+    assert (len(screen), len(rest)) == (12, 111)
+    stages = {stage.name: stage for stage in D1_STAGES}
+    assert stages["D1ns"].stop_line_gpu_hours == 0.3
+    assert stages["D1nsb"].stop_line_gpu_hours == 5.0
+    assert e00799_d1_settings.D1_STOP_LINE_COUNTS["D1nsb"] == ("D1ns", "D1nsb")
+    (tmp_path / "scores").mkdir()
+    (tmp_path / "scores" / "d1_control_check.json").write_text(json.dumps({"passed": True}))
+    assert "D1ns is not finished" in str(
+        e00799_launch.d1_prerequisite_problem(root=tmp_path, phase="D1nsb")
+    )
+    (tmp_path / "scores" / "d1_stage_D1ns_done.json").write_text("{}")
+    assert e00799_launch.d1_prerequisite_problem(root=tmp_path, phase="D1nsb") is None

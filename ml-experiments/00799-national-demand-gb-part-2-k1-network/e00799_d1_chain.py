@@ -43,6 +43,7 @@ from e00799_d1_calendar import with_public_holiday_flag
 from e00799_d1_settings import (
     D1_SETTINGS_BY_NAME,
     EXIT_WEATHER_TABLES_ABSENT,
+    NESO_SOLAR_COLUMN,
     STEP0_ROWS,
     D1Arm,
     held_loss_weighted,
@@ -82,6 +83,7 @@ from e00799_world import (
     TargetScale,
     build_arrays,
     expected_table,
+    fit_standardiser,
     fit_target_scale,
     knot_count,
     select_rows,
@@ -123,6 +125,75 @@ class Fitted:
     step0: dict[str, Any]
     shift: dict[str, dict[str, dict[str, float]]]
     scale_rows: int
+
+
+def neso_step0_constant(
+    *, arm: D1Arm, step0: Step0Rows | None, scale_rows: pl.DataFrame
+) -> tuple[float | None, Standardiser | None]:
+    """Return step 0's constant for NESO's solar forecast, and the standardiser seeded with it.
+
+    ERA5 and CAMS have no NESO forecast, so for an arm with a step 0 that adds the column
+    (`K1-P-Ns`), step 0 holds the column at its ENS-step training mean. The standardiser keeps the
+    ENS-step statistics for it, so the column is 0 after standardising in step 0. The column's
+    input weights then train in the ENS step and the fine-tune.
+
+    Args:
+        arm: The arm.
+        step0: The step-0 frames, or None for an arm without a step 0.
+        scale_rows: The ENS step's training rows.
+
+    Returns:
+        The constant and the seeded standardiser, or `(None, None)` for any other arm.
+    """
+    if NESO_SOLAR_COLUMN not in arm.add_weather or step0 is None:
+        return None, None
+    neso = fit_standardiser(frame=scale_rows, columns=(NESO_SOLAR_COLUMN,))
+    return neso[NESO_SOLAR_COLUMN][0], dict(neso)
+
+
+def step0_report(
+    *,
+    settings: RunSettings,
+    arm: D1Arm,
+    month: str,
+    step0: Step0Rows,
+    used: pl.DataFrame,
+    neso_constant: float | None,
+) -> dict[str, Any]:
+    """Return what step 0 read, checked against the cut-off, and print it.
+
+    Args:
+        settings: The run settings.
+        arm: The arm.
+        month: The fold's test month.
+        step0: The step-0 frames.
+        used: The training and held-out rows of step 0.
+        neso_constant: The value of NESO's solar forecast in step 0, or None.
+
+    Returns:
+        The record `summary.json` keeps under `step0`.
+    """
+    info: dict[str, Any] = {
+        "cutoff": str(step0.cutoff),
+        "source": arm.step0_source,
+        **assert_before_cutoff(settings=settings, rows=used, cutoff=step0.cutoff),
+        "rows_within_3_months": rows_within_months(rows=used, month=month),
+        "weight_share_within_3_months": weight_share_within_months(rows=used, month=month),
+        "recency_weighted": arm.recency_weighted,
+        "neso_solar_constant": neso_constant,
+        "rows": used.height,
+        "clock_change_days_dropped": step0.clock_change_days,
+        "permutation": step0.donors.as_json() if arm.step0_source == "placebo" else None,
+    }
+    print(
+        f"{arm.name} {month} step 0: cut-off {step0.cutoff}, latest weather "
+        f"{info['latest_weather_time']}, latest demand {info['latest_demand_time']}, "
+        f"{used.height} rows, {info['rows_within_3_months']} within 3 months "
+        f"({info['weight_share_within_3_months']:.1%} of the step-0 weight), "
+        f"{step0.clock_change_days} placebo clock-change days dropped",
+        flush=True,
+    )
+    return info
 
 
 def fit_chain(
@@ -178,7 +249,7 @@ def fit_chain(
         n_knots=knot_count(settings=settings, month=month),
         widths=Widths.of(layout=last_layout),
     ).to(device)
-    standardiser: Standardiser | None = None
+    neso_constant, standardiser = neso_step0_constant(arm=arm, step0=step0, scale_rows=scale_rows)
     results: list[StepResult] = []
     counts: dict[str, int] = {}
     info: dict[str, Any] = {}
@@ -191,6 +262,8 @@ def fit_chain(
                 msg = f"arm {arm.name} has a step on ERA5 rows but no step-0 frame"
                 raise RuntimeError(msg)
             frame = step0.frames[arm.step0_source]
+            if neso_constant is not None:
+                frame = frame.with_columns(pl.lit(neso_constant).alias(NESO_SOLAR_COLUMN))
             train_rows, held_rows = select_step0_rows(
                 settings=settings,
                 frame=frame,
@@ -207,25 +280,13 @@ def fit_chain(
         train_rows = _limit(rows=train_rows, limit_days=limit_days)
         held_rows = _limit(rows=held_rows, limit_days=limit_days)
         if step.rows == STEP0_ROWS and step0 is not None:
-            used = pl.concat([train_rows, held_rows])
-            info = {
-                "cutoff": str(step0.cutoff),
-                "source": arm.step0_source,
-                **assert_before_cutoff(settings=settings, rows=used, cutoff=step0.cutoff),
-                "rows_within_3_months": rows_within_months(rows=used, month=month),
-                "weight_share_within_3_months": weight_share_within_months(rows=used, month=month),
-                "recency_weighted": arm.recency_weighted,
-                "rows": used.height,
-                "clock_change_days_dropped": step0.clock_change_days,
-                "permutation": step0.donors.as_json() if arm.step0_source == "placebo" else None,
-            }
-            print(
-                f"{arm.name} {month} step 0: cut-off {step0.cutoff}, latest weather "
-                f"{info['latest_weather_time']}, latest demand {info['latest_demand_time']}, "
-                f"{used.height} rows, {info['rows_within_3_months']} within 3 months "
-                f"({info['weight_share_within_3_months']:.1%} of the step-0 weight), "
-                f"{step0.clock_change_days} placebo clock-change days dropped",
-                flush=True,
+            info = step0_report(
+                settings=settings,
+                arm=arm,
+                month=month,
+                step0=step0,
+                used=pl.concat([train_rows, held_rows]),
+                neso_constant=neso_constant,
             )
         if standardiser is not None:
             already = tuple(column for column in layout.features if column in standardiser)
