@@ -367,11 +367,43 @@ every decile, and the mean error of `GK` reaches +254 MW in the sixth decile.
 
 ### The 14 GSP groups
 
-**The MAE and mean error of each of the 14 GSP groups are withheld from this page until Elexon's
-terms for its open settlement data have been checked.** K1 forecasts each GSP group, and the
-forecasts are scored against Elexon's final settlement run (SF). The scores stay in the private
-`scores/regional.parquet`. Experiment 793 stores no regional benchmark, so the group scores would
-have no reference. The licence question is in the list of data sources below.
+**K1 forecasts each GSP group with an MAE of 57 MW (London) to 127 MW (Eastern England).** A GSP
+group is one of the 14 regions into which Elexon splits Great Britain for settlement, each served by
+one distribution network operator's grid supply points. The regional forecasts are scored against
+Elexon's final settlement run (SF) over 29,925 hours per group. Neither `GK` nor NESO forecasts the
+GSP groups, and experiment 793 stores no regional benchmark, so the table has no reference system.
+K1's mean error per group lies between -16 and +8 MW. North Scotland has a net demand that can be
+negative, so its percentage error (70% of mean demand) is not meaningful, and the groups' MAE in MW
+is the figure to read. K1-12, the same network issued at 12:00 UTC, has an MAE within 1 MW of K1's
+in every group.
+
+| GSP group | K1 MAE (MW) | K1 mean error (MW) | K1-12 MAE (MW) | K1-12 mean error (MW) |
+|---|---|---|---|---|
+| Eastern England | 127 | -1 | 127 | -2 |
+| East Midlands | 115 | -16 | 115 | -16 |
+| London | 57 | +1 | 58 | 0 |
+| Merseyside and North Wales | 67 | -1 | 67 | -1 |
+| West Midlands | 72 | -8 | 72 | -9 |
+| North East England | 63 | 0 | 63 | 0 |
+| North West England | 84 | -7 | 84 | -7 |
+| Southern England | 117 | +8 | 116 | +8 |
+| South East England | 67 | -4 | 67 | -4 |
+| South Wales | 63 | -3 | 63 | -3 |
+| South West England | 68 | -2 | 68 | -2 |
+| Yorkshire | 87 | -9 | 86 | -9 |
+| South and Central Scotland | 95 | -7 | 95 | -8 |
+| North Scotland | 92 | +5 | 92 | +4 |
+
+**The scores in the table and in the GSP-group figure are statistics that this experiment computed
+from Elexon's settlement data, and the page names Elexon as their source.** Contains BMRS data ©
+Elexon Limited copyright and database right 2026, under [Elexon's BMRS data
+licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/).
+The page shows no half-hourly or hourly series from Elexon. The licence text names the BMRS data on
+Elexon's Insights Solution website and the historic BMRS data on its Elexon Portal website, and it
+does not name the aggregated GSP group take that this table is scored against. Elexon's [open
+settlement data page](https://elexon.co.uk/data/open-settlement-data) states no licence for that
+take. The attribution above follows the BMRS licence's wording as a courtesy and is not a claim that
+the licence covers the data.
 
 ### Controls (interim)
 
@@ -513,6 +545,12 @@ another form. The black line is zero, meaning no bias.
 
 **The figure draws the MAE of K1, `GK`, and NESO on the 12 slices of the table above.** K1 is the
 best of the three only in spring, and its error at Christmas is 2,162 MW against 805 MW for NESO.
+
+![Mean absolute error of K1 on each GSP group](mae_by_gsp_group.svg)
+
+**The figure draws the MAE of K1 and K1-12 on each of the 14 GSP groups, sorted from Eastern
+England (127 MW) to London (57 MW).** The two systems' dots lie within 1 MW of each other in every
+group. Contains BMRS data © Elexon Limited copyright and database right 2026.
 
 ## Checks
 
@@ -837,7 +875,7 @@ The bullets describe K1 and then the differences of the other arms.
 - **`e00799_score.py`:** scores every arm one fold at a time, builds K1-L, and writes the contrasts,
   the verdict, the slices, the controls, and the screen.
 - **`report/e00799_report.py`:** prints every number on this page except those of the controls
-  rerun, and draws the six figures.
+  rerun, and draws the seven figures.
 - **`report/e00799_controls_rerun.py`:** scores the no temperature-history control and the control
   with NESO's embedded forecasts again on seeds 0, 1, and 2, prints the rerun table and the numbers
   quoted with it, and writes `scratch_controls_rerun/controls_rerun.json`.
@@ -863,8 +901,12 @@ The bullets describe K1 and then the differences of the other arms.
       licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/),
       with the attribution "Contains BMRS data © Elexon Limited copyright and database right 2026".
     - [Elexon's open settlement data](https://elexon.co.uk/data/open-settlement-data) (aggregated
-      GSP group take, every run): the page states no licence, so this page withholds the
-      GSP-group scores until Elexon's terms have been checked.
+      GSP group take, every run): the page states no licence, only that Elexon provides the data
+      "to download and use as part of ad hoc analysis". The table of GSP groups carries the BMRS
+      licence's attribution, "Contains BMRS data © Elexon Limited copyright and database right
+      2026", and links to [Elexon's BMRS data
+      licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/).
+      That licence's text does not name this dataset.
     - NESO's [historic demand data](https://www.neso.energy/data-portal/historic-demand-data) and
       [embedded wind and solar
       forecasts](https://www.neso.energy/data-portal/embedded-wind-and-solar-forecasts): [NESO Open
