@@ -69,6 +69,12 @@ PANEL_HEIGHT_PX: Final[int] = 170
 WIDTH_PX: Final[int] = CONTENT_WIDTH_PX - 90
 BAND_OPACITY: Final[float] = 0.35
 ACTUAL_NAME: Final[str] = "Measured demand"
+LOSS_ARM_NAMES: Final[dict[str, str]] = {"k1": "K1", "l": "L", "p": "P", "placebo": "Placebo"}
+STEP_TITLES: Final[dict[str, str]] = {
+    "pretrain": "Step 0: ERA5 and CAMS weather (P and placebo only)",
+    "ens": "ENS step: ensemble weather forecasts",
+    "finetune": "Fine-tune: recent days, weighted towards the latest",
+}
 LOSS_MONTH: Final[str] = "2025-07"
 FORECAST_WEEK_START: Final[date] = date(2025, 1, 13)
 FORECAST_DAY: Final[date] = date(2025, 1, 15)
@@ -119,6 +125,66 @@ def print_numbers(*, root: Path) -> None:
     )
 
 
+def print_extra_numbers(*, root: Path) -> None:
+    """Print the monthly counts, the checks, and the chain-level figures the page quotes."""
+    scores = root / "scores"
+    monthly = (
+        pl.read_parquet(scores / "monthly_mae.parquet")
+        .group_by("system", "month")
+        .agg(mae=pl.col("mae_mw").mean(), mean_error=pl.col("mean_error_mw").mean())
+    )
+    wide = monthly.pivot(on="system", index="month", values="mae")
+    for ref in ("k1", "l", "placebo"):
+        diff = wide.select("month", diff=pl.col("p") - pl.col(ref)).sort("diff")
+        print(
+            f"P minus {ref}: better in {(diff['diff'] < 0).sum()} of {len(diff)} months; worst "
+            f"{diff['diff'][-1]:.1f} MW in {diff['month'][-1]}; sd {diff['diff'].std():.1f} MW; "
+            f"best three {diff.head(3).rows()}"
+        )
+    placebo = wide.select(diff=pl.col("placebo") - pl.col("k1"))["diff"]
+    print(f"Placebo worse than K1 in {(placebo > 0).sum()} months; sd {placebo.std():.1f} MW")
+    errors = monthly.pivot(on="system", index="month", values="mean_error")
+    print(
+        "Monthly mean error range (MW):",
+        errors.select(pl.all().exclude("month").min().name.suffix("_min")).row(0),
+        errors.select(pl.all().exclude("month").max().name.suffix("_max")).row(0),
+    )
+    for name in ("control_check", "stage_a"):
+        print(name, json.loads((scores / f"{name}.json").read_text()))
+    mean_forecast = pl.read_parquet(scores / "median_minus_mean.parquet").select(
+        "system", "mae_median_mw", "mae_mean_of_quantiles_mw"
+    )
+    print(mean_forecast)
+    wide_mean = mean_forecast.transpose(
+        include_header=True, header_name="metric", column_names="system"
+    )
+    print(wide_mean)
+    era5 = pl.read_parquet(scores / "era5_minus_ens.parquet").filter(pl.col("utc_hour").is_null())
+    print(era5.select("column", "mean_difference", "rows"))
+    rows, best_epochs, ens_epochs = [], [], []
+    for path in sorted((root / "chains" / "p").glob("*/s*/summary.json")):
+        summary = json.loads(path.read_text())
+        rows.append(summary["steps"][0]["train_rows"])
+        best_epochs.append(summary["steps"][0]["best_epoch"])
+        step0 = summary["step0"]
+        assert step0["latest_demand_time"] < f"{step0['cutoff']} 00:00:00"
+        assert step0["latest_weather_time"] < f"{step0['cutoff']} 00:00:00"
+    print(
+        f"P step-0 train rows {min(rows)} to {max(rows)}; best epoch of step 0: min "
+        f"{min(best_epochs)}, median {sorted(best_epochs)[len(best_epochs) // 2]}"
+    )
+    ens_epochs.extend(
+        json.loads(path.read_text())["steps"][0]["epochs"]
+        for path in sorted((root / "chains" / "l").glob("*/s*/summary.json"))
+    )
+    print(
+        f"L ENS epochs used: mean {sum(ens_epochs) / len(ens_epochs):.1f}, min "
+        f"{min(ens_epochs)}, max {max(ens_epochs)}"
+    )
+    sample = json.loads((root / "chains" / "p" / LOSS_MONTH / "s0" / "summary.json").read_text())
+    print({k: sample["step0"][k] for k in ("cutoff", "latest_weather_time", "latest_demand_time")})
+
+
 def loss_records(*, root: Path) -> pl.DataFrame:
     """Read the loss history of every arm, for the first screen month and seed 0."""
     records = []
@@ -132,8 +198,8 @@ def loss_records(*, root: Path) -> pl.DataFrame:
                 for kind, key in (("training", "train_loss"), ("held-out weeks", "val_nll")):
                     records.append(
                         {
-                            "arm": arm,
-                            "step": step,
+                            "arm": LOSS_ARM_NAMES[arm],
+                            "step": STEP_TITLES[step],
                             "epoch": int(epoch["epoch"]),
                             "kind": kind,
                             "loss": float(epoch[key]),
@@ -156,10 +222,13 @@ def first_epoch_table(*, root: Path) -> pl.DataFrame:
 def losses_chart(*, root: Path) -> alt.VConcatChart:
     """Return each arm's loss curves against the epoch, one panel per step."""
     frame = loss_records(root=root)
-    arms = [arm for arm in ARMS if arm in frame["arm"].unique().to_list()]
+    present = frame["arm"].unique().to_list()
+    arms = [LOSS_ARM_NAMES[arm] for arm in ARMS if LOSS_ARM_NAMES[arm] in present]
     colour = alt.Color(
         "arm:N",
-        scale=alt.Scale(domain=arms, range=[ARM_COLOURS[arm] for arm in arms]),
+        scale=alt.Scale(
+            domain=arms, range=[ARM_COLOURS[a] for a in ARMS if LOSS_ARM_NAMES[a] in arms]
+        ),
         legend=top_legend(symbolType="stroke"),
     )
     dash = alt.StrokeDash(
@@ -168,7 +237,7 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
         legend=top_legend(symbolType="stroke", symbolStrokeColor=BLACK_1, symbolDash=[5, 3]),
     )
     panels = []
-    for step in ("pretrain", "ens", "finetune"):
+    for step in STEP_TITLES.values():
         rows = frame.filter(pl.col("step") == step)
         if rows.is_empty():
             continue
@@ -195,16 +264,15 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
             ),
         )
         panels.append(
-            alt.layer(lines, kept).properties(
-                title=f"Step: {step}", width=WIDTH_PX, height=PANEL_HEIGHT_PX
-            )
+            alt.layer(lines, kept).properties(title=step, width=WIDTH_PX, height=PANEL_HEIGHT_PX)
         )
     return alt.vconcat(*panels).properties(
         title=alt.TitleParams(
             text="Training loss (solid) and held-out loss (dashed) of each arm (smaller is better)",
             subtitle=[
                 f"Test month {LOSS_MONTH}, seed 0. Dashed lines are the held-out weeks of the",
-                "fold's training window, scored without the knot penalty.",
+                "fold's training window, scored without the knot penalty. The loss is the negative",
+                "log-likelihood per row of standardised demand; negative values are normal.",
                 "The dot marks the stored epoch.",
             ],
             anchor="start",
@@ -276,7 +344,7 @@ def arms_and_contrasts_chart(*, root: Path, losses: pl.DataFrame) -> alt.VConcat
     bottom = alt.layer(rule_layer, bars, points).properties(
         width=WIDTH_PX,
         height=150,
-        title="Planned contrasts: dots are estimates, bars are 98.75% bootstrap intervals",
+        title="Planned contrasts and placebo minus K1: dots are estimates, bars intervals",
     )
     return alt.vconcat(top, bottom).properties(
         title=alt.TitleParams(
@@ -322,17 +390,42 @@ def monthly_difference_chart(*, root: Path) -> alt.LayerChart | alt.FacetChart:
     line = alt.Chart(summary, mark=alt.MarkDef(type="line", point=True)).encode(
         x="month:O", y="mean:Q", color=colour
     )
+    zero_label = "equal error (zero)"
     zero = alt.Chart(
-        pl.DataFrame({"y": [0.0]}), mark=alt.MarkDef(type="rule", strokeDash=[5, 4])
-    ).encode(y="y:Q")
-    return alt.layer(band, line, zero).properties(
+        pl.DataFrame({"y": [0.0], "label": [zero_label]}),
+        mark=alt.MarkDef(type="rule", color=BLACK_1),
+    ).encode(
+        y="y:Q",
+        strokeDash=alt.StrokeDash(
+            "label:N",
+            scale=alt.Scale(domain=[zero_label], range=[[6, 3]]),
+            legend=top_legend(symbolType="stroke", symbolStrokeColor=BLACK_1),
+        ),
+    )
+    band_label = "lowest to highest of the three seeds"
+    key = alt.Chart(
+        pl.DataFrame(
+            {"month": [summary["month"][0]], "low": [0.0], "high": [0.0], "label": [band_label]}
+        ),
+        mark=alt.MarkDef(type="area", opacity=BAND_OPACITY),
+    ).encode(
+        x="month:O",
+        y="low:Q",
+        y2="high:Q",
+        fill=alt.Fill(
+            "label:N",
+            scale=alt.Scale(domain=[band_label], range=["#888888"]),
+            legend=top_legend(symbolType="square", symbolOpacity=BAND_OPACITY),
+        ),
+    )
+    return alt.layer(band, line, zero, key).properties(
         width=WIDTH_PX,
         height=PANEL_HEIGHT_PX + 40,
         title=alt.TitleParams(
             text="P beat K1 and L in most months",
             subtitle=[
                 "Monthly MAE of P minus the reference arm. Lines are the mean of three seeds,",
-                "bands the lowest to highest seed; the dashed line marks equal error.",
+                "bands the lowest to highest seed.",
             ],
             anchor="start",
         ),
@@ -352,7 +445,7 @@ def monthly_mean_error_chart(*, root: Path) -> alt.Chart:
         alt.Chart(monthly, mark=alt.MarkDef(type="line", point=True))
         .encode(
             x=alt.X("month:O", title="Test month", axis=alt.Axis(labelAngle=-90)),
-            y=alt.Y("mean_error:Q", title="Mean error (MW; forecast minus measured)"),
+            y=alt.Y("mean_error:Q", title="Mean error (MW; measured minus forecast)"),
             color=alt.Color(
                 "name:N",
                 scale=alt.Scale(domain=names, range=[ARM_COLOURS[a] for a in ARMS]),
@@ -363,7 +456,7 @@ def monthly_mean_error_chart(*, root: Path) -> alt.Chart:
             width=WIDTH_PX,
             height=PANEL_HEIGHT_PX + 40,
             title=alt.TitleParams(
-                text="Mean error by month: positive means the forecast was too high",
+                text="Mean error by month: positive means the forecast was too low",
                 subtitle=["Mean of three seeds per month."],
                 anchor="start",
             ),
@@ -372,7 +465,7 @@ def monthly_mean_error_chart(*, root: Path) -> alt.Chart:
 
 
 def forecast_chart(
-    *, losses: pl.DataFrame, start: date, days: int, title: str
+    *, losses: pl.DataFrame, start: date, days: int, title: str, axis_format: str
 ) -> alt.LayerChart | alt.FacetChart:
     """Return measured demand against K1's and P's median forecasts at seed 0."""
     window = losses.filter(
@@ -403,7 +496,7 @@ def forecast_chart(
         ),
     )
     line = alt.Chart(pl.concat([actual, lines]), mark=alt.MarkDef(type="line")).encode(
-        x=alt.X("time:T", title="Time (UTC)"),
+        x=alt.X("time:T", title="Time (UTC)", axis=alt.Axis(format=axis_format)),
         y=alt.Y("gw:Q", title="National demand (GW)", scale=alt.Scale(zero=False)),
         color=alt.Color(
             "name:N",
@@ -417,8 +510,8 @@ def forecast_chart(
         title=alt.TitleParams(
             text=title,
             subtitle=[
-                "Forecasts made at 08:00 UTC the day before; seed 0.",
-                "The band is P's 10% to 90% quantiles.",
+                "Forecasts made at 08:00 UTC the day before; seed 0. The band is P's 10% to 90%",
+                "quantiles. The days were picked by hand in January 2025, not chosen on error.",
             ],
             anchor="start",
         ),
@@ -433,6 +526,7 @@ def main() -> None:
     print(first_epoch_table(root=root))
     national = national_rows(settings=K1_STORED_SETTINGS, sealed=False)
     losses = read_all(root=root, months=list(FRANCE_798.country.dev_months), national=national)
+    print_extra_numbers(root=root)
     figures = root / "figures"
     figures.mkdir(parents=True, exist_ok=True)
     charts: dict[str, Any] = {
@@ -444,12 +538,14 @@ def main() -> None:
             losses=losses,
             start=FORECAST_DAY,
             days=1,
+            axis_format="%H:%M",
             title=f"One day of French national demand and its day-ahead forecasts ({FORECAST_DAY})",
         ),
         "forecast_week": forecast_chart(
             losses=losses,
             start=FORECAST_WEEK_START,
             days=7,
+            axis_format="%a %d",
             title=f"A week of French national demand from {FORECAST_WEEK_START} and its forecasts",
         ),
     }
