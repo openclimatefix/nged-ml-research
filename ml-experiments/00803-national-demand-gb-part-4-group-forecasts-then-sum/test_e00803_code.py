@@ -443,3 +443,19 @@ def test_the_projection_uses_whole_bundle_seconds(tmp_path: Path) -> None:
     out = e00803_score.projected_full_stage1_hours(root=tmp_path, months=["2022-06"], seeds=(0, 1))
     assert out["measured_bundles"] == 2
     assert out["projected_stage1_gpu_hours"] == pytest.approx(150.0 * cfg.FULL_RUN_PAIRS / 3600)
+
+
+def test_stage2_widths_are_recorded_for_both_kinds_of_net() -> None:
+    """Check that the stage 2 widths come from the net: a tuple with encoders, else None."""
+    pytest.importorskip("torch")
+    from e00803_chain import stage2_widths
+    from e00803_stage2 import InputScale, SummationNet
+
+    moments = np.random.default_rng(0).normal(size=(50, cfg.N_GROUPS, 3))
+    kwargs = {
+        "scale": InputScale.fit(moments=moments),
+        "ridge_coef": np.zeros(cfg.N_GROUPS),
+        "ridge_intercept": 0.0,
+    }
+    assert stage2_widths(net=SummationNet(widths=None, **kwargs)) is None
+    assert stage2_widths(net=SummationNet(widths=(5, 4, 3, 2), **kwargs)) == [5, 4, 3, 2]

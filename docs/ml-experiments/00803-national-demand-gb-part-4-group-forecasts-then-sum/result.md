@@ -293,8 +293,9 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 - **Per-fit figures:** 799's chains took 0.0094 GPU-process-hours each over 273 chains (15 series,
   all rows, two steps). An out-of-fold stage 1 fit has 14 series and 75% of the rows, so about
   0.0066 hours, and the all-rows fit about 0.0088. The plan uses 0.0094 as the central figure and
-  0.02 as the upper figure, and replaces both by the mean wall time of the screen's 60 measured
-  stage 1 bundles (building the fold, 5 fits, and every forecast, divided by 5) before the full run
+  0.02 as the upper figure, and replaces both by the mean wall time of the screen's 12 measured
+  stage 1 bundles, which hold the 60 fits (each bundle builds the fold, fits 5 networks, and makes
+  every forecast), before the full run
   starts. An `H3` fine-tune runs at most 15 epochs of two networks, about
   0.005 hours centrally and 0.01 at most. Stage 2 fits run on the CPU.
 - **Sums:** the screen has 12 pairs of month and seed: 60 stage 1 fits, 60 `H1-all15` fits, and 24

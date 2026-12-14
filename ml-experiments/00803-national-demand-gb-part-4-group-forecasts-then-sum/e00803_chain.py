@@ -662,6 +662,11 @@ def make_net(*, arm: Arm, train: Stage2Data, widths: Widths) -> SummationNet:
     )
 
 
+def stage2_widths(*, net: SummationNet) -> list[int] | None:
+    """Return the stage 2 encoder widths (weather, history, date-time, mixer), or None."""
+    return None if net.widths is None else list(net.widths)
+
+
 # ---------------------------------------------------------------------------------------------
 # The pair
 # ---------------------------------------------------------------------------------------------
@@ -1161,7 +1166,7 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
             torch.save(fit_stage1_out.state_dict(), folder / "stage1_finetuned.pt")
         pl.concat(frames).write_parquet(folder / "predictions.parquet")
         summaries[arm.name] = {
-            "stage2_widths": None if nat.widths is None else list(nat.widths),
+            "stage2_widths": stage2_widths(net=net),
             "train_hours": len(train),
             "held_hours": len(held),
             **{k: v for k, v in asdict(fit).items() if k != "log"},
