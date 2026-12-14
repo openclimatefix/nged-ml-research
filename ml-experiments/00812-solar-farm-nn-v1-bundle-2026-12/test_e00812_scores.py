@@ -390,9 +390,7 @@ def forecast_frame() -> pl.DataFrame:
 
 
 def test_forecast_figure_is_valid_and_carries_no_calendar_date() -> None:
-    chart = scores.forecast_figure(
-        data=forecast_frame(), label="Farm 1", month_text="November 2026"
-    )
+    chart = scores.forecast_figure(data=forecast_frame(), label="Farm 1")
     spec = json.dumps(chart.to_dict())
     assert "Hours since the run started" in spec
     assert "2026-" not in spec
@@ -412,3 +410,87 @@ def test_key_chart_has_a_glyph_and_a_label_for_each_entry() -> None:
     for label in ("Training loss", "Validation loss", "Observed", "Stored epoch", "Band"):
         assert label in text
     assert "[6, 4]" in json.dumps(spec, separators=(", ", ": "))
+
+
+def audit_stats(*, farms: list[int], inside: dict[int, float], crps: float = 5.0) -> pl.DataFrame:
+    """Return per-row statistics: one row per farm and day, on 12 days, with set inside90 values."""
+    rows = [
+        (farm, day)
+        for farm in farms
+        for day in (datetime(2026, 12, d, tzinfo=UTC) for d in range(1, 13))
+    ]
+    data: dict[str, list] = {
+        "farm": [f for f, _ in rows],
+        "day": [d.date() for _, d in rows],
+    }
+    for column in scores.METRICS:
+        data[column] = [1.0] * len(rows)
+    data["inside90"] = [inside[f] for f, _ in rows]
+    data["above99"] = [0.5] * len(rows)
+    data["below01"] = [0.5] * len(rows)
+    data["crps"] = [crps] * len(rows)
+    return pl.DataFrame(data)
+
+
+def test_audit_triggers_state_which_fired_and_which_cannot_be_evaluated() -> None:
+    stats = audit_stats(farms=[1, 2, 3], inside={1: 90.0, 2: 90.0, 3: 90.0})
+    states = scores.audit_triggers(
+        gates_passed=True, outcome="supported", prereg=stats, extra=stats, farms_with_power=6
+    )
+    assert len(states) == 7
+    fired = [name for name, state in states.items() if state == "fired"]
+    assert fired == []
+    assert sum(state == "not evaluable here" for state in states.values()) == 3
+    failed = scores.audit_triggers(
+        gates_passed=False, outcome="invalid", prereg=stats, extra=stats, farms_with_power=6
+    )
+    assert failed["1. a control (gate or leakage check) fails"] == "fired"
+
+
+def test_audit_trigger_three_fires_when_crps_and_the_median_error_disagree() -> None:
+    stats = audit_stats(farms=[1, 2], inside={1: 90.0, 2: 90.0})
+    worse_crps_better_median = stats.with_columns(
+        crps=pl.col("crps") + 1.0, abs=pl.col("abs") - 0.5
+    )
+    states = scores.audit_triggers(
+        gates_passed=True,
+        outcome="supported",
+        prereg=stats,
+        extra=worse_crps_better_median,
+        farms_with_power=6,
+    )
+    assert states["3. the CRPS and the median's error change in different directions"] == "fired"
+
+
+def test_audit_trigger_four_fires_when_one_farm_flips_the_verdict() -> None:
+    stats = audit_stats(farms=[1, 2, 3], inside={1: 99.0, 2: 85.0, 3: 85.0})
+    pooled = scores.verdict(
+        gates_passed=True,
+        evidence=scores.Evidence(
+            distinct_days=13, farms_with_power=6, inside90=89.7, above99=0.5, below01=0.5
+        ),
+    )
+    states = scores.audit_triggers(
+        gates_passed=True, outcome=pooled, prereg=stats, extra=stats, farms_with_power=6
+    )
+    # Without farm 1 the pooled inside90 is 85 (still supported), so no farm flips the verdict.
+    assert states["4. leaving one farm out flips the verdict"] == "not fired"
+    flipped = audit_stats(farms=[1, 2, 3], inside={1: 99.0, 2: 99.0, 3: 80.0})
+    # Pooled 92.7 is supported; without farm 3 it is 99 (too wide).
+    states = scores.audit_triggers(
+        gates_passed=True, outcome="supported", prereg=flipped, extra=flipped, farms_with_power=6
+    )
+    assert states["4. leaving one farm out flips the verdict"] == "fired"
+
+
+def test_a2_loss_path_picks_the_release_refit_not_the_gate_fit() -> None:
+    folder = common.A2_DIR / "fits" / "test_loss_path"
+    folder.mkdir(parents=True, exist_ok=True)
+    gate = folder / "refit=2026-11-01_seed=9990.json"
+    release_file = folder / "refit=2026-12-01_seed=9990.json"
+    gate.write_text("{}")
+    release_file.write_text("{}")
+    assert scores.a2_loss_path(seed=9990) == release_file
+    release_file.unlink()
+    with pytest.raises(FileNotFoundError):
+        scores.a2_loss_path(seed=9990)

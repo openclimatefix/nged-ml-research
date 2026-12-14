@@ -11,8 +11,9 @@
 # ml-experiments/gate_record.py, each holding the SHA-256 of every `*.py` of this folder under the
 # key `scripts`. Every real phase needs `fixed_code_review` and `smoke_review`; a missing or stale
 # marker (any `*.py` edited since) exits with code 5. A phase that fails exits with code 3; 8
-# (CPU stop line), 5, and 75 (GPU busy, from the guard) pass through. The A2 fits use the GPU, one
-# process at a time, only when the GPU guard admits the job. CPU phases run pinned to cores 20-23
+# (CPU or GPU stop line, 3.0 CPU-hours or 1.0 GPU-process-hours summed from time_log.csv), 5,
+# 75 (3 or more GPU compute processes), and 76 (under 12000 MiB of GPU memory free) pass through.
+# The A2 fits use the GPU, one process at a time, only when the GPU guard admits the job. CPU phases run pinned to cores 20-23
 # with one BLAS thread through `.venv/bin/python`, never `uv run`, each in a capped systemd scope.
 # E00812_PHASES_DRY=1 prints every command and the marker check but runs nothing.
 #
@@ -39,6 +40,7 @@ CORES="${CORES:-20-23}"
 A2_CAP="${A2_CAP:-12G}"
 CPU_CAP="${CPU_CAP:-6G}"
 CPU_STOP_SECONDS="${CPU_STOP_SECONDS:-10800}"
+GPU_STOP_SECONDS="${GPU_STOP_SECONDS:-3600}"
 mkdir -p "$DATA_DIR/logs"
 
 need() {  # need <marker>...: exit 5 unless each marker's `scripts` equals this folder's file hashes
@@ -61,9 +63,36 @@ PYEOF
 
 cpu_seconds_so_far() {
     if [[ -f "$DATA_DIR/time_log.csv" ]]; then
-        awk -F, 'NR>1 && $2=="CPU" && $6=="ok" {s+=$5} END {printf "%d\n", s+0}' "$DATA_DIR/time_log.csv"
+        awk -F, 'NR>1 && $2=="CPU" {s+=$5} END {printf "%d\n", s+0}' "$DATA_DIR/time_log.csv"
     else
         echo 0
+    fi
+}
+
+gpu_seconds_so_far() {
+    if [[ -f "$DATA_DIR/time_log.csv" ]]; then
+        awk -F, 'NR>1 && $2=="GPU" {s+=$5} END {printf "%d\n", s+0}' "$DATA_DIR/time_log.csv"
+    else
+        echo 0
+    fi
+}
+
+gpu_guard_or_exit() {  # exit 8 at the GPU stop line, 75 or 76 if the GPU cannot take one A2 worker
+    local busy free
+    if [[ $DRY == 1 ]]; then return 0; fi
+    if [[ "$(gpu_seconds_so_far)" -ge $GPU_STOP_SECONDS ]]; then
+        echo "GPU stop line reached; refusing $PHASE" >&2
+        exit 8
+    fi
+    busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
+    if [[ $((3 - busy)) -le 0 ]]; then
+        echo "GPU busy: $busy compute processes; $PHASE not started" >&2
+        exit 75
+    fi
+    free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
+    if [[ "$free" -lt 12000 ]]; then
+        echo "GPU has $free MiB free, under 12000; $PHASE not started" >&2
+        exit 76
     fi
 }
 
@@ -78,6 +107,7 @@ run_phase() {  # run_phase <name> <cap> <command...>
         echo "CPU stop line reached; refusing $name" >&2
         exit 8
     fi
+    case "$name" in refit_gate | a2_release) gpu_guard_or_exit ;; esac
     systemd-run --user --scope --quiet -p MemoryMax="$cap" -p MemorySwapMax=0 \
         taskset -c "$CORES" "$@" 2>&1 | tee -a "$DATA_DIR/logs/$name.log" || status=${PIPESTATUS[0]}
     if [[ $status -ne 0 ]]; then
@@ -108,6 +138,6 @@ want a2_levels_december && run_phase a2_levels_december "$CPU_CAP" "$PY" "$HERE/
 want climatology && run_phase climatology "$CPU_CAP" "$PY" "$HERE/e00812_export_bundle.py" --climatology
 want export && run_phase export "$CPU_CAP" "$PY" "$HERE/e00812_export_bundle.py"
 want reference_check && run_phase reference_check "$CPU_CAP" "$PY" -I "$DATA_DIR/bundle/reference_check.py"
-want december_score && run_phase gates "$CPU_CAP" "$PY" "$HERE/e00812_gates.py"
+want gates && run_phase gates "$CPU_CAP" "$PY" "$HERE/e00812_gates.py"
 want december_score && run_phase december_score "$CPU_CAP" "$PY" "$HERE/e00812_scores.py"
 echo "e00812_phases.sh: done"

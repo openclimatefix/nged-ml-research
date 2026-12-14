@@ -39,7 +39,7 @@ prediction: >-
   origin months at 89.7% inside the band (interval 89.0% to 90.5%), 0.58% above q99, and 7.1% below
   q05. The December check therefore reads 86% to 93% inside the band, 0.3% to 1.5% above q99, and
   0.3% to 1.5% below q01. The cap binds on under 0.5% of half-hours. The bundle reproduces its own
-  golden fixtures to 1e-5 of the farm's `power_scale_mw`.
+  golden fixtures to 2e-5 of the farm's `power_scale_mw`.
 decision_rule: >-
   Fixed before any December score. Definitions. Rows are R0: every half-hour whose apparent solar
   elevation is above 0 degrees at the end label minus 15 minutes, as in experiment 807. A reading
@@ -288,7 +288,9 @@ tables unchanged and does not re-predict November.
   to experiment 808's rows.
 - **Climatology gate:** the climatology of `climatology()` written into this experiment's folder
   equals experiment 785's stored tables for the refit of 2026-12-01 (SHA-256 or exact equality).
-- **Fixture gate:** `reference_check.py` recomputes every fixture to 1e-5 of `power_scale_mw`.
+- **Fixture gate:** `reference_check.py` recomputes every fixture to 2e-5 of `power_scale_mw`. The
+  tolerance is fixed before any run, at the value of production's serving plan, because the numpy
+  and the torch float32 read-outs differ by up to 2.2e-5 on synthetic inputs.
 - **Leakage checks:** a test shows that every training half-hour is before 2026-11-30 00:00 UTC,
   every training run before 2026-12-01 00:00 UTC, the weather inputs of every scored row come from
   that row's own run, and no December row is in any training or stopping set.

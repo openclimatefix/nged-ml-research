@@ -37,7 +37,6 @@ import argparse
 import importlib
 import json
 import re
-import secrets
 import subprocess
 import sys
 import textwrap
@@ -74,7 +73,7 @@ REQUIRED_GATES: Final[tuple[str, ...]] = (
 )
 """The gates that must be true before the December check scores anything."""
 CHECK_PATH: Final[Path] = common.SCORE_DIR / "december_check.json"
-FARM_ORDER_PATH: Final[Path] = common.SCORE_DIR / "farm_label_order.json"
+FARM_ORDER_PATH: Final[Path] = common.FARM_ORDER_PATH
 """The private order of the anonymous farm labels, drawn once from operating-system entropy."""
 FARM_LABEL: Final[re.Pattern[str]] = re.compile(r"Farm [1-9]")
 
@@ -119,7 +118,7 @@ METRIC_TITLES: Final[dict[str, str]] = {
     "below05": "below q05 (%)",
     "above95": "above q95 (%)",
     "above99": "above q99 (%)",
-    "at_cap": "q99 on the cap (%)",
+    "at_cap": "q99 at or above the cap, so the cap binds on at least one level (%)",
     "crps": "daylight CRPS (points of capacity)",
     "abs": "median MAE (points of capacity)",
     "width": "mean band width, q05 to q95 (points)",
@@ -151,7 +150,8 @@ type VerdictName = Literal[
 def a2_loss_path(*, seed: int) -> Path:
     """Return the loss-history file of one release A2 seed.
 
-    The file is the first `*seed=<seed>.json` under `A2_DIR`, sorted by path.
+    The file is the one of the release refit (`refit=2026-12-01`), not the one of the gate fit
+    (`refit=2026-11-01`), which holds the same seeds.
 
     Args:
         seed: The seed of the release A2 run.
@@ -162,9 +162,9 @@ def a2_loss_path(*, seed: int) -> Path:
     Raises:
         FileNotFoundError: If no such file exists.
     """
-    found = sorted(common.A2_DIR.rglob(f"*seed={seed}.json"))
+    found = sorted(common.A2_DIR.rglob(f"*refit={common.REFIT:%Y-%m-%d}_seed={seed}.json"))
     if not found:
-        msg = f"no loss history for A2 seed {seed} under {common.A2_DIR}"
+        msg = f"no release loss history for A2 seed {seed} under {common.A2_DIR}"
         raise FileNotFoundError(msg)
     return found[0]
 
@@ -198,17 +198,7 @@ def farm_labels(*, time_series_ids: list[int], path: Path = FARM_ORDER_PATH) -> 
     Returns:
         A map from identifier to "Farm 1", "Farm 2", and so on.
     """
-    target = common.safe_output(path=path)
-    ids = sorted(time_series_ids)
-    if target.exists():
-        order = [int(v) for v in json.loads(target.read_text())["order"]]
-        if sorted(order) != ids:
-            msg = "the stored label order does not hold exactly these farms"
-            raise ValueError(msg)
-    else:
-        order = list(ids)
-        secrets.SystemRandom().shuffle(order)
-        release.write_json(payload={"order": order}, path=target)
+    order = common.farm_label_order(time_series_ids=time_series_ids, path=path)
     labels = {farm: f"Farm {rank + 1}" for rank, farm in enumerate(order)}
     check_labels(labels=labels)
     return labels
@@ -407,7 +397,8 @@ def row_statistics(
     Experiment 807's `arm_statistics` gives the CRPS, the median's absolute error, the inside share,
     the band width, the share above q99, the share below q05, and the median minus the mean (all
     with its own clipping and units: points of stored effective capacity). The shares below q01 and
-    above q95, and the share with q99 on the cap, use the same clipped quantiles.
+    above q95, and the share with q99 at or above the cap (the levels are sorted, so the cap then
+    binds on at least one level), use the same clipped quantiles.
 
     Args:
         rows: Scored rows from `scoring_rows`.
@@ -589,6 +580,114 @@ def verdict(*, gates_passed: bool, evidence: Evidence) -> VerdictName:
     if evidence.inside90 < low or not tails_ok:
         return "not supported"
     return "inconclusive (too wide)"
+
+
+type AuditState = Literal["fired", "not fired", "not evaluable here"]
+
+AUDIT_NOT_EVALUABLE: Final[tuple[str, ...]] = (
+    "5. a nested arm beats the arm that contains it, or a control moves the score",
+    "6. a headline interval is more than twice or under half as wide as a sister experiment's",
+    "7. a later experiment's design depends on this result",
+)
+"""Audit triggers that need an arm, a sister experiment, or a later design, which the December
+check does not have."""
+
+
+def leave_one_farm_out(*, stats: pl.DataFrame, farms_with_power: int) -> dict[int, VerdictName]:
+    """Return the verdict after each farm is left out of the pooled rows in turn.
+
+    The count of farms with power stays at `farms_with_power`, because it is a data floor and not
+    a score.
+
+    Args:
+        stats: The pre-registered rows' statistics (`farm` holds the identifier).
+        farms_with_power: The number of farms with observed power for enough half-hours.
+
+    Returns:
+        The verdict of each farm left out, by farm identifier.
+    """
+    out: dict[int, VerdictName] = {}
+    for farm in sorted(stats["farm"].unique().to_list()):
+        pooled = summarise(stats=stats.filter(pl.col("farm") != farm), by=[]).row(0, named=True)
+        out[farm] = verdict(
+            gates_passed=True,
+            evidence=Evidence(
+                distinct_days=int(pooled["days"]),
+                farms_with_power=farms_with_power,
+                inside90=float(pooled["inside90"]),
+                above99=float(pooled["above99"]),
+                below01=float(pooled["below01"]),
+            ),
+        )
+    return out
+
+
+def audit_triggers(
+    *,
+    gates_passed: bool,
+    outcome: VerdictName,
+    prereg: pl.DataFrame,
+    extra: pl.DataFrame,
+    farms_with_power: int,
+) -> dict[str, AuditState]:
+    """Return which of the seven audit triggers of the ml-experiment skill fired.
+
+    Triggers 1 to 4 are evaluated from the December check's numbers. Trigger 3 compares the
+    pre-registered rows with the same rows plus the run of 2026-11-27: the change of the mean
+    daylight CRPS (a quantile score) and the change of the median's mean absolute error point in
+    different directions. Triggers 5 to 7 need an arm, a sister experiment, or a later design that
+    this check does not have, so they read "not evaluable here".
+
+    Args:
+        gates_passed: True if every gate and leakage check passed.
+        outcome: The verdict.
+        prereg: The pre-registered rows' statistics.
+        extra: The statistics of the rows with the run of 2026-11-27 added.
+        farms_with_power: The number of farms with observed power for enough half-hours.
+
+    Returns:
+        The state of each trigger, by its description.
+    """
+    states: dict[str, AuditState] = {}
+    states["1. a control (gate or leakage check) fails"] = "not fired" if gates_passed else "fired"
+    states["2. the verdict contradicts the pre-registered prediction"] = (
+        "fired" if outcome == "not supported" else "not fired"
+    )
+    base = summarise(stats=prereg, by=[]).row(0, named=True)
+    more = summarise(stats=extra, by=[]).row(0, named=True)
+    crps_change = float(more["crps"]) - float(base["crps"])
+    median_change = float(more["abs"]) - float(base["abs"])
+    states["3. the CRPS and the median's error change in different directions"] = (
+        "fired" if crps_change * median_change < 0.0 else "not fired"
+    )
+    flips = [
+        farm
+        for farm, left_out in leave_one_farm_out(
+            stats=prereg, farms_with_power=farms_with_power
+        ).items()
+        if left_out != outcome
+    ]
+    states["4. leaving one farm out flips the verdict"] = "fired" if flips else "not fired"
+    for name in AUDIT_NOT_EVALUABLE:
+        states[name] = "not evaluable here"
+    return states
+
+
+def report_audit_triggers(
+    *, outcome: VerdictName, prereg: pl.DataFrame, extra: pl.DataFrame, farms_with_power: int
+) -> dict[str, AuditState]:
+    """Print which audit triggers fired, and return them for the JSON record."""
+    triggers = audit_triggers(
+        gates_passed=True,
+        outcome=outcome,
+        prereg=prereg,
+        extra=extra,
+        farms_with_power=farms_with_power,
+    )
+    print("\n== Audit triggers (ml-experiment skill, 'Audit before merge') ==", flush=True)
+    for name, state in triggers.items():
+        print(f"  {name}: {state}", flush=True)
+    return triggers
 
 
 def read_gates(*, path: Path = GATES_PATH) -> dict[str, bool]:
@@ -1045,7 +1144,7 @@ def forecast_panel(
     )
 
 
-def forecast_figure(*, data: pl.DataFrame, label: str, month_text: str) -> alt.VConcatChart:
+def forecast_figure(*, data: pl.DataFrame, label: str) -> alt.VConcatChart:
     """Return the day-ahead and the 14-day forecast of one anonymous farm against what happened."""
     key = key_chart(
         glyphs=[
@@ -1067,10 +1166,10 @@ def forecast_figure(*, data: pl.DataFrame, label: str, month_text: str) -> alt.V
         title=figure_title(
             text=f"One release forecast of {label} against what happened",
             subtitle=(
-                f"The run started on a day of {month_text}; the calendar day is left out. Power "
-                "is in percent of the stored effective capacity. The band and the median are "
-                "the release's quantiles; night half-hours are zero. Dots are cleaned power, "
-                "where observed. The farm label is anonymous and its order is private."
+                "The calendar date of the run is left out. Power is in percent of the stored "
+                "effective capacity. The band and the median are the release's quantiles; "
+                "night half-hours are zero. Dots are cleaned power, where observed. The farm label "
+                "is anonymous and its order is private."
             ),
         )
     )
@@ -1320,7 +1419,6 @@ def draw_figures(
         chart=forecast_figure(
             data=forecast_data(assembled=assembled, served=served, farm=farm, run=run),
             label="Farm 1",
-            month_text=f"{run:%B %Y}",
         ),
         name="fig2_forecast_day_and_fortnight",
     )
@@ -1399,13 +1497,15 @@ def main() -> None:
     print("\n== Experiment 807's published back-test numbers (not December) ==", flush=True)
     print(show(frame=backtest_table()), flush=True)
     record["verdict"] = outcome
-    low, high = INSIDE_RANGE
     print(
-        f"\nPass (a): inside90 {evidence.inside90:.2f}% in [{low}, {high}]; "
+        f"\nPass (a): inside90 {evidence.inside90:.2f}% in {list(INSIDE_RANGE)}; "
         f"(b): above q99 {evidence.above99:.2f}% and below q01 {evidence.below01:.2f}% "
         f"(each at most {SHARE_LIMIT}); distinct days {evidence.distinct_days}, "
         f"farms with power {evidence.farms_with_power}.\nVERDICT: {outcome}",
         flush=True,
+    )
+    record["audit_triggers"] = report_audit_triggers(
+        outcome=outcome, prereg=prereg, extra=extra, farms_with_power=n_farms
     )
     release.write_json(payload=record, path=check_file)
     if not args.no_figures:

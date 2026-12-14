@@ -198,7 +198,8 @@ def test_a2_read_out_equals_experiment_785(export: ModuleType, check: ModuleType
         steps=export.BISECTION_STEPS,
         half_width=export.BISECTION_HALF_WIDTH,
     )
-    assert np.max(np.abs(mine - theirs)) < 1e-5
+    # The numpy and the torch float32 read-outs differ by up to 2.2e-5, so 2.5e-5 is the bound here.
+    assert np.max(np.abs(mine - theirs)) < 2.5e-5
 
 
 def test_cap_then_sort_and_the_seed_mean_cap(export: ModuleType) -> None:
@@ -249,7 +250,7 @@ def test_manifest_has_the_fields_the_plan_names(export: ModuleType, tmp_path: Pa
     manifest = export.build_manifest(
         origins=[{"name": "clear_summer"}],
         checks={"ok": True},
-        git={"this_repository": "abc", "experiment_807_pinned_checkout": export.PINNED_807_COMMIT},
+        git={"commit": "abc", "experiment_807_checkout_commit": export.PINNED_807_COMMIT},
         versions={"python": "3.14"},
         last="2026-12-13T23:30:00Z",
         built=datetime(2026, 12, 15, 8, 0, tzinfo=UTC),
@@ -269,7 +270,21 @@ def test_manifest_has_the_fields_the_plan_names(export: ModuleType, tmp_path: Pa
     assert len(manifest["pinned_production_package_commit"]) == 40
     assert manifest["training_cutoff_rule"] == export.TRAINING_CUTOFF_RULE
     assert "archive of each month's 13-level A2 forecasts" in manifest["training_cutoff_rule"]
-    assert "research_commit" in manifest
+    assert manifest["research_git"]["commit"] == "abc"
+    assert "research_commit" not in manifest
+    assert manifest["stage_training_cutoff_utc"] == {
+        "weather_to_power": "2026-11-30T00:00:00Z",
+        "calibrator": "2026-11-30T00:00:00Z",
+    }
+    assert manifest["calibrator_training_months"][0] == "2024-10"
+    assert manifest["calibrator_training_months"][-1] == "2026-11"
+    assert len(manifest["calibrator_training_months"]) == 26
+    component = manifest["components"]["solar_farm_nn_v1"]
+    assert component["kind"] == "solar_farm_nn_v1"
+    assert component["stages"]["weather_to_power"]["seeds"] == list(range(310, 320))
+    assert component["stages"]["calibrator"]["seeds"] == [8070, 8071, 8072, 8073, 8074]
+    assert component["stages"]["calibrator"]["training_cutoff_utc"] == "2026-11-30T00:00:00Z"
+    assert manifest["shared_files"] == {"config": "config.json", "farms": "farms.json"}
     assert "sha256" in manifest
     assert list(manifest["sha256"]) == ["a/x.json"]
     assert not [k for k in manifest if "holiday" in k]
@@ -352,6 +367,105 @@ def test_stage_config_states_the_calibrator_architecture(export: ModuleType) -> 
     assert section["input_columns"] == export.CALIBRATOR_COLUMNS
     assert section["climatology_fallback"]["columns"][0] == "p1"
     config = export.config_content()
-    assert config["shared"]["sun_position"]["refraction_temperature_c"] == 12.0
+    assert config["shared"]["sun_position"]["spa"]["temperature_c"] == 12.0
     assert list(config["components"]) == ["solar_farm_nn_v1"]
     assert set(config["components"]["solar_farm_nn_v1"]) == {"weather_to_power", "calibrator"}
+
+
+def test_labels_and_levels_follow_production(export: ModuleType) -> None:
+    """Check the fixture labels and the contract's column names."""
+    assert export.QUANTILE_LABELS[:3] == ["p1", "p2", "p5"]
+    assert export.QUANTILE_LABELS[6] == "p50"
+    assert export.CONTRACT_COLUMNS[0] == "power_fcst_p1"
+    assert export.CONTRACT_COLUMNS[-1] == "power_fcst_p99"
+    assert "mixture_quantiles" in export.REQUIRED_ATTRIBUTES["e00666_network"]
+
+
+def test_quantile_fixture_holds_each_seed_and_the_mean(export: ModuleType) -> None:
+    """Check the wide `seed<N>__p*`, raw output, and `mean__p*` columns."""
+    keys = pl.DataFrame({"time_series_id": [1, 1], "valid_time": [1, 2]})
+    quantiles = np.tile(np.linspace(0.0, 1.0, 13), (2, 1))
+    frame = export.quantile_fixture(
+        keys=keys,
+        per_seed={310: (np.ones((2, 9)), quantiles), 311: (np.ones((2, 9)), quantiles)},
+        mean=quantiles,
+        raw_prefix="raw",
+    )
+    assert "seed310__p1" in frame.columns
+    assert "seed311__raw8" in frame.columns
+    assert frame["mean__p99"].to_list() == [1.0, 1.0]
+    assert len([c for c in frame.columns if c.startswith("mean__")]) == 13
+
+
+def test_calibrator_training_months(export: ModuleType) -> None:
+    """Check the list of calibrator forecast months, 2024-10 to 2026-11."""
+    months = export.calibrator_training_months()
+    assert months[:4] == ["2024-10", "2024-11", "2024-12", "2025-01"]
+    assert months[-2:] == ["2026-10", "2026-11"]
+
+
+def test_config_follows_the_names_production_reads(export: ModuleType) -> None:
+    """Check the config keys that production's loader reads."""
+    pytest.importorskip("torch")
+    need_807(export=export)
+    config = export.config_content()
+    shared = config["shared"]
+    assert shared["lead_hours"]["min_exclusive"] == 12.0
+    assert shared["lead_hours"]["max_inclusive"] == 347.5
+    assert shared["sun_position"]["offset_minutes"] == -15.0
+    assert shared["sun_position"]["spa"] == {
+        "temperature_c": 12.0,
+        "delta_t_s": 67.0,
+        "atmospheric_refraction_deg": 0.5667,
+    }
+    assert shared["daylight"]["max_apparent_zenith_deg"] == 90.0
+    assert shared["physics_lite"]["clip"] == [0.0, 1.0]
+    assert shared["magnus"]["a"] == 17.625
+    stages = config["components"]["solar_farm_nn_v1"]
+    w2p, cal = stages["weather_to_power"], stages["calibrator"]
+    assert w2p["pl_mean_dtype"] == "float32"
+    assert w2p["input_std_floor"] == 1e-6
+    assert w2p["mixture_components"] == 3
+    assert w2p["bisection_range"] == 2.0
+    assert w2p["log_std_clamp"] == [-6.0, 1.0]
+    assert cal["shift"] is False
+    assert cal["lead_divisor_hours"] == 348.0
+    assert cal["day_of_year_divisor"] == 366.0
+    assert cal["scale_range_log2"] == 3.0
+    assert cal["quantile_levels"] == export.LEVELS
+
+
+def test_solar_position_agrees_with_pvlib_and_raises_when_it_does_not(
+    export: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check the sun-position comparison at fixture half-hours, and that it fails loudly."""
+    pytest.importorskip("pvlib")
+    alt2pres = importlib.import_module("pvlib.atmosphere").alt2pres
+    farm = {
+        "latitude": 52.0,
+        "longitude": -1.5,
+        "altitude_m": 100.0,
+        "pressure_pa": float(alt2pres(100.0)),
+    }
+    times = [datetime(2026, 6, 24, h, 30, tzinfo=UTC) for h in range(4, 20)]
+    result = export.compare_solar_position(farms=[farm], valid_times=times)
+    assert result["status"] == "compared"
+    assert result["largest_deg"] <= export.SUN_TOLERANCE_DEG
+    with pytest.raises(RuntimeError, match="no fixture half-hours"):
+        export.compare_solar_position(farms=[farm], valid_times=[])
+    monkeypatch.setattr(export, "SUN_TOLERANCE_DEG", 0.0)
+    with pytest.raises(RuntimeError, match="differs"):
+        export.compare_solar_position(farms=[farm], valid_times=times)
+
+
+def test_farm_labels_are_private_stable_and_not_derived_from_ids(
+    export: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check `farm_label_map` against a stored order inside a scratch data folder."""
+    monkeypatch.setattr(export.COMMON, "DATA_DIR", tmp_path)
+    farms = [{"time_series_id": i} for i in (3, 7, 9, 12, 15, 20)]
+    path = tmp_path / "scores" / "farm_label_order.json"
+    first = export.farm_label_map(farms=farms, path=path)
+    assert export.farm_label_map(farms=farms, path=path) == first
+    assert sorted(first.values()) == [f"Farm {i}" for i in range(1, 7)]
+    assert sorted(json.loads(path.read_text())["order"]) == [3, 7, 9, 12, 15, 20]

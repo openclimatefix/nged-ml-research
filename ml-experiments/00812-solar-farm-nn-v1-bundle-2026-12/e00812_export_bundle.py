@@ -8,13 +8,17 @@ A2, 10 seeds) and `calibrator` (research's V-clean, 5 seeds). The script reads t
 folder only (`e00812_common.safe_output`):
 
 - `manifest.json`, `config.json`, `farms.json`, `README.md`, and `reference_check.py`;
-- `components/solar_farm_nn_v1/weather_to_power/` and `.../calibrator/`: `columns.json`,
-  `standardisers.json`, `weights/seed<N>.npz`, and `weights_index.json`;
+- `components/solar_farm_nn_v1/weather_to_power/` and `.../calibrator/`: `columns.json` (a list of
+  `{"name": ...}`), `standardisers.json`, and `weights/seed<N>.npz`, whose arrays carry the
+  `state_dict` names (`net.0.weight` to `net.4.bias`, `body.0.weight` to `head.bias`);
 - `components/solar_farm_nn_v1/climatology/<time_series_id>.parquet`;
 - `fixtures/solar_farm_nn_v1/origin=<date>/` for four origins (summer, winter, clock change, stale
-  run): `ens_native.parquet`, `ensemble_members_half_hourly.parquet`,
-  `weather_to_power_inputs.parquet`, `weather_to_power_outputs_native.parquet`,
-  `calibrator_inputs.parquet`, `calibrator_outputs_native.parquet`, and `outputs_contract.parquet`.
+  run): `ens_halfhourly.parquet` (the 51 members, which `reference_check.py` reads),
+  `weather_to_power_inputs.parquet`, `weather_to_power_quantiles.parquet`,
+  `calibrator_inputs.parquet`, `calibrator_quantiles.parquet`, and `outputs_contract.parquet`.
+  Every file but the members is keyed by `time_series_id` and `valid_time`, for the half-hours
+  strictly after the origin. The quantile files hold `seed<N>__p1` to `seed<N>__p99`, each seed's
+  raw outputs, and `mean__p1` to `mean__p99` (the sorted seed mean), null where a stage did not run.
 
 **Expected files of the other scripts** (the constants below name them):
 
@@ -27,7 +31,8 @@ folder only (`e00812_common.safe_output`):
 
 **Checks.** The export compares the exported networks' read-out with experiment 785's, cross-checks
 each farm's `power_scale_mw` and climatology table against experiment 785's stored files, compares
-production's `solar_position` with pvlib when the pinned production package has it, and runs the
+production's sun-position call (`pvlib.spa.solar_position` with production's constants) with
+research's `Location.get_solarposition` at every fixture half-hour, and runs the
 bundle's `reference_check.py` with Python's isolated mode (`-I`). It refuses to run when the
 research checkout has uncommitted changes under `ml-experiments/` or `docs/` (except in a smoke
 test), when the pinned checkout of experiment 807 is not at `PINNED_807_COMMIT`, and when the
@@ -49,7 +54,6 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -58,7 +62,7 @@ from typing import Any, Final
 
 import numpy as np
 import polars as pl
-from contracts.common import DELIVERY_QUANTILES
+from contracts.common import DELIVERY_QUANTILES, quantile_label
 
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
@@ -130,7 +134,7 @@ REQUIRED_ATTRIBUTES: Final[dict[str, tuple[str, ...]]] = {
         "U0",
         "U1",
     ),
-    "e00666_network": ("MixtureHead",),
+    "e00666_network": ("MixtureHead", "mixture_quantiles"),
     "e00666_solar_inputs": ("NWP_URI",),
     "e00745_solar_inputs": ("NATIVE",),
     "e00791_common": ("COLUMNS",),
@@ -194,6 +198,10 @@ COMMON: Final[ModuleType] = load_module(name="e00812_common")
 
 LEVELS: Final[list[float]] = list(DELIVERY_QUANTILES)
 QUANTILE_COLUMNS: Final[list[str]] = [f"q{round(q * 100):02d}" for q in DELIVERY_QUANTILES]
+QUANTILE_LABELS: Final[list[str]] = [quantile_label(q) for q in DELIVERY_QUANTILES]
+"""Production's labels `p1` to `p99`, the suffix of every quantile column in the fixtures."""
+CONTRACT_COLUMNS: Final[list[str]] = [f"power_fcst_{label}" for label in QUANTILE_LABELS]
+"""The `PowerForecast` quantile columns of `outputs_contract.parquet`."""
 MEDIAN_INDEX: Final[int] = LEVELS.index(0.5)
 OFFSET_POSITIONS: Final[list[int]] = [i for i in range(len(LEVELS)) if i != MEDIAN_INDEX]
 OFFSET_COLUMNS: Final[list[str]] = [f"off_{QUANTILE_COLUMNS[i]}" for i in OFFSET_POSITIONS]
@@ -232,6 +240,9 @@ STD_FLOOR: Final[float] = 1e-6
 N_RAW_A2: Final[int] = 9
 N_CALIBRATOR_OUTPUTS: Final[int] = 12
 REFRACTION_TEMPERATURE_C: Final[float] = 12.0
+PRODUCTION_DELTA_T_S: Final[float] = 67.0
+PRODUCTION_REFRACTION_DEG: Final[float] = 0.5667
+"""The constants of production's `forecaster_common.sun_position` (SPA call)."""
 SUN_TOLERANCE_DEG: Final[float] = 0.01
 SCALE_TOLERANCE: Final[float] = 1e-6
 """Largest relative difference between this experiment's `power_scale_mw` and experiment 785's."""
@@ -268,7 +279,7 @@ def sha256(*, path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def write_json(*, path: Path, content: dict) -> None:
+def write_json(*, path: Path, content: dict | list) -> None:
     """Write `content` as indented JSON."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(content, indent=1) + "\n")
@@ -396,10 +407,11 @@ def git_output(*, folder: Path, args: list[str]) -> str:
 
 
 def research_commit() -> dict[str, object]:
-    """Return this repository's commit and the pinned experiment 807 commit; raise on a bad state.
+    """Return the manifest's `research_git` entry; raise on a bad state.
 
     Returns:
-        A dictionary of this repository's commit and the pinned experiment 807 commit.
+        A dictionary with this repository's HEAD `commit`, the pinned experiment 807 commit
+        `experiment_807_checkout_commit`, and whether the research code is clean.
 
     Raises:
         RuntimeError: If the research code is uncommitted (outside a smoke test), or the pinned
@@ -424,9 +436,9 @@ def research_commit() -> dict[str, object]:
         msg = "the experiment 807 checkout has uncommitted changes"
         raise RuntimeError(msg)
     return {
-        "this_repository": git_output(folder=REPO_DIR, args=["rev-parse", "HEAD"]),
-        "experiment_807_pinned_checkout": head_807,
-        "this_repository_clean_under_ml_experiments_and_docs": not dirty,
+        "commit": git_output(folder=REPO_DIR, args=["rev-parse", "HEAD"]),
+        "experiment_807_checkout_commit": head_807,
+        "clean_under_ml_experiments_and_docs": not dirty,
     }
 
 
@@ -577,74 +589,83 @@ def check_climatology_against_785(*, farms: list[dict]) -> bool:
     return True
 
 
-def compare_solar_position(*, farms: list[dict]) -> dict[str, object]:
-    """Compare production's `solar_position` with pvlib's apparent elevation, when it exists.
+def production_apparent_elevation(*, farm: dict, instants: np.ndarray) -> np.ndarray:
+    """Return the apparent elevation in degrees as production computes it.
 
-    The function is looked up in `ml_core.features` (and its `_radiation` module) and called as
-    `solar_position(latitude=..., longitude=..., altitude_m=..., pressure_pa=..., times=...)`, where
-    `times` is a list of UTC datetimes, returning the apparent elevation in degrees. Where the
-    pinned
-    production package lacks the function, the manifest records that and the export goes on.
+    Production's `forecaster_common.sun_position.solar_position` calls `pvlib.spa.solar_position`
+    with the pressure in hectopascals, a temperature of 12 C, `delta_t` 67 s, and an atmospheric
+    refraction of 0.5667 degrees, and returns the apparent zenith. This function makes the same
+    call.
 
     Args:
-        farms: The `farms.json` entries (latitude, longitude, `altitude_m`, `pressure_pa`).
+        farm: A `farms.json` entry (latitude, longitude, `altitude_m`, `pressure_pa`).
+        instants: The UTC instants as seconds since the epoch, shape (n,).
 
     Returns:
-        The status and the largest difference in degrees (None when not compared).
+        90 minus the apparent zenith, in degrees.
+    """
+    spa = importlib.import_module("pvlib.spa")
+    result = spa.solar_position(
+        instants.astype(np.float64),
+        farm["latitude"],
+        farm["longitude"],
+        farm["altitude_m"],
+        farm["pressure_pa"] / 100.0,
+        REFRACTION_TEMPERATURE_C,
+        PRODUCTION_DELTA_T_S,
+        PRODUCTION_REFRACTION_DEG,
+    )
+    return 90.0 - np.asarray(result[0], dtype=np.float64)
+
+
+def research_apparent_elevation(*, farm: dict, instants: np.ndarray) -> np.ndarray:
+    """Return the apparent elevation that research uses: pvlib's `Location.get_solarposition`.
+
+    Args:
+        farm: A `farms.json` entry (latitude, longitude, `altitude_m`).
+        instants: The UTC instants as seconds since the epoch, shape (n,).
+
+    Returns:
+        The apparent elevation in degrees.
+    """
+    pandas = importlib.import_module("pandas")
+    location = importlib.import_module("pvlib.location")
+    index = pandas.DatetimeIndex(pandas.to_datetime(instants, unit="s", utc=True))
+    position = location.Location(
+        farm["latitude"], farm["longitude"], altitude=farm["altitude_m"]
+    ).get_solarposition(index, temperature=REFRACTION_TEMPERATURE_C)
+    return position["apparent_elevation"].to_numpy(dtype=np.float64)
+
+
+def compare_solar_position(*, farms: list[dict], valid_times: list[datetime]) -> dict[str, object]:
+    """Compare production's sun-position call with research's, at every fixture half-hour.
+
+    The sun is taken at each half-hour's end label minus 15 minutes. pvlib must run: an import
+    failure or an exception propagates, and nothing is skipped.
+
+    Args:
+        farms: The `farms.json` entries.
+        valid_times: The fixtures' distinct end labels (UTC).
+
+    Returns:
+        The status, the number of instants, and the largest difference in degrees.
 
     Raises:
-        RuntimeError: If the largest difference is above `SUN_TOLERANCE_DEG`.
+        RuntimeError: If there are no times or the largest difference is above `SUN_TOLERANCE_DEG`.
     """
-    function = find_production_solar_position()
-    if function is None:
-        return {"status": "not importable at the pinned production commit", "largest_deg": None}
-    pvlib = importlib.import_module("pvlib")
-    pandas = importlib.import_module("pandas")
-    times = [
-        datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=30 * i) for i in range(0, 17520, 7)
-    ]
-    index = pandas.DatetimeIndex(times)
+    if not valid_times:
+        msg = "no fixture half-hours to compare the sun position at"
+        raise RuntimeError(msg)
+    instants = np.array([(t - timedelta(minutes=15)).timestamp() for t in valid_times])
     worst = 0.0
     for farm in farms:
-        theirs = np.asarray(
-            function(
-                latitude=farm["latitude"],
-                longitude=farm["longitude"],
-                altitude_m=farm["altitude_m"],
-                pressure_pa=farm["pressure_pa"],
-                times=times,
-            ),
-            dtype=np.float64,
-        )
-        ours = (
-            90.0
-            - pvlib.solarposition.get_solarposition(
-                index,
-                farm["latitude"],
-                farm["longitude"],
-                altitude=farm["altitude_m"],
-                pressure=farm["pressure_pa"],
-                temperature=REFRACTION_TEMPERATURE_C,
-            )["apparent_zenith"].to_numpy()
-        )
+        theirs = production_apparent_elevation(farm=farm, instants=instants)
+        ours = research_apparent_elevation(farm=farm, instants=instants)
         worst = max(worst, float(np.max(np.abs(theirs - ours))))
     if worst > SUN_TOLERANCE_DEG:
-        msg = f"production's solar_position differs from pvlib by {worst:.4f} degrees"
+        msg = f"production's sun position differs from research's by {worst:.4f} degrees"
         raise RuntimeError(msg)
-    return {"status": "compared", "largest_deg": worst}
-
-
-def find_production_solar_position() -> Callable[..., np.ndarray] | None:
-    """Return production's `solar_position` function, or None when the package has none."""
-    for name in ("ml_core.features", "ml_core.features._radiation", "ml_core.features.solar"):
-        try:
-            module = importlib.import_module(name)
-        except ImportError:
-            continue
-        function = getattr(module, "solar_position", None)
-        if callable(function):
-            return function
-    return None
+    return {"status": "compared", "instants": len(instants), "largest_deg": worst}
 
 
 @dataclass(frozen=True)
@@ -736,6 +757,36 @@ def calibrator_feature_frame(*, day: pl.DataFrame, base: np.ndarray) -> pl.DataF
     return rows.feature_frame(rows=rows_in).select(CALIBRATOR_COLUMNS)
 
 
+def quantile_fixture(
+    *,
+    keys: pl.DataFrame,
+    per_seed: dict[int, tuple[np.ndarray, np.ndarray]],
+    mean: np.ndarray,
+    raw_prefix: str,
+) -> pl.DataFrame:
+    """Return a stage's `*_quantiles` rows: each seed's quantiles and raw outputs, and the mean.
+
+    Args:
+        keys: The `time_series_id` and `valid_time` of the rows the stage ran on.
+        per_seed: For each seed, its raw outputs and its quantiles (rows by 13).
+        mean: The sorted seed mean (rows by 13).
+        raw_prefix: `raw` for stage `weather_to_power` and `z` for stage `calibrator`.
+
+    Returns:
+        One row per key with the columns `seed<N>__p1` to `seed<N>__p99`,
+        `seed<N>__<raw_prefix><i>`, and `mean__p1` to `mean__p99`.
+    """
+    columns: dict[str, pl.Series] = {}
+    for seed, (raw_out, quantiles) in per_seed.items():
+        for i in range(raw_out.shape[1]):
+            columns[f"seed{seed}__{raw_prefix}{i}"] = pl.Series(raw_out[:, i], dtype=pl.Float32)
+        for k, label in enumerate(QUANTILE_LABELS):
+            columns[f"seed{seed}__{label}"] = pl.Series(quantiles[:, k])
+    for k, label in enumerate(QUANTILE_LABELS):
+        columns[f"mean__{label}"] = pl.Series(mean[:, k])
+    return keys.with_columns(**columns)
+
+
 def a2_stage(*, context: ExportContext, day: pl.DataFrame, columns: list[str]) -> dict:
     """Run every A2 seed on the daylight rows and return the tables the fixtures hold.
 
@@ -745,33 +796,27 @@ def a2_stage(*, context: ExportContext, day: pl.DataFrame, columns: list[str]) -
         columns: The 11 input names.
 
     Returns:
-        A dict with `native` (one frame of every seed's raw outputs and quantiles), `mean` (the
-        capped seed mean, rows by 13), and `above_cap` (the number of quantiles above the cap
-        before the cap, over all seeds).
+        A dict with `quantiles` (the `weather_to_power_quantiles` rows of the daylight half-hours),
+        `mean` (the capped seed mean, rows by 13), and `above_cap` (the number of quantiles above
+        the cap before the cap, over all seeds).
     """
     e785 = load_module(name="e00785_export_bundle")
     cap = COMMON.QUANTILE_CAP
     raw = day.select(columns).to_numpy().astype(np.float64)
     x_std = (raw - context.a2_mean) / context.a2_std
-    mu = day["pl_mean"].to_numpy()
+    mu = day["pl_mean"].to_numpy().astype(np.float32).astype(np.float64)  # pl_mean_dtype: float32
     keys = day.select("time_series_id", "valid_time")
-    frames, per_seed, above = [], [], 0
+    per_seed: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+    above = 0
     for seed, model in context.a2.items():
         raw_out, offsets = e785.read_out(model=model, x_std=x_std, levels=LEVELS)
         before = mu[:, None] + offsets
-        after = cap_and_sort(quantiles=before, cap=cap)
-        per_seed.append(after)
+        per_seed[seed] = (np.asarray(raw_out), cap_and_sort(quantiles=before, cap=cap))
         above += int((before > cap).sum())
-        frames.append(
-            keys.with_columns(seed=pl.lit(seed).cast(pl.Int16)).with_columns(
-                **{f"out{i}": pl.Series(raw_out[:, i], dtype=pl.Float32) for i in range(N_RAW_A2)},
-                **{f"before_{n}": pl.Series(before[:, k]) for k, n in enumerate(QUANTILE_COLUMNS)},
-                **{f"after_{n}": pl.Series(after[:, k]) for k, n in enumerate(QUANTILE_COLUMNS)},
-            )
-        )
+    mean = cap_and_sort(quantiles=np.mean([a for _, a in per_seed.values()], axis=0), cap=cap)
     return {
-        "native": pl.concat(frames).select("seed", pl.all().exclude("seed")),
-        "mean": cap_and_sort(quantiles=np.mean(per_seed, axis=0), cap=cap),
+        "quantiles": quantile_fixture(keys=keys, per_seed=per_seed, mean=mean, raw_prefix="raw"),
+        "mean": mean,
         "above_cap": above,
     }
 
@@ -785,9 +830,10 @@ def calibrator_stage(*, context: ExportContext, day: pl.DataFrame, base: np.ndar
         base: The A2 seed mean, shape (rows, 13).
 
     Returns:
-        A dict with `inputs` (the 21 inputs, raw and standardised), `native` (every seed's raw
-        outputs and quantiles), `served` (the clipped seed mean, rows by 13, in units of
-        `power_scale_mw`), and `at_cap` (the number of served quantiles at the cap).
+        A dict with `inputs` (the 21 inputs, raw and standardised), `quantiles` (the
+        `calibrator_quantiles` rows of the daylight half-hours), `served` (the clipped seed mean,
+        rows by 13, in units of `power_scale_mw`), and `at_cap` (the number of served quantiles at
+        the cap).
     """
     module = load_module(name="e00807_calibrator")
     cap = COMMON.QUANTILE_CAP
@@ -795,14 +841,14 @@ def calibrator_stage(*, context: ExportContext, day: pl.DataFrame, base: np.ndar
     x = features.to_numpy()
     keys = day.select("time_series_id", "valid_time")
     inputs = keys.with_columns(
-        **{n: features[n] for n in CALIBRATOR_COLUMNS},
+        **{f"raw__{n}": features[n] for n in CALIBRATOR_COLUMNS},
         **{
             f"std__{n}": (features[n] - float(context.cal_mean[i])) / float(context.cal_std[i])
             for i, n in enumerate(CALIBRATOR_COLUMNS)
         },
     )
     torch = importlib.import_module("torch")
-    frames, per_seed = [], []
+    per_seed: dict[int, tuple[np.ndarray, np.ndarray]] = {}
     standardised = module.standardise(
         x=x, mean=context.cal_mean, std=context.cal_std, spec=module.InputSpec()
     )
@@ -813,22 +859,11 @@ def calibrator_stage(*, context: ExportContext, day: pl.DataFrame, base: np.ndar
         )
         with torch.no_grad():
             z = model(standardised).numpy()
-        per_seed.append(after)
-        frames.append(
-            keys.with_columns(seed=pl.lit(COMMON.CALIBRATOR_SEED_BASE + index).cast(pl.Int16))
-            .with_columns(
-                **{
-                    f"z{i}": pl.Series(z[:, i], dtype=pl.Float32)
-                    for i in range(N_CALIBRATOR_OUTPUTS)
-                },
-                **{f"after_{n}": pl.Series(after[:, k]) for k, n in enumerate(QUANTILE_COLUMNS)},
-            )
-            .select("seed", pl.all().exclude("seed"))
-        )
-    served = serve_calibrated(per_seed=per_seed, cap=cap)
+        per_seed[COMMON.CALIBRATOR_SEED_BASE + index] = (np.asarray(z), np.asarray(after))
+    served = serve_calibrated(per_seed=[a for _, a in per_seed.values()], cap=cap)
     return {
         "inputs": inputs,
-        "native": pl.concat(frames),
+        "quantiles": quantile_fixture(keys=keys, per_seed=per_seed, mean=served, raw_prefix="z"),
         "served": served,
         "at_cap": int((served >= cap).sum()),
     }
@@ -866,7 +901,7 @@ def contract_frame(
     clim = load_module(name="e00785_climatology")
     scale = np.array([context.scales[i] for i in day["time_series_id"].to_list()])
     served_frame = day.select("time_series_id", "valid_time").with_columns(
-        **{n: pl.Series(served[:, k] * scale) for k, n in enumerate(QUANTILE_COLUMNS)}
+        **{n: pl.Series(served[:, k] * scale) for k, n in enumerate(CONTRACT_COLUMNS)}
     )
     parts = []
     for farm in context.farms:
@@ -883,10 +918,10 @@ def contract_frame(
             )
             .join(served_frame, on=["time_series_id", "valid_time"], how="left", validate="1:1")
         )
-        if part.filter(pl.col("daylight"))[QUANTILE_COLUMNS[0]].null_count():
+        if part.filter(pl.col("daylight"))[CONTRACT_COLUMNS[0]].null_count():
             msg = f"series {series_id}: a daylight half-hour has no calibrated value"
             raise AssertionError(msg)
-        part = part.with_columns(pl.col(n).fill_null(0.0) for n in QUANTILE_COLUMNS)
+        part = part.with_columns(pl.col(n).fill_null(0.0) for n in CONTRACT_COLUMNS)
         if stale:
             extra = e785.climatology_rows(
                 table=context.tables[series_id], sun=builts[site]["sun"], run=run, origin=origin
@@ -903,7 +938,7 @@ def contract_frame(
                 lead_hours="lead_hours",
                 source="source",
                 daylight="daylight",
-            ).with_columns(**{n: pl.Series(values[:, k]) for k, n in enumerate(QUANTILE_COLUMNS)})
+            ).with_columns(**{n: pl.Series(values[:, k]) for k, n in enumerate(CONTRACT_COLUMNS)})
             part = pl.concat([part, extra.select(part.columns)])
         if part.height != e785.RUN_ROWS:
             msg = (
@@ -931,36 +966,24 @@ def write_origin(*, name: str, run: datetime, stale: bool, context: ExportContex
     origin = run + timedelta(hours=36 if stale else 12)
     folder = context.partial / "fixtures" / COMMON.COMPONENT_KIND / f"origin={origin:%Y-%m-%d}"
     folder.mkdir(parents=True)
-    natives, members, frames, builts = [], [], [], {}
+    members, frames, builts = [], [], {}
     for farm in context.farms:
         series_id, site = farm["time_series_id"], farm["site"]
         built = e785.build_run(row=farm, cell=context.cells[site], run=run)
         builts[site] = built
-        natives.append(
-            built["native"]
-            .rename({"init_time": "nwp_init_time"})
-            .with_columns(time_series_id=pl.lit(series_id).cast(pl.Int32))
-            .select("time_series_id", pl.all().exclude("time_series_id"))
-        )
         members.append(
             e785.halfhourly_members(built=built, time_series_id=series_id).drop(
                 "wind_speed", "physics_lite_power", "cell_temperature"
             )
         )
         frames.append(farm_frame(table=built["table"], time_series_id=series_id, columns=columns))
-    pl.concat(natives).write_parquet(folder / "ens_native.parquet")
-    pl.concat(members).write_parquet(folder / "ensemble_members_half_hourly.parquet")
+    pl.concat(members).write_parquet(folder / "ens_halfhourly.parquet")
     frame = pl.concat(frames)
-    a2_input_frame(
-        frame=frame, columns=columns, mean=context.a2_mean, std=context.a2_std
-    ).write_parquet(folder / "weather_to_power_inputs.parquet")
     day = frame.filter(pl.col("daylight"))
     a2 = a2_stage(context=context, day=day, columns=columns)
-    a2["native"].write_parquet(folder / "weather_to_power_outputs_native.parquet")
     cal = calibrator_stage(context=context, day=day, base=a2["mean"])
-    cal["inputs"].write_parquet(folder / "calibrator_inputs.parquet")
-    cal["native"].write_parquet(folder / "calibrator_outputs_native.parquet")
-    contract_frame(
+    # Production's fixtures hold the forecast's half-hours only: those strictly after the origin.
+    contract = contract_frame(
         context=context,
         builts=builts,
         day=day,
@@ -968,6 +991,23 @@ def write_origin(*, name: str, run: datetime, stale: bool, context: ExportContex
         run=run,
         origin=origin,
         stale=stale,
+    ).filter(pl.col("valid_time") > origin)
+    keys = contract.select("time_series_id", "valid_time")
+
+    def onto_keys(table: pl.DataFrame) -> pl.DataFrame:
+        return keys.join(
+            table, on=["time_series_id", "valid_time"], how="left", maintain_order="left"
+        )
+
+    onto_keys(
+        a2_input_frame(frame=frame, columns=columns, mean=context.a2_mean, std=context.a2_std)
+    ).write_parquet(folder / "weather_to_power_inputs.parquet")
+    onto_keys(a2["quantiles"]).write_parquet(folder / "weather_to_power_quantiles.parquet")
+    onto_keys(cal["inputs"]).write_parquet(folder / "calibrator_inputs.parquet")
+    onto_keys(cal["quantiles"]).write_parquet(folder / "calibrator_quantiles.parquet")
+    contract.with_columns(
+        nwp_init_time=pl.lit(run).cast(pl.Datetime("us", "UTC")),
+        power_fcst_init_time=pl.lit(origin).cast(pl.Datetime("us", "UTC")),
     ).write_parquet(folder / "outputs_contract.parquet")
     return {
         "name": name,
@@ -975,6 +1015,7 @@ def write_origin(*, name: str, run: datetime, stale: bool, context: ExportContex
         "contract_origin_utc": f"{origin:%Y-%m-%dT%H:%MZ}",
         "from_previous_days_run": stale,
         "calibrated_half_hours": day.height,
+        "fixture_rows_per_farm": contract.height // len(context.farms),
         "a2_quantiles_above_cap_before_cap_all_seeds": a2["above_cap"],
         "calibrated_quantiles_at_cap": cal["at_cap"],
     }
@@ -1031,14 +1072,15 @@ def stage_config_a2() -> dict:
         "layers": "y = x @ w.T + b; w0 (64, 11), w1 (64, 64), w2 (9, 64); float32; exact GELU",
         "quantile_levels": LEVELS,
         "quantile_columns": QUANTILE_COLUMNS,
-        "mixture_readout": {
-            "components": 3,
-            "centre": "pl_mean",
-            "log_std_clamp": list(LOG_STD_CLAMP),
-            "bisection_steps": BISECTION_STEPS,
-            "bisection_half_width": BISECTION_HALF_WIDTH,
-            "std_floor_of_standardiser": STD_FLOOR,
-        },
+        "quantile_labels": QUANTILE_LABELS,
+        "contract_columns": CONTRACT_COLUMNS,
+        "mixture_components": 3,
+        "mixture_centre": "pl_mean",
+        "pl_mean_dtype": "float32",
+        "log_std_clamp": list(LOG_STD_CLAMP),
+        "bisection_range": BISECTION_HALF_WIDTH,
+        "bisection_steps": BISECTION_STEPS,
+        "input_std_floor": STD_FLOOR,
         "quantile_cap": COMMON.QUANTILE_CAP,
         "quantile_cap_unit": "multiple of power_scale_mw",
         "post_processing": (
@@ -1070,6 +1112,10 @@ def stage_config_calibrator() -> dict:
         "layers": "y = x @ w.T + b; w0 (32, 21), w1 (32, 32), w2 (12, 32); float32",
         "last_layer_initialisation": "zero (training only)",
         "scale_range_log2": module.SCALE_RANGE_LOG2,
+        "shift": False,
+        "lead_divisor_hours": COMMON.MAX_LEAD_HOURS,
+        "day_of_year_divisor": 366.0,
+        "quantile_levels": LEVELS,
         "scale_factor": "2 ** (scale_range_log2 * tanh(z)) applied to each of the 12 offsets",
         "median_copied": True,
         "post_processing": (
@@ -1093,17 +1139,16 @@ def stage_config_calibrator() -> dict:
             "temp_sd": "population standard deviation over the 51 members of 2 m temperature, C",
             "wind_sd": "population standard deviation over the 51 members of hypot(u10, v10), m/s",
             "pl_sd": "population standard deviation over the 51 members of physics-lite power",
-            "lead_scaled": "(end label - init_time of the run) in hours / max_lead_hours",
+            "lead_scaled": "(end label - init_time of the run) in hours / lead_divisor_hours",
             "elevation_deg": "90 - apparent zenith at the end label minus 15 minutes",
-            "doy_sin": "sin(ordinal day of the UTC end label * 2 pi / 366)",
-            "doy_cos": "cos(ordinal day of the UTC end label * 2 pi / 366)",
+            "doy_sin": "sin(ordinal day of the UTC end label * 2 pi / day_of_year_divisor)",
+            "doy_cos": "cos(ordinal day of the UTC end label * 2 pi / day_of_year_divisor)",
         },
         "spreads_note": (
             "each member is first turned into half-hours by production's "
             "_upsample_nwp_to_half_hourly; wind speed and physics-lite power are derived per "
             "member before the deviation"
         ),
-        "max_lead_hours": COMMON.MAX_LEAD_HOURS,
         "applied_when": (
             "the apparent elevation at the end label minus 15 minutes is above 0 degrees; other "
             "half-hours get zero quantiles"
@@ -1134,9 +1179,12 @@ def config_content() -> dict:
     base = load_module(name="e00745_solar_inputs")
     e785 = load_module(name="e00785_export_bundle")
     sun = dict(e785.spa_constants())
-    sun["refraction_temperature_c"] = REFRACTION_TEMPERATURE_C
-    sun["daylight_above_deg"] = 0.0
-    sun["daylight_when"] = "apparent elevation above 0 degrees"
+    sun["offset_minutes"] = -15.0
+    sun["spa"] = {
+        "temperature_c": REFRACTION_TEMPERATURE_C,
+        "delta_t_s": PRODUCTION_DELTA_T_S,
+        "atmospheric_refraction_deg": PRODUCTION_REFRACTION_DEG,
+    }
     if sun["defaults"]["temperature"] != REFRACTION_TEMPERATURE_C:
         msg = "pvlib's default refraction temperature is not 12 degrees C"
         raise AssertionError(msg)
@@ -1146,17 +1194,21 @@ def config_content() -> dict:
             "native_origin_utc": "09:00",
             "contract_origin_utc": "12:00",
             "run_hour_utc": 0,
-            "lead_hours": "the half-hour's end label minus the 00Z run's init_time, in hours",
+            "lead_hours": {
+                "definition": "the half-hour's end label minus the 00Z run's init_time, in hours",
+                "min_exclusive": 12.0,
+                "max_inclusive": COMMON.MODEL_LAST_LEAD_HOURS,
+            },
             "end_label_lead_hours": {
                 "first": 12.0,
                 "last": COMMON.MODEL_LAST_LEAD_HOURS,
                 "rows": e785.RUN_ROWS,
             },
-            "contract_rows_per_farm_in_fixtures": e785.RUN_ROWS,
+            "contract_rows_per_farm_in_fixtures": e785.RUN_ROWS - 1,
             "origin_row": (
-                "the half-hour whose end label equals the contract origin is in the fixtures "
-                "(672 rows per farm) but production drops it, because the PowerForecast "
-                "contract needs a valid time strictly after the origin, and writes 671 rows"
+                "the half-hour whose end label equals the contract origin is not in the "
+                "fixtures, because the PowerForecast contract needs a valid time strictly after "
+                "the origin: each farm has 671 rows"
             ),
             "ens_members": common666.MEMBERS,
             "ens_stamps_hours": [
@@ -1168,13 +1220,21 @@ def config_content() -> dict:
                 "wind_speed": "hypot(u10, v10) after interpolation",
                 "physics_lite_power": "clip(ghi / 1000 * (1 + gamma * (cell - 25)), 0, 1)",
                 "cell_temperature": "temp + ghi / (u0 + u1 * wind)",
-                "constants": {"u0": common666.U0, "u1": common666.U1, "gamma": common666.GAMMA},
                 "summaries": "mean and population standard deviation (ddof=0) over the members",
             },
-            "relative_humidity": {
-                "formula": "Magnus, on the ensemble-mean temperature and dew point",
-                "constants": [17.625, 243.04],
-                "clip": [0.0, 100.0],
+            "relative_humidity": "Magnus, on the ensemble-mean temperature and dew point (percent)",
+            "physics_lite": {
+                "faiman_u0": common666.U0,
+                "faiman_u1": common666.U1,
+                "temperature_coefficient_per_c": common666.GAMMA,
+                "reference_irradiance_w_m2": 1000.0,
+                "reference_cell_temperature_c": 25.0,
+                "clip": [0.0, 1.0],
+            },
+            "magnus": {"a": 17.625, "b_c": 243.04, "clip": [0.0, 100.0]},
+            "daylight": {
+                "max_apparent_zenith_deg": 90.0,
+                "rule": "apparent zenith below 90 degrees, at the end label minus 15 minutes",
             },
             "sun_position": sun,
             "night": "every quantile is zero and neither network is run",
@@ -1204,11 +1264,11 @@ separately from the training cut-off.
 
 **Run `python -I reference_check.py` in this folder.** The script needs numpy, polars, pvlib, and
 the standard library. It recomputes every fixture from the raw member file
-`ensemble_members_half_hourly.parquet` and compares the result with the fixtures to 1e-5 of each
-farm's `power_scale_mw`. Only the research export runs the check today. Whether production's
+`ens_halfhourly.parquet` and compares the result with the fixtures to 2e-5 of each farm's
+`power_scale_mw`. Only the research export runs the check today. Whether production's
 continuous integration also runs it is the serving session's decision, because it would need
-`pvlib` in production's environment. The export also compares production's `solar_position` with
-pvlib, when the pinned production package has that function, and stops above 0.01 degrees.
+`pvlib` in production's environment. The export also compares production's sun-position call with
+research's at every fixture half-hour, and stops above 0.01 degrees.
 
 ## Training rows
 
@@ -1249,6 +1309,28 @@ sit in `components/{COMMON.COMPONENT_KIND}/climatology/`. Their level columns ar
 """
 
 
+def farm_label_map(*, farms: list[dict], path: Path | None = None) -> dict[int, str]:
+    """Return the anonymous label "Farm 1" to "Farm N" of each farm, from a private random order.
+
+    The order is the one `e00812_scores.py` stores under `SCORE_DIR` (`farm_label_order.json`).
+    When no order is stored yet, it is drawn from the operating system's entropy
+    (`secrets.SystemRandom`) and stored there. The label is never derived from a name or an
+    identifier.
+
+    Args:
+        farms: The farms (`time_series_id` is read).
+        path: The file of the private order; defaults to the scorer's file.
+
+    Returns:
+        The label of each `time_series_id`.
+    """
+    order = COMMON.farm_label_order(
+        time_series_ids=[f["time_series_id"] for f in farms],
+        **({} if path is None else {"path": path}),
+    )
+    return {series_id: f"Farm {rank + 1}" for rank, series_id in enumerate(order)}
+
+
 def write_static_files(*, context: ExportContext, states: dict) -> dict:
     """Write the weights, standardisers, columns, climatology, and farms; return the checks."""
     root = context.partial / "components" / COMMON.COMPONENT_KIND
@@ -1263,22 +1345,17 @@ def write_static_files(*, context: ExportContext, states: dict) -> dict:
             "silu",
         ),
     }
-    for stage, (arrays_by_seed, mean, std, names, activation) in stages.items():
+    layer_names = {"weather_to_power": A2_LAYERS, "calibrator": CALIBRATOR_LAYERS}
+    for stage, (arrays_by_seed, mean, std, names, _) in stages.items():
         folder = root / stage
         (folder / "weights").mkdir(parents=True)
-        index = {}
         for seed, arrays in arrays_by_seed.items():
-            file = f"seed{seed}.npz"
-            np.savez(folder / "weights" / file, **arrays)
-            index[str(seed)] = {"file": file}
-        write_json(
-            path=folder / "weights_index.json",
-            content={
-                "layers": f"y = x @ w.T + b; float32; {activation} between the layers",
-                "seeds": index,
-            },
-        )
-        write_json(path=folder / "columns.json", content={"columns": names})
+            long = {
+                layer: arrays[short]
+                for short, layer in zip(ARRAY_NAMES, layer_names[stage], strict=True)
+            }
+            np.savez(folder / "weights" / f"seed{seed}.npz", **long)
+        write_json(path=folder / "columns.json", content=[{"name": n} for n in names])
         write_json(
             path=folder / "standardisers.json",
             content={
@@ -1302,6 +1379,7 @@ def write_static_files(*, context: ExportContext, states: dict) -> dict:
             root / "climatology" / f"{series_id}.parquet",
         )
     e785 = load_module(name="e00785_export_bundle")
+    labels = farm_label_map(farms=context.farms)
     farms = []
     for farm in context.farms:
         altitude = e785.altitude_of(farm=farm)
@@ -1309,6 +1387,7 @@ def write_static_files(*, context: ExportContext, states: dict) -> dict:
         farms.append(
             {
                 "time_series_id": farm["time_series_id"],
+                "label": labels[farm["time_series_id"]],
                 "unit": "MW",
                 "latitude": float(np.float32(farm["latitude"])),
                 "longitude": float(np.float32(farm["longitude"])),
@@ -1363,6 +1442,20 @@ TRAINING_CUTOFF_RULE: Final[str] = (
 )
 
 
+CALIBRATOR_FIRST_MONTH: Final[tuple[int, int]] = (2024, 10)
+CALIBRATOR_LAST_MONTH: Final[tuple[int, int]] = (2026, 11)
+
+
+def calibrator_training_months() -> list[str]:
+    """Return the A2 forecast months the calibrator trained on, `2024-10` to `2026-11`."""
+    year, month = CALIBRATOR_FIRST_MONTH
+    months = []
+    while (year, month) <= CALIBRATOR_LAST_MONTH:
+        months.append(f"{year}-{month:02d}")
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return months
+
+
 def build_manifest(
     *,
     origins: list[dict],
@@ -1387,26 +1480,47 @@ def build_manifest(
     Returns:
         The manifest as a dict.
     """
+    a2_seeds = list(COMMON.A2_SEEDS)
+    calibrator_seeds = [COMMON.CALIBRATOR_SEED_BASE + i for i in range(COMMON.CALIBRATOR_SEEDS)]
+    cutoffs = {
+        "weather_to_power": utc_label(moment=COMMON.CUTOFF),
+        "calibrator": utc_label(moment=COMMON.CUTOFF),
+    }
     manifest: dict = {
         "bundle_format_version": "2",
         "bundle_name": COMMON.BUNDLE_NAME,
         "forecast_type": "solar",
         "component_kind": COMMON.COMPONENT_KIND,
         "stages": ["weather_to_power", "calibrator"],
+        "components": {
+            COMMON.COMPONENT_KIND: {
+                "kind": COMMON.COMPONENT_KIND,
+                "stages": {
+                    "weather_to_power": {
+                        "seeds": a2_seeds,
+                        "training_cutoff_utc": cutoffs["weather_to_power"],
+                    },
+                    "calibrator": {
+                        "seeds": calibrator_seeds,
+                        "training_cutoff_utc": cutoffs["calibrator"],
+                    },
+                },
+            }
+        },
+        "shared_files": {"config": "config.json", "farms": "farms.json"},
         "model_release": 0,
         "experiment": 812,
         "refit_month": COMMON.REFIT_MONTH,
         "refit_time_utc": utc_label(moment=COMMON.CUTOFF),
-        "training_cutoff_utc": utc_label(moment=COMMON.CUTOFF),
+        "training_cutoff_utc": max(cutoffs.values()),
+        "stage_training_cutoff_utc": cutoffs,
+        "calibrator_training_months": calibrator_training_months(),
         "training_cutoff_rule": TRAINING_CUTOFF_RULE,
         "built_utc": utc_label(moment=built),
-        "research_commit": git,
+        "research_git": git,
         "pinned_production_package_commit": pinned_production_commit(),
         "library_versions": versions,
-        "seeds": {
-            "weather_to_power": list(COMMON.A2_SEEDS),
-            "calibrator": [COMMON.CALIBRATOR_SEED_BASE + i for i in range(COMMON.CALIBRATOR_SEEDS)],
-        },
+        "seeds": {"weather_to_power": a2_seeds, "calibrator": calibrator_seeds},
         "quantile_cap": COMMON.QUANTILE_CAP,
         "last_observed": last,
         "fixture_origins": origins,
@@ -1491,6 +1605,14 @@ def build_context(*, partial: Path, farms: list[dict]) -> tuple[ExportContext, d
     }
 
 
+def fixture_valid_times(*, partial: Path) -> list[datetime]:
+    """Return the distinct end labels of every fixture origin's contract file."""
+    times: set[datetime] = set()
+    for file in sorted((partial / "fixtures").glob("*/origin=*/outputs_contract.parquet")):
+        times.update(pl.read_parquet(file, columns=["valid_time"])["valid_time"].to_list())
+    return sorted(times)
+
+
 def export_bundle() -> Path:
     """Write the bundle, run every check, write the manifest, and rename the folder.
 
@@ -1519,7 +1641,6 @@ def export_bundle() -> Path:
     checks["readout_against_experiment_666"] = check_readout(
         arrays=loaded["states"]["a2"][COMMON.A2_SEEDS[0]], x_std=sample_x, mu=sample_mu
     )
-    checks["solar_position_against_pvlib"] = compare_solar_position(farms=farms_json)
     e785 = load_module(name="e00785_export_bundle")
     picked = e785.pick_runs()
     print("fixture runs:", {k: f"{v:%Y-%m-%d}" for k, v in picked.items()}, flush=True)
@@ -1527,6 +1648,9 @@ def export_bundle() -> Path:
         write_origin(name=name, run=run, stale=name == "stale_run", context=context)
         for name, run in picked.items()
     ]
+    checks["solar_position_against_pvlib"] = compare_solar_position(
+        farms=farms_json, valid_times=fixture_valid_times(partial=partial)
+    )
     built = datetime.now(UTC)
     write_json(path=partial / "config.json", content=config_content())
     (partial / "README.md").write_text(readme_text(built_utc=utc_label(moment=built)))

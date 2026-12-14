@@ -39,7 +39,7 @@ import subprocess
 import sys
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -505,6 +505,33 @@ def loss_path(*, seed: int) -> Path:
     return LOSS_DIR / f"seed={seed}.json"
 
 
+def stored_zero_rows_removed(*, seeds: Sequence[int]) -> int | None:
+    """Return the count of exact-zero training rows removed, read from the stored loss files.
+
+    A rerun skips the seeds whose files exist, so the count is read from every stored file rather
+    than from the seeds fitted in this run.
+
+    Args:
+        seeds: The seeds to read.
+
+    Returns:
+        The count, or None if no seed has a stored loss file with the count.
+
+    Raises:
+        ValueError: If two stored files hold different counts.
+    """
+    counts = {
+        int(json.loads(loss_path(seed=seed).read_text())["zero_rows_removed"])
+        for seed in seeds
+        if loss_path(seed=seed).exists()
+        and "zero_rows_removed" in json.loads(loss_path(seed=seed).read_text())
+    }
+    if len(counts) > 1:
+        msg = f"the stored loss files disagree on zero_rows_removed: {sorted(counts)}"
+        raise ValueError(msg)
+    return counts.pop() if counts else None
+
+
 def save_seed(*, seed: int, fit: SeedFit, summary: dict[str, object]) -> None:
     """Write one seed's state, standardiser, and loss history under `CALIBRATOR_DIR`.
 
@@ -713,7 +740,6 @@ def fit_release(
         "research_commit_807": PINNED_807_COMMIT,
         **leakage,
     }
-    notes_seen: list[dict[str, object]] = []
     for index in range(seeds):
         seed = common.CALIBRATOR_SEED_BASE + index
         if model_path(seed=seed).exists() and loss_path(seed=seed).exists() and not force:
@@ -728,15 +754,17 @@ def fit_release(
             modules=modules, fold_rows=fold_rows, fold=RELEASE_FOLD, index=index, epochs=epochs
         )
         save_seed(seed=seed, fit=seed_fit, summary=summary)
-        notes_seen.append(seed_fit.notes)
         log_time(job=f"fit calibrator {seed}", start=job_start, end=time.time())
         print(
             f"seed {seed}: best epoch {seed_fit.fitted.history['best_epoch']}, "
             f"{time.time() - job_start:.0f} s, notes {seed_fit.notes}",
             flush=True,
         )
-    if notes_seen:
-        summary["zero_rows_removed"] = notes_seen[0]["zero_rows_removed"]
+    removed = stored_zero_rows_removed(
+        seeds=[common.CALIBRATOR_SEED_BASE + i for i in range(seeds)]
+    )
+    if removed is not None:
+        summary["zero_rows_removed"] = removed
     write_json(payload=summary, path=SUMMARY_PATH)
     print(json.dumps(summary, indent=2, default=str), flush=True)
 

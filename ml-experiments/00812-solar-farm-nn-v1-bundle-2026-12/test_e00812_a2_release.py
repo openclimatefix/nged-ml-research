@@ -272,15 +272,15 @@ def test_release_split_refuses_a_december_row(fake_capacity: None) -> None:
         drv.release_split(frame=frame, sites=sites_frame())
 
 
-def test_release_target_holds_the_last_three_november_runs() -> None:
-    """Release target holds the last three november runs."""
+def test_release_target_holds_the_last_four_november_runs() -> None:
+    """Release target holds the four runs of 2026-11-27 to 2026-11-30."""
     frame = synthetic_frame(runs=[day(2026, 11, d) for d in (26, 27, 28, 29, 30)])
     target = drv.release_target(frame=frame)
     assert sorted(target["init_time"].unique().to_list()) == [
-        day(2026, 11, d) for d in (28, 29, 30)
+        day(2026, 11, d) for d in (27, 28, 29, 30)
     ]
     with pytest.raises(ValueError, match="no rows"):
-        drv.release_target(frame=frame.filter(pl.col("init_time") < day(2026, 11, 28)))
+        drv.release_target(frame=frame.filter(pl.col("init_time") < day(2026, 11, 27)))
 
 
 def table(*, shift: float = 0.0, rows: int = 5) -> pl.DataFrame:
@@ -430,3 +430,26 @@ def test_read_out_13_is_sorted_capped_and_matches_the_stored_level_function(
 def test_modules_are_importable_by_name() -> None:
     """Modules are importable by name."""
     assert importlib.import_module("e00812_a2_release") is drv
+
+
+def test_delivery_levels_equal_the_contracts() -> None:
+    """Check the hard-coded delivery levels against the contract's."""
+    from contracts.common import DELIVERY_QUANTILES
+
+    assert tuple(DELIVERY_QUANTILES) == drv.DELIVERY_LEVELS
+
+
+def test_launcher_guards_the_gpu_before_the_two_fit_phases() -> None:
+    """Check the launcher's GPU guard, GPU stop line, and `gates` phase line."""
+    import subprocess
+
+    script = Path(__file__).resolve().parent / "e00812_phases.sh"
+    text = script.read_text()
+    assert subprocess.run(["bash", "-n", str(script)], check=False).returncode == 0
+    assert 'case "$name" in refit_gate | a2_release) gpu_guard_or_exit ;; esac' in text
+    assert '$2=="GPU" {s+=$5}' in text
+    assert '$2=="CPU" {s+=$5}' in text
+    assert "want gates && run_phase gates" in text
+    assert "exit 8" in text
+    assert "exit 75" in text
+    assert "exit 76" in text

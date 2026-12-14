@@ -16,20 +16,21 @@ Modes (exactly one):
 - `--release` fits the release refit of 2026-12-01 with the ten seeds 310 to 319. The refit month
   has no target rows, so `split_rows` is given one probe row per farm dated at the refit (it lands
   only in the target, which the driver discards), and the training function runs on the training
-  rows that `split_rows` returns. The GPU table of each seed covers the runs of 2026-11-28 to
+  rows that `split_rows` returns. The GPU table of each seed covers the four runs of 2026-11-27 to
   2026-11-30, whose weather is observed before the refit.
 - `--levels` (CPU only) reads the saved networks at experiment 807's 13 delivery levels with
   experiment 807's `fractions_at_levels`. It runs the read-out gate (the networks of the refit gate,
   read at the 11 stored levels, against experiment 795's stored table by experiment 807's
   `judge_gaps`), the CPU-versus-GPU check of the release networks against the GPU tables that
-  `--release` wrote, and writes the 13-level table of the runs of 2026-11-28 to 2026-11-30. With
-  `--december` (after `e00812_december_inputs.py`) it writes the 13-level table of the December
+  `--release` wrote, and writes the 13-level table of the four runs of 2026-11-27 to 2026-11-30.
+  With `--december` (after `e00812_december_inputs.py`) it writes the 13-level table of the December
   runs instead.
 
 A fit asserts that every training half-hour is before the cut-off (the refit minus one day, and
 never after `CUTOFF`) and every training run before the refit. Each job appends a line to
 `time_log.csv`. A failure writes a record with the exception message and traceback to the failure
-folder and exits with code 3; exit code 75 belongs to the launcher's GPU guard.
+folder and exits with code 3. The launcher's GPU guard (exit codes 75, 76, and 8) runs before the
+fit starts.
 
     PYTHONPATH=<folders of experiments 666, 742, 745, 791, 792, 795, 808, and the pinned 807> \
         OMP_NUM_THREADS=1 taskset -c 20-23 .venv/bin/python \
@@ -71,6 +72,7 @@ import e00812_common as paths
 import numpy as np
 import polars as pl
 import torch
+from contracts.common import DELIVERY_QUANTILES as CONTRACT_DELIVERY_LEVELS
 from studies.pv_dataset import pv_sites
 
 REQUIRED: Final[dict[ModuleType, Iterable[str]]] = {
@@ -136,6 +138,7 @@ DELIVERY_LEVELS: Final[tuple[float, ...]] = (
     0.99,
 )
 """The 13 delivery levels, as experiment 807 reads them."""
+assert tuple(CONTRACT_DELIVERY_LEVELS) == DELIVERY_LEVELS, "levels differ from the contract"
 DELIVERY_QUANTILES: Final[tuple[str, ...]] = tuple(
     f"q{round(v * 100):02d}" for v in DELIVERY_LEVELS
 )

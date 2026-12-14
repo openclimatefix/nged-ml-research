@@ -6,7 +6,9 @@ refuses any output path outside `DATA_DIR`, and `E00812_DATA_DIR` redirects `DAT
 smoke test.
 """
 
+import json
 import os
+import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
@@ -39,6 +41,8 @@ CLIMATOLOGY_DIR: Final[Path] = DATA_DIR / "climatology"
 SCORE_DIR: Final[Path] = DATA_DIR / "scores"
 CHART_DIR: Final[Path] = DATA_DIR / "charts"
 BUNDLE_DIR: Final[Path] = DATA_DIR / "bundle"
+FARM_ORDER_PATH: Final[Path] = SCORE_DIR / "farm_label_order.json"
+"""The private order of the anonymous farm labels, drawn once from operating-system entropy."""
 TIME_LOG_PATH: Final[Path] = DATA_DIR / "time_log.csv"
 FAILURE_DIR: Final[Path] = DATA_DIR / "failures"
 
@@ -84,3 +88,37 @@ def safe_output(*, path: Path) -> Path:
         msg = f"refusing to write outside {DATA_DIR}: {resolved}"
         raise ValueError(msg)
     return resolved
+
+
+def farm_label_order(*, time_series_ids: list[int], path: Path = FARM_ORDER_PATH) -> list[int]:
+    """Return the private order of the farms behind the labels "Farm 1", "Farm 2", and so on.
+
+    The order is drawn from the operating system's entropy the first time and stored at `path`, so
+    it is fixed for every later call and cannot be recomputed from a seed in the repository. It is
+    never derived from a farm's name or identifier.
+
+    Args:
+        time_series_ids: The farms' identifiers.
+        path: Where the private order is stored; it must be inside `DATA_DIR`.
+
+    Returns:
+        The identifiers, in label order: the first identifier is "Farm 1".
+
+    Raises:
+        ValueError: If the stored order does not hold exactly these farms.
+    """
+    target = safe_output(path=path)
+    ids = sorted(time_series_ids)
+    if target.exists():
+        order = [int(v) for v in json.loads(target.read_text())["order"]]
+        if sorted(order) != ids:
+            msg = "the stored label order does not hold exactly these farms"
+            raise ValueError(msg)
+        return order
+    order = list(ids)
+    secrets.SystemRandom().shuffle(order)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"order": order}, indent=2))
+    tmp.rename(target)
+    return order

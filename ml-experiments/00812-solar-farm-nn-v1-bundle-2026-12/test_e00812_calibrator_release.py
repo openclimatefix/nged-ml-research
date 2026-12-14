@@ -181,3 +181,22 @@ def test_row_gaps_flags_missing_rows_and_measures_the_largest_gap() -> None:
 def test_release_seeds_are_8070_to_8074() -> None:
     assert release.RELEASE_SEEDS == (8070, 8071, 8072, 8073, 8074)
     assert np.all(np.diff(release.RELEASE_SEEDS) == 1)
+
+
+def test_zero_rows_removed_is_read_from_the_stored_loss_files() -> None:
+    seeds = [9980, 9981, 9982]
+    assert release.stored_zero_rows_removed(seeds=seeds) is None
+    release.write_json(
+        payload={"zero_rows_removed": 41, "seed": 9980}, path=release.loss_path(seed=9980)
+    )
+    release.write_json(
+        payload={"zero_rows_removed": 41, "seed": 9981}, path=release.loss_path(seed=9981)
+    )
+    assert release.stored_zero_rows_removed(seeds=seeds) == 41
+    release.write_json(
+        payload={"zero_rows_removed": 7, "seed": 9982}, path=release.loss_path(seed=9982)
+    )
+    with pytest.raises(ValueError, match="disagree"):
+        release.stored_zero_rows_removed(seeds=seeds)
+    for seed in seeds:
+        release.loss_path(seed=seed).unlink()
