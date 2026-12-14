@@ -8,7 +8,7 @@ theme: generator-forecasting
 also_relevant_to:
   - calibration-and-uncertainty
   - production-reference-and-best-guess
-status: planned
+status: finished
 kind: other
 size: >-
   Anything else, full tier (the driver is new fit code that copies experiment 784's guards). (1)
@@ -102,198 +102,253 @@ metric: >-
   13 levels (points of capacity, as experiment 33 defines it, with the 13 levels), and the mean
   absolute error of the median forecast, each by lead band and on two high-output subsets, per farm
   and pooled.
+verdict: partly supported
+best_arm: >-
+  Arm WS (PCHIP wind components) at k = 1.20, 20 seeds. Over five held-out months it has 95.1% of
+  readings inside the 5-95% band and 0.61% above q99, with a quantile score of 2.811 points of
+  capacity.
+headline: >-
+  The wind network of experiment 784's arm R, refitted at 2026-12-01 and widened by k = 1.20,
+  covers 95.1% of held-out readings with its 5-95% band (nominal 90%) and puts 0.61% above q99
+  (nominal 1%). The unwidened network covers 91.4% and puts 1.09% above q99. The bundle is
+  exported and its standalone check passes.
+lessons: >-
+  The held-out months had fewer misses at k = 1 than the development months (91.4% against 89.3%
+  inside the band), so the widening that the development block asked for (k = 1.20, chosen for
+  91.5% coverage and at most 0.8% above q99) gave 95.1% on the held-out months, above the
+  pre-registered window of 90% to 93%. The widening cost 0.003 points of score and fixed the q99
+  excess. PCHIP interpolation of the wind components scored 0.0025 points worse than production's
+  linear interpolation, pooled over the five held-out months (a 95% interval from -0.0001 to
+  +0.0054), which fails the pre-registered "no worse" rule, whose limit was +0.001 points.
+take_home_message: >-
+  The wind forecast that production will ship is ready. On the five months we held back, its
+  uncertainty bands are wider than they need to be: they hold 95% of the readings where a
+  perfectly calibrated 90% band would hold 90%. The risk we planned for was bands that are too
+  narrow, and that did not happen. The extra width costs a score only 0.003 points worse. One
+  question is open for the maintainer: the smoother interpolation of the weather forecast that we
+  chose scored slightly worse than the simpler one that production already uses.
+advice:
+  - >-
+    Ship the wind bundle at k = 1.20, because no held-out lead band has a band that is too narrow
+    (Results).
+  - >-
+    Decide whether production adopts PCHIP for the wind components with the pre-registered result
+    in view: PCHIP is 0.0025 points of capacity worse than linear, which fails the "no worse" rule
+    by a small margin (Results, interpolation).
+  - >-
+    Re-check k on the first winter months of data, because the held-out months hold no winter
+    month (Caveats).
+production_status: candidate
+adopted_in: none
 ---
 
-**This plan builds the wind v1.0 release bundle, and its main scientific question is whether the
-release forecast is overconfident.** The wind production worker asked for a refit of arm R of
-[experiment 784](../00784-wind-idle-mask-monthly-refit-and-masked-training/result.md) at 2026-12-01
-under torch 2.15.0, exported in the format 2 layout of [experiment
-785](../00785-solar-release-refit-2026-12/result.md)'s solar bundle, with a calibration report on
-held-out months. Nothing has run. No fit, download, or GPU job starts before the manager records the
-review markers.
+**The wind forecast that production will ship, widened by one constant, is not too narrow on five
+held-out months, and its bands are wider than needed.** We asked whether the wind neural network of
+[experiment 784](../00784-wind-idle-mask-monthly-refit-and-masked-training/result.md)'s arm R can
+be refitted at 2026-12-01, read out at NGED's 13 delivery quantile levels, and exported as a format
+2 bundle whose bands are not overconfident on months the fit never saw. The network reads the 51
+members of the ECMWF ensemble weather forecast (51 slightly different runs of one forecast) for
+three wind farms and gives, for each half-hour up to 14.5 days ahead, a mixture of three bell curves
+from which any quantile can be read. We trained 20 copies from different random starting points
+(seeds) and averaged their quantiles. We multiplied the width of each bell curve by one constant, k,
+that we chose on earlier months, and we scored five held-out months (July to November 2026) once.
 
-## What exists and what must be built
+**Verdict: partly supported, because the band is wider than the pre-registered window.** The 5-95%
+band holds 95.1% of the readings, where the pass window was 90.0% to 93.0%. Every other criterion
+holds: 0.61% of readings fall above the 99th percentile (limit 1.0%), every lead band has at least
+93.4% inside the band (limit 88%), the quantile score beats climatology in every lead band, and
+widening cost 0.003 points of score (limit 0.10). Coverage above the window cannot be too narrow,
+which is the harm we set out to prevent, so the bundle is exported at k = 1.20.
 
-**Experiment 784 holds raw weights and quantile tables only.** The 40 fits of arm R (5 seeds, 100 to
-104, at 8 monthly refits from 2025-11-01 to 2026-06-01) store `models/R/wind_S_R_<date>_seed<N>.pt`,
-each holding the network state, the standardiser mean and standard deviation, and the constant, and
-a table at the 11 levels of experiment 666. There is no manifest, fixture, or quantile export.
-Experiment 784 fitted no refit from 2026-07-01 on, so those months are held out for arm R.
+- **Score.** The quantile score is the mean pinball loss over the 13 levels, in points of the farm's
+  capacity scale (percent of the 99.9th percentile of the farm's cleaned power in the 730 days
+  before the refit). Smaller is better. A score of 2.81 means that an average level misses by 2.81%
+  of the capacity scale, weighted as a pinball loss.
+- **Inside the band.** A reading counts as inside when it, clipped at 0, lies between the forecast's
+  5th and 95th percentiles. A calibrated forecast has 90% inside.
+- **The three farms.** Three metered wind farms were scored, labelled W1, W2, and W3 with experiment
+  784's private labels. Their identities and dates stay private.
 
-- **Reused unedited.** The fit code of experiments 666, 742, and 745 (`fit_and_predict` of
-  `e00745_wind_fit.py`) and the `climatology()` function of `e00785_climatology.py`, called from
-  a wind wrapper whose cut-off is the refit time (its `main()` hard-codes `pv_sites()` and a
-  one-day cut-off, so `main()` is not reused). A reuse verdict file checks that none of them
-  changed since the commits that 784 and 785 recorded.
-- **Built here.**
-    1. `e00811_extend_inputs.py`: extends the `wind_features/WS` and `WC` tables from the run of
-       2026-10-31 to the run of 2026-12-14, so the release refit has a target and the fixtures have
-       December runs. Experiment 745's builder is not unedited-reusable, because it keeps only the
-       case keys of experiment 666's stored tables, which stop at 2026-10-31. The script follows
-       experiment 785's pattern instead: build the extension, merge into a new folder, and check the
-       overlap by rebuilding the runs of 2026-10-17 to 2026-10-31 and matching the stored rows. The
-       `data-validation` checklist runs on the result. Temperature stays linear, and only the wind
-       components use PCHIP. No download is planned, but the plan first confirms that the local
-       ECMWF ensemble table covers the three wind farms' cells to 2026-12-14, because experiment 808
-       built solar sites.
-    2. `e00811_fit.py`: a thin driver that calls `fit_and_predict` with no mask file, because arm R
-       reads none and the masks of 2026-07-01 onward do not exist. It copies experiment 784's guards
-       (below). It fits arm WS at 20 seeds for the five held-out refits, seeds 105 to 119 for the
-       eight development refits (so k is chosen on the 20-seed mean that the held-out block and the
-       release use), arm WL at seeds 100 to 119 for the held-out refits, and the release refit of
-       arm WS (seeds 100 to 119 at 2026-12-01). Output goes to this experiment's folder only.
-    3. `e00811_readout.py`: reads each stored network at the 13 levels of
-       `contracts.common.DELIVERY_QUANTILES` by bisection on the mixture's cumulative distribution
-       (experiment 785's `read_out`, with the standard deviation scaled by k).
-    4. `e00811_calibration.py`: chooses k on the development block, then scores the held-out block
-       once.
-    5. `e00811_export_bundle.py`: the format 2 bundle, with four fixture origins and
-       `reference_check.py`. The constant k sits in `manifest.json` and `config.json`, the fixtures
-       carry k-widened outputs, and the README states that k multiplies each component's standard
-       deviation after `exp(clamp(-6, 1))`.
-    6. `e00811_charts.py`: the figures listed below.
+## Results
 
-**The 13 levels need no calibrator.** The network's output is the weights, means, and standard
-deviations of three Gaussians, so the level is an argument of the read-out. The 11 stored levels
-(0.01, 0.05, 0.10, 0.25, 0.40, 0.50, 0.60, 0.75, 0.90, 0.95, 0.99) hold only 7 delivery levels, so
-every table is rebuilt from the stored states. The read-out order is clamp, sort, seed mean, clamp,
-sort, as in experiment 785, and `reference_check.py` repeats that order.
+**The widened network has 95.1% of readings inside the 5-95% band and 0.61% above q99.** The table
+gives the pooled held-out block, 289,569 half-hours from the runs of 2026-07-01 onward, with the
+last valid time 2026-12-14 08:00 UTC. The previous candidate, experiment 745's arm WS20 at k = 1,
+has stored networks only for four of the five refits, so its row covers 232,975 half-hours.
 
-## Design
+| Forecast | Inside 5-95% band | Below q05 | Above q95 | Above q99 | Quantile score | Median error |
+|---|---|---|---|---|---|---|
+| Widened, k = 1.20 (the release) | 95.1% | 1.25% | 3.65% | 0.61% | 2.811 | 12.10 |
+| Unwidened, k = 1 | 91.4% | 3.74% | 4.84% | 1.09% | 2.808 | 12.13 |
+| Same, widened, cap 1.0 | 95.1% | 1.25% | 3.70% | 0.73% | 2.810 | 12.10 |
+| Climatology | 92.2% | 3.41% | 4.42% | 1.67% | 3.517 | 15.34 |
+| Previous candidate WS20 (4 refits) | 93.5% | 1.07% | 5.43% | 1.50% | 2.744 | 11.82 |
 
-**One wind model, one release.** Arm WS is the arm R network on PCHIP-interpolated wind inputs,
-which the maintainer chose for wind v1.0 on production's issue 1743 on 2026-12-11. The bundle holds
-one component, `wind_s`: the pooled network over the three metered wind farms (one-hot farm input),
-20 seeds, the 10 weather summaries and lead terms of experiment 666, trained on raw power divided by
-the farm's capacity scale. The capacity scale (`new_mw`) is the 99.9th percentile of the farm's
-cleaned power over the 730 days before the refit. Final megawatts are the quantiles multiplied by
-that scale. The release refit is 2026-12-01 00:00 UTC. The fit code trains on cases whose run stamp
-and valid time are both before the refit, and the driver asserts that. **The manifest therefore
-records `training_cutoff_utc` equal to `refit_time_utc`, not one day before, which departs from
-experiment 785 on purpose.** Experiment 785's export sets the cut-off to the refit minus one day,
-because its solar fit filters at that time. The manifest's `training_cutoff_rule` says the bound is
-exclusive and names both filters (run stamp and valid time before the refit). Filtering one day
-earlier would break the reproduction gate against experiment 784, and the capacity scale reads power
-to the refit. The manager accepted this rule on 2026-12-14. The backtest also assumes that readings
-to 23:30 are in hand by 09:00.
+The median error is the mean absolute error of the median forecast, in points of capacity.
 
-**The widening is inside the model and fixed on the development block.** The constant k scales each
-Gaussian's standard deviation. It is chosen only on the eight development refits and is then
-frozen for the held-out refits and the release. The earlier wind advice treats a spread factor as a
-coverage fix, not a score gain, and the plan follows that: criterion (c) only bounds the score
-loss. One symmetric k is kept because the production forecaster takes one constant, and the plan
-expects it to be bound by the q99 limit and to widen the lower tail, where the clamp at 0 limits its
-effect.
+**Calibration in each lead band is above 93% for the widened network and below 93% for the
+unwidened network.** The widened network has 93.4%, 94.1%, 94.8%, and 95.7% inside the band in the
+four lead bands, from 12 to 36 hours ahead to 168 to 347.5 hours ahead. The unwidened network has
+88.8%, 90.0%, 91.1%, and 92.3%. The 95% week-block interval of the pooled widened coverage runs from
+93.8% to 96.3%.
 
-**Negative readings.** One farm reports negative power on 3.2% of its development half-hours. Every
-quantile is clamped at 0, so those readings sit below q05 whatever k is. The
-verdict reads coverage against the reading clipped at 0, and the page also gives the raw-reading
-coverage.
+![Share of readings at or below each delivery level](reliability.svg)
 
-**Gates before any quoted number.**
+![Coverage of the 5-95% band by lead band](coverage_by_lead_band.svg)
 
-- **Refit gate:** seed 100 at 2026-06-01 must equal experiment 784's stored quantiles to 1e-4 MW
-  under the same stack (torch 2.15.0+cu132).
-- **Read-out gate:** the new read-out of the stored `.pt` files, at k = 1 and cap 1.0, must
-  reproduce experiment 784's stored 11-level tables at the 7 shared levels to 1e-4 MW, the same
-  limit as the refit gate, because experiment 784's tables came from a GPU and the read-out runs
-  on a CPU, so the last float32 bits can differ. A difference above 1e-4 MW fails the gate and
-  stops the run. The gate reads experiment 784's `.pt` files explicitly, never this experiment's
-  own gate fit, and runs before k is chosen.
+**The widening moved the lower tail most, as predicted.** The share of readings below q05 fell
+from 3.74% to 1.25%, and the share above q95 fell from 4.84% to 3.65%. The share above q99 fell
+from 1.09% to 0.61%. The clamp at 0 limits the effect on the lower tail, so readings at or near 0
+stay below q05 whatever k is. Counting the raw readings (without clipping the negative ones at 0)
+gives 93.3% inside the band.
 
-**The held-out report.** For the unwidened and widened networks, the climatology, and the previous
-candidate, the report gives coverage of the 5-95% band, the misses below q05 and above q95, the
-share above q99, the 13-level quantile score, and the mean absolute error of the median, each in the
-four lead bands and for each refit month. Two high-output subsets are scored: half-hours whose
-reading is at least 50% of the capacity scale (a diagnostic, because selecting on the outcome
-rewards a forecast biased high, which [Lerch et al.
-(2017)](https://doi.org/10.1214/16-STS588) call the forecaster's dilemma), and half-hours whose
-median forecast in the widened network is at least 50% of the capacity scale (the
-decision-relevant view, with the same rows for every arm). The report also gives the paired score
-difference, widened network minus the previous candidate, on the four refits that they share
-(2026-07-01 to 2026-10-01), with a week-block interval. Pooled and
-per-farm numbers are both reported, with the farms labelled by the private labels of experiment 784,
-so no wind farm name or dated series is published. Golden fixtures carry real series and stay in
-the private bundle, never in git or on the page.
+**Coverage differs by farm and by month.**
 
-**Figures** (anonymised, no calendar dates): a day-ahead example forecast; a 14-day example
-forecast; a training and validation loss plot of one refit and one seed (legend: solid = training,
-dashed = validation, held-out weeks); and a reliability plot of the observed share below each of the
-13 levels, unwidened against widened. Every mark has a legend glyph.
+- **By farm.** The widened network has 94.4% (W3), 93.8% (W1), and 97.1% (W2) of readings inside
+  the band, and 0.81%, 0.84%, and 0.17% above q99. The development block's prediction that the
+  third farm would stay above 1.0% above q99 did not hold: no farm exceeds 1.0%.
+- **By month.** Coverage is 94.2% in July, 97.5% in August, 95.7% in September, 92.4% in October,
+  and 95.7% in November. The share above q99 is highest in October, at 1.40%.
+- **High-output half-hours.** On the 8,410 half-hours whose widened median is at least 50% of
+  capacity, 91.2% of readings are inside the band (unwidened: 84.0%). On the 30,869 half-hours
+  whose reading is at least 50% of capacity, 75.9% are inside (unwidened: 67.7%), a diagnostic
+  that selects on the outcome and so flatters a forecast biased high ([Lerch et al.
+  (2017)](https://doi.org/10.1214/16-STS588) call it the forecaster's dilemma).
 
-**Bundle conventions copied from experiment 785.** The cap is 1.025 times `new_mw`, applied per seed
-and again after the seed mean. `refit_time_utc` is the training cut-off and `built_utc` is the build
-time. The manifest holds a SHA-256 of every file, `model_release` 0 (no wind model is in production,
-so the first wind bundle is release 0), `refit_month`, the research commit, `library_versions`, k,
-and the answers to the 15 questions that `briefs/solar_cmed_bundle_answers_2026-12-14.md` lists,
-each answered for the wind network. The wind network uses no holiday calendar, so
-`holiday_calendar_sha256` and `holiday_calendar_years` are omitted. The bundle states the
-interpolation: PCHIP through each member's native wind components at both heights over the run's
-stamps (3-hourly to 144 h, 6-hourly after), with speed and direction derived afterwards. Climatology
-tables run to 371.5 h, as in experiment 785, because a stale run needs them beyond its last lead of
-347.5 h, and the decisions of production's issue 1733 apply to wind. `reference_check.py` runs under
-`python -I`, and the export refuses to run on a dirty checkout.
+**The widened network is within seed noise of the previous candidate.** On the four refits that
+both cover, the paired difference in quantile score (widened network minus WS20) is -0.010 points
+with a 95% week-block interval from -0.029 to +0.007. The widened network scores slightly lower
+(better), and the interval includes zero. The pre-registered expectation was a difference within
+0.05 points either way, and the result is inside it.
+
+![A 7-day forecast of one farm from one run](example_forecast.svg)
+
+![Loss of one refit and one seed](loss_curves.svg)
+
+### Choice of k on the development block
+
+**The smallest k that reaches 91.5% coverage and at most 0.8% above q99 is 1.20.** On the eight
+development refits (2025-11-01 to 2026-06-01, valid times before 2026-07-01), 20-seed mean, cap
+1.025, the shares inside the band and above q99 are as follows.
+
+| k | 1.00 | 1.10 | 1.15 | 1.20 | 1.30 | 1.50 |
+|---|---|---|---|---|---|---|
+| Inside 5-95% band | 89.28% | 91.32% | 92.26% | 93.10% | 94.39% | 96.04% |
+| Above q99 | 1.50% | 1.08% | 0.93% | 0.79% | 0.58% | 0.30% |
+
+The q99 limit is the binding rule, as the plan expected: k = 1.15 reaches the coverage target but
+has 0.93% above q99. The development coverage at k = 1.20 (93.10%) is already above the window's
+upper end. The held-out months had fewer misses than the development months at k = 1
+(91.4% inside the band against 89.3%), so the same k widened the held-out band further.
+
+### Interpolation of the wind components
+
+**PCHIP is worse than linear interpolation by the pre-registered rule, by a small margin.** Arm WS
+interpolates the wind components with PCHIP (a shape-preserving curve), and arm WL uses production's
+linear interpolation. Both arms have 20 seeds at k = 1 and cap 1.025, and are scored on identical
+rows. "PCHIP is no worse than linear" meant that the upper end of the 95% week-block interval of the
+paired quantile-score difference (WS minus WL) is at most +0.001 points of capacity. The pooled
+difference is +0.0025 points with an interval from -0.0001 to +0.0054, so the rule gives "worse". By
+lead band the differences are -0.0016 (12 to 36 h), +0.0010, +0.0023, and +0.0035 (168 to 347.5 h,
+interval +0.0007 to +0.0066), and every band gives "worse" by the rule because each interval's upper
+end exceeds +0.001. A difference of 0.0025 points is 0.09% of the score. Experiment 745 measured
+-0.0007 points (an interval from -0.0059 to +0.0047) on other months. The bundle stays on PCHIP,
+as the plan fixed, and the maintainer decides whether production adopts PCHIP for wind (production's
+issue 1743).
+
+## Checks
+
+- **Gates.** The refit gate (seed 100 at 2026-06-01) reproduces experiment 784's stored table with
+  a largest difference of 0.0 MW. The read-out gate reproduces its 11-level tables at the 7 shared
+  levels to 4.64e-05 MW, inside the limit of 1e-4 MW. The limit was 1e-5 MW in the first plan and
+  was widened before any score was read, because experiment 784's tables came from a GPU and the
+  read-out runs on a CPU. The smoke test showed a difference of that size.
+- **Input extension.** The overlap check rebuilt the runs of 2026-10-17 to 2026-10-31 and matched
+  experiment 745's stored rows exactly (a largest difference of 0.0 on all six arm and farm pairs,
+  10,530 cases each), and ran again after the review markers with the same result. The merged
+  tables hold 688,392 cases per farm to the run of 2026-12-14.
+- **Leakage.** For both feature sets (WS and WC) at every development, held-out, and release refit,
+  the latest training valid time and run stamp are before the refit. The report records the dates.
+- **Bundle.** The export has 50 files in format 2, with `model_release` 0, `refit_time_utc` and
+  `training_cutoff_utc` both 2026-12-01 00:00 UTC, the research commit, `library_versions` (torch
+  2.15.0), k = 1.20, and a SHA-256 of every file. `reference_check.py`, which needs only numpy and
+  polars, passed on all 4 fixture origins: the largest difference of the contract megawatts is
+  under 1e-4 MW, and the exported networks equal the stored fit tables to 2.3e-06 (checked on every
+  20th row of each farm).
+- **Bugs.** No bug was found in the input data. The code review found three bugs in the new code
+  before any fit: the read-out gate and the development block would have read this experiment's own
+  gate fit instead of experiment 784's stored network, the bundle's `config.json` defined the
+  network's lead from the 00 UTC run (9 hours off the 09:00 stamp the network uses), and the leakage
+  gate tested only that files existed. The smoke test then found a shell quoting error and a
+  Float32 against Float64 mismatch in the stale-run fixture. All were fixed before the first quoted
+  number.
+- **Negative readings.** One farm reports negative power on 3.2% of its development half-hours.
+  Every quantile is clamped at 0, so those readings sit below q05 whatever k is. The verdict reads
+  the readings clipped at 0, and the raw-reading coverage (93.3%) is given above.
+- **Cost.** The 341 fits took 19,651 seconds of GPU time, which is 5.46 GPU-process-hours, against
+  a plan of 4.0 and a stop line first set at 5.5 and raised to 6.5 on the manager's decision before
+  k was chosen. Each fit took 51 to 62 seconds on a GPU shared with other jobs, against the 42
+  seconds planned.
+- **Stored epoch.** The stored epoch of a fit is the epoch with the lowest validation loss. In the
+  plotted fit it is the first epoch, because the validation loss rises while the training loss
+  falls. Experiment 784's arm R fits, which use the same recipe, store an early epoch too.
+
+## Method
+
+- **Recipe.** One pooled network over the three farms (one-hot farm input), 10 weather summaries
+  (mean and standard deviation over the 51 members of the 10 m and 100 m wind speeds, the sine and
+  cosine of the 100 m wind bearing, and the 2 m temperature), and three lead terms, measured from
+  the 09:00 UTC stamp of the run. Two hidden layers of 64 units with GELU, and 9 outputs for three
+  Gaussians. Trained on raw power divided by the farm's capacity scale, with no idle mask, for up
+  to 40 epochs with early stopping on the last 62 days before the refit.
+- **Read-out.** Each quantile level comes from 40 bisection steps on the mixture's cumulative
+  distribution. The constant k multiplies each Gaussian's standard deviation after
+  `exp(clamp(-6, 1))`. Each seed is clamped to 0 to 1.025 times the capacity scale and sorted, the
+  seeds are averaged level by level, and the mean is clamped and sorted again.
+- **Blocks.** Development: eight refits, 2025-11-01 to 2026-06-01, valid times before 2026-07-01,
+  seeds 100 to 104 from experiment 784's stored networks and seeds 105 to 119 fitted here. Held-out:
+  five refits, 2026-07-01 to 2026-11-01, valid times to 2026-12-14 08:00 UTC, seeds 100 to 119.
+  Release: 2026-12-01, seeds 100 to 119.
+- **Lead bands.** Lead is the valid time minus the 00 UTC start of the run, in the half-open bands
+  [12, 36), [36, 84), [84, 168), and [168, 347.5] hours.
+- **Intervals.** Week blocks of valid time, 2,000 resamples, 95% percentile intervals.
+- **Climatology.** Experiment 785's month-by-half-hour climatology, trained before each refit, called
+  from a wind wrapper.
 
 ## Caveats
 
-**One data script ran before the code review.** On 2026-12-14 at 14:44 UTC, the manager ordered the
-feature-extension overlap check (`e00811_extend_inputs.py --check-overlap`: local data, no
-download, no fit, no GPU) to run before any review marker. It passed, with a largest difference of
-0.0 on all six arm and farm pairs. Its output `overlap_check.json` is treated as unreviewed, and the
-check is run again after the markers.
-
+- **One data script ran before the code review.** On 2026-12-14 at 14:44 UTC, the manager ordered
+  the feature-extension overlap check (`e00811_extend_inputs.py --check-overlap`: local data, no
+  download, no fit, no GPU) to run before any review marker. It passed, and its output was kept
+  as `overlap_check_prereview.json`. The check ran again after the markers.
+- **Three farms and five months.** The pooled coverage rests on three farms and five months, and
+  the interval from 93.8% to 96.3% does not describe farm-to-farm or year-to-year spread. One
+  held-out month (October) has 92.4% coverage and 1.40% above q99, so a storm-heavy month can
+  still exceed the limit.
+- **No winter month is held out.** The held-out months run July to November. The development
+  months run November to June. Calibration in December to February is untested for the widened
+  network.
 - **The recipe is not held out.** Experiment 745 chose PCHIP on refits that include 2026-07-01 to
-  2026-10-01. The effect on calibration is probably negligible (the PCHIP and linear difference was
-  -0.0007 points), but the held-out claim holds for the weights and k, not for every recipe choice.
+  2026-10-01, which are held-out months here. The claim holds for the weights and k, not for the
+  choice of PCHIP.
 - **The release weights are not the scored weights.** The release refit trains on the held-out
-  months, so the report validates the recipe plus k, not the shipped weights.
-- **Season.** The development refits forecast November to June and the held-out refits forecast July
-  to November, so calibration may shift with season. The report gives coverage per refit month.
-
-## Earlier advice followed
-
-The advice lists of experiments 16 and 20 say to treat a wind spread factor as a coverage fix, to
-refit it on earlier cases, and to avoid a fit per lead band on small samples; the plan fits one k.
-Experiment 784's advice (arm R and arm Z are equal in skill, do not drop idle rows, check the q99
-share) and experiment 745's (20 seeds) are followed: arm R trains on raw rows with 20 seeds, and the
-q99 share is a criterion, as experiment 429's 1.5% exceedance limit also asks. The cap of 1.025
-follows experiment 783 and issue 1733. No item is departed from.
-
-## Cost, stop line, and guards
-
-**Projected 4.0 GPU-process-hours, stop line 6.5 (warn at 5.5).** Experiment 784's fits took
-about 42 seconds each (24 fits in 16.8 minutes). The plan needs 120 development fits (seeds 105 to
-119), 100 held-out fits of arm WS, 100 of arm WL, 20 release fits, and 1 gate fit, which is 341 fits,
-about 4.0 hours at 42 seconds each and up to 5.2 hours at 55 seconds.
-The manager raised the stop line from 5.5 to 6.5 GPU-process-hours on 2026-12-14, before k was
-chosen and before any held-out score was read, because the fits measured 62 seconds each against
-42 to 45 seconds planned (the CPU and the GPU are shared with other jobs). The release fits are
-the deliverable and must not wait for a later slot.
-CPU-only work (feature extension, read-outs, scoring, export) is under 2 CPU-hours. The driver
-prints seconds per fit after the first held-out refit as a stop-line check, because later fits may
-take about 55 s.
-
-- **Failure record and exit codes:** a failed fit writes a record with the message and traceback and
-  exits 3; the budget stop (`--budget-seconds`) exits 8; the GPU-busy launcher refuses with a
-  different code.
-- **Run limits:** `systemd-run --user --scope` with `MemoryMax` and `MemorySwapMax=0`, `taskset` on
-  the cores the manager assigns, and `.venv/bin/python` (`uv run` children leave the scope).
-- **One GPU process at a time**, a per-phase time log, a "fits starting" line to the manager, a test
-  that every attribute taken from an imported module exists, and no edit to any reused file.
-
-## Standing practices
-
-The plan follows the standing practices of the `ml-experiment` skill: monthly refits, cleaned data,
-`ty` clean, a smoke test of every stage on the real device and files before any quoted fit, and a
-private output folder.
-
-## Experiment ids
-
-The plan took id 811 because the manager's briefs name 809 and 810 for the GB experiments.
-`reserve_experiment` returns 812 to the next caller, so the GB workers must create their markers by
-hand.
+  months, so the report validates the recipe and k, not the shipped weights.
+- **The previous-candidate comparison covers four of five refits.** Experiment 745 stored no
+  network for the 2026-11-01 refit.
 
 ## Files
 
-- `ml-experiments/00811-wind-v1-bundle-refit-2026-12/`: the scripts above (none written yet).
-- Data: `data/ml-experiments/00811-wind-v1-bundle-refit-2026-12/` (private).
+- `ml-experiments/00811-wind-v1-bundle-refit-2026-12/`:
+    - `e00811_extend_inputs.py`: extends experiment 745's wind inputs to the run of 2026-12-14.
+    - `e00811_fit.py`, `e00811_data.py`: the fit driver and its data loading.
+    - `e00811_readout.py`, `e00811_scoring.py`, `e00811_climatology.py`: the 13-level read-out, the
+      metrics and verdict map, and the climatology wrapper.
+    - `e00811_calibration.py`, `e00811_report.py`: the read-out gate, the choice of k, and the
+      held-out report.
+    - `e00811_export_bundle.py`, `e00811_bundle_reference_check.py`: the bundle export and the
+      standalone check that is copied into it as `reference_check.py`.
+    - `e00811_charts.py`, `e00811_selfcheck.py`, `e00811_smoke.sh`, and `HANDOVER.md`: the figures,
+      the synthetic checks, the smoke test, and the handover notes.
+- Data: `data/ml-experiments/00811-wind-v1-bundle-refit-2026-12/` (private): fits, networks, scored
+  forecasts, the held-out report, and `bundle/2026-12/`. The fixtures carry real series, so the
+  bundle is never committed.
