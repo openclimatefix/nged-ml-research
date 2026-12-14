@@ -130,7 +130,8 @@ that reaches 90% coverage, and a held-out coverage up to 93% passes.
 
 **The held-out report.** For the unwidened and the widened network, the climatology, and the previous
 candidate, the report gives: coverage of the 5-95% band; the share of readings above q99; the 13-level
-quantile score; the mean absolute error of the median; each in four lead bands (12 to 36 h, 36 to 84 h,
+quantile score; the mean absolute error of the median; each in four lead bands (12 to 36 h,
+36 to 84 h,
 84 to 168 h, and 168 to 348 h after the run stamp) and on high-output half-hours (readings of at least
 50% of the capacity scale). The pooled and per-farm numbers are both reported, with farms labelled
 by the private labels of experiment 784, so no wind farm name or dated series is published.
