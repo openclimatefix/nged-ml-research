@@ -1135,13 +1135,18 @@ def test_a_smoke_run_reads_its_own_step_0_tables_once_it_has_built_them(tmp_path
     settings = SETTINGS
     real = e00799_gate.experiment_dir(settings=settings)
     vintages = "vintages.parquet"
-    base = e00799_d1_step0.BASE_FOLDER
+    base = e00799_d1_step0.BASE_COMPLETE
     assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=vintages) == real
     (tmp_path / "tables").mkdir()
     (tmp_path / "tables" / vintages).write_bytes(b"")
     assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=vintages) == tmp_path
     assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=base) == real
-    (tmp_path / "tables" / base).mkdir()
+    (tmp_path / "tables" / e00799_d1_step0.BASE_FOLDER).mkdir()
+    (tmp_path / "tables" / "step0_base" / "2015.parquet").write_bytes(b"")
+    assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=base) == real
+    with pytest.raises(FileNotFoundError, match=r"complete\.json"):
+        e00799_d1_step0.read_base(tables=tmp_path / "tables", cutoff=date(2021, 1, 1))
+    (tmp_path / "tables" / base).write_text("{}")
     assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=base) == tmp_path
 
 
@@ -1411,10 +1416,10 @@ def test_the_attribution_verdict_has_six_outcomes_checked_in_order() -> None:
     assert six["outcome"] == 6
 
 
-def test_c5_uses_its_bootstrap_lower_bound_and_the_wider_upper_bound() -> None:
-    """C5 is a family contrast: a t interval that is wider below does not change outcome 4 or 5."""
+def test_c5_uses_the_wider_of_the_two_intervals_on_both_sides() -> None:
+    """A t interval that is wider below moves outcome 5 to outcome 6, as for the other contrasts."""
     c5 = contrast_dict(estimate=8.0, lower=-5.0, upper=21.0) | {"t_lower": -40.0}
-    assert verdict_for(c5=c5)["outcome"] == 5  # the wider lower bound -40 would give outcome 6
+    assert verdict_for(c5=c5)["outcome"] == 6
     sign_disagreement = contrast_dict(estimate=-30.0, lower=-80.0, upper=-10.0) | {"t_upper": 5.0}
     assert verdict_for(c5=sign_disagreement)["outcome"] == 6
 

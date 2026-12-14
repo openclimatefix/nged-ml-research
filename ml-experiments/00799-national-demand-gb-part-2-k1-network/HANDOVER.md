@@ -81,7 +81,9 @@ stages need the three markers `d1_code_review`, `d1_fixed_code_review`, and `d1_
 2. **Smoke step 0.** Run `e00799_d1_step0.py build --smoke` into the same smoke folder. It reads the
    world tables from the smoke folder (`data_root(holds="vintages.parquet")`) and writes
    `tables/step0_base/` there. A later smoke chain reads `step0_base` from the smoke folder once it
-   exists (`data_root(holds="step0_base")`), and the real folder otherwise.
+   exists (`data_root(holds="step0_base/complete.json")`), and the real folder otherwise. The build writes
+   `complete.json` last, so an interrupted build is refused and must be rerun; a `step0_base`
+   built before the marker existed must be rebuilt.
 3. **Weather tables.** The launcher and the readers refuse with exit code 10 until the GB ERA5 and
    CAMS tables exist, hold the planned columns and at least 1,000,000 rows, and span 2015-01-01 to
    the first day of the last development fold. The validated tables are the manager's go.
@@ -102,9 +104,8 @@ Choices the plan left open, for the write-up:
 - **The placebo's clock-change days** (a demand day of 24 hours given a donor day of 23 or 25 hours)
   are dropped from both `K1-P` and the placebo, and each chain prints and records their count in
   `summary.json` (`step0.clock_change_days_dropped`).
-- **C5's lower bound** in the six-outcome mapping is the 99.29% bootstrap bound; its upper bound is
-  the wider of the bootstrap and t bounds, which is the sign-agreement rule of the production flag.
-  D-C2 to D-C4 use the wider bound on both sides.
+- **C5's bounds** in the six-outcome mapping are the wider of the 99.29% bootstrap bound and the
+  t bound on both sides, as for D-C2 to D-C4.
 - **D-C4** in `d1_e200.json` is read against `k1` and says so (`reference_arm`); in `d1_final.json`
   it is read against the comparator arm that the control check selected.
 - **The ERA5-to-ENS shift** is in each chain's `summary.json` (`standardiser_shift_by_step`), with

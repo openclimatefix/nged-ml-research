@@ -90,6 +90,8 @@ FIRST_NON_ND_DAY: Final[date] = date(2014, 12, 1)
 """The day the raw ND is read from, so the first demand day's week-lag fallback (14 days back plus
 the search) has values."""
 BASE_FOLDER: Final[str] = "step0_base"
+BASE_COMPLETE: Final[str] = f"{BASE_FOLDER}/complete.json"
+"""Written last by the build; a base folder without it is an interrupted build and is refused."""
 VINTAGES_FILE: Final[str] = "step0_vintages.parquet"
 REPORT_FILE: Final[str] = "step0_build_report.json"
 SOLAR_COLUMN: Final[str] = "downward_short_wave_radiation_flux_surface_mean"
@@ -257,6 +259,7 @@ def build_base_tables(*, settings: RunSettings, root: Path) -> dict[str, Any]:
     vintages = step0_vintages(regional=regional, hourly=hourly)
     out = tables_dir(root=root)
     (out / BASE_FOLDER).mkdir(parents=True, exist_ok=True)
+    (out / BASE_COMPLETE).unlink(missing_ok=True)
     vintages.write_parquet(out / VINTAGES_FILE)
     shares: dict[str, dict[str, float]] = {}
     for year in range(FIRST_DEMAND_DAY.year, last_day.year + 1):
@@ -288,6 +291,7 @@ def build_base_tables(*, settings: RunSettings, root: Path) -> dict[str, Any]:
         "lag_missing_shares": shares,
     }
     (out / REPORT_FILE).write_text(json.dumps(report, indent=1, default=str))
+    (out / BASE_COMPLETE).write_text(json.dumps({"last_day": str(last_day)}))
     regional_rows = sum(v["rows"] for k, v in shares.items() if k.startswith("regional"))
     regional_missing = sum(
         v["rows"] * v["day_lag_missing_share"]
@@ -314,8 +318,11 @@ def read_base(*, tables: Path, cutoff: date) -> pl.DataFrame:
         The rows, sorted by series and time.
 
     Raises:
-        FileNotFoundError: If the build step has not written the base tables.
+        FileNotFoundError: If the build step has not written the base tables, or did not finish.
     """
+    if not (tables / BASE_COMPLETE).exists():
+        msg = f"{tables / BASE_FOLDER} has no complete.json; rerun `e00799_d1_step0.py build`"
+        raise FileNotFoundError(msg)
     paths = sorted((tables / BASE_FOLDER).glob("*.parquet"))
     if not paths:
         msg = f"{tables / BASE_FOLDER} holds no base rows; run `e00799_d1_step0.py build` first"
@@ -534,7 +541,7 @@ def build_step0(
     if problem is not None:
         raise FileNotFoundError(problem)
     country = settings.country
-    tables = tables_dir(root=data_root(settings=settings, root=root, holds=BASE_FOLDER))
+    tables = tables_dir(root=data_root(settings=settings, root=root, holds=BASE_COMPLETE))
     cutoff = step0_cutoff_date(arm=arm, month=month)
     end = local_midnight_utc(country=country, day=cutoff)
     vintages = pl.read_parquet(tables / VINTAGES_FILE)

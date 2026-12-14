@@ -281,8 +281,7 @@ def attribution_verdict(
 ) -> dict[str, Any]:
     """Map `C5` and the exploratory contrasts to the plan's six outcomes, checked in order.
 
-    The bounds of D-C2 to D-C4 are the wider ones (`wider_bounds`); C5's lower bound is its
-    bootstrap bound, and its upper bound is the wider one. The outcomes are (1)
+    The bounds of every contrast are the wider ones (`wider_bounds`). The outcomes are (1)
     supported through the weather, (2) pre-training helps, cause not attributed, (3) no gain beyond
     extra training of the threshold's size, (4) small gain, (5) not supported, and (6) inconclusive.
     Without the placebo (`d_c3` and `placebo_minus_k1` None), outcome 1 cannot be reached and a
@@ -300,10 +299,7 @@ def attribution_verdict(
         `outcome` (1 to 6), `label`, and `under_trained` (whether `K1` is under-trained: `D-C4`'s
         upper bound below zero).
     """
-    # C5 is a family contrast at 99.29%: its lower bound is the bootstrap bound, and its upper bound
-    # is the wider of the two, which is the sign-agreement rule of `zero_threshold_verdict`.
-    c5_low = float(c5["bootstrap_lower"])
-    c5_high = wider_bounds(result=c5)[1]
+    c5_low, c5_high = wider_bounds(result=c5)
     c2_low, c2_high = wider_bounds(result=d_c2)
     estimate = float(c5["estimate"])
     placebo_ok = False
