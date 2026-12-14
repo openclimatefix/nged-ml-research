@@ -5,7 +5,7 @@ Draws four SVG charts into `docs/ml-experiments/00811-<slug>/` from the held-out
 13 delivery levels, how often they fall inside the 5-95% band in each lead band, one 7-day example
 forecast, and the training and validation loss of one refit.
 
-**The farms carry only an anonymised label and the axes carry no calendar date.**
+**The farms carry only an anonymised label, and no axis or title carries a date or a month.**
 `E00784_LABEL_SEED` holds the private seed of experiment 784's farm labels. The script reads it from
 the environment and never writes or prints it.
 
@@ -35,7 +35,7 @@ UNWIDENED_NAME: Final[str] = "Unwidened (k = 1)"
 WIDENED_NAME: Final[str] = "Widened (k = 1.2)"
 ARM_COLOURS: Final[dict[str, str]] = {UNWIDENED_NAME: ocf.DATA_BLUE, WIDENED_NAME: ocf.BRAND_ORANGE}
 EXAMPLE_REFIT: Final[str] = "2026-10-01"
-"""The refit month of the example forecast, named in the page's text, never on an axis."""
+"""The refit month of the example forecast; no title, label, or text names it."""
 LOSS_REFIT: Final[str] = "2026-03-01"
 LOSS_SEED: Final[int] = 105
 
@@ -101,7 +101,7 @@ def reliability_chart(*, rows: pl.DataFrame, forecasts: dict[str, np.ndarray]) -
     )
     points = (
         alt.Chart(frame)
-        .mark_line(point=True, strokeWidth=LINE_WIDTH, aria=False)
+        .mark_line(strokeWidth=LINE_WIDTH, aria=False)
         .encode(x=x, y=y, color=colour, strokeDash=dash)  # ty: ignore[missing-attribute]
     )
     return alt.layer(diagonal, points).properties(
@@ -213,21 +213,23 @@ def example_chart(*, rows: pl.DataFrame, forecasts: dict[str, np.ndarray]) -> al
         ),
     )
     y = alt.Y("q50:Q", title="Output (% of capacity)", scale=alt.Scale(domain=[0, 105], nice=False))
-    kinds = ["5-95% band", "Median forecast", "Reading"]
-    colour_of = {
-        "5-95% band": ocf.DATA_BLUE_LIGHT,
-        "Median forecast": ocf.DATA_BLUE,
-        "Reading": ocf.BLACK_1,
-    }
+    band_name = "5-95% band"
+    line_kinds = ["Median forecast", "Reading"]
+    line_colours = [ocf.DATA_BLUE, ocf.BLACK_1]
     colour = alt.Color(
         "kind:N",
-        scale=alt.Scale(domain=kinds, range=[colour_of[k] for k in kinds]),
+        scale=alt.Scale(domain=line_kinds, range=line_colours),
         legend=alt.Legend(title=None, orient="top", symbolType="stroke", symbolStrokeWidth=3),
     )
+    fill = alt.Fill(
+        "kind:N",
+        scale=alt.Scale(domain=[band_name], range=[ocf.DATA_BLUE_LIGHT]),
+        legend=alt.Legend(title=None, orient="top", symbolType="square", symbolOpacity=0.6),
+    )
     band = (
-        alt.Chart(data.with_columns(kind=pl.lit("5-95% band")))
+        alt.Chart(data.with_columns(kind=pl.lit(band_name)))
         .mark_area(opacity=0.6, aria=False)
-        .encode(x=x, y=alt.Y("q05:Q"), y2="q95:Q", color=colour)  # ty: ignore[missing-attribute]
+        .encode(x=x, y=alt.Y("q05:Q"), y2="q95:Q", fill=fill)  # ty: ignore[missing-attribute]
     )
     median = (
         alt.Chart(data.with_columns(kind=pl.lit("Median forecast")))
@@ -244,7 +246,7 @@ def example_chart(*, rows: pl.DataFrame, forecasts: dict[str, np.ndarray]) -> al
         height=260,
         title=alt.TitleParams(
             [
-                f"A 7-day forecast of farm {labels[site]} from one run in held-out month 2026-10",
+                f"A 7-day forecast of farm {labels[site]} from one run in a held-out month",
                 "Widened network (k = 1.2). Output is a share of the farm's capacity scale.",
             ],
             anchor="start",
@@ -277,22 +279,35 @@ def loss_chart() -> alt.TopLevelMixin:
         title="Mixture negative log-likelihood (lower is better)",
         scale=alt.Scale(zero=False),
     )
-    legend = alt.Legend(title=None, orient="top", symbolStrokeWidth=3, symbolType="stroke")
+    stored = "Stored epoch"
+    series = [*kinds, stored]
+    legend = alt.Legend(title=None, orient="top", symbolStrokeWidth=3, symbolSize=160)
     dash = alt.StrokeDash(
-        "kind:N", scale=alt.Scale(domain=kinds, range=[[1, 0], [6, 3]]), legend=legend
+        "series:N", scale=alt.Scale(domain=series, range=[[1, 0], [6, 3], [1, 0]]), legend=legend
     )
     colour = alt.Color(
-        "kind:N", scale=alt.Scale(domain=kinds, range=[ocf.DATA_BLUE, ocf.DATA_BLUE]), legend=legend
+        "series:N",
+        scale=alt.Scale(domain=series, range=[ocf.DATA_BLUE, ocf.DATA_BLUE, ocf.BRAND_ORANGE]),
+        legend=legend,
+    )
+    shape = alt.Shape(
+        "series:N",
+        scale=alt.Scale(domain=series, range=["stroke", "stroke", "diamond"]),
+        legend=legend,
     )
     lines = (
-        alt.Chart(frame)
+        alt.Chart(frame.with_columns(series=pl.col("kind")))
         .mark_line(strokeWidth=LINE_WIDTH, aria=False)
-        .encode(x=x, y=y, strokeDash=dash, color=colour)  # ty: ignore[missing-attribute]
+        .encode(x=x, y=y, strokeDash=dash, color=colour, shape=shape)  # ty: ignore[missing-attribute]
     )
     marker = (
-        alt.Chart(frame.filter((pl.col("kind") == "Validation loss") & (pl.col("epoch") == best)))
-        .mark_point(shape="diamond", filled=True, size=160, color=ocf.BRAND_ORANGE, aria=False)
-        .encode(x=x, y=y)  # ty: ignore[missing-attribute]
+        alt.Chart(
+            frame.filter(
+                (pl.col("kind") == "Validation loss") & (pl.col("epoch") == best)
+            ).with_columns(series=pl.lit(stored))
+        )
+        .mark_point(filled=True, size=160, opacity=1.0, aria=False)
+        .encode(x=x, y=y, strokeDash=dash, color=colour, shape=shape)  # ty: ignore[missing-attribute]
     )
     return alt.layer(lines, marker).properties(
         width=WIDTH_PX - 90,
@@ -300,10 +315,7 @@ def loss_chart() -> alt.TopLevelMixin:
         title=alt.TitleParams(
             [
                 "Loss of one refit and one seed, by epoch",
-                (
-                    "Solid: training loss. Dashed: validation loss on the held-out weeks. "
-                    "Orange diamond: the stored epoch."
-                ),
+                ("Solid: training loss. Dashed: validation loss on the held-out weeks."),
             ],
             anchor="start",
             fontSize=14,
