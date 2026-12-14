@@ -15,3 +15,10 @@
 - Run with `PYTHONPATH=$(python e00804_paths.py)`, `.venv/bin/python`, cores 26 to 31.
 - Any edit to this folder changes the fingerprint: re-run `python e00804_gate.py pin` only if an
   imported module was meant to change (it should not), and record the markers again.
+- Switching the reference source to `804` after the first stage C launch changes `screen.json`, so
+  the launcher refuses stage C until `logs/inputs_C.json` is removed by hand (it pins the screen
+  files). `repro` always compares with experiment 802's stored chain, so it still runs after the
+  switch. A rescreen that changes the combined arm leaves the old combined chains unscored (the
+  screen record says `combined_stale`); delete them before running the new combined arm.
+- A killed launcher: SIGTERM and SIGINT log the running chain at kill time. After a SIGKILL, the next
+  launch logs the chain up to its newest staging file (a lower bound, flagged in the log line).

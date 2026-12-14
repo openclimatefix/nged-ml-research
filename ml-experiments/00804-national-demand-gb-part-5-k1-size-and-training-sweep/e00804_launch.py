@@ -32,6 +32,7 @@ import argparse
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -169,23 +170,68 @@ def record_inputs(*, root: Path, phase: str) -> str | None:
     return None
 
 
+def newest_write(*, root: Path, job: Job) -> datetime | None:
+    """Return the newest file time under the chain's staging folders, or None if there is none.
+
+    A chain that is killed leaves its staging folder (`.s<seed>.<pid>.tmp`) behind, and the
+    newest file time in it bounds how long the chain ran.
+    """
+    folder = chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed).parent
+    times = [
+        path.stat().st_mtime
+        for staging in folder.glob(f".s{job.seed}.*.tmp")
+        for path in (staging, *staging.rglob("*"))
+    ]
+    return datetime.fromtimestamp(max(times), tz=UTC) if times else None
+
+
 def log_killed_chain(*, root: Path, log_path: Path) -> None:
-    """Add a time-log line for a chain that a killed launcher left running, if there is one."""
+    """Add a time-log line for a chain that a killed launcher left running, if there is one.
+
+    The line ends at the newest file time in the chain's staging folder, or at the chain's start
+    (zero seconds) if the chain wrote nothing, so a relaunch long after the kill adds no hours. The
+    seconds are then a lower bound, and the message says so. A marker whose launcher is still alive
+    is left alone.
+
+    Args:
+        root: The output folder.
+        log_path: The time log.
+    """
     marker = root / "logs" / "running.json"
     if not marker.exists():
         return
     job = json.loads(marker.read_text())
+    if job.get("launcher_pid") and job["launcher_pid"] != os.getpid():
+        try:
+            os.kill(job["launcher_pid"], 0)
+        except OSError:
+            pass
+        else:
+            return
     start = datetime.fromisoformat(job["start"])
+    entry = Job(phase=job["phase"], arm=job["arm"], month=job["month"], seed=job["seed"])
+    written = newest_write(root=root, job=entry)
+    end = min(datetime.now(tz=UTC), max(start, written)) if written else start
     append_log(
         log_path=log_path,
-        job=Job(phase=job["phase"], arm=job["arm"], month=job["month"], seed=job["seed"]),
+        job=entry,
         device=job["device"],
         start=start,
-        end=datetime.now(tz=UTC),
+        end=end,
         code=-9,
-        message="the launcher was killed during this chain; the seconds run to the next launch",
+        message="the launcher was killed during this chain; the seconds are a lower bound",
     )
     marker.unlink()
+
+
+class Interrupted(Exception):
+    """Raised in the launcher by SIGTERM or SIGINT, so the running chain is logged at kill time."""
+
+
+def _raise_interrupted(signum: int, frame: object) -> None:
+    del frame
+    msg = f"signal {signum}"
+    raise Interrupted(msg)
 
 
 def screen_record(*, root: Path) -> dict | None:
@@ -312,6 +358,8 @@ def main() -> None:  # noqa: PLR0912, PLR0915
     parser.add_argument("--gpu-share-gb", type=float, default=3.0)
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
+    signal.signal(signal.SIGTERM, _raise_interrupted)
+    signal.signal(signal.SIGINT, _raise_interrupted)
     if args.phase == "smoke" and not args.smoke:
         print("Refused: the smoke phase needs --smoke.", file=sys.stderr)
         sys.exit(EXIT_PHASE_REFUSED)
@@ -371,10 +419,11 @@ def main() -> None:  # noqa: PLR0912, PLR0915
                     "seed": job.seed,
                     "device": args.device,
                     "start": start.isoformat(),
+                    "launcher_pid": os.getpid(),
                 }
             )
         )
-        process = subprocess.run(
+        child = subprocess.Popen(
             chain_command(
                 job=job,
                 device=args.device,
@@ -384,13 +433,29 @@ def main() -> None:  # noqa: PLR0912, PLR0915
                 root=root,
             ),
             env=env,
-            preexec_fn=worker_preexec,
-            check=False,
+            preexec_fn=worker_preexec,  # noqa: PLW1509 - as in 799
         )
+        try:
+            returncode = child.wait()
+        except Interrupted:
+            child.terminate()
+            try:
+                child.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+            append_log(
+                log_path=log_path, job=job, device=args.device, start=start,
+                end=datetime.now(tz=UTC), code=-15,
+                message="the launcher was stopped by a signal during this chain",
+            )  # fmt: skip
+            (root / "logs" / "running.json").unlink(missing_ok=True)
+            print("Stopped by a signal; the running chain was logged.", flush=True)
+            sys.exit(EXIT_CHAIN_FAILED)
         end = datetime.now(tz=UTC)
         (root / "logs" / "running.json").unlink(missing_ok=True)
         message = None
-        if process.returncode:
+        if returncode:
             failure = chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed).with_name(
                 f"s{job.seed}.failure.json"
             )
@@ -398,9 +463,9 @@ def main() -> None:  # noqa: PLR0912, PLR0915
             failed += 1
         append_log(
             log_path=log_path, job=job, device=args.device, start=start, end=end,
-            code=process.returncode, message=message,
+            code=returncode, message=message,
         )  # fmt: skip
-        if job.arm not in timed_arms and stage and not args.smoke and not process.returncode:
+        if job.arm not in timed_arms and stage and not args.smoke and not returncode:
             timed_arms.add(job.arm)
             hours = (end - start).total_seconds() / SECONDS_PER_HOUR
             per_chain = stage.estimate_gpu_hours / stage.chains

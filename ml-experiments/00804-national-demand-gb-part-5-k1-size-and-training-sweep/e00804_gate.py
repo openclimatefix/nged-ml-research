@@ -151,11 +151,16 @@ def reference_source(*, root: Path) -> str:
     return json.loads(path.read_text())["source"] if path.exists() else "802"
 
 
+def stored_reference_root() -> Path:
+    """Return experiment 802's data folder, which `repro` always compares with."""
+    return ML_EXPERIMENTS_DATA_DIR / REFERENCE_EXPERIMENT_SLUG
+
+
 def reference_root(*, root: Path) -> Path:
     """Return the data folder whose `chains/k1-ns` the contrasts read as the reference."""
     if reference_source(root=root) == "804":
         return root
-    return ML_EXPERIMENTS_DATA_DIR / REFERENCE_EXPERIMENT_SLUG
+    return stored_reference_root()
 
 
 def tables_hash() -> str:

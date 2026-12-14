@@ -60,6 +60,7 @@ from e00804_gate import (
     reference_source,
     require_markers,
     rows_root,
+    stored_reference_root,
 )
 from e00804_paths import REPO_ROOT
 from e00804_settings import (
@@ -364,17 +365,15 @@ def provenance(*, root: Path) -> None:
 def repro(*, root: Path) -> None:
     """Compare the refitted K1-Ns chain of stage `repro` with the stored chain of the reference.
 
-    The layout, the standardiser, the target scale, the number of knots, and the row counts must be
+    The stored chain is always experiment 802's, whatever the reference source. The layout, the
+    standardiser, the target scale, the number of knots, and the row counts must be
     equal. Each step's epochs may differ by at most `REPRO_EPOCH_TOLERANCE`, and the test MAE by at
     most `REPRO_MAE_TOLERANCE_MW`. The result is written to `scores/repro.json`.
 
     Args:
         root: The 804 output folder.
     """
-    if reference_source(root=root) != "802":
-        msg = "repro compares with experiment 802's stored chain; the reference source is 804"
-        raise RuntimeError(msg)
-    ref = reference_root(root=root)
+    ref = stored_reference_root()
     stored = chain_dir(root=ref, arm=REFERENCE_ARM, month=REPRO_MONTH, seed=REPRO_SEED)
     mine = chain_dir(root=root, arm=REFERENCE_ARM, month=REPRO_MONTH, seed=REPRO_SEED)
     a = json.loads((stored / "summary.json").read_text())
@@ -548,10 +547,15 @@ def screen_scores(*, root: Path) -> dict[str, Any]:
         and chain_dir(root=root, arm=COMBINED_ARM, month=SCREEN_MONTHS[0], seed=0).exists()
     ):
         combined = SweepArm(**record["combined"])
-        row = screen_row(arm=combined, root=root, hours=hours, reference=reference)
-        record["combined_row"] = row
-        if row["advances"]:
-            record["confirm"] = [*record["confirm"], COMBINED_ARM]
+        try:
+            row = screen_row(arm=combined, root=root, hours=hours, reference=reference)
+        except RuntimeError as error:
+            print(f"The combined arm's chains are stale and are not scored: {error}")
+            record["combined_stale"] = str(error)
+        else:
+            record["combined_row"] = row
+            if row["advances"]:
+                record["confirm"] = [*record["confirm"], COMBINED_ARM]
     return record
 
 
@@ -735,6 +739,19 @@ def confirm(*, root: Path) -> None:
     print(f"Verdict: {overall}")
 
 
+def _own_chain_is_current(*, folder: Path, name: str, root: Path) -> bool:
+    """Return whether an own chain has the current code fingerprint and its arm's current hash."""
+    path = root / "scores" / "combined_arm.json"
+    combined = SweepArm(**json.loads(path.read_text())) if path.exists() else None
+    try:
+        require_own_chain_current(
+            folder=folder, arm_sha=arm_fingerprint(arm=arm_by_name(name=name, combined=combined))
+        )
+    except RuntimeError, KeyError:
+        return False
+    return True
+
+
 def checks(*, root: Path) -> None:
     """Write the median minus the mean of the 11 stored quantiles, per series, for every arm.
 
@@ -763,9 +780,8 @@ def checks(*, root: Path) -> None:
             done = path.parent / "done.json"
             if not done.exists():
                 continue
-            if (
-                folder.parent.parent == root
-                and json.loads(done.read_text()).get("fingerprint") != code_fingerprint()
+            if folder.parent.parent == root and not _own_chain_is_current(
+                folder=path.parent, name=folder.name, root=root
             ):
                 continue
             frames.append(

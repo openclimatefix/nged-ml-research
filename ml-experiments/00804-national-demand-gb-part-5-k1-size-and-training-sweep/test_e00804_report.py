@@ -112,6 +112,7 @@ def world(monkeypatch, tmp_path) -> tuple[Path, Path, pl.DataFrame]:
         monkeypatch.setattr(module, name, value)
     monkeypatch.setattr(e00804_report, "scored_hours", lambda *, months: _hours(months))
     monkeypatch.setattr(e00804_report, "reference_root", lambda *, root: ref)
+    monkeypatch.setattr(e00804_report, "stored_reference_root", lambda: ref)
     monkeypatch.setattr(e00804_report, "rows_root", lambda: tmp_path / "rows799")
     return own, ref, hours
 

@@ -257,8 +257,8 @@ def test_the_default_arm_trains_exactly_as_the_799_trainer_does() -> None:
     assert train(reference, patched=False) == train(ours, patched=True)
 
 
-def test_every_arm_reads_the_same_column_list_as_k1_ns() -> None:
-    """Every arm's step has the layout of K1-Ns's step of that name, with the NESO column in it."""
+def test_the_shared_base_arm_has_k1_ns_columns_at_every_step() -> None:
+    """Every arm trains on `base_arm()`, so its steps have K1-Ns's layouts with the NESO column."""
     from e00799_world import layout_for
     from e00804_chain import base_arm
     from e00804_settings import BASE_ARM_799, ONE_CHANGE_ARMS, RUN_SETTINGS

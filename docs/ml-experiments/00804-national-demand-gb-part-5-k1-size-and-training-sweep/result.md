@@ -162,8 +162,8 @@ and a check compares its layout with the layout stored in a K1-Ns chain's `summa
   The layout, the standardiser, the target scale, the number of knots, and the row counts must be
   equal; each step's epochs may differ by at most 3, and the test MAE by at most 15 MW (below the
   20 MW advance margin; GPU arithmetic is not exactly reproducible). The launcher refuses stage S1
-  until `scores/repro.json` records a pass. A failure stops the sweep and goes to the manager. The
-  check applies only while the reference is read from experiment 802's folder.
+  until `scores/repro.json` records a pass. A failure stops the sweep and goes to the manager.
+  The stored chain is always experiment 802's, even after a switch to stage R.
 - **Provenance.** `e00804_report.py provenance` compares the code fingerprint recorded in each
   reference chain's `done.json` with the fingerprint of experiment 802's folder at commit
   `e611216e4`, and the code review diffs the K1-Ns path of 802's chain script against 799's chain. A
@@ -232,8 +232,9 @@ chain; at the line the run stops and the manager decides.
   subclass of 799's `GbK1` that rebuilds the encoders, the lag encoder, the mixer, and the series
   embedding at the arm's widths and depths. Input columns, rows, and look-ahead rules are K1-Ns's
   (NESO's forecast is the one known at
-  the origin, which 799's look-ahead test asserts for the column), and a test compares each arm's
-  column list with K1-Ns's (`test_every_arm_reads_the_same_column_list_as_k1_ns`).
+  the origin, which 799's look-ahead test asserts for the column), and every arm trains on the one
+  `base_arm()` (K1-Ns's columns), which a test compares with K1-Ns's layout at each step
+  (`test_the_shared_base_arm_has_k1_ns_columns_at_every_step`).
 - **Training regime:** experiment 710's two-step recipe as 799 runs it. The learning rates come
   from `dataclasses.replace` on 799's steps. `e00804_model.patched_training` sets
   `e00799_train.WEIGHT_DECAY`

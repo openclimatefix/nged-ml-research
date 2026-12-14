@@ -9,6 +9,7 @@ import ast
 import importlib
 import json
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -226,3 +227,54 @@ def test_stage_r_needs_the_reference_to_be_named_804(tmp_path) -> None:
     assert e00804_launch.refuse_phase(root=tmp_path, phase="R") is None
     assert len(plan_jobs(phase="R")) == 41 * len(SEEDS)
     assert len(plan_jobs(phase="repro")) == 1
+
+
+def _marker(root, *, pid: int, start: str) -> None:
+    (root / "logs").mkdir(exist_ok=True)
+    marker = {"phase": "repro", "arm": "k1-ns", "month": "2025-07", "seed": 0, "device": "cuda",
+              "start": start, "launcher_pid": pid}  # fmt: skip
+    (root / "logs" / "running.json").write_text(json.dumps(marker))
+
+
+def test_a_relaunch_long_after_a_kill_adds_no_hours_to_the_stop_lines(tmp_path) -> None:
+    long_ago = "2020-01-01T00:00:00+00:00"
+    _marker(tmp_path, pid=2**22 + 1, start=long_ago)  # a pid that is not running
+    log = tmp_path / "logs" / "time_log.jsonl"
+    e00804_launch.log_killed_chain(root=tmp_path, log_path=log)
+    entry = json.loads(log.read_text())
+    assert entry["exit_code"] == -9
+    assert entry["seconds"] == 0.0
+    assert e00804_launch.stop_reason(log_path=log, phase="repro") is None
+
+
+def test_a_killed_chains_line_ends_at_its_newest_staging_file(tmp_path) -> None:
+    start = datetime.now(tz=UTC) - timedelta(seconds=60)
+    _marker(tmp_path, pid=2**22 + 1, start=start.isoformat())
+    staging = tmp_path / "chains" / "k1-ns" / "2025-07" / ".s0.123.tmp"
+    staging.mkdir(parents=True)
+    (staging / "model_ens.pt").write_bytes(b"x")
+    log = tmp_path / "logs" / "time_log.jsonl"
+    e00804_launch.log_killed_chain(root=tmp_path, log_path=log)
+    assert 59 < json.loads(log.read_text())["seconds"] < 120
+
+
+def test_a_marker_of_a_live_launcher_is_left_alone(tmp_path) -> None:
+    import os
+
+    _marker(tmp_path, pid=os.getppid(), start="2026-12-14T10:00:00+00:00")
+    log = tmp_path / "logs" / "time_log.jsonl"
+    e00804_launch.log_killed_chain(root=tmp_path, log_path=log)
+    assert not log.exists()
+    assert (tmp_path / "logs" / "running.json").exists()
+
+
+def test_sigterm_raises_interrupted_in_the_launcher() -> None:
+    import os
+    import signal
+
+    old = signal.signal(signal.SIGTERM, e00804_launch._raise_interrupted)
+    try:
+        with pytest.raises(e00804_launch.Interrupted):
+            os.kill(os.getpid(), signal.SIGTERM)
+    finally:
+        signal.signal(signal.SIGTERM, old)
