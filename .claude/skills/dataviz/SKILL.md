@@ -69,6 +69,23 @@ right of any plot area, and text that is wider or narrower than the plot area be
 images" section has the full rule: run the export through `npx svgo@4 --multipass --precision=1
 --final-newline`, and look at every chart rendered to PNG before committing it.
 
+## Stacked panels
+
+**When panels repeat one kind of chart for different subjects, give the same mark the same colour
+in every panel, and name the subject in the panel's title.** If each panel is one forecast, one
+arm, or one farm, a colour for each subject says the same thing twice: once by position and once by
+colour. It also makes the reader look up the legend to find what a colour means in a panel that is
+already titled. Draw the median in one colour and its band in a lighter shade of that colour in
+every panel, and keep the observations in a second colour that is also constant. Use a different
+colour for a second subject only where one panel holds both subjects.
+
+**Set each panel's title in bold, and leave clear white space between a panel's x-axis and the
+title of the panel below.** A title that sits close to the axis above reads as that axis's label.
+The gap above a title should be clearly larger than the gap between the title and its own plot, so
+that the title visibly belongs to the panel below it. In Altair, set `title=alt.TitleParams(...,
+fontWeight="bold", anchor="start", offset=...)` and raise the `spacing` of the vertical
+concatenation until the gap above each title is about twice the gap below it.
+
 ## Axes
 
 **Label an hour-of-day axis at human divisions: 0, 6, 12, 18, and 24, or 6, 12, and 18.** A reader
