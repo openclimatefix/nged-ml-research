@@ -110,6 +110,10 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
   so results stay comparable with 806. The verdict reads R0. Rows with the sun at or below the
   horizon are not scored; the serving rule for them is zero quantiles, as the night clamp of
   experiment 668 does, and a test asserts it.
+- **The elevation rule was checked.** On October 2025 at two farms (651 and 650 half-hours in the
+  stored input tables), `elevation_deg > 0` from experiment 792's inputs and the apparent elevation
+  that pvlib gives at the end label minus 15 minutes (the rule of experiments 666 and 792) differ on
+  0 rows, with a largest gap of 0.0 degrees, because the stored column is built from that rule.
 - **References on the enlarged rows.** E0, A2, and A2S are scored on R0 as well. Their stored tables
   hold at least some half-hours with the sun 0 to 5 degrees up (a one-month check found 1,145 such
   rows, minimum elevation 0.004 degrees); a Step 1 check counts them over every fold and fails if a
