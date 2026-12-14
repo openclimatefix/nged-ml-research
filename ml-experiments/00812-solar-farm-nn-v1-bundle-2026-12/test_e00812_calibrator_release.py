@@ -187,14 +187,17 @@ def test_zero_rows_removed_is_read_from_the_stored_loss_files() -> None:
     seeds = [9980, 9981, 9982]
     assert release.stored_zero_rows_removed(seeds=seeds) is None
     release.write_json(
-        payload={"zero_rows_removed": 41, "seed": 9980}, path=release.loss_path(seed=9980)
+        payload={"zero_rows_removed": {"train": 41, "stop": 3}, "seed": 9980},
+        path=release.loss_path(seed=9980),
     )
     release.write_json(
-        payload={"zero_rows_removed": 41, "seed": 9981}, path=release.loss_path(seed=9981)
+        payload={"zero_rows_removed": {"train": 41, "stop": 3}, "seed": 9981},
+        path=release.loss_path(seed=9981),
     )
-    assert release.stored_zero_rows_removed(seeds=seeds) == 41
+    assert release.stored_zero_rows_removed(seeds=seeds) == {"train": 41, "stop": 3}
     release.write_json(
-        payload={"zero_rows_removed": 7, "seed": 9982}, path=release.loss_path(seed=9982)
+        payload={"zero_rows_removed": {"train": 7, "stop": 3}, "seed": 9982},
+        path=release.loss_path(seed=9982),
     )
     with pytest.raises(ValueError, match="disagree"):
         release.stored_zero_rows_removed(seeds=seeds)

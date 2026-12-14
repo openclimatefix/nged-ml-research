@@ -88,7 +88,7 @@ gpu_guard_or_exit() {  # exit 8 at the GPU stop line, 75 or 76 if the GPU cannot
         exit 8
     fi
     busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
-    if [[ $((3 - busy)) -le 0 ]]; then
+    if [[ $((${E00812_GPU_PROCESS_LIMIT:-3} - busy)) -le 0 ]]; then
         echo "GPU busy: $busy compute processes; $PHASE not started" >&2
         exit 75
     fi

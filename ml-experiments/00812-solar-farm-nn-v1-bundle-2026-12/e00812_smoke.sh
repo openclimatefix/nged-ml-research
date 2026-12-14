@@ -59,7 +59,7 @@ then
 fi
 
 busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
-if [[ $busy -ge 3 ]]; then
+if [[ $busy -ge ${E00812_GPU_PROCESS_LIMIT:-3} ]]; then
     echo "GPU busy: $busy compute processes; smoke test not started" >&2
     exit 75
 fi

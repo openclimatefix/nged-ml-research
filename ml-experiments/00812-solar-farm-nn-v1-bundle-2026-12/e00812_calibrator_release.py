@@ -502,31 +502,33 @@ def loss_path(*, seed: int) -> Path:
     return LOSS_DIR / f"seed={seed}.json"
 
 
-def stored_zero_rows_removed(*, seeds: Sequence[int]) -> int | None:
-    """Return the count of exact-zero training rows removed, read from the stored loss files.
+def stored_zero_rows_removed(*, seeds: Sequence[int]) -> dict[str, int] | None:
+    """Return the counts of exact-zero rows removed, read from the stored loss files.
 
-    A rerun skips the seeds whose files exist, so the count is read from every stored file rather
-    than from the seeds fitted in this run.
+    A rerun skips the seeds whose files exist, so the counts are read from every stored file rather
+    than from the seeds fitted in this run. Experiment 807's fold notes give the counts as
+    `{"train": <rows>, "stop": <rows>}`, the training rows and the stopping rows removed.
 
     Args:
         seeds: The seeds to read.
 
     Returns:
-        The count, or None if no seed has a stored loss file with the count.
+        The counts, or None if no seed has a stored loss file with the counts.
 
     Raises:
         ValueError: If two stored files hold different counts.
     """
-    counts = {
-        int(json.loads(loss_path(seed=seed).read_text())["zero_rows_removed"])
-        for seed in seeds
-        if loss_path(seed=seed).exists()
-        and "zero_rows_removed" in json.loads(loss_path(seed=seed).read_text())
-    }
+    counts = set()
+    for seed in seeds:
+        if not loss_path(seed=seed).exists():
+            continue
+        stored = json.loads(loss_path(seed=seed).read_text()).get("zero_rows_removed")
+        if stored is not None:
+            counts.add(tuple(sorted((str(k), int(v)) for k, v in stored.items())))
     if len(counts) > 1:
         msg = f"the stored loss files disagree on zero_rows_removed: {sorted(counts)}"
         raise ValueError(msg)
-    return counts.pop() if counts else None
+    return dict(counts.pop()) if counts else None
 
 
 def save_seed(*, seed: int, fit: SeedFit, summary: dict[str, object]) -> None:
