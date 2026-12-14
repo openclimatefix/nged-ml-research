@@ -72,7 +72,7 @@ rows is 91% to 94%, that A2's band held only 48% to 65% of observations in the t
 and that daylight readings of exactly zero power pull C-med's 5th percentile to zero on 57% of rows
 over Y. The plan tests that explanation directly, next to the coverage term the maintainer asked for.
 
-## Addendum 3: NGED's delivery levels, the production clip, and low-sun rows
+## Addendum 3: NGED's delivery levels, the production clip, and every sun position
 
 - **13 delivery levels.** Every calibrator arm, the C-med control, and A2 are fitted and scored at
   0.01, 0.02, 0.05, 0.10, 0.20, 0.35, 0.50, 0.65, 0.80, 0.90, 0.95, 0.98, and 0.99. Experiment 806
@@ -86,7 +86,7 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
 - **Getting A2 at 13 levels.** A2's mixture can return any level, but its stored tables hold 11.
   A prediction-only pass reloads the saved A2 networks (experiment 795's seeds 310 to 319 for the
   16 monthly refits, and the extra refits that experiment 806 made for 2024-10 to 2025-07) and
-  each refit predicts the 13 levels for its own out-of-fold month (calibration rows and scored rows) and for the low-sun rows of that month, on the CPU, averaging the ten seeds quantile
+  each refit predicts the 13 levels for its own out-of-fold month (every row with the sun above the horizon), on the CPU, averaging the ten seeds quantile
   by quantile and sorting, as 795 does. No A2 refit runs. The known-answer check: the same pass,
   read at the 11 stored levels, equals 795's stored A2 tables to 1e-4 of `new_mw`, after the same ceiling at `new_mw` and the same sort as the stored tables. If the saved networks or the
   extra refits' files are missing for any refit, the worker stops and asks the manager.
@@ -101,22 +101,36 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
   stored capacity on 1,264 rows of one seed). The cap is applied to each seed's table and again after the five-seed mean (806 applied none after the mean), and the page says so. The calibrator's inputs still divide A2's quantiles
   by `new_mw`, as in 806, and the clip is converted to the same units. Scoring the same fitted
   tables with 806's clip at 1.0 times `new_mw` is the sensitivity.
-- **A2 on low-sun rows.** A descriptive table scores A2's uncalibrated 13-level quantiles on the
-  daylight rows with the sun 0 to 5 degrees up (the rows 806 never scored), by elevation band 0 to
-  1, 1 to 2, 2 to 3, and 3 to 5 degrees (A2's training rows stop at 5 degrees, if experiment 795's rows do, so its quantiles there are an extrapolation; the page labels them so): the number of rows, the share with exactly zero observed
-  power, the mean observed power and mean median forecast in points of capacity, the pinball loss at
-  q05, q50, and q95, inside90, and the share above q99. The rows follow the same cleaning as the
-  scored rows. The table lets the maintainer choose the rule for those rows from numbers; no arm is
-  scored on them.
+- **Every sun position.** The solar forecast must handle half-hours at every sun position, so this
+  experiment drops experiment 806's exclusion of rows with the sun below 5 degrees and its fallback
+  to A2's uncalibrated quantiles at low sun. The calibrator is trained, stopped, and scored on every
+  row with the sun above the horizon (apparent elevation above 0 degrees, by the rule that
+  experiment 806's row builder used). The primary scored row set R0 is all such rows. The set R5, the
+  rows with the sun at least 5 degrees up, is 806's row set and is scored too, as a secondary table,
+  so results stay comparable with 806. The verdict reads R0. Rows with the sun at or below the
+  horizon are not scored; the serving rule for them is zero quantiles, as the night clamp of
+  experiment 668 does, and a test asserts it.
+- **References on the enlarged rows.** E0, A2, and A2S are scored on R0 as well. Their stored tables
+  hold at least some half-hours with the sun 0 to 5 degrees up (a one-month check found 1,145 such
+  rows, minimum elevation 0.004 degrees); a Step 1 check counts them over every fold and fails if a
+  reference table lacks more than 0.1% of R0's rows. A2 is re-predicted on R0 by the prediction pass
+  (the 13 levels need it anyway), and A2S is rebuilt by 796's rule on R0 from the re-predicted A2
+  quantiles if its stored tables lack rows. The 7.13 check of A2S stays on R5 and 11 stored levels.
+- **By sun-elevation band.** Every arm, reference or candidate, is reported by sun-elevation band
+  (0 to 5, 5 to 15, 15 to 30, and above 30 degrees): number of rows, CRPS in points of capacity,
+  inside90, share above q99, bias, and the share of observed zeros. Low-sun rows have small power and
+  may behave differently. V-clean's zero-row rule keeps its 5-degree threshold, because zero power at
+  low sun can be real.
 
 ## Step 1: diagnostics with no fit
 
 - Coverage of A2's band and of C-med's band on the training rows and on the scored rows of every fold
   (reuses 806's stored tables), to test the shift explanation.
+- The row counts of R0 and R5 by origin month and by band, and the stored references' coverage of R0.
 - Counts of exact-zero daylight rows (sun at least 5 degrees up and, for a sensitivity count, at least 10) by
   origin month, by farm label (ranked, no ID), and by farm-day share of zeros (at least 80% of the
   day's daylight half-hours), and the rule that finds them. This is a data bug to document under
-  "Data bugs found". Scored rows stay unchanged in every arm.
+  "Data bugs found". Scored rows (R0) stay unchanged in every arm.
 - Coverage of every arm under the production upper clip, 1.025 times `new_mw` (primary), with 806's
   clip at 1.0 times `new_mw` (inside90 95.28% for C-med; every stored 806 figure used this clip) and a
   clip at the stored effective capacity (94.16%) as sensitivities.
