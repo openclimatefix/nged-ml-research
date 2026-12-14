@@ -22,3 +22,7 @@
   screen record says `combined_stale`); delete them before running the new combined arm.
 - A killed launcher: SIGTERM and SIGINT log the running chain at kill time. After a SIGKILL, the next
   launch logs the chain up to its newest staging file (a lower bound, flagged in the log line).
+- The smoke test cannot exercise `repro`, `screen`, or `confirm`, which need real chains.
+- The `repro` chain's overrun limit is 72 s against a typical 35 to 40 s. GPU contention can make the
+  launcher exit with the stop-line code after the chain has finished; the chain stays valid, and
+  the manager is told.
