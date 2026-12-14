@@ -63,7 +63,7 @@ which makes production's check enforce them.
   weather columns and 7 ensemble standard deviations; 21 date-time columns (solar cosine zenith
   and azimuth, two hour harmonics, day-of-week indicators, and the bank-holiday, Christmas, and
   COVID-period columns); 2 lead columns; 9 lag columns; and 14 trailing-weather and previous-day
-  CAMS columns. The bundle's `config.json` states how the CAMS columns were filled in training.
+  CAMS columns.
 - **Lags.** The newest lag is 7 half-hours older than the native origin. The day lag and the week
   lag step back in whole days and weeks from the target, as `config.json` states. A lag value is
   cleaned power divided by effective capacity, with a missing flag and an age column, and a missing
