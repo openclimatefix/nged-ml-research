@@ -172,6 +172,18 @@ cause is known, do not compare a score over the rows present before and after la
 score the generators on the rows present, and also on a version that fills solar night half-hours
 with 0.
 
+**Drop a solar farm's exact-zero daytime readings from a calibrator's training and stopping rows
+(medium confidence, provisional).** Over the 14 origin months 2025-09 to 2026-10, 2.84% of the
+scored rows with the sun at least 5 degrees up read exactly 0 (19,336 of 680,326), concentrated in
+two of the six farms (11.98% and 3.19%), and none falls in an origin month from 2026-04 on. A
+calibrator that trained on them held 93.73% of observations inside its 5% to 95% band over Y, and
+the same calibrator trained without them held 89.74%, at an unchanged CRPS (5.331 against 5.332
+points of capacity). Cleaning also raised the share of observations below the 5th percentile from
+3.01% to 7.08%, and whether the zeros are faults or real events is not settled. Applies to
+experiments, and to production if the zeros are faults. Evidence: [experiment
+807](00807-solar-calibrator-coverage-loss/result.md), 6 farms, 2025-09 to 2026-11. The rule is
+`drop_zero_rows` in `e00807_rows.py`: `actual == 0.0` and sun elevation at least 5 degrees.
+
 **Do not clip a solar farm's forecast or reading at 100% of capacity (medium confidence,
 provisional).** In the stored solar forecasts of experiment 430, 11.3% of the daylight rows (those
 whose stored median is above zero) have a stored q95 above 100% of capacity, and 2.3% of the
