@@ -687,6 +687,7 @@ include = [
     "ml-experiments/00777-solar-effective-capacity-part-2-training-rule/analysis/*.py",
     "ml-experiments/00779-national-demand-france-part-2-k1-network/*.py",
     "ml-experiments/00799-national-demand-gb-part-2-k1-network/*.py",
+    "ml-experiments/00806-solar-a2-calibration-network/*.py",
     "ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/*.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/e00801_chain.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/e00801_model.py",
