@@ -45,6 +45,7 @@ from e00799_d1_settings import (
     EXIT_WEATHER_TABLES_ABSENT,
     STEP0_ROWS,
     D1Arm,
+    held_loss_weighted,
     knot_freeze_index,
 )
 from e00799_d1_step0 import (
@@ -56,6 +57,7 @@ from e00799_d1_step0 import (
     rows_within_months,
     select_step0_rows,
     step0_layout,
+    weight_share_within_months,
 )
 from e00799_d1_weather import weather_tables_problem
 from e00799_gate import (
@@ -190,7 +192,12 @@ def fit_chain(
                 raise RuntimeError(msg)
             frame = step0.frames[arm.step0_source]
             train_rows, held_rows = select_step0_rows(
-                settings=settings, frame=frame, month=month, cutoff=step0.cutoff, layout=layout
+                settings=settings,
+                frame=frame,
+                month=month,
+                cutoff=step0.cutoff,
+                layout=layout,
+                recency_weighted=arm.recency_weighted,
             )
         else:
             frame = ens
@@ -206,6 +213,8 @@ def fit_chain(
                 "source": arm.step0_source,
                 **assert_before_cutoff(settings=settings, rows=used, cutoff=step0.cutoff),
                 "rows_within_3_months": rows_within_months(rows=used, month=month),
+                "weight_share_within_3_months": weight_share_within_months(rows=used, month=month),
+                "recency_weighted": arm.recency_weighted,
                 "rows": used.height,
                 "clock_change_days_dropped": step0.clock_change_days,
                 "permutation": step0.donors.as_json() if arm.step0_source == "placebo" else None,
@@ -213,7 +222,8 @@ def fit_chain(
             print(
                 f"{arm.name} {month} step 0: cut-off {step0.cutoff}, latest weather "
                 f"{info['latest_weather_time']}, latest demand {info['latest_demand_time']}, "
-                f"{used.height} rows, {info['rows_within_3_months']} within 3 months, "
+                f"{used.height} rows, {info['rows_within_3_months']} within 3 months "
+                f"({info['weight_share_within_3_months']:.1%} of the step-0 weight), "
                 f"{step0.clock_change_days} placebo clock-change days dropped",
                 flush=True,
             )
@@ -248,6 +258,7 @@ def fit_chain(
             val=Tensors.of(arrays=arrays["val"], device=device),
             seed=seed * SEED_STRIDE + index,
             max_epochs=max_epochs,
+            weighted_held=held_loss_weighted(arm=arm, step=step),
         )
         results.append(result)
         counts[f"{step.name}_train_rows"] = result.train_rows
@@ -405,6 +416,7 @@ def run_chain(
                 "epoch_limit": result.stopped_by == "epoch_limit",
                 "step_max_epochs": step.max_epochs,
                 "epochs_allowed": min(step.max_epochs, max_epochs or step.max_epochs),
+                "held_loss_weighted": held_loss_weighted(arm=arm, step=step),
             }
             for result, step in zip(fitted.results, arm.steps, strict=True)
         ],

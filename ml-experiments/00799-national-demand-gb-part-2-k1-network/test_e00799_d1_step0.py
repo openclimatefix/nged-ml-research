@@ -41,17 +41,22 @@ from e00799_d1_score import (
 )
 from e00799_d1_settings import (
     D1_ARMS,
+    D1_STAGES,
     EXIT_WEATHER_TABLES_ABSENT,
     GB_799_D1,
     P_3MONTH_ARM,
     P_ARM,
     PLACEBO_ARM,
+    PW_3MONTH_ARM,
+    PW_ARM,
     RERUN_ARM,
     STEP0_ROWS,
     STEPS_PRETRAINED,
     D1Arm,
+    held_loss_weighted,
     knot_freeze_index,
     plan_jobs_d1,
+    recency_weight,
     step0_cutoff_date,
 )
 from e00799_d1_sources import CAPACITY_STEP_LIMIT, capacity_series
@@ -62,9 +67,11 @@ from e00799_d1_step0 import (
     assemble_step0,
     assert_before_cutoff,
     mask_regional_targets,
+    recency_weight_expr,
     rows_within_months,
     select_step0_rows,
     step0_layout,
+    weight_share_within_months,
 )
 from e00799_d1_weather import (
     ENS_COLUMN_MAP,
@@ -1637,3 +1644,206 @@ def test_the_new_scripts_are_hashed_by_the_gate() -> None:
     ):
         assert name in hashes
     assert {arm.name for arm in D1_ARMS}.isdisjoint({arm.name for arm in GB_799.arms})
+
+
+# --- K1-Pw: the recency weight of step 0 ---------------------------------------------------------
+
+PW = next(arm for arm in D1_ARMS if arm.name == PW_ARM)
+
+
+def test_the_recency_weight_is_1_at_the_fold_s_first_day_and_floors_at_a_quarter() -> None:
+    """The weight is 1 at age 0, about 0.993 at 7 days, 0.71 at 1 year, 0.5 at 2, 0.25 from 4."""
+    assert recency_weight(age_days=0) == 1.0
+    assert recency_weight(age_days=7) == pytest.approx(0.993, abs=0.001)
+    assert recency_weight(age_days=365) == pytest.approx(0.707, abs=0.001)
+    assert recency_weight(age_days=730) == pytest.approx(0.5)
+    assert recency_weight(age_days=1460) == pytest.approx(0.25)
+    assert recency_weight(age_days=4000) == 0.25
+    ages = list(range(0, 3000, 37))
+    weights = [recency_weight(age_days=age) for age in ages]
+    assert weights == sorted(weights, reverse=True)
+    expression = pl.DataFrame({"age": ages}).select(
+        w=recency_weight_expr(age_days=pl.col("age")).cast(pl.Float64)
+    )["w"]
+    assert expression.to_list() == pytest.approx(weights)
+
+
+def test_step_0_rows_of_k1_pw_carry_the_weight_of_their_age_and_k1_p_rows_carry_1(
+    synthetic_step0: tuple[Step0Rows, pl.DataFrame],
+) -> None:
+    """The age counts from the fold's first day; the row counts of the two arms are equal."""
+    step0, _ = synthetic_step0
+    layout = step0_layout(settings=SETTINGS, arm=PW, step=STEPS_PRETRAINED[0])
+    frame = step0.frames["era5"]
+    plain = select_step0_rows(
+        settings=SETTINGS, frame=frame, month=MONTH, cutoff=CUTOFF, layout=layout
+    )
+    weighted = select_step0_rows(
+        settings=SETTINGS,
+        frame=frame,
+        month=MONTH,
+        cutoff=CUTOFF,
+        layout=layout,
+        recency_weighted=True,
+    )
+    assert [part.height for part in plain] == [part.height for part in weighted]
+    for part in plain:
+        assert part["weight"].unique().to_list() == [1.0]
+    for part in weighted:
+        age = (pl.lit(date(2018, 7, 1)) - pl.col("local_date")).dt.total_days()
+        assert part.select(ok=(pl.col("age_days") == age).all()).item()
+        sample = part.select("age_days", "weight").unique().head(50)
+        for row in sample.iter_rows(named=True):
+            assert row["weight"] == pytest.approx(recency_weight(age_days=row["age_days"]), 1e-5)
+    assert bottom(weighted[0], "weight") < 1.0
+    assert top(weighted[0], "weight") <= 1.0
+
+
+def test_the_weight_share_of_the_last_3_months_exceeds_their_unweighted_share() -> None:
+    """Rows near the fold carry more weight under the recency weight; the share is printed."""
+    days = [date(2018, 7, 1) - timedelta(days=n) for n in range(1, 1500, 5)]
+    rows = pl.DataFrame({"local_date": days}).with_columns(
+        **{WEATHER_TIME: pl.col("local_date").cast(pl.Datetime("us"))},
+        age=(pl.lit(date(2018, 7, 1)) - pl.col("local_date")).dt.total_days(),
+    )
+    flat = rows.with_columns(weight=pl.lit(1.0))
+    weighted = rows.with_columns(weight=recency_weight_expr(age_days=pl.col("age")))
+    plain_share = weight_share_within_months(rows=flat, month=MONTH)
+    recency_share = weight_share_within_months(rows=weighted, month=MONTH)
+    assert plain_share == pytest.approx(
+        rows.filter(pl.col("age") <= 92).height / rows.height, abs=0.01
+    )
+    assert recency_share > plain_share
+    assert (
+        weight_share_within_months(rows=rows.clear().with_columns(weight=pl.lit(1.0)), month=MONTH)
+        == 0.0
+    )
+
+
+def test_only_step_0_of_a_recency_weighted_arm_has_a_weighted_held_loss() -> None:
+    """Every other step of every arm, the fine-tune and the ENS step included, is unweighted."""
+    for arm in D1_ARMS:
+        for step in arm.steps:
+            expected = arm.name in {PW_ARM, PW_3MONTH_ARM} and step.rows == STEP0_ROWS
+            assert held_loss_weighted(arm=arm, step=step) is expected
+    assert PW.step0_source == "era5"
+    assert PW.recency_weighted
+    assert not any(
+        arm.recency_weighted for arm in D1_ARMS if arm.name not in {PW_ARM, PW_3MONTH_ARM}
+    )
+
+
+def test_the_chain_weights_the_held_loss_of_step_0_of_k1_pw_only() -> None:
+    """`fit_chain` passes `weighted_held` to step 0 of `K1-Pw`, and to no step of `K1-P`."""
+    pytest.importorskip("torch")
+    e00799_d1_chain = pytest.importorskip("e00799_d1_chain")
+    month = "2021-03"
+    full = step0_layout(settings=SETTINGS, arm=P, step=STEPS_PRETRAINED[1])
+    columns = [*full.features]
+    ens = synthetic_ens(layout_columns=columns)
+    step0 = synthetic_step0_frame(ens=ens, layout_columns=columns)
+    seen: dict[str, list[bool]] = {}
+    real = e00799_d1_chain.train_step
+
+    def recording(arm_name: str) -> Any:
+        def call(**kwargs: Any) -> Any:
+            seen.setdefault(arm_name, []).append(kwargs["weighted_held"])
+            return real(**kwargs)
+
+        return call
+
+    results = {}
+    for arm in (PW, P):
+        e00799_d1_chain.train_step = recording(arm.name)
+        try:
+            results[arm.name] = e00799_d1_chain.fit_chain(
+                settings=SETTINGS,
+                arm=arm,
+                month=month,
+                seed=0,
+                device="cpu",
+                ens=ens,
+                step0=step0,
+                max_epochs=1,
+                limit_days=20,
+            )
+        finally:
+            e00799_d1_chain.train_step = real
+    assert seen[PW_ARM] == [True, False, False]
+    assert seen[P_ARM] == [False, False, False]
+    assert results[PW_ARM].step0["recency_weighted"] is True
+    assert 0.0 < results[PW_ARM].step0["weight_share_within_3_months"] <= 1.0
+    # Weighted and unweighted held-out losses differ on the same initial network, because the
+    # weights of the held rows are not all equal.
+    assert results[PW_ARM].results[0].initial_val != results[P_ARM].results[0].initial_val
+
+
+def test_the_pw_stages_are_gated_on_the_screen_gain_and_planned_on_the_right_months(
+    tmp_path: Path,
+) -> None:
+    """The full `K1-Pw` run and its 3-month variant need a screen with a gain of at least 15 MW."""
+    screen = plan_jobs_d1(settings=SETTINGS, phase="D1pw")
+    assert {job.arm for job in screen} == {PW_ARM}
+    assert len(screen) == 12
+    assert {job.month for job in screen} == set(COUNTRY.screen_months)
+    full = plan_jobs_d1(settings=SETTINGS, phase="D1pwb")
+    assert len(full) == 111
+    assert {job.month for job in full}.isdisjoint(COUNTRY.screen_months)
+    variant = plan_jobs_d1(settings=SETTINGS, phase="D1pwe")
+    assert {job.arm for job in variant} == {PW_3MONTH_ARM}
+    assert len(variant) == 12
+    (tmp_path / "scores").mkdir()
+    (tmp_path / "scores" / "d1_control_check.json").write_text(json.dumps({"passed": True}))
+    for phase in ("D1pwb", "D1pwe"):
+        assert "missing" in str(e00799_launch.d1_prerequisite_problem(root=tmp_path, phase=phase))
+    screen_file = tmp_path / "scores" / "d1_pw_screen.json"
+    screen_file.write_text(json.dumps({"advance": False}))
+    for phase in ("D1pwb", "D1pwe"):
+        assert "did not show a gain" in str(
+            e00799_launch.d1_prerequisite_problem(root=tmp_path, phase=phase)
+        )
+    screen_file.write_text(json.dumps({"advance": True}))
+    for phase in ("D1pwb", "D1pwe"):
+        assert e00799_launch.d1_prerequisite_problem(root=tmp_path, phase=phase) is None
+    assert e00799_launch.d1_prerequisite_problem(root=tmp_path, phase="D1pw") is None
+    stop = {stage.name: stage.stop_line_gpu_hours for stage in D1_STAGES}
+    assert (stop["D1pw"], stop["D1pwb"], stop["D1pwe"]) == (0.3, 5.0, 0.5)
+
+
+def test_the_screen_advances_only_on_a_mean_gain_of_15_mw() -> None:
+    """A gain of 15 MW on the mean of the 4 screen months lets the full run start."""
+    months = ["2025-01", "2025-02", "2025-03", "2025-04"]
+    gain = e00799_d1_score.pw_screen_decision(
+        differences=dict(zip(months, [-30.0, -20.0, -10.0, 0.0], strict=True))
+    )
+    assert gain["advance"] is True
+    assert gain["months_negative"] == 3
+    no_gain = e00799_d1_score.pw_screen_decision(
+        differences=dict(zip(months, [-30.0, -20.0, 10.0, 5.0], strict=True))
+    )
+    assert no_gain["advance"] is False
+    assert "did not favour recency weighting" in no_gain["wording"]
+    assert "full run was not made" in no_gain["wording"]
+
+
+def test_the_pw_wording_follows_the_bounds_of_the_amendment() -> None:
+    """The four wordings of `K1-Pw` minus `K1-P`, and the descriptive one against `K1`."""
+    wording = e00799_d1_score.pw_wording
+    above = wording(result=contrast_dict(estimate=-30.0, lower=-45.0, upper=-15.0))
+    assert "lowers the error by 30.0 MW" in above
+    assert "above the 15 MW threshold" in above
+    assert "below the 15 MW threshold" in wording(
+        result=contrast_dict(estimate=-8.0, lower=-12.0, upper=-4.0)
+    )
+    none = wording(result=contrast_dict(estimate=-5.0, lower=-30.0, upper=20.0))
+    assert none.startswith("no difference detectable at this sample size")
+    assert "60 to 65 MW" in none
+    assert "raises the error by 12.0 MW" in wording(
+        result=contrast_dict(estimate=12.0, lower=4.0, upper=20.0)
+    )
+    against = e00799_d1_score.pw_against_k1_wording(
+        result=contrast_dict(estimate=-40.0, lower=-70.0, upper=-10.0)
+    )
+    assert against == (
+        "pre-training with recency weighting is 40.0 MW (95% interval -70.0 to -10.0) below K1"
+    )

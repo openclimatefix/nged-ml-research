@@ -26,6 +26,19 @@ Modes (`--mode`):
   months, with a 95% t interval over the 4 monthly differences. Descriptive only. Writes
   `scores/d1_cutoff_sensitivity.json`.
 
+- `pw_screen`: `K1-Pw` minus `K1-P` on the 4 screen months, per month and as a mean. The full
+  `K1-Pw` run and its 3-month variant may start only if the mean is at least 15 MW below zero.
+  Writes `scores/d1_pw_screen.json`.
+- `pw_final`: `K1-Pw` minus `K1-P` on the 37 months that were not in the screen (the basis of
+  the wording) and on all 41, and `K1-Pw` minus the comparator, each at 95% through the wider of
+  the bootstrap and t intervals, with the kept step-0 epochs side by side. Exploratory: outside
+  the Bonferroni family and the attribution mapping. Writes `scores/d1_pw_final.json`.
+- `ns_screen`, `ns_final`: `K1-P-Ns` minus `K1-Ns` (802's `k1-ns` chains, read from experiment
+  802's folder) on the screen months and on all 41, and `K1-P-Ns` against NESO's 09:00 UTC forecast.
+  The 802 chains must all exist with their code fingerprint recorded and accepted through
+  `--accept-fingerprint`, or the contrast is refused with the missing chains named. Writes
+  `scores/d1_ns_screen.json` and `scores/d1_ns_final.json`.
+
 `--smoke` is not scored here: the D1 smoke chains are checked by reading their `summary.json` and
 `predictions.parquet`, because `e00799_score.py --smoke` scores only the arms of stages A to E.
 """
@@ -34,7 +47,7 @@ import argparse
 import json
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -43,9 +56,14 @@ from e00799_d1_settings import (
     D1_SETTINGS_BY_NAME,
     E200_ARM,
     K1_ARM,
+    NS_ARM,
+    NS_REFERENCE_ARM,
+    NS_REFERENCE_ARM_SETTINGS,
+    NS_REFERENCE_SLUG,
     P_3MONTH_ARM,
     P_ARM,
     PLACEBO_ARM,
+    PW_ARM,
     RERUN_ARM,
     SMOKE_MONTH,
     plan_jobs_d1,
@@ -58,6 +76,7 @@ from e00799_gate import (
     chain_fingerprint,
     check_months,
     code_fingerprint,
+    experiment_dir,
     foreign_chains,
     gate_or_smoke,
 )
@@ -73,8 +92,35 @@ from e00799_score import (
 from e00799_settings import RunSettings
 from e00799_world import source_dir
 
-ModeType = Literal["d1c", "control_check", "screen", "final", "d1e"]
-MODES: Final[tuple[ModeType, ...]] = ("d1c", "control_check", "screen", "final", "d1e")
+ModeType = Literal[
+    "d1c",
+    "control_check",
+    "screen",
+    "final",
+    "d1e",
+    "pw_screen",
+    "pw_final",
+    "ns_screen",
+    "ns_final",
+]
+MODES: Final[tuple[ModeType, ...]] = (
+    "d1c",
+    "control_check",
+    "screen",
+    "final",
+    "d1e",
+    "pw_screen",
+    "pw_final",
+    "ns_screen",
+    "ns_final",
+)
+ACCEPTING_MODES: Final[frozenset[str]] = frozenset({"ns_screen", "ns_final"})
+"""The modes that read chains of another experiment and so need `--accept-fingerprint`."""
+PW_GAIN_MW: Final[float] = 15.0
+"""The K1-Pw screen lets the full run start only if K1-Pw is at least this much below K1-P."""
+POWER_NOTE: Final[str] = (
+    "the smallest effect the experiment could detect is about 60 to 65 MW (80% power)"
+)
 HALF_OF_CHAINS: Final[float] = 0.5
 CONTROL_TOLERANCE_MW: Final[float] = 25.0
 """The control check's tolerance on the 3-seed mean and on each seed's distance from the range."""
@@ -526,12 +572,317 @@ def score_d1e(*, settings: RunSettings, root: Path, source: Path) -> None:
     write_json(path=root / "scores" / "d1_cutoff_sensitivity.json", payload=payload)
 
 
+def pw_wording(*, result: dict[str, Any]) -> str:
+    """Word `K1-Pw` minus `K1-P` by the interval bounds `[a, b]` and the estimate `d`.
+
+    Args:
+        result: A contrast from `e00799_score.contrast` (the estimate in MW).
+
+    Returns:
+        The sentence of the amendment: the gain with its interval and the 15 MW threshold, no
+        difference detectable at this sample size, or a rise in the error.
+    """
+    lower, upper = wider_bounds(result=result)
+    estimate = float(result["estimate"])
+    interval = f"95% interval {lower:.1f} to {upper:.1f}"
+    if upper < 0 and estimate <= -ATTRIBUTION_THRESHOLD_MW:
+        return (
+            f"recency weighting lowers the error by {abs(estimate):.1f} MW ({interval}), above the "
+            f"{ATTRIBUTION_THRESHOLD_MW:.0f} MW threshold"
+        )
+    if upper < 0:
+        return (
+            f"recency weighting lowers the error by {abs(estimate):.1f} MW ({interval}), below the "
+            f"{ATTRIBUTION_THRESHOLD_MW:.0f} MW threshold"
+        )
+    if lower > 0:
+        return f"recency weighting raises the error by {estimate:.1f} MW ({interval})"
+    return f"no difference detectable at this sample size ({interval}); {POWER_NOTE}"
+
+
+def pw_against_k1_wording(*, result: dict[str, Any]) -> str:
+    """Word `K1-Pw` minus `K1`, descriptively, with the same bounds."""
+    lower, upper = wider_bounds(result=result)
+    estimate = float(result["estimate"])
+    side = "below" if estimate < 0 else "above"
+    return (
+        f"pre-training with recency weighting is {abs(estimate):.1f} MW (95% interval "
+        f"{lower:.1f} to {upper:.1f}) {side} K1"
+    )
+
+
+def pw_screen_decision(*, differences: dict[str, float]) -> dict[str, Any]:
+    """Decide whether the full `K1-Pw` run may start, from the screen months' differences.
+
+    Args:
+        differences: `K1-Pw` minus `K1-P` MAE of the median in MW, by screen month, on the mean of
+            the seeds.
+
+    Returns:
+        The mean difference, the number of months below zero, `advance` (the mean is at least
+        `PW_GAIN_MW` below zero), and the screen-failure wording when it does not advance.
+    """
+    mean = sum(differences.values()) / len(differences)
+    advance = mean <= -PW_GAIN_MW
+    result: dict[str, Any] = {
+        "differences_mw": differences,
+        "mean_difference_mw": mean,
+        "months_negative": sum(value < 0 for value in differences.values()),
+        "gain_needed_mw": PW_GAIN_MW,
+        "advance": advance,
+    }
+    if not advance:
+        result["wording"] = (
+            "the screen months alone (4 months, descriptive) did not favour recency weighting, "
+            "and the full run was not made"
+        )
+    return result
+
+
+def monthly_mean_mae(*, losses: pl.DataFrame, arm: str) -> dict[str, float]:
+    """Return an arm's MAE of the median by month, averaged over the seeds, in MW."""
+    frame = losses.filter((pl.col("system") == arm) & (pl.col("origin") == "09utc"))
+    per_seed = frame.group_by("month", "seed").agg(mae=pl.col("ae").mean())
+    table = per_seed.group_by("month").agg(mae=pl.col("mae").mean()).sort("month")
+    return {str(month): float(mae) for month, mae in table.iter_rows()}
+
+
+def pair_with_bounds(
+    *, losses: pl.DataFrame, treatment: str, reference: str, months: list[str] | None = None
+) -> dict[str, Any]:
+    """Return an exploratory 95% contrast with the wider bounds, on the given months or all."""
+    scoped = losses if months is None else losses.filter(pl.col("month").is_in(months))
+    result = contrast(
+        losses=scoped,
+        origin="09utc",
+        treatment=treatment,
+        reference=reference,
+        level=SECONDARY_LEVEL,
+        block="month",
+        sensitivities=False,
+    )
+    lower, upper = wider_bounds(result=result)
+    result["wider_lower"], result["wider_upper"] = lower, upper
+    return result
+
+
+def step0_kept_epochs(
+    *, root: Path, arm: str, months: list[str], seeds: tuple[int, ...]
+) -> dict[str, float]:
+    """Return the mean kept epoch (0-based) and the mean epochs run of an arm's step 0."""
+    kept: list[int] = []
+    run: list[int] = []
+    for month in months:
+        for seed in seeds:
+            path = chain_dir(root=root, arm=arm, month=month, seed=seed) / "summary.json"
+            summary = json.loads(path.read_text())
+            step = next(entry for entry in summary["steps"] if entry["step"] == "pretrain")
+            kept.append(int(step["best_epoch"]))
+            run.append(int(step["epochs"]))
+    return {"mean_kept_epoch": sum(kept) / len(kept), "mean_epochs_run": sum(run) / len(run)}
+
+
+def require_finished(*, settings: RunSettings, root: Path, arm: str, months: list[str]) -> None:
+    """Exit with the missing chains named unless every chain of the arm on the months has finished.
+
+    Raises:
+        SystemExit: With `EXIT_GATE` if a chain is missing.
+    """
+    missing = [
+        f"{arm} {month} s{seed}"
+        for month in months
+        for seed in settings.seeds
+        if not chain_done(folder=chain_dir(root=root, arm=arm, month=month, seed=seed))
+    ]
+    if missing:
+        print(f"Refused: {len(missing)} chains are missing, e.g. {missing[:5]}", file=sys.stderr)
+        sys.exit(EXIT_GATE)
+
+
+def score_pw_screen(*, settings: RunSettings, root: Path, source: Path) -> None:
+    """Score `K1-Pw` minus `K1-P` on the screen months and write the full run's gate."""
+    months = list(settings.country.screen_months)
+    for arm in (PW_ARM, P_ARM):
+        require_finished(settings=settings, root=root, arm=arm, months=months)
+    losses, _ = gather(
+        settings=settings,
+        root=root,
+        arms_seeds={PW_ARM: settings.seeds, P_ARM: settings.seeds},
+        months=months,
+        source=source,
+        benchmark_systems=[],
+    )
+    pw, p = monthly_mean_mae(losses=losses, arm=PW_ARM), monthly_mean_mae(losses=losses, arm=P_ARM)
+    result = pw_screen_decision(differences={month: pw[month] - p[month] for month in months})
+    print(f"K1-Pw screen: {result}", flush=True)
+    write_json(
+        path=root / "scores" / "d1_pw_screen.json",
+        payload={"interim": True, "descriptive": True, "months": months, **result},
+    )
+
+
+def score_pw_final(*, settings: RunSettings, root: Path, source: Path) -> None:
+    """Score `K1-Pw` minus `K1-P` (37 and 41 months) and minus the comparator, exploratory."""
+    months = list(settings.country.dev_months)
+    unscreened = [month for month in months if month not in settings.country.screen_months]
+    reference = comparator_arm(root=root)
+    for arm in (PW_ARM, P_ARM):
+        require_finished(settings=settings, root=root, arm=arm, months=months)
+    national, _ = gather(
+        settings=settings,
+        root=root,
+        arms_seeds=dict.fromkeys((PW_ARM, P_ARM, reference), settings.seeds),
+        months=months,
+        source=source,
+        benchmark_systems=[],
+    )
+    on_37 = pair_with_bounds(losses=national, treatment=PW_ARM, reference=P_ARM, months=unscreened)
+    on_41 = pair_with_bounds(losses=national, treatment=PW_ARM, reference=P_ARM)
+    against_k1 = pair_with_bounds(losses=national, treatment=PW_ARM, reference=reference)
+    payload = {
+        "exploratory": True,
+        "months": months,
+        "reference_arm": reference,
+        "pw_minus_p_37_months": on_37,
+        "pw_minus_p_41_months": on_41,
+        "pw_minus_k1": against_k1,
+        "wording": pw_wording(result=on_37),
+        "wording_k1": pw_against_k1_wording(result=against_k1),
+        "step0_kept_epochs": {
+            arm: step0_kept_epochs(root=root, arm=arm, months=months, seeds=settings.seeds)
+            for arm in (PW_ARM, P_ARM)
+        },
+    }
+    for name, result in (("Pw-P 37", on_37), ("Pw-P 41", on_41), ("Pw-K1", against_k1)):
+        print_contrast(name=name, result=result)
+    print(payload["wording"], flush=True)
+    write_json(path=root / "scores" / "d1_pw_final.json", payload=payload)
+
+
+def ns_reference_problems(
+    *, ref_root: Path, months: list[str], seeds: tuple[int, ...], accepted: frozenset[str]
+) -> list[str]:
+    """Name every chain of 802's `k1-ns` that is missing, or whose fingerprint is not accepted.
+
+    Args:
+        ref_root: Experiment 802's data folder.
+        months: The months the contrast needs.
+        seeds: The seeds.
+        accepted: The fingerprints passed with `--accept-fingerprint`.
+
+    Returns:
+        One line per problem; empty when every chain exists with an accepted, recorded fingerprint.
+    """
+    problems: list[str] = []
+    for month in months:
+        for seed in seeds:
+            folder = chain_dir(root=ref_root, arm=NS_REFERENCE_ARM, month=month, seed=seed)
+            name = f"{NS_REFERENCE_ARM} {month} s{seed}"
+            if not chain_done(folder=folder):
+                problems.append(f"{name}: no done.json")
+                continue
+            fingerprint = chain_fingerprint(folder=folder)
+            if fingerprint is None:
+                problems.append(f"{name}: done.json records no fingerprint")
+            elif fingerprint not in accepted:
+                problems.append(f"{name}: fingerprint {fingerprint} is not accepted")
+    return problems
+
+
+def score_ns(
+    *,
+    settings: RunSettings,
+    root: Path,
+    source: Path,
+    accepted: frozenset[str],
+    months: list[str],
+    name: str,
+) -> None:
+    """Score `K1-P-Ns` minus `K1-Ns` and `K1-P-Ns` against NESO's forecast on the given months."""
+    ref_root = experiment_dir(settings=replace(settings, experiment_slug=NS_REFERENCE_SLUG))
+    problems = ns_reference_problems(
+        ref_root=ref_root, months=months, seeds=settings.seeds, accepted=accepted
+    )
+    if problems:
+        print(
+            f"Refused: {len(problems)} of the reference chains of experiment 802 are unusable, "
+            f"e.g. {problems[:5]}",
+            file=sys.stderr,
+        )
+        sys.exit(EXIT_GATE)
+    require_finished(settings=settings, root=root, arm=NS_ARM, months=months)
+    ns_settings = replace(settings, arms=(*settings.arms, NS_REFERENCE_ARM_SETTINGS))
+    own, _ = gather(
+        settings=settings,
+        root=root,
+        arms_seeds={NS_ARM: settings.seeds},
+        months=months,
+        source=source,
+        benchmark_systems=["neso"],
+    )
+    reference, _ = gather(
+        settings=ns_settings,
+        root=ref_root,
+        arms_seeds={NS_REFERENCE_ARM: settings.seeds},
+        months=months,
+        source=source,
+        benchmark_systems=[],
+    )
+    losses = pl.concat([own, reference], how="vertical_relaxed")
+    versus_ns = pair_with_bounds(losses=losses, treatment=NS_ARM, reference=NS_REFERENCE_ARM)
+    versus_neso = pair_with_bounds(losses=losses, treatment=NS_ARM, reference="neso")
+    payload = {
+        "exploratory": True,
+        "descriptive": True,
+        "months": months,
+        "accepted_fingerprints": sorted(accepted),
+        "ns_minus_ns_reference": versus_ns,
+        "ns_minus_neso": versus_neso,
+        "wording": pw_wording(result=versus_ns).replace("recency weighting", "pre-training"),
+    }
+    for label, result in (("K1-P-Ns minus K1-Ns", versus_ns), ("K1-P-Ns minus NESO", versus_neso)):
+        print_contrast(name=label, result=result)
+    write_json(path=root / "scores" / f"d1_{name}.json", payload=payload)
+
+
+def score_ns_screen(
+    *, settings: RunSettings, root: Path, source: Path, accepted: frozenset[str]
+) -> None:
+    """Score `K1-P-Ns` against `K1-Ns` on the 4 screen months."""
+    score_ns(
+        settings=settings,
+        root=root,
+        source=source,
+        accepted=accepted,
+        months=list(settings.country.screen_months),
+        name="ns_screen",
+    )
+
+
+def score_ns_final(
+    *, settings: RunSettings, root: Path, source: Path, accepted: frozenset[str]
+) -> None:
+    """Score `K1-P-Ns` against `K1-Ns` on the 41 development months."""
+    score_ns(
+        settings=settings,
+        root=root,
+        source=source,
+        accepted=accepted,
+        months=list(settings.country.dev_months),
+        name="ns_final",
+    )
+
+
 SCORERS: Final[dict[str, Callable[..., None]]] = {
     "d1c": score_d1c,
     "control_check": score_control_check,
     "screen": score_screen_d1,
     "final": score_final_d1,
     "d1e": score_d1e,
+    "pw_screen": score_pw_screen,
+    "pw_final": score_pw_final,
+    "ns_screen": score_ns_screen,
+    "ns_final": score_ns_final,
 }
 
 
@@ -573,7 +924,8 @@ def main() -> None:
         sys.exit(EXIT_GATE)
     (root / "scores").mkdir(parents=True, exist_ok=True)
     check_months(settings=settings, months=list(settings.country.dev_months), sealed=args.sealed)
-    SCORERS[args.mode](settings=settings, root=root, source=source_dir(settings=settings))
+    extra = {"accepted": frozenset(args.accept_fingerprint)} if args.mode in ACCEPTING_MODES else {}
+    SCORERS[args.mode](settings=settings, root=root, source=source_dir(settings=settings), **extra)
 
 
 if __name__ == "__main__":

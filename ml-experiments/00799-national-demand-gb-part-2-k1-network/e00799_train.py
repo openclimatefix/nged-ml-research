@@ -90,12 +90,16 @@ class StepResult:
     log: list[dict[str, float]] = field(default_factory=list)
 
 
-def held_out_loss(*, model: GbK1, data: Tensors) -> float:
-    """Return the unweighted mean negative log-likelihood of the held-out rows.
+def held_out_loss(*, model: GbK1, data: Tensors, weighted: bool = False) -> float:
+    """Return the mean negative log-likelihood of the held-out rows, unweighted unless asked.
+
+    Every step and arm calls this with `weighted=False` except step 0 of a recency-weighted arm
+    (`e00799_d1_settings.held_loss_weighted`).
 
     Args:
         model: The network.
         data: The held-out rows.
+        weighted: Whether to weight each row by `data.weight`, as the training loss does.
 
     Returns:
         The loss.
@@ -106,7 +110,10 @@ def held_out_loss(*, model: GbK1, data: Tensors) -> float:
             mixture_nll(out=model(data.x[b], data.series[b]), z=data.z[b])
             for b in torch.arange(len(data.x), device=data.x.device).split(PREDICT_BATCH)
         ]
-    return float(torch.cat(losses).mean())
+    nll = torch.cat(losses)
+    if weighted:
+        return float((data.weight * nll).sum() / data.weight.sum())
+    return float(nll.mean())
 
 
 def _parameter_groups(*, model: GbK1, step: Step) -> list[dict]:
@@ -142,6 +149,7 @@ def train_step(
     val: Tensors,
     seed: int,
     max_epochs: int | None = None,
+    weighted_held: bool = False,
 ) -> StepResult:
     """Train in place for one step and load the kept state back into `model`.
 
@@ -152,6 +160,8 @@ def train_step(
         val: The held-out rows.
         seed: The seed of the batch order.
         max_epochs: A cap below `step.max_epochs`, for a smoke run; None for the step's own.
+        weighted_held: Whether the held-out loss that picks the kept epoch is weighted by the
+            held-out rows' weights (step 0 of a recency-weighted arm only).
 
     Returns:
         The step's result.
@@ -169,7 +179,7 @@ def train_step(
     )
     epochs_allowed = min(step.max_epochs, max_epochs or step.max_epochs)
     steps_per_epoch = math.ceil(len(train.x) / BATCH)
-    initial = held_out_loss(model=model, data=val)
+    initial = held_out_loss(model=model, data=val, weighted=weighted_held)
     best, best_state, best_epoch, stale = math.inf, None, -1, 0
     stopped_by = "epoch_limit"
     log: list[dict[str, float]] = []
@@ -191,7 +201,7 @@ def train_step(
             torch.nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
             optimiser.step()
             total += loss.detach().double() * len(b)
-        val_loss = held_out_loss(model=model, data=val)
+        val_loss = held_out_loss(model=model, data=val, weighted=weighted_held)
         epochs = epoch + 1
         log.append({"epoch": epoch, "train_loss": float(total / len(train.x)), "val_nll": val_loss})
         if val_loss < best - MIN_IMPROVEMENT:

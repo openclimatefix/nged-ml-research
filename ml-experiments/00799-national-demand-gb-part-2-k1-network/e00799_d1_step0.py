@@ -35,6 +35,8 @@ from e00778_tables import hourly_grid
 from e00799_d1_calendar import with_public_holiday_flag
 from e00799_d1_settings import (
     D1_SETTINGS_BY_NAME,
+    RECENCY_FLOOR,
+    RECENCY_HALF_LIFE_DAYS,
     D1Arm,
     step0_cutoff_date,
 )
@@ -607,15 +609,37 @@ def build_step0(
     )
 
 
+def recency_weight_expr(*, age_days: pl.Expr) -> pl.Expr:
+    """Return `max(0.25, 0.5 ** (age / 730))` as an expression (see `recency_weight`).
+
+    Args:
+        age_days: The age in days before the fold's first day.
+
+    Returns:
+        The weight, a Float64 expression.
+    """
+    return pl.max_horizontal(
+        pl.lit(RECENCY_FLOOR), pl.lit(0.5).pow(age_days.cast(pl.Float64) / RECENCY_HALF_LIFE_DAYS)
+    )
+
+
 def select_step0_rows(
-    *, settings: RunSettings, frame: pl.DataFrame, month: str, cutoff: date, layout: Layout
+    *,
+    settings: RunSettings,
+    frame: pl.DataFrame,
+    month: str,
+    cutoff: date,
+    layout: Layout,
+    recency_weighted: bool = False,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Return step 0's training rows and early-stopping rows.
 
     A row qualifies where its target is known, its date lies outside every lockdown, from
     `FIRST_DEMAND_DAY` to the day before the cut-off, on a `USABLE_DAY`, and every layout column
     is non-null. Row weights are 1, and one week in `HELD_WEEK_PERIOD` is held out, counted from
-    the same anchor as in K1's ENS step.
+    the same anchor as in K1's ENS step. With `recency_weighted`, the weight of a row is
+    `recency_weight_expr` of its age (the days from the row's local date to the fold's first day),
+    on the training and the held-out rows alike.
 
     Args:
         settings: The run settings.
@@ -623,6 +647,7 @@ def select_step0_rows(
         month: The fold's test month.
         cutoff: The step-0 cut-off date.
         layout: Step 0's layout.
+        recency_weighted: Whether to weight the rows by their age.
 
     Returns:
         The training rows and the held-out rows, each with `weight`, `age_days`, and `held`.
@@ -639,9 +664,14 @@ def select_step0_rows(
         & pl.col(USABLE_DAY)
         & pl.all_horizontal(pl.col(column).is_not_null() for column in layout.features)
     )
+    age = (pl.lit(start) - pl.col("local_date")).dt.total_days()
     rows = frame.filter(usable).with_columns(
-        weight=pl.lit(1.0, dtype=pl.Float32),
-        age_days=(pl.lit(start) - pl.col("local_date")).dt.total_days(),
+        weight=(
+            recency_weight_expr(age_days=age).cast(pl.Float32)
+            if recency_weighted
+            else pl.lit(1.0, dtype=pl.Float32)
+        ),
+        age_days=age,
         held=held_week(dates=pl.col("local_date")),
     )
     return rows.filter(~pl.col("held")), rows.filter(pl.col("held"))
@@ -712,6 +742,27 @@ def rows_within_months(*, rows: pl.DataFrame, month: str, months: int = 3) -> in
     index = first.year * 12 + first.month - 1 - months
     start = datetime(index // 12, index % 12 + 1, 1, tzinfo=UTC).replace(tzinfo=None)
     return int(rows.filter(pl.col(WEATHER_TIME) >= start).height)
+
+
+def weight_share_within_months(*, rows: pl.DataFrame, month: str, months: int = 3) -> float:
+    """Return the share of the rows' total weight that lies within `months` months of the fold.
+
+    Args:
+        rows: Step-0 rows with `WEATHER_TIME` and `weight`.
+        month: The fold's test month.
+        months: How many calendar months before the fold's first day.
+
+    Returns:
+        The weight of the rows within the window over the total weight (0.0 without rows).
+    """
+    total = float(rows["weight"].cast(pl.Float64).sum())
+    if not total:
+        return 0.0
+    first = month_start(month=month)
+    index = first.year * 12 + first.month - 1 - months
+    start = datetime(index // 12, index % 12 + 1, 1, tzinfo=UTC).replace(tzinfo=None)
+    inside = rows.filter(pl.col(WEATHER_TIME) >= start)["weight"].cast(pl.Float64).sum()
+    return float(inside) / total
 
 
 def kept_column_shift(

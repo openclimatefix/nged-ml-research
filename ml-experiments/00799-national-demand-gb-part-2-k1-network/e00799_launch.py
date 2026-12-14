@@ -101,7 +101,23 @@ from e00799_settings import (
 )
 
 LaunchPhaseType = Literal[
-    "A", "B", "E", "smoke", "D1smoke", "D1ctl", "D1rerun", "D1a", "D1b", "D1c", "D1d", "D1e"
+    "A",
+    "B",
+    "E",
+    "smoke",
+    "D1smoke",
+    "D1ctl",
+    "D1rerun",
+    "D1a",
+    "D1b",
+    "D1c",
+    "D1d",
+    "D1e",
+    "D1pw",
+    "D1pwb",
+    "D1pwe",
+    "D1ns",
+    "D1nsb",
 ]
 LAUNCH_PHASES: Final[tuple[LaunchPhaseType, ...]] = (
     "A",
@@ -116,9 +132,15 @@ LAUNCH_PHASES: Final[tuple[LaunchPhaseType, ...]] = (
     "D1c",
     "D1d",
     "D1e",
+    "D1pw",
+    "D1pwb",
+    "D1pwe",
+    "D1ns",
+    "D1nsb",
 )
 D1_PHASES: Final[frozenset[str]] = frozenset(
     {"D1smoke", "D1ctl", "D1rerun", "D1a", "D1b", "D1c", "D1d", "D1e"}
+    | {"D1pw", "D1pwb", "D1pwe", "D1ns", "D1nsb"}
 )
 """The phases of stage D1, which run `e00799_d1_chain.py` and need the D1 markers."""
 MAX_WORKERS: Final[int] = 2
@@ -423,6 +445,10 @@ def d1_prerequisite_problem(*, root: Path, phase: LaunchPhaseType) -> str | None
     - `D1b` needs a screen that advanced.
     - `D1d` needs a finished `D1c` (the placebo runs after `K1-E200`).
     - `D1e` needs a finished `D1a`.
+    - `D1pw` and `D1ns` need what `D1a` needs.
+    - `D1pwb` and `D1pwe` need `scores/d1_pw_screen.json` with `advance` true: the `K1-Pw`
+      screen showed a gain of at least 15 MW against `K1-P` on the screen months.
+    - `D1nsb` needs a finished `D1ns`.
 
     Args:
         root: The output folder.
@@ -434,6 +460,7 @@ def d1_prerequisite_problem(*, root: Path, phase: LaunchPhaseType) -> str | None
     scores = root / "scores"
     control = read_json(path=scores / "d1_control_check.json")
     screen = read_json(path=scores / "d1_screen.json")
+    pw_screen = read_json(path=scores / "d1_pw_screen.json")
     done = {name: stage_done_path(root=root, phase=name).exists() for name in D1_PHASES}
     problems: dict[str, bool | str] = {
         "D1a needs a passed control check (scores/d1_control_check.json) or a finished D1rerun": (
@@ -451,6 +478,20 @@ def d1_prerequisite_problem(*, root: Path, phase: LaunchPhaseType) -> str | None
         "D1d runs after K1-E200: D1c is not finished": phase == "D1d" and not done["D1c"],
         "D1e needs the screen months of K1-P: D1a is not finished": (
             phase == "D1e" and not done["D1a"]
+        ),
+        "D1pw and D1ns need a passed control check or a finished D1rerun, as D1a does": (
+            phase in {"D1pw", "D1ns"} and not ((control or {}).get("passed") or done["D1rerun"])
+        ),
+        f"{scores / 'd1_pw_screen.json'} is missing; score the K1-Pw screen first": (
+            phase in {"D1pwb", "D1pwe"} and pw_screen is None
+        ),
+        "the K1-Pw screen did not show a gain of at least 15 MW against K1-P": (
+            phase in {"D1pwb", "D1pwe"}
+            and pw_screen is not None
+            and not pw_screen.get("advance", False)
+        ),
+        "D1nsb needs the K1-P-Ns screen: D1ns is not finished": (
+            phase == "D1nsb" and not done["D1ns"]
         ),
     }
     return next((reason for reason, refused in problems.items() if refused), None)

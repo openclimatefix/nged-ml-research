@@ -13,6 +13,12 @@ scripts read their settings from `D1_SETTINGS_BY_NAME`.
   of a donor ISO year (shuffled-year rule S4 of experiment 798).
 - `k1-p-3mo`: `k1-p` with step 0 stopping 3 calendar months before the fold's first day, as
   experiment 798 did (the ERA5T sensitivity run).
+- `k1-pw`: `k1-p` whose step 0 weights each row, and the held-week loss that picks step 0's kept
+  epoch, by the recency weight `max(0.25, 0.5 ** (a / 730))` of the row's age `a` in days before
+  the fold's first day. `k1-pw-3mo` is its 3-month cut-off variant.
+- `k1-p-ns`: `k1-p` with NESO's embedded solar forecast of the target hour as one more weather
+  column, as 799's `neso-embedded` control and 802's `k1-ns` arm add it. Step 0 has no such
+  forecast, so the column is a constant there (see `NESO_SOLAR_COLUMN`).
 - `k1-rerun`: K1's own steps under the D1 code, with the corrected public-holiday flag left out;
   the control check of the comparator, and the reference of the contrasts if the check fails.
 """
@@ -79,10 +85,26 @@ STEP_P_FINETUNE: Final[Step] = Step(
 """The fine-tune of the pre-trained arms: encoders still frozen, up to 60 epochs, patience 8, the
 90-day half-life, the 7-day embargo with half weight on the next 7 days, a 730-day window."""
 
+RECENCY_HALF_LIFE_DAYS: Final[float] = 730.0
+"""The weight of a step-0 row halves with every 730 days of age before the fold's first day."""
+RECENCY_FLOOR: Final[float] = 0.25
+"""No step-0 row weighs less than this, from an age of 4 years (1,460 days)."""
+NESO_SOLAR_COLUMN: Final[str] = "embedded_solar_forecast_gw"
+"""NESO's embedded solar forecast of the target hour, in 799's rows table. `K1-P-Ns` reads it in the
+ENS step and the fine-tune. In step 0 every row holds the column's ENS-step training mean, which
+is 0 after standardising, and the standardiser's statistics for it are the ENS step's."""
+
+NS_REFERENCE_SLUG: Final[str] = "00802-national-demand-gb-part-2b-pvlive-oracle"
+"""Experiment 802's data folder, whose `k1-ns` chains are the reference of `K1-P-Ns`."""
+NS_REFERENCE_ARM: Final[str] = "k1-ns"
+
 E200_ARM: Final[str] = "k1-e200"
 P_ARM: Final[str] = "k1-p"
 PLACEBO_ARM: Final[str] = "k1-p-placebo"
 P_3MONTH_ARM: Final[str] = "k1-p-3mo"
+PW_ARM: Final[str] = "k1-pw"
+PW_3MONTH_ARM: Final[str] = "k1-pw-3mo"
+NS_ARM: Final[str] = "k1-p-ns"
 RERUN_ARM: Final[str] = "k1-rerun"
 K1_ARM: Final[str] = "k1"
 SMOKE_MONTH: Final[str] = "2025-07"
@@ -101,6 +123,9 @@ STEPS_BY_D1_ARM: Final[dict[str, tuple[Step, ...]]] = {
     P_ARM: STEPS_PRETRAINED,
     PLACEBO_ARM: STEPS_PRETRAINED,
     P_3MONTH_ARM: STEPS_PRETRAINED,
+    PW_ARM: STEPS_PRETRAINED,
+    PW_3MONTH_ARM: STEPS_PRETRAINED,
+    NS_ARM: STEPS_PRETRAINED,
     RERUN_ARM: STEPS_K1,
 }
 """The steps of each D1 arm, in order."""
@@ -119,17 +144,50 @@ class D1Arm(Arm):
             `cutoff_months` is None).
         cutoff_months: Step 0 stops this many calendar months before the fold's first day, or None.
         corrected_holidays: Whether the ENS rows carry the rule-based public-holiday flag.
+        recency_weighted: Whether step 0 weights its training rows, and the held-week loss that
+            picks its kept epoch, by `recency_weight`.
     """
 
     step0_source: Step0SourceType = "ens"
     cutoff_days: int = CUTOFF_DAYS_BEFORE_FOLD
     cutoff_months: int | None = None
     corrected_holidays: bool = False
+    recency_weighted: bool = False
 
     @property
     def steps(self) -> tuple[Step, ...]:
         """Return the arm's steps in order."""
         return STEPS_BY_D1_ARM[self.name]
+
+
+def recency_weight(*, age_days: float) -> float:
+    """Return the weight of a step-0 row whose demand day is `age_days` before the fold's first day.
+
+    Args:
+        age_days: The age in days (0 on the fold's first day).
+
+    Returns:
+        `max(RECENCY_FLOOR, 0.5 ** (age_days / RECENCY_HALF_LIFE_DAYS))`: 1 at age 0, 0.5 at 730
+        days, and `RECENCY_FLOOR` from 1,460 days. The expression form is
+        `e00799_d1_step0.recency_weight_expr`.
+    """
+    return max(RECENCY_FLOOR, 0.5 ** (age_days / RECENCY_HALF_LIFE_DAYS))
+
+
+def held_loss_weighted(*, arm: D1Arm, step: Step) -> bool:
+    """Return whether a step's held-week loss is weighted: only step 0 of a recency-weighted arm.
+
+    Every other step of every arm, the ENS step and the fine-tune included, keeps the unweighted
+    mean negative log-likelihood of `e00799_train.held_out_loss`.
+
+    Args:
+        arm: The arm.
+        step: The step.
+
+    Returns:
+        Whether the held-week loss of the step is weighted by the rows' weights.
+    """
+    return arm.recency_weighted and step.rows == STEP0_ROWS
 
 
 def knot_freeze_index(*, arm: D1Arm) -> int:
@@ -197,9 +255,46 @@ D1_ARMS: Final[tuple[D1Arm, ...]] = (
         cutoff_months=CUTOFF_MONTHS_BEFORE_FOLD,
         corrected_holidays=True,
     ),
+    D1Arm(
+        name=PW_ARM,
+        label="K1-Pw (K1-P with recency-weighted step 0)",
+        origin="09utc",
+        kind="control",
+        step0_source="era5",
+        corrected_holidays=True,
+        recency_weighted=True,
+    ),
+    D1Arm(
+        name=PW_3MONTH_ARM,
+        label="K1-Pw with the 3-month cut-off",
+        origin="09utc",
+        kind="control",
+        step0_source="era5",
+        cutoff_months=CUTOFF_MONTHS_BEFORE_FOLD,
+        corrected_holidays=True,
+        recency_weighted=True,
+    ),
+    D1Arm(
+        name=NS_ARM,
+        label="K1-P-Ns (K1-P with NESO's embedded solar forecast)",
+        origin="09utc",
+        kind="control",
+        step0_source="era5",
+        corrected_holidays=True,
+        add_weather=(NESO_SOLAR_COLUMN,),
+    ),
     D1Arm(name=RERUN_ARM, label="K1 re-run under the D1 code", origin="09utc", kind="control"),
 )
 """The arms of stage D1."""
+
+NS_REFERENCE_ARM_SETTINGS: Final[Arm] = Arm(
+    name=NS_REFERENCE_ARM,
+    label="K1-Ns (802's K1 with NESO's embedded solar forecast)",
+    origin="09utc",
+    kind="control",
+    add_weather=(NESO_SOLAR_COLUMN,),
+)
+"""802's `k1-ns` arm as the scorer reads it. It is not among `D1_ARMS`, so no D1 stage plans it."""
 
 GB_799_D1: Final[RunSettings] = replace(GB_799, arms=(*ARMS, *D1_ARMS))
 """`GB_799` with the D1 arms."""
@@ -277,12 +372,68 @@ D1_STAGES: Final[tuple[Stage, ...]] = (
         starts_when="the screen is done; weather tables validated",
         ready=True,
     ),
+    Stage(
+        name="D1pw",
+        content="K1-Pw screen: 4 screen months, 3 seeds (exploratory)",
+        chains=12,
+        estimate_gpu_hours=0.3,
+        estimate_gpu_hours_per_chain=0.025,
+        stop_line_gpu_hours=0.3,
+        starts_when="the control check passed or the K1 re-run is done; weather tables validated",
+        ready=True,
+    ),
+    Stage(
+        name="D1pwb",
+        content="K1-Pw on the other 37 folds, 3 seeds (conditional on the screen's gain)",
+        chains=111,
+        estimate_gpu_hours=2.8,
+        estimate_gpu_hours_per_chain=0.025,
+        stop_line_gpu_hours=5.0,
+        starts_when="the K1-Pw screen shows a gain of at least 15 MW against K1-P",
+        ready=True,
+    ),
+    Stage(
+        name="D1pwe",
+        content="K1-Pw with the 3-month cut-off, 4 screen months, 3 seeds (conditional)",
+        chains=12,
+        estimate_gpu_hours=0.3,
+        estimate_gpu_hours_per_chain=0.025,
+        stop_line_gpu_hours=0.5,
+        starts_when="the K1-Pw screen shows a gain of at least 15 MW against K1-P",
+        ready=True,
+    ),
+    Stage(
+        name="D1ns",
+        content="K1-P-Ns screen: 4 screen months, 3 seeds (exploratory)",
+        chains=12,
+        estimate_gpu_hours=0.3,
+        estimate_gpu_hours_per_chain=0.025,
+        stop_line_gpu_hours=0.3,
+        starts_when="the control check passed or the K1 re-run is done; weather tables validated",
+        ready=True,
+    ),
+    Stage(
+        name="D1nsb",
+        content="K1-P-Ns on the other 37 folds, 3 seeds (exploratory)",
+        chains=111,
+        estimate_gpu_hours=2.8,
+        estimate_gpu_hours_per_chain=0.025,
+        stop_line_gpu_hours=5.0,
+        starts_when="the K1-P-Ns screen is done",
+        ready=True,
+    ),
 )
 """The stages of D1, with the plan's estimates and stop lines."""
-D1_STOP_LINE_COUNTS: Final[dict[str, tuple[str, ...]]] = {"D1b": ("D1a", "D1b")}
+D1_STOP_LINE_COUNTS: Final[dict[str, tuple[str, ...]]] = {
+    "D1b": ("D1a", "D1b"),
+    "D1pwb": ("D1pw", "D1pwb"),
+    "D1nsb": ("D1ns", "D1nsb"),
+}
 """A stage's stop line counts the logged hours of these stages (default: its own). The 5-hour line
-of D1b is for every `K1-P` chain, the screen's 12 included."""
-NEEDS_WEATHER_TABLES: Final[frozenset[str]] = frozenset({"D1smoke", "D1a", "D1b", "D1d", "D1e"})
+of D1b is for every `K1-P` chain, the screen's 12 included; D1pwb and D1nsb do the same."""
+NEEDS_WEATHER_TABLES: Final[frozenset[str]] = frozenset(
+    {"D1smoke", "D1a", "D1b", "D1d", "D1e", "D1pw", "D1pwb", "D1pwe", "D1ns", "D1nsb"}
+)
 """The phases whose chains read the GB ERA5 and CAMS tables."""
 
 
@@ -311,6 +462,11 @@ def plan_jobs_d1(*, settings: RunSettings, phase: StageType) -> list[Job]:
         "D1b": (P_ARM, rest),
         "D1d": (PLACEBO_ARM, list(country.dev_months)),
         "D1e": (P_3MONTH_ARM, screen),
+        "D1pw": (PW_ARM, screen),
+        "D1pwb": (PW_ARM, rest),
+        "D1pwe": (PW_3MONTH_ARM, screen),
+        "D1ns": (NS_ARM, screen),
+        "D1nsb": (NS_ARM, rest),
     }
     if phase == "D1smoke":
         return [Job(phase=phase, arm=arm.name, month=SMOKE_MONTH, seed=0) for arm in D1_ARMS]
