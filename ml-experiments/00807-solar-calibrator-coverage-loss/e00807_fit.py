@@ -48,7 +48,7 @@ def placebo_seed(*, month: date, seed_index: int, split: str) -> int:
     """Return the permutation seed of one model seed's placebo, for one fold and split."""
     return (
         PLACEBO_SEED_BASE
-        + 10_000 * (month.year - 2024)
+        + 100_000 * (month.year - 2024)
         + 1_000 * month.month
         + 10 * seed_index
         + SPLIT_CODE[split]
@@ -199,6 +199,7 @@ def fit_job(
             path=paths.LOSS_DIR / spec.name / f"refit={month_out:%Y-%m-01}_seed={index}.json",
         )
         model_path = paths.MODEL_DIR / spec.name / f"refit={month_out:%Y-%m-01}_seed={index}.pt"
+        paths.assert_may_write()
         model_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = model_path.with_suffix(".tmp")
         torch.save(
@@ -225,6 +226,7 @@ def parse_args() -> argparse.Namespace:
         nargs="+",
         choices=tuple(paths.ARMS),
         default=["Cmed", *paths.DECIDING_FITTED, "VcovNM", "Cmed806clip"],
+        help="Arms to fit (default: every arm except the selection arms).",
     )
     parser.add_argument("--months", nargs="+", default=None, help="Origin months, YYYY-MM.")
     parser.add_argument("--worker", type=int, default=0)
@@ -242,16 +244,26 @@ def parse_args() -> argparse.Namespace:
         help="Smoke test: predict this run month inside the fold's stopping window.",
     )
     parser.add_argument("--force", action="store_true", help="Refit jobs whose table exists.")
+    parser.add_argument(
+        "--any-month",
+        action="store_true",
+        help="Smoke test: run every named arm on the named month, whatever the arm's own folds.",
+    )
     return parser.parse_args()
 
 
-def make_jobs(*, arms: list[str], months: list[date]) -> list[tuple[str, date]]:
-    """Return the (arm, month) jobs in a fixed order: each arm only on its own folds."""
+def make_jobs(
+    *, arms: list[str], months: list[date], any_month: bool = False
+) -> list[tuple[str, date]]:
+    """Return the (arm, month) jobs in a fixed order: each arm only on its own folds.
+
+    `any_month` (a smoke test) runs every arm on every month named, whatever the arm's own folds.
+    """
     return [
         (arm, month)
         for month in months
         for arm in arms
-        if month in paths.arm_months(spec=paths.ARMS[arm])
+        if any_month or month in paths.arm_months(spec=paths.ARMS[arm])
     ]
 
 
@@ -268,7 +280,7 @@ def main() -> None:
     validation = (
         date.fromisoformat(f"{args.validation_month}-01") if args.validation_month else None
     )
-    jobs = make_jobs(arms=args.arms, months=months)
+    jobs = make_jobs(arms=args.arms, months=months, any_month=args.any_month)
     mine = jobs[args.worker :: args.workers]
     start = time.time()
     first = date.fromisoformat(f"{args.from_month}-01")

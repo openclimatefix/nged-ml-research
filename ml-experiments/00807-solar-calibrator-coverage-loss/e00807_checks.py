@@ -24,7 +24,6 @@ r"""Controls and known-answer checks of experiment 807, recorded in `checks.json
 import argparse
 import csv
 import json
-import os
 import sys
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
@@ -87,9 +86,7 @@ def record(*, key: str, passed: bool, detail: dict[str, Any]) -> None:
     Raises:
         RuntimeError: If the write would touch the real data folder without `E00807_REAL_RUN=1`.
     """
-    if not paths.SMOKE and os.environ.get("E00807_REAL_RUN") != "1":
-        msg = "set E00807_DATA_DIR (a scratch folder), or E00807_REAL_RUN=1 for a real run"
-        raise RuntimeError(msg)
+    paths.assert_may_write()
     paths.CHECKS_PATH.parent.mkdir(parents=True, exist_ok=True)
     checks = json.loads(paths.CHECKS_PATH.read_text()) if paths.CHECKS_PATH.exists() else {}
     checks[key] = {"passed": bool(passed), **detail}
@@ -291,6 +288,8 @@ def verdict_input(**overrides: Any) -> dict[str, Any]:
         "step_pass": True,
         "k_inside90": 90.0,
         "lofo_inside90": [88.0, 92.0],
+        "k_inside90_nm": 90.0,
+        "lofo_inside90_nm": [88.0, 92.0],
     }
     return {**base, **overrides}
 
@@ -302,7 +301,13 @@ def verdict_cases() -> list[tuple[str, dict[str, Any], str]]:
         ("e: K outside", verdict_input(k_inside90=80.0), "e"),
         ("e: step fails", verdict_input(step_pass=False), "e"),
         ("e: leave-one-farm-out outside", verdict_input(lofo_inside90=[83.0, 91.0]), "e"),
-        ("e: K unscored passes", verdict_input(k_inside90=None), "d"),
+        ("e: K unscored passes", verdict_input(k_inside90=None, k_inside90_nm=None), "d"),
+        ("e: K outside under the 1.0 clip", verdict_input(k_inside90_nm=80.0), "e"),
+        (
+            "e: leave-one-farm-out outside under the 1.0 clip",
+            verdict_input(lofo_inside90_nm=[83.0, 91.0]),
+            "e",
+        ),
         ("c: coverage outside", verdict_input(inside90=96.0, inside90_nm=96.0), "c"),
         ("c: CRPS lower bound", verdict_input(crps_interval=[0.06, 0.10]), "c"),
         (
@@ -431,9 +436,15 @@ def check_step() -> None:
 
 def check_a2_known_answer() -> None:
     """Record whether every A2 refit's 11-level re-prediction matched the stored tables."""
-    path = paths.A2_DIR / "known_answer.json"
-    known = json.loads(path.read_text()) if path.exists() else {}
-    expected = {f"{r:%Y-%m}" for r in paths.ALL_REFITS}
+    known = {
+        f"{r:%Y-%m}": json.loads(paths.a2_known_answer_path(refit=r).read_text())
+        for r in paths.ALL_REFITS
+        if paths.a2_known_answer_path(refit=r).exists()
+    }
+    # A smoke test predicts a few refits only.
+    expected = {
+        f"{r:%Y-%m}" for r in paths.ALL_REFITS if not paths.SMOKE or paths.a2_path(refit=r).exists()
+    }
     passed = set(known) >= expected and all(known[m]["passed"] for m in expected if m in known)
     record(
         key="a2_known_answer",

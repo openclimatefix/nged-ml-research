@@ -69,10 +69,15 @@ FITTED_ARMS: Final[tuple[str, ...]] = (
 )
 ALL_ARMS: Final[tuple[str, ...]] = (
     *REFERENCE_ARMS,
-    "C806",
     *FITTED_ARMS,
     "Vcov3",
     "Vtrail",
+)
+REFERENCE_CAP_NOTE: Final[str] = (
+    "The stored E0, A2, and A2S tables were capped at 1.0 times new_mw by experiments 795 and 796, "
+    "so the 1.025 clip leaves them unchanged and their inside90 under the 1.025 clip equals their "
+    "inside90 under the 1.0 clip; the re-predicted 13-level A2 (capped at 1.025) is the "
+    "reference whose clip differs, and it is the base of every calibrator arm."
 )
 MEDIAN_KEEPING: Final[tuple[str, ...]] = (*FITTED_ARMS, "Vcov3", "Vtrail")
 ROW_ORDER: Final[tuple[str, ...]] = ("d", "e", "f", "g", "c")
@@ -163,9 +168,10 @@ def candidate_row(*, inp: dict[str, Any]) -> dict[str, Any]:
     Args:
         inp: `inside90` and `inside90_nm` (percent, 1.025 clip and 1.0 clip), `cmed_inside90` and
             `cmed_inside90_nm`, `crps_interval` (the 99.4% interval of CRPS(x) minus CRPS(C-med)),
-            `margin` (points), `above99` (percent), `step_pass`, `k_inside90` (percent or None
-            while the confirmatory block is unscored), and `lofo_inside90` (the inside90 values with
-            each farm left out).
+            `margin` (points), `above99` (percent), `step_pass`, `k_inside90` and `k_inside90_nm`
+            (percent or None while the confirmatory block is unscored), and `lofo_inside90` and
+            `lofo_inside90_nm` (the inside90 values with each farm left out, under the 1.025 clip
+            and the 1.0 clip).
 
     Returns:
         The row letter, the verdict, and the conditions.
@@ -182,7 +188,10 @@ def candidate_row(*, inp: dict[str, Any]) -> dict[str, Any]:
     above_ok = inp["above99"] <= paths.ABOVE99_MAX
     k = inp["k_inside90"]
     k_ok = k is None or lo <= k <= hi
+    k_nm = inp.get("k_inside90_nm")
+    k_nm_ok = k_nm is None or lo <= k_nm <= hi
     lofo_ok = all(lo <= v <= hi for v in inp["lofo_inside90"])
+    lofo_nm_ok = all(lo <= v <= hi for v in inp.get("lofo_inside90_nm", []))
     conditions = {
         "inside90_in_85_to_95": in_range,
         "inside90_in_87_to_93": tight,
@@ -192,12 +201,14 @@ def candidate_row(*, inp: dict[str, Any]) -> dict[str, Any]:
         "above_q99_at_most_2.5": above_ok,
         "step_check": bool(inp["step_pass"]),
         "confirmatory_inside90_in_85_to_95": k_ok,
+        "confirmatory_inside90_new_mw_clip_in_85_to_95": k_nm_ok,
         "leave_one_farm_out_in_85_to_95": lofo_ok,
+        "leave_one_farm_out_new_mw_clip_in_85_to_95": lofo_nm_ok,
     }
     if low > margin or not in_range:
         row = "c"
     elif tight and crps_ok and above_ok and nm_ok:
-        row = "d" if (inp["step_pass"] and k_ok and lofo_ok) else "e"
+        row = "d" if (inp["step_pass"] and k_ok and k_nm_ok and lofo_ok and lofo_nm_ok) else "e"
     elif (
         crps_ok
         and not tight
@@ -346,8 +357,8 @@ def median_checks(
             )
             assert both.height == table.height, f"{arm} {month}: a row has no A2 forecast"
             keys_of_month = scored.filter(pl.col("month_start") == month).select(*KEYS)
-            base_scored = base.select(*KEYS).join(keys_of_month, on=KEYS, how="semi")
-            assert base_scored.height == table.height, f"{arm} {month}: row count differs"
+            unserved = keys_of_month.join(table.select(*KEYS), on=KEYS, how="anti")
+            assert unserved.height == 0, f"{arm} {month}: {unserved.height} scored rows unserved"
             worst = max(worst, float(np.abs((both["q50"] - both["a"]).to_numpy()).max()))
         out[arm] = worst
     return out
@@ -359,6 +370,8 @@ def known_answer(*, table: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for arm in REFERENCE_ARMS:
         for block in ("D", "Y"):
+            if block not in table[arm]:
+                continue  # a smoke test scores one month
             for label in ("B", "MAE", "CRPS"):
                 ours = table[arm][block][label]["point"]
                 theirs = reference[arm][block][label]["point"]
@@ -525,9 +538,12 @@ def facts_dev_committed() -> bool:
     return not changed
 
 
-def part_select(*, sites: list[str]) -> None:
-    """Score the five loss forms and C-med on block Z and write the selected form."""
-    months = list(paths.Z_MONTHS)
+def part_select(*, sites: list[str], months: list[date] | None = None) -> None:
+    """Score the five loss forms and C-med on block Z and write the selected form.
+
+    `months` is Z unless a smoke test names the one validation month it fitted.
+    """
+    months = months or list(paths.Z_MONTHS)
     refits = [month_refit(month=m) for m in months]
     rows = rows_module.scored_rows(refits=refits, sites=sites)
     arms = ("Cmed", *paths.SELECTION_ARMS)
@@ -572,9 +588,12 @@ def part_select(*, sites: list[str]) -> None:
     print(f"selected form {choice['form']}; wrote {paths.SELECTED_FORM_PATH}", flush=True)
 
 
-def part_trail() -> None:
-    """Build V-trail from C-med's tables, after reproducing A2S on A2's 11-level tables."""
-    months = list(paths.FOLD_MONTHS)
+def part_trail(*, months: list[date] | None = None) -> None:
+    """Build V-trail from C-med's tables (the factors are fitted on R0 rows).
+
+    `months` is every fold unless a smoke test names the one validation month it fitted.
+    """
+    months = months or list(paths.FOLD_MONTHS)
     cmed = {
         month_refit(month=m): read_table(path=paths.arm_path(arm="Cmed", month=m)) for m in months
     }
@@ -760,7 +779,7 @@ def part_step1(*, sites: list[str]) -> None:
                 entry[f"A2_{name}_{clip_stat}"] = e795.mean_of(stats[clip_stat])
         coverage[f"{fold:%Y-%m}"] = entry
     months = list(paths.Y_MONTHS)
-    tables = build_source(months=months, arms=("E0", "A2", "A2S", "C806"))
+    tables = build_source(months=months, arms=("E0", "A2", "A2S"))
     scored = rows_module.scored_rows(refits=[month_refit(month=m) for m in months], sites=sites)
     count_check = reference_count_check(rows=scored, tables=tables)
     scored, replaced = complete_references(rows=scored, tables=tables, months=months)
@@ -846,6 +865,7 @@ def verdict_inputs(
         "step_pass": step_pass,
         "k_inside90": None,
         "lofo_inside90": lofo["inside90_ranked"],
+        "lofo_inside90_nm": lofo["inside90_nm_ranked"],
         "lofo": lofo,
     }
 
@@ -899,7 +919,6 @@ def candidate_contrasts(
                 contrast=crps, crps_placebo=crps_placebo, months_scored=len(pos)
             ),
         }
-    out["control_806"] = control_806(stats=stats)
     return out
 
 
@@ -958,7 +977,103 @@ def per_month_and_season(
     return out
 
 
-def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
+def a2s_rebuild_check(
+    *, stored: dict[datetime, pl.DataFrame], months: list[date]
+) -> dict[str, Any]:
+    """Compare A2S rebuilt by experiment 796's rule with the stored A2S on the rows both hold.
+
+    The rebuilt tables come from the re-predicted 11-level A2 (factors fitted on 796's rows with
+    the sun at least 5 degrees up, applied to every R0 row). A smoke test has only some A2
+    refits, so its check is recorded and not enforced.
+
+    Args:
+        stored: The stored A2S table of each refit, before `complete_references` replaces any.
+        months: The origin months scored.
+
+    Returns:
+        By month: the shared rows and the largest gap as a share of `new_mw`; and `passed`.
+    """
+    refits = [r for r in paths.REFITS_795 if paths.a2_stored_levels_path(refit=r).exists()]
+    a2 = {r: read_table(path=paths.a2_stored_levels_path(refit=r)) for r in refits}
+    rebuilt, _ = stats_module.trail_tables(
+        tables=a2, names=paths.STORED_QUANTILES, clip_factor=1.0, first_fold=None
+    )
+    per_month: dict[str, Any] = {}
+    for month in months:
+        refit = month_refit(month=month)
+        if refit not in rebuilt:
+            continue
+        joined = stored[refit].join(
+            rebuilt[refit], on=KEYS, how="inner", suffix="_rebuilt", validate="1:1"
+        )
+        gap = max(
+            float(
+                joined.select(
+                    ((pl.col(q) - pl.col(f"{q}_rebuilt")).abs() / pl.col("new_mw")).max()
+                ).item()
+            )
+            for q in paths.STORED_QUANTILES
+        )
+        per_month[f"{month:%Y-%m}"] = {
+            "shared_rows": joined.height,
+            "stored_rows": stored[refit].height,
+            "max_gap_share_of_new_mw": gap,
+        }
+    worst = max((v["max_gap_share_of_new_mw"] for v in per_month.values()), default=0.0)
+    enforced = not paths.SMOKE
+    return {
+        "per_month": per_month,
+        "tolerance": paths.A2S_REBUILD_TOLERANCE,
+        "enforced": enforced,
+        "passed": (worst <= paths.A2S_REBUILD_TOLERANCE) or not enforced,
+    }
+
+
+def clip_diagnostic(*, rows: pl.DataFrame, months: list[date]) -> dict[str, Any]:
+    """Score C-med-806clip (1.0 times `new_mw` for bases and outputs) against C-med on its folds.
+
+    The two arms are scored on the same R0 rows of each fold in `CLIP_FOLDS` that is among
+    `months`. The difference separates the clip effect from the level-set effect: C-med-806clip
+    reproduces 806's clip at 13 levels, C-med uses the 1.025 clip. Point estimates only.
+    """
+    out: dict[str, Any] = {}
+    for month in paths.CLIP_FOLDS:
+        if month not in months:
+            continue
+        path = paths.arm_path(arm="Cmed806clip", month=month)
+        if not path.exists():
+            continue
+        sub = rows.filter(pl.col("month_start") == month).select(
+            *KEYS, "cap_mw", "actual", "elevation_deg"
+        )
+        entry: dict[str, Any] = {}
+        for arm, table in (
+            ("Cmed", read_table(path=paths.arm_path(arm="Cmed", month=month))),
+            ("Cmed806clip", read_table(path=path)),
+        ):
+            stats = stats_module.arm_statistics(rows=sub, served=table)
+            entry[arm] = {
+                s: e795.mean_of(stats[s])
+                for s in ("crps", "crps7", "crps7_nm", "inside90", "inside90_nm", "above99")
+            }
+        out[f"{month:%Y-%m}"] = entry
+    return out
+
+
+def reference_cap_check(*, tables: dict[str, dict[datetime, pl.DataFrame]]) -> dict[str, float]:
+    """Return the largest q99 / new_mw of each stored reference table (at most 1.0 if capped)."""
+    out: dict[str, float] = {}
+    for arm in REFERENCE_ARMS:
+        if arm not in tables:
+            continue
+        out[arm] = max(
+            float(t.select((pl.col("q99") / pl.col("new_mw")).max()).item())
+            for t in tables[arm].values()
+        )
+    return out
+
+
+def run_part(*, part: str, sites: list[str], months: list[date]) -> None:  # noqa: PLR0915
     """Score the development or the confirmatory block and write its facts file."""
     paths.assert_environment()
     tc = read_tc()
@@ -966,13 +1081,21 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
     tables = build_source(months=months)
     refits = [month_refit(month=m) for m in months]
     rows = rows_module.scored_rows(refits=refits, sites=sites)
+    rebuild = a2s_rebuild_check(stored=tables["A2S"], months=months)
+    reference_caps = reference_cap_check(tables=tables)
     rows, completion = complete_references(rows=rows, tables=tables, months=months)
     rows = stats_module.add_statistics(rows=rows, tables=tables, months=months)
     arms = tuple(tables)
     print(f"R0 rows: {rows.height:,}; arms {arms}", flush=True)
     stats = stats_module.Contrasts807(rows=rows, arms=arms)
-    r5_rows = rows.filter(pl.col("r5"))
-    r5_stats = stats_module.Contrasts807(rows=r5_rows, arms=arms)
+    # Experiment 806's stored C-med covers R5 rows only, so it is scored on R5 and never on R0.
+    r5_rows = stats_module.add_statistics(
+        rows=rows.filter(pl.col("r5")),
+        tables=build_source(months=months, arms=("C806",)),
+        months=months,
+    )
+    r5_arms = (*arms, "C806")
+    r5_stats = stats_module.Contrasts807(rows=r5_rows, arms=r5_arms)
     blocks = {n: b for n, b in paths.BLOCKS.items() if n != "Z"}
     ok, invalid = controls()
     facts: dict[str, Any] = {
@@ -983,6 +1106,10 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
         "r5_rows": r5_rows.height,
         "row_set": "R0 (the sun above the horizon); the r5_* entries are R5 (806's rows)",
         "reference_completion": completion,
+        "reference_clip_note": REFERENCE_CAP_NOTE,
+        "reference_max_q99_over_new_mw": reference_caps,
+        "a2s_rebuild_check": rebuild,
+        "clip_diagnostic_Cmed_806clip": clip_diagnostic(rows=rows, months=months),
         "months": [f"{m:%Y-%m}" for m in months],
         "tc_months": [f"{m:%Y-%m}" for m in tc],
         "tc_file_sha256": tc_sha,
@@ -998,12 +1125,13 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
     )
     facts["r5_arm_table"] = stats_module.arm_table(
         stats=r5_stats,
-        arms=arms,
+        arms=r5_arms,
         blocks={n: b for n, b in blocks.items() if n in ("Y", "Y10", "D", "YZ", "K")},
     )
     facts["by_elevation_band"] = stats_module.band_table(rows=rows, arms=arms)
     facts["contrasts"] = candidate_contrasts(stats=stats, tc=tc, part=part)
     facts["r5_contrasts"] = candidate_contrasts(stats=r5_stats, tc=tc, part=part)
+    facts["control_806"] = control_806(stats=r5_stats)
     facts.update(per_month_and_season(stats=stats, arms=arms))
     medians_ok = all(
         v <= paths.EQUALITY_TOLERANCE for v in facts["medians_max_abs_difference_mw"].values()
@@ -1024,6 +1152,11 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
             )
             for m in months
         }
+        if paths.SMOKE and not all(b in facts["arm_table"]["Cmed"] for b in ("Y", "YZ")):
+            # A smoke test scores one validation month, so the blocks the verdict reads are absent.
+            facts["smoke_note"] = "the verdict blocks are absent; no verdict is formed"
+            write_facts(name="facts_dev", facts=facts)
+            return
         inputs = {
             x: verdict_inputs(
                 arm=x,
@@ -1038,13 +1171,20 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
         }
         facts["verdict_inputs"] = inputs
         all_known = all(v["passed"] for v in facts["known_answer"].values())
-        controls_ok = ok and all_known and medians_ok and facts["trail_reproduction"]["passed"]
+        controls_ok = (
+            ok
+            and all_known
+            and medians_ok
+            and facts["trail_reproduction"]["passed"]
+            and rebuild["passed"]
+        )
         facts["decision_interim"] = decide(inputs=inputs, controls_ok=controls_ok, invalid=invalid)
     else:
         dev = json.loads((paths.SCORE_DIR / "facts_dev.json").read_text())
         inputs = dev["verdict_inputs"]
         for x in paths.CANDIDATES:
             inputs[x]["k_inside90"] = facts["arm_table"][x]["K"]["inside90"]["point"]
+            inputs[x]["k_inside90_nm"] = facts["arm_table"][x]["K"]["inside90_nm_clip"]["point"]
         facts["k_crps_vs_Cmed"] = {
             x: stats_module.contrast(
                 stats=stats, x=x, ref="Cmed", months=paths.K_MONTHS, level=95.0, stat="crps"
@@ -1052,7 +1192,13 @@ def run_part(*, part: str, sites: list[str], months: list[date]) -> None:
             for x in paths.CANDIDATES
         }
         all_known = all(v["passed"] for v in dev["known_answer"].values())
-        controls_ok = ok and all_known and medians_ok and dev["trail_reproduction"]["passed"]
+        controls_ok = (
+            ok
+            and all_known
+            and medians_ok
+            and dev["trail_reproduction"]["passed"]
+            and rebuild["passed"]
+        )
         facts["decision"] = decide(inputs=inputs, controls_ok=controls_ok, invalid=invalid)
     write_facts(name=f"facts_{'dev' if part == 'dev' else 'confirm'}", facts=facts)
 
@@ -1073,9 +1219,14 @@ def main() -> None:
     if args.part == "step1":
         part_step1(sites=sites)
     elif args.part == "select":
-        part_select(sites=sites)
+        part_select(
+            sites=sites,
+            months=[date.fromisoformat(f"{m}-01") for m in args.months] if args.months else None,
+        )
     elif args.part == "trail":
-        part_trail()
+        part_trail(
+            months=[date.fromisoformat(f"{m}-01") for m in args.months] if args.months else None
+        )
     else:
         if args.part == "confirm":
             if (paths.SCORE_DIR / "facts_confirm.json").exists() and not paths.SMOKE:

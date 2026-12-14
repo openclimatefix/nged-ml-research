@@ -236,17 +236,24 @@ def farm_leave_out(
     """
     sub = rows.filter(pl.col("month_start").is_in(list(months)))
     inside: list[float] = []
+    inside_nm: list[float] = []
     crps: list[float] = []
     for farm in sorted(sub["time_series_id"].unique().to_list()):
         kept = sub.filter(pl.col("time_series_id") != farm)
         monthly = kept.group_by("month_start").agg(
             i=pl.col(f"inside90_{arm}").mean(),
+            n=pl.col(f"inside90_nm_{arm}").mean(),
             h=(pl.col(f"crps_{arm}") - pl.col(f"crps_{ref}")).mean(),
         )
         if monthly.height:
             inside.append(float(monthly.select(pl.col("i").mean()).item()))
+            inside_nm.append(float(monthly.select(pl.col("n").mean()).item()))
             crps.append(float(monthly.select(pl.col("h").mean()).item()))
-    return {"inside90_ranked": sorted(inside), "crps_minus_ref_ranked": sorted(crps)}
+    return {
+        "inside90_ranked": sorted(inside),
+        "inside90_nm_ranked": sorted(inside_nm),
+        "crps_minus_ref_ranked": sorted(crps),
+    }
 
 
 # ---------------------------------------------------------------------------------------------

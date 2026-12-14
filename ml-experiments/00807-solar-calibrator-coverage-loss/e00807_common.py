@@ -39,6 +39,8 @@ import polars as pl
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 SMOKE: Final[bool] = "E00807_DATA_DIR" in os.environ
+REAL_RUN: Final[bool] = os.environ.get("E00807_REAL_RUN") == "1"
+"""True when the real data folder may be written (the phase script sets `E00807_REAL_RUN=1`)."""
 SLUG: Final[str] = "00807-solar-calibrator-coverage-loss"
 REAL_DIR: Final[Path] = ML_EXPERIMENTS_DATA_DIR / SLUG
 DATA_DIR: Final[Path] = Path(os.environ["E00807_DATA_DIR"]) if SMOKE else REAL_DIR
@@ -56,7 +58,7 @@ REVIEW_DIR: Final[Path] = REAL_DIR / "review"
 """Review markers always live in the real folder, also in a smoke test."""
 TIME_LOG_PATH: Final[Path] = DATA_DIR / "time_log.csv"
 CHECKS_PATH: Final[Path] = DATA_DIR / "checks.json"
-FINGERPRINT_PATH: Final[Path] = REAL_DIR / "earlier_experiment_fingerprints.json"
+FINGERPRINT_PATH: Final[Path] = DATA_DIR / "earlier_experiment_fingerprints.json"
 SELECTED_FORM_PATH: Final[Path] = DATA_DIR / "selected_form.json"
 TC_PATH: Final[Path] = SCORE_DIR / "tc_months.json"
 SLUG_796: Final[str] = "00796-solar-a2-band-recalibration"
@@ -100,6 +102,8 @@ INSIDE90_TIGHT: Final[tuple[float, float]] = (87.0, 93.0)
 ABOVE99_MAX: Final[float] = 2.5
 EQUALITY_TOLERANCE: Final[float] = 1e-9
 KNOWN_ANSWER_TOLERANCE: Final[float] = 0.001
+A2S_REBUILD_TOLERANCE: Final[float] = 5e-4
+"""A2S rebuilt from the re-predicted A2 matches the stored A2S to this share of `new_mw`."""
 A2_STORED_TOLERANCE: Final[float] = 1e-4
 """The A2 re-prediction at the 11 stored levels matches stored tables to this share of `new_mw`."""
 STEP_P99_RATIO_MAX: Final[float] = 1.5
@@ -442,6 +446,22 @@ def clip_upper(*, name: str, new_mw: float, cap_mw: float) -> float:
     return cap_mw
 
 
+def assert_may_write() -> None:
+    """Refuse a write to the real data folder unless `E00807_REAL_RUN=1` or a scratch folder is set.
+
+    Raises:
+        RuntimeError: If neither `E00807_DATA_DIR` nor `E00807_REAL_RUN=1` is set.
+    """
+    if not SMOKE and not REAL_RUN:
+        msg = "set E00807_DATA_DIR (a scratch folder), or E00807_REAL_RUN=1 for a real run"
+        raise RuntimeError(msg)
+
+
+def a2_known_answer_path(*, refit: datetime) -> Path:
+    """Return the file holding one refit's A2 known-answer record (one file per refit)."""
+    return A2_DIR / "known_answer" / f"refit={refit:%Y-%m-%d}.json"
+
+
 def guarded_main(main: Callable[[], None]) -> None:
     """Run `main`; on an exception write a failure record and exit with `FAILURE_EXIT_CODE`."""
     try:
@@ -449,6 +469,10 @@ def guarded_main(main: Callable[[], None]) -> None:
     except SystemExit:
         raise
     except BaseException as error:  # noqa: BLE001 - every failure gets a record
+        if not SMOKE and not REAL_RUN:
+            print(f"FAILED (no record written, no scratch folder set): {error!r}", file=sys.stderr)
+            traceback.print_exc()
+            sys.exit(FAILURE_EXIT_CODE)
         folder = DATA_DIR / "failures"
         folder.mkdir(parents=True, exist_ok=True)
         now = datetime.now(tz=UTC)
@@ -485,6 +509,7 @@ def cpu_seconds_logged() -> float:
 
 def log_time(*, job: str, start: float, end: float, status: str = "ok") -> None:
     """Append one line to the time log: job, device, start and end (UTC), seconds, peak memory."""
+    assert_may_write()
     TIME_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     new = not TIME_LOG_PATH.exists()
     with TIME_LOG_PATH.open("a", newline="") as handle:
@@ -507,6 +532,7 @@ def write_atomic(
     *, frame: pl.DataFrame, path: Path, files: tuple[str, ...] = FIT_FILES, extra: str = ""
 ) -> None:
     """Write a Parquet file through a temporary name, then stamp it."""
+    assert_may_write()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     frame.write_parquet(tmp)
@@ -516,6 +542,7 @@ def write_atomic(
 
 def write_json_atomic(*, payload: object, path: Path) -> None:
     """Write a JSON file through a temporary name."""
+    assert_may_write()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(payload, indent=2, default=str))

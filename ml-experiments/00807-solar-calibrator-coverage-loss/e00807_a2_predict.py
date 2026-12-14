@@ -11,7 +11,7 @@ The quantiles are capped at `CLIP_FACTOR` times `new_mw` for each seed and again
 The known-answer check reads the same pass at experiment 795's 11 stored levels, with the stored
 ceiling at `new_mw`, and compares it with the stored A2 tables: the largest gap, as a share of
 `new_mw`, must be at most `A2_STORED_TOLERANCE`. The check is written to
-`a2_levels/known_answer.json`.
+`a2_levels/known_answer/refit=<date>.json` (one file per refit).
 
 The imported functions are experiment 795's and 791's: `MixtureHead` (666), `capacity_before` (666),
 `design` and `mixture_mean` (791), `served` (795). The read-out of the mixture at arbitrary levels
@@ -33,7 +33,6 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
 
 import argparse
-import json
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -68,7 +67,6 @@ BISECTION_STEPS: Final[int] = 40
 BISECTION_HALF_WIDTH: Final[float] = 2.0
 CHUNK_ROWS: Final[int] = 50_000
 DAYLIGHT: Final[str] = "daylight"
-KNOWN_ANSWER_PATH: Final[Path] = paths.A2_DIR / "known_answer.json"
 UNION_INDEX: Final[dict[float, int]] = {v: i for i, v in enumerate(paths.UNION_LEVELS)}
 
 
@@ -267,6 +265,8 @@ def known_answer(*, refit: datetime, narrow: pl.DataFrame) -> dict[str, float | 
         seeds=list(paths.SEEDS_795),
         root=stored_fit_root(refit=refit),
     )
+    # A smoke test predicts one farm; the stored table holds every farm, so compare that farm only.
+    stored = stored.filter(pl.col("time_series_id").is_in(narrow["time_series_id"].unique()))
     joined = narrow.join(stored, on=paths.KEYS, how="inner", suffix="_stored", validate="1:1")
     stored_missing = int(stored.height - joined.height)
     names = paths.STORED_QUANTILES
@@ -333,18 +333,18 @@ def main() -> None:
         start = time.time()
         wide, narrow = predict_refit(refit=refit, sites=sites)
         answer = known_answer(refit=refit, narrow=narrow)
+        # The record is written first (one file per refit, so parallel workers never share a file);
+        # the 13-level table is written only after the known answer passes, so a rerun redoes it.
+        paths.write_json_atomic(payload=answer, path=paths.a2_known_answer_path(refit=refit))
+        if not answer["passed"]:
+            msg = f"A2 {refit:%Y-%m}: the 11-level re-prediction differs from the stored tables"
+            raise RuntimeError(msg)
         paths.write_atomic(frame=wide, path=path, files=paths.A2_FILES)
         paths.write_atomic(
             frame=narrow, path=paths.a2_stored_levels_path(refit=refit), files=paths.A2_FILES
         )
-        known = json.loads(KNOWN_ANSWER_PATH.read_text()) if KNOWN_ANSWER_PATH.exists() else {}
-        known[f"{refit:%Y-%m}"] = answer
-        paths.write_json_atomic(payload=known, path=KNOWN_ANSWER_PATH)
         paths.log_time(job=f"a2 predict {refit:%Y-%m}", start=start, end=time.time())
         print(f"A2 {refit:%Y-%m}: {wide.height:,} rows, known answer {answer}", flush=True)
-        if not answer["passed"]:
-            msg = f"A2 {refit:%Y-%m}: the 11-level re-prediction differs from the stored tables"
-            raise RuntimeError(msg)
 
 
 if __name__ == "__main__":

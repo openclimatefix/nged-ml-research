@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -18,6 +19,8 @@ FOLDERS = (
     "00795-solar-network-trained-on-cams-and-era5-forecast-with-ens",
     "00796-solar-a2-band-recalibration",
 )
+# Tests never write the real data folder: every writer refuses without a scratch folder.
+os.environ.setdefault("E00807_DATA_DIR", tempfile.mkdtemp(prefix="e00807-test-"))
 for _folder in (*(EXPERIMENTS / f for f in FOLDERS), HERE):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))

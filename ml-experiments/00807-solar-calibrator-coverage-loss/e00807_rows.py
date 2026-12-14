@@ -357,7 +357,7 @@ def drop_zero_rows(*, frame: pl.DataFrame) -> tuple[pl.DataFrame, int]:
 
 
 def zero_report(*, rows: pl.DataFrame) -> dict[str, object]:
-    """Return the counts of exact-zero daylight rows: by month, by farm rank, and by farm-day share.
+    """Return the counts of exact-zero daylight rows: by origin month, farm rank, and farm-day.
 
     Rows are first reduced to one per farm and valid time, so a half-hour seen by several runs
     counts
@@ -375,7 +375,7 @@ def zero_report(*, rows: pl.DataFrame) -> dict[str, object]:
         .with_columns(
             zero=pl.col("actual") == 0.0,
             date=pl.col("time").dt.date(),
-            month=pl.col("time").dt.strftime("%Y-%m"),
+            month=pl.col("month_start").dt.strftime("%Y-%m"),
         )
     )
     by_month = (
