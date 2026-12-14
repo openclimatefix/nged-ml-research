@@ -28,7 +28,8 @@ line (1.0 GPU-process-hours, checked before each phase and before each A2 seed),
 under 12000 MiB of GPU memory free.
 
 The smoke script's optional last step runs production's golden test when `E00812_PROD_CHECKOUT`
-names a checkout of branch `serve-solar-forecast-1755` with its own `.venv`.
+names a checkout of branch `serve-solar-forecast-1755` with its own `.venv`. The step runs
+`tests/test_solar_forecaster_golden.py` from the checkout root and fails when any test skips.
 
 ## Rules
 

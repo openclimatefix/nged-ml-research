@@ -20,12 +20,12 @@
 # read as pipeline checks only). The scorer is covered only by its unit tests, because the
 # December check is scored once.
 #
-# The optional last step runs production's golden test (`test_solar_forecaster_golden.py`) against
+# The optional last step runs production's golden test (`tests/test_solar_forecaster_golden.py`) against
 # the smoke bundle, which loads the bundle with production's `load_bundle` and compares every
 # fixture's null pattern with the one production expects. The step runs only when
 # `E00812_PROD_CHECKOUT` names that checkout, and prints `skipped: E00812_PROD_CHECKOUT not set`
 # otherwise. The test finds the bundle through `Settings().solar_bundle_path`, which the step sets
-# with `SOLAR_BUNDLE_PATH`. The script never builds an environment for it.
+# with `SOLAR_BUNDLE_PATH`. The step fails when the golden test skips any test, and the script never builds an environment for it.
 #
 # The `code_review` marker must exist (exit 5 otherwise). The smoke test writes no marker.
 
@@ -34,7 +34,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 : "${DATA_PATH_INTERNAL:?export DATA_PATH_INTERNAL first}"
 : "${E00812_807_DIR:?set E00812_807_DIR to the pinned checkout of experiment 807}"
-SMOKE_DIR="${E00812_SMOKE_DIR:-$ROOT/.claude/scratch/812-smoke}"
+SMOKE_DIR="$(realpath -m "${E00812_SMOKE_DIR:-$ROOT/.claude/scratch/812-smoke}")"
 case "$(realpath -m "$SMOKE_DIR")" in
     "$ROOT/.claude/scratch/"?*) ;;
     *) echo "E00812_SMOKE_DIR must be under $ROOT/.claude/scratch; got $SMOKE_DIR" >&2; exit 2 ;;
@@ -97,11 +97,18 @@ step export "$PY" "$HERE/e00812_export_bundle.py"
 step reference_check "$PY" -I "$SMOKE_DIR/bundle/reference_check.py"
 if [[ -n "${E00812_PROD_CHECKOUT:-}" ]]; then
     PROD_PY="$E00812_PROD_CHECKOUT/.venv/bin/python"
-    GOLDEN="$(ls "$E00812_PROD_CHECKOUT"/packages/solar_forecaster/tests/test_solar_forecaster_golden.py)"
+    GOLDEN="tests/test_solar_forecaster_golden.py"
+    test -f "$E00812_PROD_CHECKOUT/$GOLDEN"
     echo "== smoke step production_golden: $GOLDEN" | tee -a "$SMOKE_DIR/run_log.txt"
     (cd "$E00812_PROD_CHECKOUT" && SOLAR_BUNDLE_PATH="$SMOKE_DIR/bundle" \
-        taskset -c "$CORES" "$PROD_PY" -m pytest "$GOLDEN" -q) 2>&1 | tee -a "$SMOKE_DIR/production_golden.log"
+        taskset -c "$CORES" env -u PYTHONPATH "$PROD_PY" -m pytest "$GOLDEN" -q -rs) \
+        2>&1 | tee "$SMOKE_DIR/production_golden.log"
     test "${PIPESTATUS[0]}" -eq 0
+    if grep -Eqi '[0-9]+ skipped|^SKIPPED' "$SMOKE_DIR/production_golden.log"; then
+        echo "production_golden: the golden test skipped; the bundle holds no usable fixtures" >&2
+        exit 1
+    fi
+    tee -a "$SMOKE_DIR/run_log.txt" < "$SMOKE_DIR/production_golden.log" > /dev/null
 else
     echo "skipped: E00812_PROD_CHECKOUT not set" | tee -a "$SMOKE_DIR/run_log.txt"
 fi

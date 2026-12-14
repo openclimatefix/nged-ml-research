@@ -1423,12 +1423,14 @@ def blocks_rescoring(*, path: Path) -> bool:
         path: The check file.
 
     Returns:
-        True when the file exists and its verdict is not `invalid`. A stored `invalid` check read
-        no December row, so the real scoring may follow it.
+        True when the file exists and its verdict is not `invalid`, and it does not carry
+        `no_december_rows`. A stored `invalid` check, and a check from a run that found no December
+        half-hour, scored no December row, so the real scoring may follow either.
     """
     if not path.exists():
         return False
-    return json.loads(path.read_text()).get("verdict") != "invalid"
+    stored = json.loads(path.read_text())
+    return stored.get("verdict") != "invalid" and not stored.get("no_december_rows", False)
 
 
 def gates_and_leakage() -> tuple[dict[str, bool], dict[str, bool]]:
@@ -1452,6 +1454,7 @@ def store_empty_check(
             "gates": gates,
             "leakage": leakage,
             "verdict": "inconclusive",
+            "no_december_rows": True,
             "evidence": {
                 "distinct_days": 0,
                 "farms_with_power": farms_with_power,

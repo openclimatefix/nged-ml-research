@@ -102,6 +102,8 @@ STAGE_FILES: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
     ("calibrator_quantiles.parquet", ("seed", "mean__")),
 )
 """The four stage fixture files and the prefixes of their input and quantile columns."""
+ROWS_PER_FARM: Final[int] = 671
+"""The half-hours after the origin that each farm has in every fixture file."""
 
 
 def gelu(*, x: np.ndarray) -> np.ndarray:
@@ -769,6 +771,35 @@ def check_climatology(
     return worst
 
 
+def check_stage_keys(*, origin: Path, rows_per_farm: int = ROWS_PER_FARM) -> int:
+    """Check that every stage file has the contract file's keys and `rows_per_farm` rows per farm.
+
+    Args:
+        origin: The fixture origin's folder.
+        rows_per_farm: The number of rows that each farm must have in each file.
+
+    Returns:
+        The number of rows of the contract file.
+
+    Raises:
+        AssertionError: If a file has a farm with another row count, or its
+            `(time_series_id, valid_time)` keys differ from the keys of `outputs_contract.parquet`.
+    """
+    keys = ["time_series_id", "valid_time"]
+    contract = pl.read_parquet(origin / "outputs_contract.parquet").select(keys).sort(keys)
+    for name in ("outputs_contract.parquet", *(n for n, _ in STAGE_FILES)):
+        stored = pl.read_parquet(origin / name).select(keys)
+        counts = stored.group_by("time_series_id").len()
+        wrong = counts.filter(pl.col("len") != rows_per_farm)
+        if wrong.height or not counts.height:
+            msg = f"{name}: farms without exactly {rows_per_farm} rows: {wrong.to_dicts()}"
+            raise AssertionError(msg)
+        if not stored.sort(keys).equals(contract):
+            msg = f"{name}: the (time_series_id, valid_time) keys differ from outputs_contract"
+            raise AssertionError(msg)
+    return contract.height
+
+
 def check_null_mask(*, origin: Path, ran: pl.DataFrame) -> int:
     """Check that every stage file is null exactly where the model did not run.
 
@@ -790,7 +821,10 @@ def check_null_mask(*, origin: Path, ran: pl.DataFrame) -> int:
             stored, on=["time_series_id", "valid_time"], how="left", maintain_order="left"
         )
         if stored.height != ran.height or joined.height != ran.height:
-            msg = f"{name}: the rows differ from the forecast's {ran.height} half-hours"
+            msg = (
+                f"{name}: {stored.height} stored rows and {joined.height} joined rows differ from "
+                f"the forecast's {ran.height} half-hours"
+            )
             raise AssertionError(msg)
         columns = [c for c in stored.columns if c.startswith(prefixes)]
         if not columns:
@@ -812,7 +846,13 @@ def check_null_mask(*, origin: Path, ran: pl.DataFrame) -> int:
 
 
 def check_origin(
-    *, bundle: Path, origin: Path, config: dict, farms: dict[int, dict], weights: dict
+    *,
+    bundle: Path,
+    origin: Path,
+    config: dict,
+    farms: dict[int, dict],
+    weights: dict,
+    rows_per_farm: int = ROWS_PER_FARM,
 ) -> dict[str, float]:
     """Recompute one fixture origin from its raw member file and compare every step.
 
@@ -822,6 +862,7 @@ def check_origin(
         config: The bundle's `config.json`.
         farms: The entries of `farms.json` by series id.
         weights: The weights of both stages, `weather_to_power` and `calibrator`.
+        rows_per_farm: The number of rows that each farm must have in each fixture file.
 
     Returns:
         The largest difference of each step.
@@ -829,6 +870,7 @@ def check_origin(
     Raises:
         AssertionError: If a daylight flag differs from the fixtures.
     """
+    check_stage_keys(origin=origin, rows_per_farm=rows_per_farm)
     members = pl.read_parquet(origin / "ens_halfhourly.parquet")
     calibrator = config["components"][COMPONENT]["calibrator"]
     frames = [
@@ -951,8 +993,13 @@ def fixture_origins(*, bundle: Path) -> list[Path]:
 
 
 def main() -> None:
-    """Check every fixture origin of the bundle named on the command line."""
+    """Check every fixture origin of the bundle named on the command line.
+
+    The optional second argument replaces the 671 rows per farm that each fixture file must hold
+    (only the unit tests, which use a one-farm bundle, pass it).
+    """
     bundle = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent
+    rows_per_farm = int(sys.argv[2]) if len(sys.argv) > 2 else ROWS_PER_FARM
     config = json.loads((bundle / "config.json").read_text())
     farms = {
         f["time_series_id"]: f for f in json.loads((bundle / "farms.json").read_text())["farms"]
@@ -967,7 +1014,12 @@ def main() -> None:
     for origin in fixture_origins(bundle=bundle):
         print(origin.name, flush=True)
         results[origin.name] = check_origin(
-            bundle=bundle, origin=origin, config=config, farms=farms, weights=weights
+            bundle=bundle,
+            origin=origin,
+            config=config,
+            farms=farms,
+            weights=weights,
+            rows_per_farm=rows_per_farm,
         )
     print(json.dumps(results))
     print("reference check passed")

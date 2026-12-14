@@ -505,6 +505,8 @@ def test_a_stored_invalid_check_does_not_block_a_rerun_but_a_valid_one_does() ->
     for name in ("supported", "inconclusive", "not supported"):
         release.write_json(payload={"verdict": name}, path=path)
         assert scores.blocks_rescoring(path=path)
+    release.write_json(payload={"verdict": "inconclusive", "no_december_rows": True}, path=path)
+    assert not scores.blocks_rescoring(path=path)
     path.unlink()
 
 
@@ -562,7 +564,8 @@ def test_no_december_rows_records_the_verdict_inconclusive(monkeypatch: pytest.M
     stored = json.loads(path.read_text())
     assert stored["verdict"] == "inconclusive"
     assert stored["evidence"]["distinct_days"] == 0
-    assert scores.blocks_rescoring(path=path)
+    assert stored["no_december_rows"]
+    assert not scores.blocks_rescoring(path=path)
 
 
 def test_a_failed_gate_stores_invalid_and_can_be_rerun(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -574,5 +577,4 @@ def test_a_failed_gate_stores_invalid_and_can_be_rerun(monkeypatch: pytest.Monke
     monkeypatch.setattr(scores, "read_gates", lambda: dict.fromkeys(scores.REQUIRED_GATES, True))
     scores.main()  # no --again needed: the stored check is invalid
     assert json.loads(path.read_text())["verdict"] == "inconclusive"
-    with pytest.raises(RuntimeError, match="scored once"):
-        scores.main()
+    scores.main()  # the stored check read no December row, so it does not block either

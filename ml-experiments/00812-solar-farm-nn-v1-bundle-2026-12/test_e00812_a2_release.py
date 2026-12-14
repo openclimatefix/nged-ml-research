@@ -485,3 +485,15 @@ def test_smoke_script_fits_the_gate_first_guards_memory_and_has_the_optional_gol
     assert 'if [[ -n "${E00812_PROD_CHECKOUT:-}" ]]' in text
     assert "skipped: E00812_PROD_CHECKOUT not set" in text
     assert 'SOLAR_BUNDLE_PATH="$SMOKE_DIR/bundle"' in text
+
+
+def test_smoke_script_golden_step_uses_the_checkout_root_path_and_fails_on_a_skip() -> None:
+    """Check the golden test's path, the realpath of the smoke folder, and the skip guard."""
+    text = (HERE / "e00812_smoke.sh").read_text()
+    assert 'GOLDEN="tests/test_solar_forecaster_golden.py"' in text
+    assert "packages/solar_forecaster/tests" not in text
+    assert 'SMOKE_DIR="$(realpath -m ' in text
+    assert "env -u PYTHONPATH" in text
+    assert "-rs" in text
+    assert "skipped" in text
+    assert "exit 1" in text

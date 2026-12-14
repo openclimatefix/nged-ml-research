@@ -82,6 +82,8 @@ CAL_COLUMNS: Final[list[str]] = [
     "doy_cos",
 ]
 N_MEMBERS: Final[int] = 5
+SYNTHETIC_ROWS_PER_FARM: Final[int] = 74
+"""The half-hours after the origin in the synthetic bundle's single farm."""
 RUN: Final[datetime] = datetime(2026, 6, 24, tzinfo=UTC)
 ORIGIN: Final[datetime] = RUN + timedelta(hours=12)
 SCALE_MW: Final[float] = 6.0
@@ -359,11 +361,11 @@ def make_bundle(*, folder: Path, check: ModuleType) -> None:
 def write_climatology_rows(
     *, folder: Path, contract: pl.DataFrame, table: pl.DataFrame, check: ModuleType
 ) -> None:
-    """Append two climatology rows (one at night) to the contract and write the table."""
+    """Append two climatology rows (one at night) to the contract and the stage files."""
     clim_dir = folder / "components" / COMPONENT / "climatology"
     clim_dir.mkdir(parents=True)
     table.write_parquet(clim_dir / "1.parquet")
-    times = [datetime(2026, 6, 25, 12, 30, tzinfo=UTC), datetime(2026, 6, 25, 23, 30, tzinfo=UTC)]
+    times = [datetime(2026, 6, 26, 12, 30, tzinfo=UTC), datetime(2026, 6, 26, 23, 30, tzinfo=UTC)]
     rows = pl.DataFrame(
         {
             "time_series_id": pl.Series([1, 1], dtype=pl.Int32),
@@ -380,6 +382,15 @@ def write_climatology_rows(
     pl.concat([contract.select(rows.columns), rows]).write_parquet(
         origin_dir / "outputs_contract.parquet"
     )
+    for name in (
+        "weather_to_power_inputs.parquet",
+        "weather_to_power_quantiles.parquet",
+        "calibrator_inputs.parquet",
+        "calibrator_quantiles.parquet",
+    ):  # every stage file holds every key of the contract file, null where the model did not run
+        stage = pl.read_parquet(origin_dir / name)
+        extra = rows.select(c for c in stage.columns if c in rows.columns)
+        pl.concat([stage, extra], how="diagonal_relaxed").write_parquet(origin_dir / name)
 
 
 def write_manifest(*, folder: Path, origin_names: list[str]) -> None:
@@ -421,7 +432,12 @@ def run_check(*, check: ModuleType, folder: Path) -> dict:
     }
     origin = next((folder / "fixtures" / COMPONENT).glob("origin=*"))
     return check.check_origin(
-        bundle=folder, origin=origin, config=config, farms=farms, weights=weights
+        bundle=folder,
+        origin=origin,
+        config=config,
+        farms=farms,
+        weights=weights,
+        rows_per_farm=SYNTHETIC_ROWS_PER_FARM,
     )
 
 
@@ -494,7 +510,7 @@ def test_hash_check_detects_an_edited_file(bundle: Path, check: ModuleType) -> N
 def test_script_runs_isolated_and_passes(bundle: Path) -> None:
     """Check that script runs isolated and passes."""
     result = subprocess.run(
-        [sys.executable, "-I", str(SCRIPT), str(bundle)],
+        [sys.executable, "-I", str(SCRIPT), str(bundle), str(SYNTHETIC_ROWS_PER_FARM)],
         capture_output=True,
         text=True,
         check=False,
@@ -517,7 +533,7 @@ def test_script_fails_isolated_when_a_fixture_is_perturbed(bundle: Path) -> None
     frame.write_parquet(path)
     (bundle / "manifest.json").unlink()
     result = subprocess.run(
-        [sys.executable, "-I", str(SCRIPT), str(bundle)],
+        [sys.executable, "-I", str(SCRIPT), str(bundle), str(SYNTHETIC_ROWS_PER_FARM)],
         capture_output=True,
         text=True,
         check=False,
@@ -660,3 +676,53 @@ def test_the_mixture_centre_is_passed_through_float32(check: ModuleType) -> None
     assert np.array_equal(before, before32)
     _, wide, _ = check.a2_quantiles(x_std=x, mu=mu + 1e-9, weights=weights, section=section)
     assert np.array_equal(before, wide)
+
+
+def first_origin(*, bundle: Path) -> Path:
+    """Return the folder of one fixture origin of a synthetic bundle."""
+    return next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+
+
+def test_stage_keys_pass_on_a_synthetic_bundle(bundle: Path, check: ModuleType) -> None:
+    """Check that every file has the contract file's keys and the stated rows per farm."""
+    origin = first_origin(bundle=bundle)
+    rows = check.check_stage_keys(origin=origin, rows_per_farm=SYNTHETIC_ROWS_PER_FARM)
+    assert rows == SYNTHETIC_ROWS_PER_FARM
+
+
+def test_stage_keys_fail_when_the_rows_per_farm_is_not_671(bundle: Path, check: ModuleType) -> None:
+    """Check that the production row count of 671 per farm is the default."""
+    assert check.ROWS_PER_FARM == 671
+    with pytest.raises(AssertionError, match="exactly 671 rows"):
+        check.check_stage_keys(origin=first_origin(bundle=bundle))
+
+
+@pytest.mark.parametrize(
+    "name", ["weather_to_power_quantiles.parquet", "calibrator_inputs.parquet"]
+)
+def test_stage_keys_fail_when_a_stage_file_lacks_a_row(
+    bundle: Path, check: ModuleType, name: str
+) -> None:
+    """Check that a stage file with one row fewer fails."""
+    path = first_origin(bundle=bundle) / name
+    pl.read_parquet(path).slice(1).write_parquet(path)
+    with pytest.raises(AssertionError, match=f"{name}: farms without exactly"):
+        check.check_stage_keys(
+            origin=first_origin(bundle=bundle), rows_per_farm=SYNTHETIC_ROWS_PER_FARM
+        )
+
+
+def test_stage_keys_fail_when_a_stage_file_has_other_keys(bundle: Path, check: ModuleType) -> None:
+    """Check that a stage file with the right count but a shifted key fails."""
+    origin = first_origin(bundle=bundle)
+    path = origin / "calibrator_quantiles.parquet"
+    frame = pl.read_parquet(path)
+    shifted = frame.with_columns(
+        pl.when(pl.int_range(pl.len()) == 0)
+        .then(pl.col("valid_time") + timedelta(days=30))
+        .otherwise(pl.col("valid_time"))
+        .alias("valid_time")
+    )
+    shifted.write_parquet(path)
+    with pytest.raises(AssertionError, match="keys differ from outputs_contract"):
+        check.check_stage_keys(origin=origin, rows_per_farm=SYNTHETIC_ROWS_PER_FARM)
