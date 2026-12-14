@@ -898,7 +898,12 @@ before the write-up is drafted.
 **GB part 3 asks whether the axial-attention network beats K1, and runs if and only if the verdict
 of experiment 780 (France: axial-attention network) is supported or a small gain.** If experiment
 780 (France: axial-attention network) is refuted or inconclusive, GB part 3 does not run, and the
-plan records the reason. The arms are those of experiment 780 (France: axial-attention network):
+plan records the reason. **GB part 3 runs anyway, as an exploratory experiment, as [experiment 801
+(GB part 3: the axial-attention network)](00801-national-demand-gb-part-3-msa-network/result.md).**
+Experiment 780 was inconclusive, and the maintainer's request of 13 December 2026 overrides the
+gate. Experiment 801 ended inconclusive as well: `M` scored 770 MW against 752 MW for K1 (plain
+difference +18.2 MW, 98.33% interval -50.3 to +94.8 MW), so `M` is not a finalist of this series.
+The arms are those of experiment 780 (France: axial-attention network):
 
 - **`M`:** the axial-attention network, reading the last 14 days as a grid.
 - **`Q`:** the placebo, the same network reading 14 history days drawn at random.

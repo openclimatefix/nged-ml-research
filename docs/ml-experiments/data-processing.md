@@ -984,6 +984,16 @@ experiments that rebuild ENS summaries. Evidence: [experiment
 751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
 equal experiment 633's stored summaries on the overlap.
 
+**Take the mean of the stamps at `t` and `t + 1 h` for an instantaneous ERA5 variable that you join to
+an ECMWF ensemble (ENS) hourly row labelled `t` (provisional; moderate confidence).** *Applies to:
+experiments.* An ENS hourly row labelled `t` is the mean of half-hour values centred on `t + 30
+min`. Against the national ENS 08:00 UTC values for France from 2020-10-15 to 2024-06-30, the mean
+absolute difference of the 2 m temperature was 0.685 K for the ERA5 stamp alone, 0.627 K with the
+label moved back one hour, and 0.581 K for the mean of the two stamps. Keep the stamp minus one hour
+for ERA5 accumulations (long-wave radiation and precipitation) and for the hourly mean of CAMS 15-minute
+irradiance ([the France pre-training write-up, experiment
+798](00798-france-era5-cams-pretraining-of-k1/result.md)).
+
 ## Wind farms
 
 **Do not compute air density from the ECMWF ensemble's surface pressure for a model trained on ERA5
@@ -1375,6 +1385,18 @@ against the settlement demand would add a seasonal bias to NESO's side of any co
 evidence is the audit of [experiment
 793](00793-national-demand-gb-part-1-data-benchmarks-and-gam/result.md), over January 2023 to May
 2026. The confidence is high.
+
+**Mask each history token of an Elexon regional series by the publication time of its newest
+settlement run at the forecast origin, and give each sample its own origin (provisional).**
+*Applies to: experiments and production.* Elexon's regional demand (AGV) for a grid supply point
+group reaches the public about 5 to 10 days after the settlement day, so a group's newest history
+days are unknown at the origin. On the 6,272 group-samples of [experiment
+801](00801-national-demand-gb-part-3-msa-network/result.md) the first fully visible history day
+was the sixth before the target day in 38.6%, the seventh in 14.3%, the eighth in 37.3%, and the
+ninth in 4.9%, against the second in 97.1% of the 448 samples of the national series, whose INDO
+is never revised. A grid that gave each region one cutoff would show regional values that a
+forecaster did not yet have. The evidence is the look-ahead test of experiment 801 over January
+2023 to May 2026. The confidence is high for the delay and medium for its effect on a forecast.
 
 ## Switching and the switching log
 

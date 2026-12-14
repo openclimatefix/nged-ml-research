@@ -69,6 +69,34 @@ right of any plot area, and text that is wider or narrower than the plot area be
 images" section has the full rule: run the export through `npx svgo@4 --multipass --precision=1
 --final-newline`, and look at every chart rendered to PNG before committing it.
 
+## Stacked panels
+
+**When panels repeat one kind of chart for different subjects, give the same mark the same colour
+in every panel, and name the subject in the panel's title.** If each panel is one forecast, one
+arm, or one farm, a colour for each subject names the subject twice: once by the panel's position
+and title, and once by colour. A colour for each subject also sends the reader to the legend to
+decode a colour in a panel whose title already names the subject. Draw the median in one colour and
+its band in a lighter shade of that colour in every panel, and keep the observations in a second
+colour that is also constant. Where one panel holds several subjects together, such as the median
+forecasts of the arms being compared, colour by subject as "Distinguish series by colour first"
+says. Then keep each subject's colour the same in every panel. Every mark still gets its legend
+entry ("Median forecast", "80% band", "Observed"), drawn once in a single key above the top panel
+and not repeated in each panel, as "Legends" below describes.
+
+**Set each panel's title in bold, and leave clear white space between a panel's x-axis and the
+title of the panel below.** A title that sits close to the axis above reads as that axis's label.
+Make the gap above a title about twice the gap between the title and its own plot, so that the
+title visibly belongs to the panel below it. In Altair, give each panel
+`title=alt.TitleParams(text, fontWeight="bold", anchor="start", fontSize=..., offset=4)`, which
+overrides `plotting.ocf_theme`'s normal weight for panel titles only. Set `fontSize` at or below the
+figure title's size, so that the figure title still reads as the title of the whole figure.
+`offset` is the gap in pixels between a panel's title and its own plot. The `spacing` of
+`alt.vconcat` is the gap from the bottom of one panel's x-axis title to the top of the next panel's
+title. Raise `spacing` until it is about twice `offset` plus the axis title's descent, and check the
+render. This advice covers `alt.vconcat`. A chart built with `.facet(row=...)` takes its panel
+titles from `alt.Header(labelFontWeight="bold", labelAnchor="start", labelOrient="top")`, and its
+gap from the facet's `spacing`.
+
 ## Axes
 
 **Label an hour-of-day axis at human divisions: 0, 6, 12, 18, and 24, or 6, 12, and 18.** A reader
@@ -83,6 +111,14 @@ the range of the plotted data out to human divisions, such as 6 to 18 for a few 
 20 for a chart that must hold midsummer, labelled at 4, 8, 12, 16, and 20. Do not leave the axis at
 0 to 24. Give the domain explicitly with `scale=alt.Scale(domain=[6, 18])`, set `clip=True` on the
 mark so nothing is drawn outside it, and say in the subtitle that daylight hours only are drawn.
+
+**Draw no more than 4 lines in one panel, unless the lines are clearly separated.** A panel with
+5 or more overlapping lines cannot be read, and a reader cannot follow which line is which. Where a
+chart needs more series, split them across panels that share an axis, or drop the series that the
+conclusion does not need. Group the lines of each panel by meaning: put the forecasts that answer
+one question together, for example the median forecasts of the arms being compared, and the
+observations with the one forecast they are judged against. For a time series, show about 7 days
+per panel, so that each day's shape is visible.
 
 ## Comparing several systems across slices of the data
 
@@ -168,6 +204,15 @@ size.
 
 **Render the chart and check each legend glyph against its mark before the chart is finished.** A
 chart that leaves a mark unexplained is not finished.
+
+**Say in the legend which line is the training loss and which is the validation loss, in every
+plot of a learning curve.** A reader cannot tell a training curve from a validation curve by looking
+at it. Draw the training loss as a solid line and the validation loss as a dashed line, give each
+its own legend entry ("Training loss" and "Validation loss"), and say in the legend entry or the
+subtitle what the validation set is, for example "the held-out weeks". Say too which loss each curve
+is: a weighted or unweighted negative log-likelihood, a mean absolute error, or another. Where one
+colour stands for each arm, the line style alone separates training from validation. Where the plot
+marks the epoch that was stored, give that mark its own legend entry as well.
 
 ## Anonymising an NGED metered generator's time series
 
