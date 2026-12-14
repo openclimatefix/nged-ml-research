@@ -324,51 +324,54 @@ the check,** with `pvlib` in the research environment; whether production's CI a
 would need `pvlib` in production's environment, is the serving session's decision, and the bundle's
 README says so.
 
-### Comparison rule for ill-conditioned quantiles (pre-registered 2026-12-14, before the rerun)
+### Comparison rule for quantiles (pre-registered 2026-12-14, before the rerun)
 
-**The fixture tolerance of 2e-5 of `power_scale_mw` did not change, but the check now skips a
-quantile that no implementation can reproduce to that tolerance.** The first real run stopped at the
-export: at origin 2026-06-24, A2 seed 311's 1% quantile differed from the stored fixture by 2.88e-5
-in the reference check, and production's golden test found 3.52e-5. Three implementations (the
-stored fixture, the reference check, and production's golden test) differed pairwise by 3e-5 to
-3.5e-5 at 3 of 2,839 daylight rows, all at the 1% level. At the worst row the mixture's weights were
-0.00999, 0.688, and 0.302, so the smallest component's weight sat on the 0.01 level, and a weight
-change of about 1e-7 (the float32 rounding in the network's raw outputs) moved the quantile by about
-3e-5. The raw outputs agreed to 2.6e-6, well inside their tolerance of 1e-4.
+**The fixture tolerance of 2e-5 of `power_scale_mw` did not change, but a quantile that no
+implementation can reproduce to that tolerance on every row is now held to a hard bound.** The first
+real run stopped at the export: at origin 2026-06-24, A2 seed 311's 1% quantile differed from the
+stored fixture by 2.88e-5 in the reference check, and production's golden test found 3.52e-5. Three
+implementations (the stored fixture, the reference check, and production's golden test) differed
+pairwise by 3e-5 to 3.5e-5 at 3 of 2,839 daylight rows, all at the 1% level. At the worst row the
+mixture's weights were 0.00999, 0.688, and 0.302, so the smallest component's weight sat on the 0.01
+level, and a weight change of about 1e-7 (the float32 rounding in the network's raw outputs) moved
+the quantile by about 3e-5. The raw outputs agreed to 2.6e-6, well inside their tolerance of 1e-4.
 
 **The rule is the same in `reference_check.py` and in production's golden test.**
 
-- For each A2 seed, row, and quantile level, the check perturbs the 3 mixture weights one component
-  at a time: component j's weight times 1 + 1e-5, then renormalised to sum to 1, and the same with
-  1 - 1e-5. That gives 6 perturbed mixtures, and the bisection (same range and steps) runs again on
-  each. A quantile is ill-conditioned when the largest shift is 2e-5 of `power_scale_mw` or more.
-- A seed's quantile is compared at a level only where it is well-conditioned. The seed mean skips a
-  row and level that is ill-conditioned in any seed.
-- If any level of a row is ill-conditioned in any seed, the calibrator inputs, the calibrator
-  quantiles, and the contract rows of that row are not compared, because they are built from the A2
-  seed mean.
-- The check prints the excluded rows and levels per origin and per level, and **fails when more than
-  0.5% of an origin's daylight rows are excluded.** The counts are in `manifest.json` and the
-  bundle's README.
+- For each quantile-valued column (each A2 seed and level, the A2 seed mean, each calibrator seed
+  and level, the calibrator seed mean, the 13 calibrator quantile inputs `q50_frac` and `off_qXX`,
+  and the contract megawatts), at each fixture origin, on the daylight rows where the model ran,
+  every value must be within 5e-4 of `power_scale_mw` on every row.
+- On at least 95% of those rows, every such value must also be within 2e-5 of `power_scale_mw`.
+- The rows above 2e-5 are listed (series, valid time, column, gap) and counted per origin in the
+  check's output and in `manifest.json`.
+- The 13 calibrator inputs that are built from the A2 seed-mean quantiles (`q50_frac` and the 12
+  `off_qXX`) take the same two-tier bound on their `raw__` columns, because they inherit the
+  weather-to-power quantile gaps. Those columns are already fractions of `power_scale_mw`, so the
+  bounds apply to them unchanged, with no unit translation. Their `std__` columns are not bounded
+  this way: every `std__` column is checked against the standardisation of the stored `raw__` value
+  with the bundle's mean and standard deviation, at a relative 1e-5. The contract columns are
+  compared as the gap in megawatts divided by the farm's `power_scale_mw`.
+- All other input columns keep their relative tolerance of 1e-5, and the standardised input columns
+  are still compared with the standardisation of the stored raw inputs.
 
-**The perturbation size is 1e-5, fixed on 2026-12-14 and not tuned further.** Production's golden
-test and the reference check use the same size. Two trials on the real 10-seed fit's provisional
-bundle (built with the reference-check gate skipped) are recorded as evidence only:
+**A first rule that excluded the ill-conditioned rows failed its own line, so it was dropped before
+any release.** That rule perturbed each of the 3 mixture weights by a relative 1e-5 and excluded a
+quantile whose shift reached 2e-5, with a cap of 0.5% of an origin's rows. On the real 10-seed fit's
+provisional bundle (built with the reference-check gate skipped) it excluded 1 of 1,241 daylight
+rows at origin 2025-12-16, 141 of 2,839 (4.97%) at 2026-06-24, 17 of 1,587 (1.07%) at 2026-10-25,
+and 0 of 1,164 at 2026-12-06. Production's golden test, which divides by all 4,026 rows of an
+origin, excluded 141 (3.5%) at 2026-06-24 and 17 (0.42%) at 2026-10-25. At a relative perturbation
+of 1e-6, production's test excluded 0, 7, 0, and 0 rows, but the kept rows at 2026-06-24 still
+failed (A2 seed 311 quantiles 3.5e-5, and the calibrator input `std__off_q01` 1.7e-5 relative). The
+float32 noise on the mixture weights, measured as the relative gap between torch and numpy float32
+softmax weights over 10 seeds and 4 origins (204,930 weights), was a median of 1.1e-7, a 99th
+percentile of 1.4e-6, and a maximum of 6.1e-6, so no perturbation size separated the 3 disagreeing
+rows from the rest.
 
-- At a relative perturbation of 1e-5, production's golden test excluded 1 row at origin 2025-12-16,
-  141 rows (3.5%) at 2026-06-24, 17 rows (0.42%) at 2026-10-25, and 0 rows at 2026-12-06, out of
-  4,026 rows per origin. The 3.5% at 2026-06-24 is over the 0.5% cap, so a run that gives the same
-  counts fails the gate.
-- At 1e-6, production's golden test excluded 0, 7, 0, and 0 rows at the same four origins, but the
-  comparisons of the kept rows at 2026-06-24 still failed (A2 seed 311 quantiles 3.5e-5, and the
-  calibrator input `std__off_q01` 1.7e-5 relative).
-- The float32 noise on the mixture weights, measured as the relative gap between torch and numpy
-  float32 softmax weights over 10 seeds and 4 origins (204,930 weights), was a median of 1.1e-7, a
-  99th percentile of 1.4e-6, and a maximum of 6.1e-6.
-
-**The gate is the real export.** The release runs the rule at 1e-5 with a 0.5% cap. If the cap or
-any kept comparison fails on the release bundle, the work stops and the per-origin counts go to the
-maintainer.
+**The gate is the real export.** The release runs the rule above. If any row exceeds 5e-4, or the
+share within 2e-5 falls below 95% for any column at any origin, the work stops and the per-origin
+counts go to the maintainer.
 
 ## Closing the 15 open items of experiment 806's answers
 

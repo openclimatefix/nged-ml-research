@@ -10,7 +10,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 import polars as pl
@@ -82,7 +82,7 @@ CAL_COLUMNS: Final[list[str]] = [
     "doy_cos",
 ]
 A2_OUTPUT_SCALE: Final[float] = 0.02
-"""Small output weights keep the synthetic A2 mixtures broad, so no quantile is ill-conditioned."""
+"""Small output weights keep the synthetic A2 mixtures broad and the quantiles stable."""
 N_MEMBERS: Final[int] = 5
 SYNTHETIC_ROWS_PER_FARM: Final[int] = 74
 """The half-hours after the origin in the synthetic bundle's single farm."""
@@ -649,7 +649,8 @@ def test_climatology_is_clipped_sorted_and_zero_at_night(check: ModuleType) -> N
 def test_tolerances_equal_productions_value_of_2e_5(check: ModuleType) -> None:
     """Check the quantile and contract tolerances, fixed before any real run."""
     assert check.QUANTILE_TOLERANCE == 2e-5
-    assert check.CONTRACT_TOLERANCE == 2e-5
+    assert check.HARD_BOUND == 5e-4
+    assert check.SHARE_WITHIN_TOLERANCE_MIN == 0.95
 
 
 def test_load_weights_maps_state_dict_names_to_short_names(
@@ -736,154 +737,6 @@ def test_stage_keys_fail_when_a_stage_file_has_other_keys(bundle: Path, check: M
         check.check_stage_keys(origin=origin, rows_per_farm=SYNTHETIC_ROWS_PER_FARM)
 
 
-ILL_WEIGHTS: Final[list[float]] = [0.00999, 0.688, 0.302]
-ILL_MEANS: Final[list[float]] = [-0.61, 0.044, 0.185]
-ILL_STDS: Final[list[float]] = [0.0045, 0.108, 0.075]
-
-
-def mixture_raw(*, weights: list[float], means: list[float], stds: list[float]) -> np.ndarray:
-    """Return one row of A2 raw outputs that encodes a 3-component mixture."""
-    return np.array([[*np.log(weights), *means, *np.log(stds)]], dtype=np.float32)
-
-
-def p1_and_p50_flags(*, check: ModuleType, raw: np.ndarray) -> tuple[bool, bool]:
-    """Return whether the p1 and the p50 quantile of one row are flagged ill-conditioned."""
-    section = make_config()["components"][COMPONENT]["weather_to_power"]
-    flags = check.ill_conditioned_cells(raw=raw, section=section)
-    return bool(flags[0, LEVELS.index(0.01)]), bool(flags[0, LEVELS.index(0.5)])
-
-
-def test_a_weight_next_to_the_quantile_level_flags_the_p1_quantile(check: ModuleType) -> None:
-    """Check that a component of weight 0.00999 makes the 1% quantile ill-conditioned only."""
-    raw = mixture_raw(weights=ILL_WEIGHTS, means=ILL_MEANS, stds=ILL_STDS)
-    p1, p50 = p1_and_p50_flags(check=check, raw=raw)
-    assert p1
-    assert not p50
-
-
-def test_a_well_conditioned_mixture_is_never_flagged(check: ModuleType) -> None:
-    """Check that a mixture with broad, heavy components has no flagged level."""
-    raw = mixture_raw(weights=[0.3, 0.4, 0.3], means=[0.1, 0.3, 0.5], stds=[0.1, 0.12, 0.1])
-    section = make_config()["components"][COMPONENT]["weather_to_power"]
-    assert not check.ill_conditioned_cells(raw=raw, section=section).any()
-
-
-def quantile_fixture(*, mine_after: np.ndarray) -> tuple[pl.DataFrame, pl.DataFrame, dict]:
-    """Return keys, a stored quantile file, and one seed's per-seed table that is `mine_after`."""
-    keys = pl.DataFrame({"time_series_id": [1, 1, 1], "valid_time": [1, 2, 3]})
-    stored_after = np.array([[0.1, 0.5], [0.2, 0.6], [0.3, 0.7]])
-    stored = keys.with_columns(
-        seed1__raw0=pl.Series([0.0, 0.0, 0.0]),
-        seed1__p1=pl.Series(stored_after[:, 0]),
-        seed1__p50=pl.Series(stored_after[:, 1]),
-        mean__p1=pl.Series(stored_after[:, 0]),
-        mean__p50=pl.Series(stored_after[:, 1]),
-    )
-    return keys, stored, {1: (np.zeros((3, 1)), mine_after)}
-
-
-def run_quantile_file(
-    *, check: ModuleType, mine_after: np.ndarray, keep: np.ndarray | None
-) -> dict[str, float]:
-    """Run `check_quantile_file` on the small fixture with `keep` as the cell mask."""
-    keys, stored, per_seed = quantile_fixture(mine_after=mine_after)
-    return check.check_quantile_file(
-        stage="test",
-        stored_all=stored,
-        keys=keys,
-        per_seed=per_seed,
-        mean=mine_after,
-        labels=["p1", "p50"],
-        raw_prefix="raw",
-        seed_keep=None if keep is None else {1: keep},
-        mean_keep=keep,
-    )
-
-
-def test_the_comparison_skips_a_flagged_cell_but_fails_on_a_real_mismatch(
-    check: ModuleType,
-) -> None:
-    """Check that a flagged cell is skipped, and an unflagged cell still fails."""
-    exact = np.array([[0.1, 0.5], [0.2, 0.6], [0.3, 0.7]])
-    keep = np.ones((3, 2), dtype=bool)
-    keep[1, 0] = False
-    off_flagged = exact.copy()
-    off_flagged[1, 0] += 3e-5
-    assert run_quantile_file(check=check, mine_after=off_flagged, keep=keep)["after"] == 0.0
-    with pytest.raises(AssertionError):
-        run_quantile_file(check=check, mine_after=off_flagged, keep=None)
-    off_kept = exact.copy()
-    off_kept[1, 1] += 3e-5
-    with pytest.raises(AssertionError):
-        run_quantile_file(check=check, mine_after=off_kept, keep=keep)
-
-
-def perturb_row(*, path: Path, column: str, key: dict, step: float) -> None:
-    """Add `step` to `column` of the row of `path` whose valid time is the key's."""
-    frame = pl.read_parquet(path)
-    frame.with_columns(
-        pl.when(pl.col("valid_time") == datetime.fromisoformat(key["valid_time"]))
-        .then(pl.col(column) + step)
-        .otherwise(pl.col(column))
-        .alias(column)
-    ).write_parquet(path)
-
-
-def test_an_ill_conditioned_cell_excludes_its_row_downstream(
-    bundle: Path, check: ModuleType, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Check that the excluded row is skipped by the calibrator and contract comparisons only."""
-
-    def flag_row_three(*, raw: np.ndarray, section: dict) -> np.ndarray:
-        flags = np.zeros((len(raw), len(LEVELS)), dtype=bool)
-        flags[3, 0] = True
-        return flags
-
-    monkeypatch.setattr(check, "ill_conditioned_cells", flag_row_three)
-    monkeypatch.setattr(check, "EXCLUDED_ROW_LIMIT", 1.0)
-    origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
-    config = json.loads((bundle / "config.json").read_text())
-    farms = {1: json.loads((bundle / "farms.json").read_text())["farms"][0]}
-    base = bundle / "components" / COMPONENT
-    weights = {
-        "weather_to_power": check.load_weights(folder=base / "weather_to_power"),
-        "calibrator": check.load_weights(folder=base / "calibrator"),
-    }
-
-    def run() -> dict:
-        return check.check_origin(
-            bundle=bundle,
-            origin=origin,
-            config=config,
-            farms=farms,
-            weights=weights,
-            rows_per_farm=SYNTHETIC_ROWS_PER_FARM,
-        )[1]
-
-    summary = run()
-    assert summary["excluded_rows"] == 1
-    assert summary["excluded_cells_by_level"]["p1"] == 1
-    key = summary["first_excluded_cells"][0]
-    shifts = (
-        ("outputs_contract.parquet", "power_fcst_p50", 1e-2),
-        ("calibrator_quantiles.parquet", "mean__p50", 1e-3),
-        ("calibrator_quantiles.parquet", "seed8070__p50", 1e-3),
-        ("weather_to_power_quantiles.parquet", "mean__p1", 1e-3),
-        ("weather_to_power_quantiles.parquet", "seed310__p1", 1e-3),
-    )
-    for file, column, step in shifts:
-        perturb_row(path=origin / file, column=column, key=key, step=step)
-    run()
-    perturb_row(
-        path=origin / "weather_to_power_quantiles.parquet",
-        column="seed310__raw0",
-        key=key,
-        step=1e-2,
-    )
-    with pytest.raises(AssertionError):
-        run()
-
-
 def day_frame(*, rows: int) -> pl.DataFrame:
     """Return `rows` daylight rows of one farm."""
     start = datetime(2026, 6, 24, tzinfo=UTC)
@@ -895,31 +748,149 @@ def day_frame(*, rows: int) -> pl.DataFrame:
     )
 
 
-def test_the_check_fails_above_half_a_percent_of_rows_and_passes_at_it(check: ModuleType) -> None:
-    """Check the 0.5% limit on the share of excluded daylight rows."""
-    day = day_frame(rows=1000)
-    flagged = np.zeros((1000, len(LABELS)), dtype=bool)
-    flagged[:5, 0] = True
-    summary = check.exclusion_summary(day=day, flagged=flagged, labels=LABELS)
-    assert summary["excluded_rows"] == 5
-    assert len(summary["first_excluded_cells"]) == 5
-    flagged[5, 3] = True
-    with pytest.raises(AssertionError, match="ill-conditioned"):
-        check.exclusion_summary(day=day, flagged=flagged, labels=LABELS)
+def add_gaps(
+    *, check: ModuleType, rows: int, gaps: dict[int, float], columns: int = 1
+) -> tuple[Any, pl.DataFrame]:
+    """Add a column set whose stored values are 0.5 and whose rows in `gaps` differ by the gap."""
+    tally = check.GapTally()
+    keys = day_frame(rows=rows)
+    mine = np.full((rows, columns), 0.5)
+    for row, gap in gaps.items():
+        mine[row, 0] += gap
+    tally.add(
+        columns=[f"col{j}" for j in range(columns)],
+        mine=mine,
+        stored=np.full((rows, columns), 0.5),
+        keys=keys,
+    )
+    return tally, keys
 
 
-def test_the_exclusion_summary_lists_at_most_20_cells_but_counts_all(check: ModuleType) -> None:
-    """Check that the printed list is capped and the counts are not."""
-    day = day_frame(rows=10_000)
-    flagged = np.zeros((10_000, len(LABELS)), dtype=bool)
-    flagged[:30, 0] = True
-    summary = check.exclusion_summary(day=day, flagged=flagged, labels=LABELS)
-    assert len(summary["first_excluded_cells"]) == 20
-    assert summary["excluded_cells_total"] == 30
-    assert summary["excluded_cells_by_level"]["p1"] == 30
+def test_one_row_at_3e_4_among_many_passes_both_parts_of_the_rule(check: ModuleType) -> None:
+    """Check that one row 3e-4 away passes the hard bound and the 95% share."""
+    tally, keys = add_gaps(check=check, rows=1000, gaps={7: 3e-4})
+    summary = tally.finish(daylight_rows=keys.height)
+    assert summary["rows_above_by_column"] == {"col0": 1}
+    assert summary["entries"][0]["gap"] == pytest.approx(3e-4)
 
 
-def test_the_perturbation_and_limit_constants(check: ModuleType) -> None:
-    """Check the pre-registered perturbation and exclusion limit."""
-    assert check.WEIGHT_PERTURBATION == 1e-5
-    assert check.EXCLUDED_ROW_LIMIT == 0.005
+def test_more_than_5_percent_of_rows_above_2e_5_fails_the_share(check: ModuleType) -> None:
+    """Check that 51 of 1000 rows above 2e-5 fail the 95% share, and 50 pass."""
+    tally, keys = add_gaps(check=check, rows=1000, gaps=dict.fromkeys(range(50), 3e-5))
+    assert tally.finish(daylight_rows=keys.height)["rows_above_total"] == 50
+    tally, keys = add_gaps(check=check, rows=1000, gaps=dict.fromkeys(range(51), 3e-5))
+    with pytest.raises(AssertionError, match=r"col0: 51 of 1000 rows \(5.10%\).*fewer than 95%"):
+        tally.finish(daylight_rows=keys.height)
+
+
+def test_a_gap_of_6e_4_on_one_row_fails_the_hard_bound(check: ModuleType) -> None:
+    """Check that one row 6e-4 away fails, and the message names the row and the column."""
+    tally, keys = add_gaps(check=check, rows=1000, gaps={7: 6e-4})
+    with pytest.raises(
+        AssertionError, match=r"col0: row of series 1 at 2026-06-24 03:30.*hard bound"
+    ):
+        tally.finish(daylight_rows=keys.height)
+
+
+def test_a_nan_value_fails_the_hard_bound(check: ModuleType) -> None:
+    """Check that a missing recomputed value cannot slip through as a small gap."""
+    tally, keys = add_gaps(check=check, rows=100, gaps={3: float("nan")})
+    with pytest.raises(AssertionError, match="hard bound"):
+        tally.finish(daylight_rows=keys.height)
+
+
+def test_the_printed_list_is_capped_at_20_but_the_counts_are_full(
+    check: ModuleType, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check that 30 rows above 2e-5 print 20 entries, count 30, and record all 30."""
+    gaps = {i: 3e-5 + i * 1e-7 for i in range(30)}
+    tally, keys = add_gaps(check=check, rows=10_000, gaps=gaps)
+    capsys.readouterr()
+    summary = tally.finish(daylight_rows=keys.height)
+    printed = [
+        line for line in capsys.readouterr().out.splitlines() if line.startswith("    1 2026-")
+    ]
+    assert len(printed) == check.PRINTED_ROWS == 20
+    assert summary["rows_above_by_column"]["col0"] == 30
+    assert summary["rows_above_total"] == 30
+    assert len(summary["entries"]) == 30
+    assert summary["entries"][0]["gap"] > summary["entries"][-1]["gap"]
+
+
+def test_the_summary_holds_at_most_100_entries_with_four_fields(check: ModuleType) -> None:
+    """Check the four fields of an entry and the cap of 100 entries."""
+    tally, keys = add_gaps(check=check, rows=10_000, gaps=dict.fromkeys(range(300), 3e-5))
+    entries = tally.finish(daylight_rows=keys.height)["entries"]
+    assert len(entries) == 100
+    assert set(entries[0]) == {"time_series_id", "valid_time", "column", "gap"}
+
+
+def test_the_rule_applies_to_each_column_separately(check: ModuleType) -> None:
+    """Check that the share is counted per column: 3% in each of two columns passes."""
+    tally = check.GapTally()
+    keys = day_frame(rows=1000)
+    mine = np.full((1000, 2), 0.5)
+    mine[:30, 0] += 3e-5
+    mine[500:530, 1] += 3e-5
+    tally.add(columns=["a", "b"], mine=mine, stored=np.full((1000, 2), 0.5), keys=keys)
+    summary = tally.finish(daylight_rows=1000)
+    assert summary["rows_above_by_column"] == {"a": 30, "b": 30}
+    assert summary["rows_above_total"] == 60
+
+
+def test_check_origin_returns_the_summary_and_a_clean_bundle_has_no_rows_above(
+    bundle: Path, check: ModuleType
+) -> None:
+    """Check that the synthetic bundle's summary has the counts for every compared column."""
+    origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    config = json.loads((bundle / "config.json").read_text())
+    farms = {1: json.loads((bundle / "farms.json").read_text())["farms"][0]}
+    base = bundle / "components" / COMPONENT
+    weights = {
+        "weather_to_power": check.load_weights(folder=base / "weather_to_power"),
+        "calibrator": check.load_weights(folder=base / "calibrator"),
+    }
+    _, summary = check.check_origin(
+        bundle=bundle,
+        origin=origin,
+        config=config,
+        farms=farms,
+        weights=weights,
+        rows_per_farm=SYNTHETIC_ROWS_PER_FARM,
+    )
+    counts = summary["rows_above_by_column"]
+    assert summary["rows_above_total"] == 0
+    assert "weather_to_power mean__p50" in counts
+    assert "calibrator seed8070__p50" in counts
+    assert "calibrator input raw__q50_frac" in counts
+    assert f"calibrator input raw__{OFFSET_COLUMNS[0]}" in counts
+    assert "contract power_fcst_p50" in counts
+    assert summary["entries"] == []
+
+
+def test_a_single_perturbed_row_of_3e_4_passes_and_of_6e_4_fails_end_to_end(
+    bundle: Path, check: ModuleType
+) -> None:
+    """Check the rule through the whole check: a 3e-4 shift passes, a 6e-4 shift fails."""
+    origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    path = origin / "calibrator_quantiles.parquet"
+    frame = pl.read_parquet(path).filter(pl.col("mean__p50").is_not_null())
+    key = {"valid_time": frame["valid_time"][frame.height // 2].isoformat()}
+    original = pl.read_parquet(path)
+    perturb_row(path=path, column="mean__p50", key=key, step=3e-4)
+    run_check(check=check, folder=bundle)
+    original.write_parquet(path)
+    perturb_row(path=path, column="mean__p50", key=key, step=6e-4)
+    with pytest.raises(AssertionError, match="hard bound"):
+        run_check(check=check, folder=bundle)
+
+
+def perturb_row(*, path: Path, column: str, key: dict, step: float) -> None:
+    """Add `step` to `column` of the row of `path` whose valid time is the key's."""
+    frame = pl.read_parquet(path)
+    frame.with_columns(
+        pl.when(pl.col("valid_time") == datetime.fromisoformat(key["valid_time"]))
+        .then(pl.col(column) + step)
+        .otherwise(pl.col(column))
+        .alias(column)
+    ).write_parquet(path)

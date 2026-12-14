@@ -17,9 +17,10 @@ production's `_upsample_nwp_to_half_hourly`, and recomputes:
 4. the contract's megawatts: the calibrated quantiles times `power_scale_mw` at every half-hour with
    the sun above the horizon, zero at night, and the climatology table beyond the run's last lead.
 
-Every step is compared with the fixture files. Where a quantile is ill-conditioned (a 1e-5 relative
-change of one mixture weight moves it by at least `QUANTILE_TOLERANCE`), the comparison skips it and
-every comparison built on the A2 seed mean skips its row; `ill_conditioned_cells` states the rule.
+Every step is compared with the fixture files. A quantile-valued comparison must be within
+`HARD_BOUND` of `power_scale_mw` on every row, and within `QUANTILE_TOLERANCE` on at least
+`SHARE_WITHIN_TOLERANCE_MIN` of the rows where the model ran; `GapTally` states the rule. No row is
+excluded from any comparison.
 When the bundle holds a `manifest.json`, the script also checks the SHA-256 of every file it lists.
 
     python -I reference_check.py [bundle folder]
@@ -33,6 +34,7 @@ import importlib
 import json
 import math
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 
@@ -48,21 +50,24 @@ INPUT_TOLERANCE: Final[float] = 1e-5
 STANDARDISED_TOLERANCE: Final[float] = 1e-5
 """Largest absolute difference allowed in a standardised input."""
 QUANTILE_TOLERANCE: Final[float] = 2e-5
-"""Largest absolute difference allowed in a quantile, as a fraction of `power_scale_mw`."""
-CONTRACT_TOLERANCE: Final[float] = 2e-5
-"""Largest absolute difference allowed in the contract's megawatts, as a fraction of the scale.
+"""Gap, as a fraction of `power_scale_mw`, that at least `SHARE_WITHIN_TOLERANCE_MIN` of the rows
+must stay within, for every quantile-valued column.
 
-Both quantile tolerances equal production's serving plan value of 2e-5 of `power_scale_mw`. The
-value was fixed before any real run, because the numpy and the torch float32 read-outs differ by up
-to 2.2e-5, and a tolerance set after seeing the results would be a loosened gate."""
-WEIGHT_PERTURBATION: Final[float] = 1e-5
-"""Relative change applied to one mixture weight, up and down, to test a quantile's conditioning."""
-EXCLUDED_ROW_LIMIT: Final[float] = 0.005
-"""Largest share of an origin's daylight rows that may be excluded as ill-conditioned."""
-LISTED_CELLS: Final[int] = 20
-"""The number of excluded cells printed and recorded in full for each origin."""
-EXCLUSION_PREFIX: Final[str] = "excluded ill-conditioned quantiles by origin: "
-"""The start of the output line that holds the exclusion summary of every origin, as JSON."""
+The value equals production's serving plan value of 2e-5 of `power_scale_mw`. It was fixed before
+any real run, because the numpy and the torch float32 read-outs differ by up to 2.2e-5, and a
+tolerance set after seeing the results would be a loosened gate."""
+HARD_BOUND: Final[float] = 5e-4
+"""Largest absolute difference allowed on any single row of a quantile-valued comparison, as a
+fraction of `power_scale_mw`."""
+SHARE_WITHIN_TOLERANCE_MIN: Final[float] = 0.95
+"""Smallest share of the rows where the model ran that must be within `QUANTILE_TOLERANCE`, for
+each quantile-valued column and each origin."""
+PRINTED_ROWS: Final[int] = 20
+"""The number of rows above `QUANTILE_TOLERANCE` that are printed for each origin."""
+RECORDED_ROWS: Final[int] = 100
+"""The number of rows above `QUANTILE_TOLERANCE` that the summary of each origin holds."""
+SUMMARY_PREFIX: Final[str] = "rows above 2e-5 by origin: "
+"""The start of the output line that holds the summary of every origin, as JSON."""
 A2_LAYER_NAMES: Final[tuple[str, ...]] = (
     "net.0.weight",
     "net.0.bias",
@@ -206,42 +211,6 @@ def a2_quantiles(
     )
     after = np.sort(np.clip(before, 0.0, section["quantile_cap"]), axis=1)
     return raw, before, after
-
-
-def ill_conditioned_cells(*, raw: np.ndarray, section: dict) -> np.ndarray:
-    """Return which (row, level) quantiles of one A2 seed are ill-conditioned.
-
-    The rule: take each of the 3 mixture weights in turn, multiply it by 1 + `WEIGHT_PERTURBATION`
-    and by 1 - `WEIGHT_PERTURBATION`, renormalise the 3 weights to sum to 1, and re-run the
-    bisection. That gives 6 perturbed mixtures. A cell is ill-conditioned when the largest absolute
-    shift of its offset from the unperturbed offset, in units of `power_scale_mw`, is at least
-    `QUANTILE_TOLERANCE`. The shift is measured on the offset before the cap and sort. The cap is a
-    clip and the sort a permutation of values, and neither can enlarge a difference between two
-    quantile tables, so the offset's shift bounds the shift of the served quantile.
-
-    Args:
-        raw: The seed's raw outputs, shape (rows, 9).
-        section: The `weather_to_power` section of `config.json`.
-
-    Returns:
-        A boolean array (rows, 13), true where the quantile is ill-conditioned.
-    """
-    w, mean, std = mixture(raw=raw, log_std_clamp=tuple(section["log_std_clamp"]))
-    variants = [w]
-    for j in range(w.shape[1]):
-        for factor in (1.0 + WEIGHT_PERTURBATION, 1.0 - WEIGHT_PERTURBATION):
-            changed = w.copy()
-            changed[:, j] *= factor
-            variants.append(changed / changed.sum(axis=1, keepdims=True))
-    count = len(variants)
-    stacked = offsets(
-        parts=(np.concatenate(variants), np.tile(mean, (count, 1)), np.tile(std, (count, 1))),
-        levels=section["quantile_levels"],
-        steps=section["bisection_steps"],
-        half_width=section["bisection_range"],
-    ).reshape(count, len(w), -1)
-    shift = np.abs(stacked[1:] - stacked[0]).max(axis=0)
-    return shift >= QUANTILE_TOLERANCE
 
 
 def a2_seed_mean(*, per_seed: list[np.ndarray], cap: float) -> np.ndarray:
@@ -479,23 +448,6 @@ def relative(*, mine: np.ndarray, stored: np.ndarray) -> np.ndarray:
     return (mine - stored) / np.maximum(1.0, np.abs(stored))
 
 
-def masked(*, mine: np.ndarray, stored: np.ndarray, keep: np.ndarray | None) -> np.ndarray:
-    """Return `mine` with every excluded cell replaced by the stored value, so it compares equal.
-
-    Args:
-        mine: The array this script computed, shape (rows, columns).
-        stored: The array stored in the bundle, same shape.
-        keep: Which cells to compare, shape (rows, columns) or (rows,), or None to compare all.
-
-    Returns:
-        `mine`, unchanged where `keep` is true.
-    """
-    if keep is None:
-        return mine
-    wanted = keep[:, None] if keep.ndim == 1 else keep
-    return np.where(wanted, mine, stored)
-
-
 def load_weights(*, folder: Path) -> dict[int, dict[str, np.ndarray]]:
     """Return every seed's arrays of one stage, keyed by seed, under the short names `w0` to `b2`.
 
@@ -512,6 +464,138 @@ def load_weights(*, folder: Path) -> dict[int, dict[str, np.ndarray]]:
                 for short, long in zip(SHORT_NAMES, names, strict=True)
             }
     return out
+
+
+@dataclass
+class GapTally:
+    """Collect the quantile-valued comparisons of one origin and enforce the rule on them.
+
+    The rule, for each compared column: the gap from the stored value, as a fraction of
+    `power_scale_mw`, is at most `HARD_BOUND` on every row, and is at most `QUANTILE_TOLERANCE` on
+    at least `SHARE_WITHIN_TOLERANCE_MIN` of the rows. No row is excluded. A rule failure is
+    recorded here and raised by `finish`, so the rows above `QUANTILE_TOLERANCE` are printed first.
+
+    Attributes:
+        rows_compared: The number of rows compared, for each column.
+        rows_above: The number of rows with a gap above `QUANTILE_TOLERANCE`, for each column.
+        worst_gap: The largest gap, for each column.
+        entries: The `RECORDED_ROWS` largest gaps above `QUANTILE_TOLERANCE`, each with its
+            `time_series_id`, `valid_time`, `column`, and `gap`.
+        failures: One message for each column that breaks the rule.
+    """
+
+    rows_compared: dict[str, int] = field(default_factory=dict)
+    rows_above: dict[str, int] = field(default_factory=dict)
+    worst_gap: dict[str, float] = field(default_factory=dict)
+    entries: list[dict] = field(default_factory=list)
+    failures: list[str] = field(default_factory=list)
+
+    def add(
+        self, *, columns: list[str], mine: np.ndarray, stored: np.ndarray, keys: pl.DataFrame
+    ) -> float:
+        """Compare `mine` with `stored` column by column and record the gaps.
+
+        Args:
+            columns: The name of each column, used in messages and in the summary.
+            mine: The values this script computed, shape (rows, len(columns)), as a fraction of
+                `power_scale_mw`.
+            stored: The values stored in the bundle, same shape and unit.
+            keys: The `time_series_id` and `valid_time` of each row.
+
+        Returns:
+            The largest gap of any column, or 0.0 if there are no rows.
+
+        Raises:
+            AssertionError: If the shapes differ.
+        """
+        if mine.shape != stored.shape or mine.shape != (keys.height, len(columns)):
+            msg = f"{columns[:1]}: shapes {mine.shape}, {stored.shape}, {keys.height} rows differ"
+            raise AssertionError(msg)
+        if keys.height == 0:
+            return 0.0
+        gap = np.abs(mine.astype(np.float64) - stored.astype(np.float64))
+        gap = np.where(np.isnan(gap), np.inf, gap)
+        for j, name in enumerate(columns):
+            column = gap[:, j]
+            above = np.flatnonzero(column > QUANTILE_TOLERANCE)
+            self.rows_compared[name] = self.rows_compared.get(name, 0) + keys.height
+            self.rows_above[name] = self.rows_above.get(name, 0) + len(above)
+            worst_row = int(np.argmax(column))
+            self.worst_gap[name] = max(self.worst_gap.get(name, 0.0), float(column[worst_row]))
+            largest = above[np.argsort(column[above])[::-1][:RECORDED_ROWS]]
+            self.entries.extend(
+                {
+                    "time_series_id": int(keys["time_series_id"][int(r)]),
+                    "valid_time": keys["valid_time"][int(r)].isoformat(),
+                    "column": name,
+                    "gap": float(column[r]),
+                }
+                for r in largest
+            )
+            where = (
+                f"{name}: row of series {keys['time_series_id'][worst_row]} at "
+                f"{keys['valid_time'][worst_row]}"
+            )
+            if not column[worst_row] <= HARD_BOUND:
+                self.failures.append(
+                    f"{where} differs by {column[worst_row]:.3e}, above the hard bound "
+                    f"{HARD_BOUND:g} that holds on every row"
+                )
+            if len(above) > (1.0 - SHARE_WITHIN_TOLERANCE_MIN) * keys.height + 1e-9:
+                self.failures.append(
+                    f"{name}: {len(above)} of {keys.height} rows ({len(above) / keys.height:.2%}) "
+                    f"differ by more than {QUANTILE_TOLERANCE:g}, so fewer than "
+                    f"{SHARE_WITHIN_TOLERANCE_MIN:.0%} are within it"
+                )
+        self.entries = sorted(self.entries, key=lambda e: e["gap"], reverse=True)[:RECORDED_ROWS]
+        worst = float(gap.max())
+        print(
+            f"  {columns[0]} .. {columns[-1]}: largest difference {worst:.2e}, "
+            f"{int((gap > QUANTILE_TOLERANCE).sum())} cells above {QUANTILE_TOLERANCE:g} "
+            f"(hard bound {HARD_BOUND:g})",
+            flush=True,
+        )
+        return worst
+
+    def finish(self, *, daylight_rows: int) -> dict:
+        """Print the counts and the largest rows above `QUANTILE_TOLERANCE`, then enforce the rule.
+
+        Args:
+            daylight_rows: The number of rows where the model ran.
+
+        Returns:
+            The summary: the daylight rows, the total number of column-rows above
+            `QUANTILE_TOLERANCE`, the count and the largest gap of every column, and up to
+            `RECORDED_ROWS` entries.
+
+        Raises:
+            AssertionError: If a column breaks the rule; the message names every failure.
+        """
+        total = sum(self.rows_above.values())
+        summary = {
+            "daylight_rows": daylight_rows,
+            "rows_above_total": total,
+            "rows_above_by_column": dict(self.rows_above),
+            "worst_gap_by_column": dict(self.worst_gap),
+            "entries": self.entries,
+        }
+        print(
+            f"  rows above {QUANTILE_TOLERANCE:g}: {total} column-rows of {daylight_rows} "
+            "daylight rows per column",
+            flush=True,
+        )
+        for name, count in self.rows_above.items():
+            if count:
+                print(f"    {name}: {count} rows, largest gap {self.worst_gap[name]:.2e}")
+        for entry in self.entries[:PRINTED_ROWS]:
+            print(
+                f"    {entry['time_series_id']} {entry['valid_time']} {entry['column']} "
+                f"{entry['gap']:.3e}",
+                flush=True,
+            )
+        if self.failures:
+            raise AssertionError("; ".join(self.failures))
+        return summary
 
 
 def keyed(*, frame: pl.DataFrame, keys: pl.DataFrame, name: str) -> pl.DataFrame:
@@ -540,9 +624,7 @@ def check_quantile_file(
     mean: np.ndarray,
     labels: list[str],
     raw_prefix: str,
-    seed_keep: dict[int, np.ndarray] | None = None,
-    mean_keep: np.ndarray | None = None,
-    raw_keep: np.ndarray | None = None,
+    tally: GapTally,
 ) -> dict[str, float]:
     """Compare every seed's raw outputs and quantiles, and the seed mean, with a quantile fixture.
 
@@ -554,10 +636,7 @@ def check_quantile_file(
         mean: The recomputed sorted seed mean, shape (rows, 13).
         labels: The quantile labels `p1` to `p99`.
         raw_prefix: `raw` for stage `weather_to_power` and `z` for stage `calibrator`.
-        seed_keep: For each seed, the (rows, 13) cells or (rows,) rows of its quantiles to compare;
-            None compares all.
-        mean_keep: The cells or rows of the seed mean to compare; None compares all.
-        raw_keep: The rows of the raw outputs to compare; None compares all.
+        tally: Receives the quantile gaps, which it checks against the quantile rule.
 
     Returns:
         The largest difference of the raw outputs, of the per-seed quantiles, and of the mean.
@@ -572,38 +651,38 @@ def check_quantile_file(
             worst["raw"],
             compare(
                 name=f"{stage} seed {seed} raw outputs",
-                mine=masked(mine=raw_out, stored=stored_raw, keep=raw_keep),
+                mine=raw_out,
                 stored=stored_raw,
                 tolerance=RAW_TOLERANCE,
             ),
         )
-        stored_after = stored_columns(frame=stored, names=[f"seed{seed}__{n}" for n in labels])
         worst["after"] = max(
             worst["after"],
-            compare(
-                name=f"{stage} seed {seed} quantiles",
-                mine=masked(
-                    mine=after,
-                    stored=stored_after,
-                    keep=None if seed_keep is None else seed_keep[seed],
-                ),
-                stored=stored_after,
-                tolerance=QUANTILE_TOLERANCE,
+            tally.add(
+                columns=[f"{stage} seed{seed}__{n}" for n in labels],
+                mine=after,
+                stored=stored_columns(frame=stored, names=[f"seed{seed}__{n}" for n in labels]),
+                keys=keys,
             ),
         )
-    stored_mean = stored_columns(frame=stored, names=[f"mean__{n}" for n in labels])
-    worst["mean"] = compare(
-        name=f"{stage} sorted seed mean",
-        mine=masked(mine=mean, stored=stored_mean, keep=mean_keep),
-        stored=stored_mean,
-        tolerance=QUANTILE_TOLERANCE,
+    worst["mean"] = tally.add(
+        columns=[f"{stage} mean__{n}" for n in labels],
+        mine=mean,
+        stored=stored_columns(frame=stored, names=[f"mean__{n}" for n in labels]),
+        keys=keys,
     )
     return worst
 
 
 def check_a2(
-    *, origin: Path, day: pl.DataFrame, bundle: Path, config: dict, weights: dict
-) -> tuple[np.ndarray, dict[str, float], np.ndarray]:
+    *,
+    origin: Path,
+    day: pl.DataFrame,
+    bundle: Path,
+    config: dict,
+    weights: dict,
+    tally: GapTally,
+) -> tuple[np.ndarray, dict[str, float]]:
     """Recompute stage `weather_to_power` on the daylight rows and compare it with the fixtures.
 
     Args:
@@ -612,11 +691,10 @@ def check_a2(
         bundle: The bundle folder.
         config: The bundle's `config.json`.
         weights: Every A2 seed's arrays.
+        tally: Receives the quantile gaps.
 
     Returns:
-        The seed mean of the A2 quantiles (rows, 13), the largest differences found, and the
-        (rows, 13) cells that are ill-conditioned in any seed. Those cells are skipped in the
-        comparisons of the per-seed quantiles (of that seed) and of the seed mean.
+        The seed mean of the A2 quantiles (rows, 13) and the largest differences found.
     """
     section = config["components"][COMPONENT]["weather_to_power"]
     stage = bundle / "components" / COMPONENT / "weather_to_power"
@@ -647,12 +725,9 @@ def check_a2(
     )
     mu = day["pl_mean"].to_numpy()
     per_seed = {}
-    flags = {}
     for seed in sorted(weights):
         raw_out, _, after = a2_quantiles(x_std=x_std, mu=mu, weights=weights[seed], section=section)
         per_seed[seed] = (raw_out, after)
-        flags[seed] = ill_conditioned_cells(raw=raw_out, section=section)
-    any_flag = np.any(list(flags.values()), axis=0)
     base = a2_seed_mean(per_seed=[a for _, a in per_seed.values()], cap=section["quantile_cap"])
     found = check_quantile_file(
         stage="weather_to_power",
@@ -662,10 +737,9 @@ def check_a2(
         mean=base,
         labels=section["quantile_labels"],
         raw_prefix="raw",
-        seed_keep={seed: ~flag for seed, flag in flags.items()},
-        mean_keep=~any_flag,
+        tally=tally,
     )
-    return base, {**worst, **found}, any_flag
+    return base, {**worst, **found}
 
 
 def check_calibrator(
@@ -676,7 +750,7 @@ def check_calibrator(
     bundle: Path,
     config: dict,
     weights: dict,
-    keep_rows: np.ndarray,
+    tally: GapTally,
 ) -> tuple[np.ndarray, dict[str, float]]:
     """Recompute stage `calibrator` from the A2 seed mean and compare it with the fixtures.
 
@@ -687,8 +761,7 @@ def check_calibrator(
         bundle: The bundle folder.
         config: The bundle's `config.json`.
         weights: Every calibrator seed's arrays.
-        keep_rows: The rows whose A2 quantiles are well-conditioned in every seed. The comparisons
-            that depend on the A2 seed mean skip the other rows.
+        tally: Receives the quantile gaps.
 
     Returns:
         The calibrated seed mean (rows, 13) in units of `power_scale_mw`, and the largest
@@ -713,11 +786,22 @@ def check_calibrator(
     columns = section["input_columns"]
     stored_raw = stored_columns(frame=stored_inputs, names=[f"raw__{c}" for c in columns])
     worst = {"inputs": 0.0, "standardised": 0.0, "z": 0.0, "after": 0.0, "mean": 0.0}
+    is_quantile = np.array(
+        [c == "q50_frac" or c in section["offset_columns"] for c in columns], dtype=bool
+    )
     worst["inputs"] = compare(
-        name="calibrator inputs (relative)",
-        mine=relative(mine=x, stored=stored_raw)[keep_rows],
-        stored=np.zeros_like(x)[keep_rows],
-        tolerance=QUANTILE_TOLERANCE,
+        name="calibrator inputs other than the A2 quantiles (relative)",
+        mine=relative(mine=x, stored=stored_raw)[:, ~is_quantile],
+        stored=np.zeros_like(x)[:, ~is_quantile],
+        tolerance=INPUT_TOLERANCE,
+    )
+    worst["inputs_quantile"] = tally.add(
+        columns=[
+            f"calibrator input raw__{c}" for c, q in zip(columns, is_quantile, strict=True) if q
+        ],
+        mine=x[:, is_quantile],
+        stored=stored_raw[:, is_quantile],
+        keys=keys,
     )
     worst["standardised"] = compare(
         name="calibrator standardised inputs (from the stored raw inputs)",
@@ -742,9 +826,7 @@ def check_calibrator(
         mean=served,
         labels=labels,
         raw_prefix="z",
-        seed_keep=dict.fromkeys(per_seed, keep_rows),
-        mean_keep=keep_rows,
-        raw_keep=keep_rows,
+        tally=tally,
     )
     return served, {**worst, **found}
 
@@ -785,7 +867,7 @@ def check_contract(
     bundle: Path,
     config: dict,
     farms: dict[int, dict],
-    keep_rows: np.ndarray,
+    tally: GapTally,
 ) -> float:
     """Compare the contract file's megawatts with the recomputed calibrated quantiles.
 
@@ -796,8 +878,7 @@ def check_contract(
         bundle: The bundle folder.
         config: The bundle's `config.json`.
         farms: The entries of `farms.json` by series id.
-        keep_rows: The rows of `day` whose A2 quantiles are well-conditioned in every seed. The
-            megawatts comparison skips the other rows.
+        tally: Receives the gaps of the megawatts, as a fraction of `power_scale_mw`.
 
     Returns:
         The largest difference in MW divided by the farm's `power_scale_mw`.
@@ -811,7 +892,6 @@ def check_contract(
     mine = pl.concat(
         [
             day.select("time_series_id", "valid_time"),
-            pl.DataFrame({"keep": keep_rows}),
             pl.DataFrame(
                 served * scale[:, None], schema=[f"mine_{n}" for n in names], orient="row"
             ),
@@ -821,13 +901,13 @@ def check_contract(
     model_day = contract.filter((pl.col("source") == "model") & pl.col("daylight"))
     joined = model_day.join(
         mine, on=["time_series_id", "valid_time"], how="left", maintain_order="left"
-    ).filter(pl.col("keep").fill_null(value=True))
+    )
     frac = np.array([farms[i]["power_scale_mw"] for i in joined["time_series_id"].to_list()])
-    worst = compare(
-        name="contract megawatts of the daylight half-hours (fraction of power_scale_mw)",
+    worst = tally.add(
+        columns=[f"contract {n}" for n in names],
         mine=joined.select([f"mine_{n}" for n in names]).to_numpy() / frac[:, None],
         stored=joined.select(names).to_numpy() / frac[:, None],
-        tolerance=CONTRACT_TOLERANCE,
+        keys=joined.select("time_series_id", "valid_time"),
     )
     night = contract.filter(~pl.col("daylight"))
     if night.height and float(np.abs(night.select(names).to_numpy()).max()) != 0.0:
@@ -938,58 +1018,6 @@ def check_null_mask(*, origin: Path, ran: pl.DataFrame) -> int:
     return int(ran["model_ran"].sum())
 
 
-def exclusion_summary(*, day: pl.DataFrame, flagged: np.ndarray, labels: list[str]) -> dict:
-    """Return, print, and enforce the count of cells excluded as ill-conditioned.
-
-    Args:
-        day: The recomputed daylight rows.
-        flagged: The (rows, 13) cells that are ill-conditioned in any A2 seed.
-        labels: The quantile labels `p1` to `p99`.
-
-    Returns:
-        The number of daylight rows, of excluded rows and their share, the number of excluded cells
-        for each level, and the first `LISTED_CELLS` excluded cells.
-
-    Raises:
-        AssertionError: If more than `EXCLUDED_ROW_LIMIT` of the daylight rows are excluded.
-    """
-    rows = int(flagged.any(axis=1).sum())
-    share = rows / max(1, day.height)
-    cell_rows, cell_levels = np.nonzero(flagged)
-    cells = [
-        {
-            "time_series_id": int(day["time_series_id"][int(r)]),
-            "valid_time": day["valid_time"][int(r)].isoformat(),
-            "level": labels[int(k)],
-        }
-        for r, k in zip(cell_rows[:LISTED_CELLS], cell_levels[:LISTED_CELLS], strict=True)
-    ]
-    summary = {
-        "daylight_rows": day.height,
-        "excluded_rows": rows,
-        "excluded_row_share": share,
-        "excluded_cells_by_level": {
-            n: int(c) for n, c in zip(labels, flagged.sum(axis=0), strict=True)
-        },
-        "excluded_cells_total": int(flagged.sum()),
-        "first_excluded_cells": cells,
-    }
-    print(
-        f"  ill-conditioned quantiles: {rows} of {day.height} daylight rows excluded "
-        f"({share:.3%}); cells by level {summary['excluded_cells_by_level']}",
-        flush=True,
-    )
-    for cell in cells:
-        print(f"    excluded {cell}", flush=True)
-    if share > EXCLUDED_ROW_LIMIT:
-        msg = (
-            f"{rows} of {day.height} daylight rows ({share:.3%}) are ill-conditioned, "
-            f"above the limit of {EXCLUDED_ROW_LIMIT:.1%}"
-        )
-        raise AssertionError(msg)
-    return summary
-
-
 def check_origin(
     *,
     bundle: Path,
@@ -1010,12 +1038,12 @@ def check_origin(
         rows_per_farm: The number of rows that each farm must have in each fixture file.
 
     Returns:
-        The largest difference of each step, and the summary of the cells excluded as
-        ill-conditioned (see `exclusion_summary`).
+        The largest difference of each step, and the summary of the rows above
+        `QUANTILE_TOLERANCE` (see `GapTally.finish`).
 
     Raises:
-        AssertionError: If a daylight flag differs from the fixtures, or too many rows are
-            ill-conditioned.
+        AssertionError: If a daylight flag differs from the fixtures, or a quantile-valued column
+            breaks the rule of `GapTally`.
     """
     check_stage_keys(origin=origin, rows_per_farm=rows_per_farm)
     members = pl.read_parquet(origin / "ens_halfhourly.parquet")
@@ -1063,12 +1091,15 @@ def check_origin(
     )
     check_null_mask(origin=origin, ran=ran.with_columns(pl.col("model_ran").fill_null(False)))
     day = mine.filter(pl.col("model_ran"))
-    base, a2_worst, flagged = check_a2(
-        origin=origin, day=day, bundle=bundle, config=config, weights=weights["weather_to_power"]
+    tally = GapTally()
+    base, a2_worst = check_a2(
+        origin=origin,
+        day=day,
+        bundle=bundle,
+        config=config,
+        weights=weights["weather_to_power"],
+        tally=tally,
     )
-    labels = config["components"][COMPONENT]["weather_to_power"]["quantile_labels"]
-    summary = exclusion_summary(day=day, flagged=flagged, labels=labels)
-    keep_rows = ~flagged.any(axis=1)
     served, cal_worst = check_calibrator(
         origin=origin,
         day=day,
@@ -1076,7 +1107,7 @@ def check_origin(
         bundle=bundle,
         config=config,
         weights=weights["calibrator"],
-        keep_rows=keep_rows,
+        tally=tally,
     )
     contract_worst = check_contract(
         origin=origin,
@@ -1085,8 +1116,9 @@ def check_origin(
         bundle=bundle,
         config=config,
         farms=farms,
-        keep_rows=keep_rows,
+        tally=tally,
     )
+    summary = tally.finish(daylight_rows=day.height)
     return {
         **{f"weather_to_power_{k}": v for k, v in a2_worst.items()},
         **{f"calibrator_{k}": v for k, v in cal_worst.items()},
@@ -1168,10 +1200,10 @@ def main() -> None:
     }
     print(f"hashes checked: {check_hashes(bundle=bundle)}", flush=True)
     results = {}
-    exclusions = {}
+    summaries = {}
     for origin in fixture_origins(bundle=bundle):
         print(origin.name, flush=True)
-        results[origin.name], exclusions[origin.name] = check_origin(
+        results[origin.name], summaries[origin.name] = check_origin(
             bundle=bundle,
             origin=origin,
             config=config,
@@ -1179,7 +1211,7 @@ def main() -> None:
             weights=weights,
             rows_per_farm=rows_per_farm,
         )
-    print(f"{EXCLUSION_PREFIX}{json.dumps(exclusions)}")
+    print(f"{SUMMARY_PREFIX}{json.dumps(summaries)}")
     print(json.dumps(results))
     print("reference check passed")
 

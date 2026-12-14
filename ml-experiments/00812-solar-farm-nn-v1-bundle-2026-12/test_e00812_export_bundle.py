@@ -542,19 +542,34 @@ def test_readme_and_constants_record_both_experiment_807_commits(export: ModuleT
     assert "AST-identical" in text
 
 
-def test_readme_states_the_comparison_rule_for_ill_conditioned_quantiles(
-    export: ModuleType,
-) -> None:
-    """Check that the README states the rule, its propagation, the fail line, and the counts."""
+def test_readme_states_the_comparison_rule_for_quantiles(export: ModuleType) -> None:
+    """Check that the README states the hard bound, the share, the listing, and the counts."""
     text = " ".join(export.readme_text(built_utc="x").split())
-    assert "## Comparison rule for ill-conditioned quantiles" in text
+    assert "## Comparison rule for quantiles" in text
+    assert "ill-conditioned" not in text
     for phrase in (
-        "1 + 1e-5",
-        "1 - 1e-5",
-        "6 perturbed mixtures",
-        "The tolerance of 2e-5 does not change",
-        "whole row",
-        "more than 0.5% of an origin's daylight rows",
-        "`export_checks`",
+        "within 5e-4 of `power_scale_mw` on every row",
+        "within 2e-5 on at least 95% of the daylight rows where the model ran",
+        "each column and each origin separately",
+        "The tolerance of 2e-5 itself did not change",
+        "the 20 largest gaps",
+        "`export_checks` (`reference_check`, `rows_above_2e5_by_origin`)",
     ):
         assert phrase in text, phrase
+
+
+def test_run_reference_check_stores_the_rows_above_2e_5_summary(
+    export: ModuleType, tmp_path: Path
+) -> None:
+    """Check that the export stores the script's summary line under `rows_above_2e5_by_origin`."""
+    summary = {"origin=2026-06-24": {"rows_above_total": 2, "entries": [{"gap": 3e-5}]}}
+    (tmp_path / "reference_check.py").write_text(
+        "import json\n"
+        f"print({export.SUMMARY_PREFIX!r} + json.dumps({summary!r}))\n"
+        "print(json.dumps({'origin=2026-06-24': {'contract_fraction_of_power_scale': 1e-6}}))\n"
+        "print('reference check passed')\n"
+    )
+    result = export.run_reference_check(partial=tmp_path)
+    assert result["passed"] is True
+    assert result["rows_above_2e5_by_origin"] == summary
+    assert "ill_conditioned_quantiles_by_origin" not in result
