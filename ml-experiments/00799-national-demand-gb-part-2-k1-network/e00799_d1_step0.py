@@ -60,8 +60,14 @@ from e00799_d1_weather import (
     read_hourly_weather,
     weather_tables_problem,
 )
-from e00799_gate import D1_MARKERS, add_common_arguments, experiment_dir, gate_or_smoke
-from e00799_settings import NATIONAL_SERIES_ID, RunSettings, Step
+from e00799_gate import (
+    D1_MARKERS,
+    add_common_arguments,
+    experiment_dir,
+    gate_or_smoke,
+    script_hashes,
+)
+from e00799_settings import NATIONAL_SERIES_ID, RunSettings, Step, fold_first_day
 from e00799_world import (
     DATETIME_COLUMNS,
     Layout,
@@ -77,7 +83,6 @@ from e00799_world import (
     input_tables,
     layout_for,
     month_start,
-    sealed_start,
     series_ids,
     source_dir,
     tables_dir,
@@ -92,6 +97,13 @@ the search) has values."""
 BASE_FOLDER: Final[str] = "step0_base"
 BASE_COMPLETE: Final[str] = f"{BASE_FOLDER}/complete.json"
 """Written last by the build; a base folder without it is an interrupted build and is refused."""
+BUILD_MODULES: Final[tuple[str, ...]] = (
+    "e00799_d1_step0.py",
+    "e00799_d1_sources.py",
+    "e00799_d1_calendar.py",
+)
+"""The scripts whose code decides what the base tables hold; `complete.json` records their hashes,
+and `read_base` refuses a base built by other code."""
 VINTAGES_FILE: Final[str] = "step0_vintages.parquet"
 REPORT_FILE: Final[str] = "step0_build_report.json"
 SOLAR_COLUMN: Final[str] = "downward_short_wave_radiation_flux_surface_mean"
@@ -144,7 +156,7 @@ def data_root(*, settings: RunSettings, root: Path, holds: str) -> Path:
 
 def last_built_day(*, settings: RunSettings) -> date:
     """Return the last local day of the base tables: the day before the first sealed month."""
-    return (sealed_start(settings=settings) - timedelta(days=1)).date()
+    return fold_first_day(month=settings.country.sealed_from_month) - timedelta(days=1)
 
 
 def base_rows(
@@ -291,7 +303,9 @@ def build_base_tables(*, settings: RunSettings, root: Path) -> dict[str, Any]:
         "lag_missing_shares": shares,
     }
     (out / REPORT_FILE).write_text(json.dumps(report, indent=1, default=str))
-    (out / BASE_COMPLETE).write_text(json.dumps({"last_day": str(last_day)}))
+    (out / BASE_COMPLETE).write_text(
+        json.dumps({"last_day": str(last_day), "build_hashes": build_hashes()})
+    )
     regional_rows = sum(v["rows"] for k, v in shares.items() if k.startswith("regional"))
     regional_missing = sum(
         v["rows"] * v["day_lag_missing_share"]
@@ -307,6 +321,12 @@ def build_base_tables(*, settings: RunSettings, root: Path) -> dict[str, Any]:
     return report
 
 
+def build_hashes() -> dict[str, str]:
+    """Return the sha256 of each script in `BUILD_MODULES` as it is now."""
+    hashes = script_hashes()
+    return {name: hashes[name] for name in BUILD_MODULES}
+
+
 def read_base(*, tables: Path, cutoff: date) -> pl.DataFrame:
     """Read the base rows whose local date is before `cutoff`.
 
@@ -319,10 +339,23 @@ def read_base(*, tables: Path, cutoff: date) -> pl.DataFrame:
 
     Raises:
         FileNotFoundError: If the build step has not written the base tables, or did not finish.
+        RuntimeError: If the base was built by other code than the scripts of `BUILD_MODULES`.
     """
     if not (tables / BASE_COMPLETE).exists():
         msg = f"{tables / BASE_FOLDER} has no complete.json; rerun `e00799_d1_step0.py build`"
         raise FileNotFoundError(msg)
+    recorded = json.loads((tables / BASE_COMPLETE).read_text()).get("build_hashes")
+    if recorded != build_hashes():
+        changed = sorted(
+            name
+            for name, now in build_hashes().items()
+            if not isinstance(recorded, dict) or recorded.get(name) != now
+        )
+        msg = (
+            f"{tables / BASE_FOLDER} was built by other code ({changed} changed since the build); "
+            "rerun `e00799_d1_step0.py build`"
+        )
+        raise RuntimeError(msg)
     paths = sorted((tables / BASE_FOLDER).glob("*.parquet"))
     if not paths:
         msg = f"{tables / BASE_FOLDER} holds no base rows; run `e00799_d1_step0.py build` first"

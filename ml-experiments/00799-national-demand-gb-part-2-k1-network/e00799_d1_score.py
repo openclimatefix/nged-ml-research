@@ -26,7 +26,8 @@ Modes (`--mode`):
   months, with a 95% t interval over the 4 monthly differences. Descriptive only. Writes
   `scores/d1_cutoff_sensitivity.json`.
 
-`--smoke` is not scored here: the stage-D1 smoke run is read by `e00799_score.py --smoke`.
+`--smoke` is not scored here: the D1 smoke chains are checked by reading their `summary.json` and
+`predictions.parquet`, because `e00799_score.py --smoke` scores only the arms of stages A to E.
 """
 
 import argparse
@@ -568,7 +569,7 @@ def main() -> None:
         flush=True,
     )
     if args.smoke:
-        print("The D1 smoke run is scored by e00799_score.py --smoke.", file=sys.stderr)
+        print("The D1 smoke chains are read from their folders, not scored.", file=sys.stderr)
         sys.exit(EXIT_GATE)
     (root / "scores").mkdir(parents=True, exist_ok=True)
     check_months(settings=settings, months=list(settings.country.dev_months), sealed=args.sealed)

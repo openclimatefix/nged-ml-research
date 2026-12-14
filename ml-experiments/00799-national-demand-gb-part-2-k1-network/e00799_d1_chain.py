@@ -403,8 +403,10 @@ def run_chain(
             {
                 **{key: value for key, value in asdict(result).items() if key != "log"},
                 "epoch_limit": result.stopped_by == "epoch_limit",
+                "step_max_epochs": step.max_epochs,
+                "epochs_allowed": min(step.max_epochs, max_epochs or step.max_epochs),
             }
-            for result in fitted.results
+            for result, step in zip(fitted.results, arm.steps, strict=True)
         ],
         "step0": fitted.step0 or None,
         "step0_build_seconds": step0_seconds,

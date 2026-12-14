@@ -1150,6 +1150,26 @@ def test_a_smoke_run_reads_its_own_step_0_tables_once_it_has_built_them(tmp_path
     assert e00799_d1_step0.data_root(settings=settings, root=tmp_path, holds=base) == tmp_path
 
 
+def test_a_base_built_by_other_code_is_refused(tmp_path: Path) -> None:
+    """`complete.json` records the hashes of the build scripts, and `read_base` compares them."""
+    tables = tmp_path / "tables"
+    (tables / e00799_d1_step0.BASE_FOLDER).mkdir(parents=True)
+    marker = tables / e00799_d1_step0.BASE_COMPLETE
+    marker.write_text(json.dumps({"last_day": "2026-05-31"}))
+    with pytest.raises(RuntimeError, match="built by other code"):
+        e00799_d1_step0.read_base(tables=tables, cutoff=date(2021, 1, 1))
+    stale = e00799_d1_step0.build_hashes() | {"e00799_d1_sources.py": "0" * 64}
+    marker.write_text(json.dumps({"last_day": "2026-05-31", "build_hashes": stale}))
+    with pytest.raises(RuntimeError, match=r"e00799_d1_sources\.py"):
+        e00799_d1_step0.read_base(tables=tables, cutoff=date(2021, 1, 1))
+    assert set(e00799_d1_step0.build_hashes()) == set(e00799_d1_step0.BUILD_MODULES)
+
+
+def test_the_last_built_day_is_the_local_day_before_the_first_sealed_month() -> None:
+    """In British Summer Time the sealed instant is 23:00 UTC of the day before, not a local day."""
+    assert e00799_d1_step0.last_built_day(settings=SETTINGS) == date(2026, 5, 31)
+
+
 def test_a_day_that_only_the_placebo_loses_is_counted_as_a_clock_change_day() -> None:
     """A donor day of another length leaves the placebo a null hour that `K1-P` does not have."""
     day = date(2021, 3, 28)
