@@ -360,6 +360,7 @@ extra-paths = [
     "ml-experiments/00792-solar-network-extra-ens-weather-inputs",
     "ml-experiments/00795-solar-network-trained-on-cams-and-era5-forecast-with-ens",
     "ml-experiments/00796-solar-a2-band-recalibration",
+    "ml-experiments/00807-solar-calibrator-coverage-loss",
     "ml-experiments/00742-solar-backtest-with-interpolated-cloudiness",
     "ml-experiments/00745-ens-interpolation-fast-path-for-shipping-models",
     "ml-experiments/00775-solar-effective-capacity-part-1",
