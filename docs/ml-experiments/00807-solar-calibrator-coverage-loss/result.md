@@ -39,7 +39,7 @@ prediction: >-
   because earlier experiments 792 and 711 found no gain from cloud.
 decision_rule: >-
   Written before any score. See "Verdict mapping". Primary: inside90 of the best candidate over Y
-  between 87% and 93% with the upper clip at 1.025 times the stored effective capacity (the capacity that A2's tables are scaled by is a sensitivity), and CRPS(candidate) minus CRPS(C-med) over Y with a 97.5% interval upper
+  between 87% and 93% with the upper clip at 1.025 times `new_mw` (the capacity A2's tables are scaled by; 1.0 times `new_mw`, 806's clip, and the stored effective capacity are sensitivities), and CRPS(candidate) minus CRPS(C-med) over Y with a 97.5% interval upper
   bound of at most +0.05 points of capacity. A cloud-cover gain counts only against the permuted-cloud placebo, on the same rows.
 benchmark: >-
   C-med (experiment 806's calibrator, rebuilt on the same rows), E0, A2, A2S, and the permuted-cloud
@@ -96,12 +96,11 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
   gap is reported and is not by itself a failed control, because the level set and the clip both
   changed; the diagnostic arm C-med-806clip separates the two, and the inside90 gap is printed
   under each clip.
-- **Production clip.** Every arm's output, and E0's, A2's, and A2S's, is clipped to [0, 1.025 times the stored effective
-  capacity] in training, stopping, and scoring. The median control is A2's median after the same clip,
+- **Production clip.** Every arm's output, and E0's, A2's, and A2S's, is clipped to [0, 1.025 times `new_mw`], as experiments 783 and 785 clip, in the fit's output in training, stopping, and scoring. The median control is A2's median after the same clip,
   and the page counts the rows where the clip binds on A2's median (806 found the median above the
-  stored capacity on 1,264 rows of one seed). The calibrator's inputs still divide A2's quantiles
+  stored capacity on 1,264 rows of one seed). The cap is applied to each seed's table and again after the five-seed mean (806 applied none after the mean), and the page says so. The calibrator's inputs still divide A2's quantiles
   by `new_mw`, as in 806, and the clip is converted to the same units. Scoring the same fitted
-  tables with 806's clip at `new_mw` is the sensitivity.
+  tables with 806's clip at 1.0 times `new_mw` is the sensitivity.
 - **A2 on low-sun rows.** A descriptive table scores A2's uncalibrated 13-level quantiles on the
   daylight rows with the sun 0 to 5 degrees up (the rows 806 never scored), by elevation band 0 to
   1, 1 to 2, 2 to 3, and 3 to 5 degrees (A2's training rows stop at 5 degrees, if experiment 795's rows do, so its quantiles there are an extrapolation; the page labels them so): the number of rows, the share with exactly zero observed
@@ -173,9 +172,9 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
 - **V-cov-nm (descriptive):** the chosen form without the two month inputs, three seeds. The deciding
   arms keep the month inputs, against experiment 806's advice to drop them, so that each arm differs
   from C-med in one change; V-cov-nm reports the month-input interaction.
-- **C-med-806clip (diagnostic):** C-med at 13 levels with 806's `new_mw` clip on 2 folds (2025-09 and
+- **C-med-806clip (diagnostic):** C-med at 13 levels with 806's 1.0 times `new_mw` clip on 2 folds (2025-09 and
   2026-05), five seeds, to separate the effect of the level set from the effect of the clip.
-- **References:** E0, A2, A2S as in 806, with the 1.025 clip applied to each.
+- **References:** E0, A2, A2S as in 806, with the 1.025 times `new_mw` clip applied to each.
 - **Not combined.** No arm stacks V-recent, V-clean, V-trail and V-cov. A combination, if run, is
   labelled post hoc.
 
@@ -225,7 +224,7 @@ then by CRPS. **Blocks.** The rows read Y for V-recent, V-clean, and V-trail, an
 not in this table (see "Cloud verdict"). **Intervals.** Bonferroni across the 4 candidates and 2
 contrasts per candidate: 99.4% intervals, 20,000 resamples of the four origin blocks of each month,
 experiment 806's `Contrasts`, RNG seed 807. **Clip.** Every coverage test holds under the 1.025
-clip (primary) and must also lie in 85% to 95% under the `new_mw` clip. **CRPS margin.** CRPS is
+clip (primary) and must also lie in 85% to 95% under 806's 1.0 times `new_mw` clip. **CRPS margin.** CRPS is
 twice the mean pinball loss over the 13 delivery levels, and the margin is +0.7% of C-med's CRPS
 over the same block (0.05 points at C-med's 11-level 7.10, rescaled to this metric).
 
@@ -306,3 +305,10 @@ load-shift scenarios, synthetic data. Audit triggers are listed in the write-up.
 2. After the markers: code, Sonnet code review, smoke test, selection fits, commit the selected
    form, deciding fits, score Y, Y10, D, Z, commit facts, then K.
 3. Write-up, Opus write-up review, prose review, manager merges.
+
+## Code changes the 13 levels need
+
+The calibrator's median index (hard-coded as 5 in experiment 806's `e00806_calibrator.py`) becomes
+the delivery levels' median index, 6, taken from the constant. A2's read-out loops over 11 levels in
+806's code and takes the `levels` argument here, as experiment 785's `read_out` does. A2's weights are
+unchanged.
