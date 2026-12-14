@@ -113,3 +113,60 @@ Choices the plan left open, for the write-up:
 - **Capacity** at step 0 is the start-of-day value, so it differs from `origins_09utc` on the days
   an update arrives before 09:00 UTC (mean absolute difference about 5 MW, largest about 1.5 GW). A
   test checks this on the real data.
+
+## Stage D1 amendments: K1-Pw, K1-P-Ns, and the weather-ceiling (cheat) arms
+
+**New order of work.** The amendment code is in the `e00799_d1_*.py` files. Work in this order:
+
+1. Review the amendment code (the delta since the last review). Re-record the three D1 markers
+   (`d1_code_review`, `d1_fixed_code_review`, `d1_smoke_review`) under the new code, because the gate
+   hashes every `*.py` in this folder, the tests and the new modules included. The hash is automatic.
+2. Rebuild the step-0 base: `complete.json` now stores `build_hashes` of `e00799_d1_step0.py`,
+   `e00799_d1_sources.py`, and `e00799_d1_calendar.py`, and a base built by other code is refused.
+   `last_built_day` is now 2026-05-31.
+3. Control check under the new fingerprint, then D1a, D1b, and the placebo.
+4. `D1pw` (K1-Pw screen: 4 months, 12 chains, stop line 0.3) and `D1ns` (K1-P-Ns screen: 12 chains,
+   stop line 0.3). Score with `e00799_d1_score.py --mode pw_screen` and `--mode ns_screen`.
+5. `D1pwb` and `D1pwe` run only if `scores/d1_pw_screen.json` says `advance` (a mean gain of at least
+   15 MW against K1-P); the launcher checks this. `D1nsb` (the other 37 months, stop line 5.0 with
+   the screen counted) needs `D1ns` finished.
+6. Cheat option A with its reproduction first, then option B for K1, then option B for K1-P only if
+   `K1-cheat` minus `K1` has a point estimate below -15 MW. The launcher does not run the cheat
+   stages; the cheat runner tracks its own stop lines (A 2.0, B K1 1.5, B K1-P 3.5 GPU-process-hours).
+
+**K1-Pw** weights each step-0 row by `w = max(0.25, 0.5**(a/730))`, where `a` is the days from the
+fold's first day back to the row's date. The weight applies to step 0's loss and to its held-week
+loss (`held_loss_weighted`). Every other step and arm stays unweighted, and a test checks this. Each
+chain prints the share of step-0 weight on the months that ERA5T supplies.
+
+**K1-P-Ns step-0 constant.** `embedded_solar_forecast_gw` is in the weather block of every step, as
+in experiment 802's `k1-ns`, but ERA5 has no embedded-solar forecast. In step 0 the column is held
+at its ENS-step training mean (0 after standardising), and the standardiser is seeded with the
+ENS-step mean and standard deviation, so step 0 carries no information in the column and the ENS step
+meets the column at its normal scale. The constant is in `summary.json` (`step0.neso_solar_constant`).
+
+**Reading 802's chains.** The contrast K1-P-Ns minus K1-Ns reads 802's chains at
+`data/ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/chains/k1-ns/<month>/s<seed>/`.
+Those chains were run under other code, so pass their fingerprints with `--accept-fingerprint`. The
+scorer needs all 41 months by 3 seeds with a recorded fingerprint, names each one missing or not
+accepted, and refuses the contrast otherwise. The fingerprints to accept so far are `75d52885`,
+`f83cac64`, and `633e3e03` (full hashes from each chain's `done.json`), and the new fingerprint of
+this code once recorded.
+
+**Cheat commands** (the runner is gated by the three D1 markers, has no smoke run, and needs the
+waiver named on the command line):
+
+```bash
+.venv/bin/python e00799_d1_cheat_run.py --option a --mode reproduce --allow-post-origin-weather
+.venv/bin/python e00799_d1_cheat_run.py --option a --mode run --allow-post-origin-weather
+.venv/bin/python e00799_d1_cheat_run.py --option b --mode run --allow-post-origin-weather
+.venv/bin/python e00799_d1_cheat_run.py --option b --mode run --arm k1-p --allow-post-origin-weather
+.venv/bin/python e00799_d1_cheat_run.py --option a --mode score    # also --option b
+```
+
+Option A refuses a stored chain whose fingerprint has no passing reproduction in
+`cheat/a/reproduction.json` (every forecast within 1 MW). Outputs go only under
+`cheat/<option>/<arm>/<month>/s<seed>/` and `scores/cheat_*.json`, never `chains/`, `verdict.json`,
+or `production_candidate`. The runner hashes the stored chain files (`model_*.pt` included) before
+and after and raises on any change. Run with `uv run --no-sync` is not enough here: use the
+environment's `.venv/bin/python` so the cgroup limits hold.
