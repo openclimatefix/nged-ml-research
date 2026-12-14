@@ -333,7 +333,9 @@ def example_panel(*, data: pl.DataFrame, arm: str, title: str, last: bool) -> An
         x=x, y=alt.Y("observed:Q", scale=y_scale), detail="group:N"
     )
     return alt.layer(band, median, observed).properties(  # ty: ignore[missing-attribute]
-        width=PLOT_WIDTH, height=PANEL_HEIGHT_PX, title=alt.TitleParams(title, fontSize=11, fontWeight="bold", offset=4)
+        width=PLOT_WIDTH,
+        height=PANEL_HEIGHT_PX,
+        title=alt.TitleParams(title, fontSize=11, fontWeight="bold", offset=4),
     )
 
 
