@@ -1,0 +1,755 @@
+"""Check a "Solar farm neural net v1" bundle by recomputing its fixtures from the raw weather.
+
+The script is copied into the bundle as `reference_check.py`. It imports only numpy, polars, pvlib,
+and the standard library, so production can read it as the specification of the forecast's
+arithmetic and run it without torch or scipy. pvlib needs a pandas time index, which the script
+builds through `importlib`.
+
+For each fixture origin the script reads `ensemble_members_half_hourly.parquet`, which holds the 51
+members after production's `_upsample_nwp_to_half_hourly`, and recomputes:
+
+1. the 11 inputs of stage `weather_to_power`, the four spreads, the lead, and the day-of-year terms;
+   the sun elevation and azimuth come from pvlib with each farm's `altitude_m` and `pressure_pa`;
+2. each A2 seed's forward pass in float32, the 13 delivery quantiles of the Gaussian mixture by 40
+   steps of bisection, the cap and sort, the seed mean, and the cap and sort again;
+3. the 21 inputs of stage `calibrator`, each seed's forward pass, the scaling of the 12 offsets, the
+   sort and clip, the seed mean, and the clip again;
+4. the contract's megawatts: the calibrated quantiles times `power_scale_mw` at every half-hour with
+   the sun above the horizon, zero at night, and the climatology table beyond the run's last lead.
+
+Every step is compared with the fixture files. When the bundle holds a `manifest.json`, the script
+also checks the SHA-256 of every file it lists.
+
+    python -I reference_check.py [bundle folder]
+
+The bundle folder defaults to the folder that holds the script. The exit code is 0 when every
+comparison is within its tolerance.
+"""
+
+import hashlib
+import importlib
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Final
+
+import numpy as np
+import polars as pl
+import pvlib
+
+COMPONENT: Final[str] = "solar_farm_nn_v1"
+RAW_TOLERANCE: Final[float] = 1e-4
+"""Largest absolute difference allowed in a network's raw outputs, which float32 arithmetic sets."""
+INPUT_TOLERANCE: Final[float] = 1e-5
+"""Largest relative difference allowed in a recomputed input column."""
+STANDARDISED_TOLERANCE: Final[float] = 1e-5
+"""Largest absolute difference allowed in a standardised input."""
+QUANTILE_TOLERANCE: Final[float] = 1e-5
+"""Largest absolute difference allowed in a quantile, as a fraction of `power_scale_mw`."""
+CONTRACT_TOLERANCE: Final[float] = 1e-5
+"""Largest absolute difference allowed in the contract's megawatts, as a fraction of the scale."""
+SQRT2: Final[float] = math.sqrt(2.0)
+ERFC = np.frompyfunc(math.erfc, 1, 1)
+STALE_ORIGIN_NAME: Final[str] = "stale_run"
+
+
+def gelu(*, x: np.ndarray) -> np.ndarray:
+    """Return the exact (erf) GELU of `x`, computed in float64 and returned in float32."""
+    wide = x.astype(np.float64)
+    erf = 1.0 - np.asarray(ERFC(wide / SQRT2), dtype=np.float64)
+    return (0.5 * wide * (1.0 + erf)).astype(np.float32)
+
+
+def silu(*, x: np.ndarray) -> np.ndarray:
+    """Return `x * sigmoid(x)` in float32."""
+    return (x / (1.0 + np.exp(-x))).astype(np.float32)
+
+
+def forward(*, x: np.ndarray, weights: dict[str, np.ndarray], activation: str) -> np.ndarray:
+    """Return a network's raw outputs for standardised inputs `x`, computed in float32.
+
+    Args:
+        x: Standardised inputs, shape (rows, inputs).
+        weights: The arrays `w0`, `b0`, `w1`, `b1`, `w2`, and `b2` of a three-layer network.
+        activation: `gelu` or `silu`.
+
+    Returns:
+        The raw outputs, shape (rows, outputs), float32.
+
+    Raises:
+        ValueError: If the activation is not `gelu` or `silu`.
+    """
+    functions = {"gelu": gelu, "silu": silu}
+    if activation not in functions:
+        msg = f"unknown activation {activation!r}"
+        raise ValueError(msg)
+    act = functions[activation]
+    x32 = x.astype(np.float32)
+    h = act(x=x32 @ weights["w0"].T + weights["b0"])
+    h = act(x=h @ weights["w1"].T + weights["b1"])
+    return (h @ weights["w2"].T + weights["b2"]).astype(np.float32)
+
+
+def mixture(*, raw: np.ndarray, log_std_clamp: tuple[float, float]) -> tuple[np.ndarray, ...]:
+    """Return the weights, means, and standard deviations of the 3 components, in float64."""
+    logits = raw[:, :3].astype(np.float64)
+    shifted = logits - logits.max(axis=1, keepdims=True)
+    weights = np.exp(shifted) / np.exp(shifted).sum(axis=1, keepdims=True)
+    std = np.exp(np.clip(raw[:, 6:].astype(np.float64), log_std_clamp[0], log_std_clamp[1]))
+    return weights, raw[:, 3:6].astype(np.float64), std
+
+
+def offsets(
+    *, parts: tuple[np.ndarray, ...], levels: list[float], steps: int, half_width: float
+) -> np.ndarray:
+    """Return the mixture's quantile offsets from its centre, by bisection on its distribution."""
+    w, mean, std = parts
+    out = np.empty((len(w), len(levels)))
+    for k, level in enumerate(levels):
+        lo, hi = np.full(len(w), -half_width), np.full(len(w), half_width)
+        for _ in range(steps):
+            mid = 0.5 * (lo + hi)
+            z = -(mid[:, None] - mean) / std / SQRT2
+            cdf = (w * 0.5 * np.asarray(ERFC(z), dtype=np.float64)).sum(axis=1)
+            below = cdf < level
+            lo, hi = np.where(below, mid, lo), np.where(below, hi, mid)
+        out[:, k] = 0.5 * (lo + hi)
+    return out
+
+
+def a2_quantiles(
+    *, x_std: np.ndarray, mu: np.ndarray, weights: dict[str, np.ndarray], section: dict
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return one A2 seed's raw outputs, quantiles before the cap, and quantiles after the cap.
+
+    Args:
+        x_std: Standardised inputs, shape (rows, 11).
+        mu: The mixture's centre of each row, `pl_mean`.
+        weights: The seed's arrays.
+        section: The `weather_to_power` section of `config.json`.
+
+    Returns:
+        The raw outputs (rows, 9), the quantiles before the cap (rows, 13), and the quantiles after
+        the cap and sort (rows, 13), all in units of `power_scale_mw`.
+    """
+    readout = section["mixture_readout"]
+    raw = forward(x=x_std, weights=weights, activation=section["activation"])
+    parts = mixture(raw=raw, log_std_clamp=tuple(readout["log_std_clamp"]))
+    before = mu[:, None] + offsets(
+        parts=parts,
+        levels=section["quantile_levels"],
+        steps=readout["bisection_steps"],
+        half_width=readout["bisection_half_width"],
+    )
+    after = np.sort(np.clip(before, 0.0, section["quantile_cap"]), axis=1)
+    return raw, before, after
+
+
+def a2_seed_mean(*, per_seed: list[np.ndarray], cap: float) -> np.ndarray:
+    """Return the seed mean of the capped tables, clipped to [0, cap] and sorted again."""
+    return np.sort(np.clip(np.mean(per_seed, axis=0), 0.0, cap), axis=1)
+
+
+def calibrator_features(
+    *,
+    base: np.ndarray,
+    spreads: dict[str, np.ndarray],
+    lead_scaled: np.ndarray,
+    elevation_deg: np.ndarray,
+    doy: np.ndarray,
+    section: dict,
+) -> np.ndarray:
+    """Return the calibrator's inputs, in the order of `section["input_columns"]`.
+
+    Args:
+        base: The A2 seed mean, shape (rows, 13), in units of `power_scale_mw`.
+        spreads: The member spreads `ghi_sd`, `temp_sd`, `wind_sd`, and `pl_sd`.
+        lead_scaled: The lead in hours divided by the maximum lead.
+        elevation_deg: The apparent elevation at the end label minus 15 minutes.
+        doy: The ordinal day of the UTC end label times 2 pi / 366.
+        section: The `calibrator` section of `config.json`.
+
+    Returns:
+        The inputs, shape (rows, 21), float64.
+    """
+    median = section["median_index"]
+    columns: dict[str, np.ndarray] = {"q50_frac": base[:, median]}
+    names = section["offset_columns"]
+    positions = section["offset_positions"]
+    for name, position in zip(names, positions, strict=True):
+        columns[name] = base[:, position] - base[:, median]
+    columns.update(spreads)
+    columns["lead_scaled"] = lead_scaled
+    columns["elevation_deg"] = elevation_deg
+    columns["doy_sin"] = np.sin(doy)
+    columns["doy_cos"] = np.cos(doy)
+    return np.column_stack([columns[name] for name in section["input_columns"]])
+
+
+def calibrator_quantiles(
+    *,
+    x: np.ndarray,
+    base: np.ndarray,
+    weights: dict[str, np.ndarray],
+    standardiser: dict,
+    section: dict,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return one calibrator seed's raw outputs and its capped, sorted quantiles.
+
+    Args:
+        x: The calibrator's inputs, shape (rows, 21).
+        base: The A2 seed mean, shape (rows, 13).
+        weights: The seed's arrays.
+        standardiser: The `mean` and `std` of the standardiser.
+        section: The `calibrator` section of `config.json`.
+
+    Returns:
+        The raw outputs z (rows, 12) and the quantiles (rows, 13) in units of `power_scale_mw`,
+        sorted and then clipped to [0, `quantile_cap`].
+    """
+    mean, std = np.array(standardiser["mean"]), np.array(standardiser["std"])
+    x_std = ((x - mean) / std).astype(np.float32)
+    z = forward(x=x_std, weights=weights, activation=section["activation"]).astype(np.float64)
+    factor = np.power(2.0, section["scale_range_log2"] * np.tanh(z))
+    median = base[:, section["median_index"] : section["median_index"] + 1]
+    out = base.copy()
+    positions = section["offset_positions"]
+    out[:, positions] = median + factor * (base[:, positions] - median)
+    out = np.clip(np.sort(out, axis=1), 0.0, section["quantile_cap"])
+    return z, out
+
+
+def sun_position(*, valid_time: pl.Series, farm: dict, sun: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Return the apparent elevation and the azimuth in degrees at each end label minus 15 minutes.
+
+    Args:
+        valid_time: The UTC end labels.
+        farm: The farm's entry of `farms.json`.
+        sun: The `sun_position` section of `config.json`.
+
+    Returns:
+        The apparent elevation (90 minus the apparent zenith) and the azimuth, both in degrees.
+    """
+    pandas = importlib.import_module("pandas")  # pvlib's input type; no frame is built with it
+    instants = (valid_time.dt.offset_by("-15m")).to_numpy()
+    index = pandas.DatetimeIndex(instants, tz="UTC")
+    position = pvlib.solarposition.get_solarposition(
+        index,
+        farm["latitude"],
+        farm["longitude"],
+        altitude=farm["altitude_m"],
+        pressure=farm["pressure_pa"],
+        temperature=sun["refraction_temperature_c"],
+    )
+    return 90.0 - position["apparent_zenith"].to_numpy(), position["azimuth"].to_numpy()
+
+
+def member_arrays(*, members: pl.DataFrame, n_members: int) -> tuple[pl.DataFrame, dict]:
+    """Return the half-hours (sorted) and each variable as an array of shape (half-hours, members).
+
+    Args:
+        members: One farm's half-hourly member rows.
+        n_members: The number of ensemble members.
+
+    Returns:
+        The distinct half-hours with `nwp_init_time` and `valid_time`, and the arrays of every
+        column except the keys.
+
+    Raises:
+        ValueError: If a half-hour lacks a member.
+    """
+    ordered = members.sort("valid_time", "ensemble_member")
+    if ordered.height % n_members:
+        msg = f"{ordered.height} member rows is not a multiple of {n_members}"
+        raise ValueError(msg)
+    keys = ordered.gather_every(n_members).select("nwp_init_time", "valid_time")
+    skip = {"time_series_id", "nwp_init_time", "valid_time", "ensemble_member"}
+    arrays = {
+        name: ordered[name].cast(pl.Float64).to_numpy().reshape(-1, n_members)
+        for name in ordered.columns
+        if name not in skip
+    }
+    return keys, arrays
+
+
+def recompute_inputs(
+    *, members: pl.DataFrame, farm: dict, config: dict, max_lead_hours: float
+) -> pl.DataFrame:
+    """Return one farm's input columns for every half-hour, computed from its member rows.
+
+    Args:
+        members: The farm's rows of `ensemble_members_half_hourly.parquet`.
+        farm: The farm's entry of `farms.json`.
+        config: The bundle's `config.json`.
+        max_lead_hours: The divisor of `lead_scaled`.
+
+    Returns:
+        One row per half-hour with the A2 inputs, the four spreads, `lead_hours`, `lead_scaled`,
+        `doy`, and `daylight`.
+    """
+    shared = config["shared"]
+    constants = shared["derived_per_member"]["constants"]
+    magnus = shared["relative_humidity"]["constants"]
+    keys, a = member_arrays(members=members, n_members=shared["ens_members"])
+    wind = np.hypot(a["u10"], a["v10"])
+    cell = a["temp"] + a["ghi"] / (constants["u0"] + constants["u1"] * wind)
+    power = np.clip(a["ghi"] / 1000.0 * (1.0 + constants["gamma"] * (cell - 25.0)), 0.0, 1.0)
+    temp_mean, dew_mean = a["temp"].mean(axis=1), a["dew_point"].mean(axis=1)
+    humidity = np.clip(
+        100.0
+        * np.exp(magnus[0] * dew_mean / (magnus[1] + dew_mean))
+        / np.exp(magnus[0] * temp_mean / (magnus[1] + temp_mean)),
+        0.0,
+        100.0,
+    )
+    elevation, azimuth = sun_position(
+        valid_time=keys["valid_time"], farm=farm, sun=shared["sun_position"]
+    )
+    lead = (keys["valid_time"] - keys["nwp_init_time"]).dt.total_minutes().to_numpy() / 60.0
+    doy = keys["valid_time"].dt.ordinal_day().to_numpy() * (2.0 * math.pi / 366.0)
+    return keys.select("valid_time").with_columns(
+        time_series_id=pl.lit(farm["time_series_id"]).cast(pl.Int32),
+        ghi_mean=pl.Series(a["ghi"].mean(axis=1)),
+        temp_mean=pl.Series(temp_mean),
+        wind_mean=pl.Series(wind.mean(axis=1)),
+        relative_humidity=pl.Series(humidity),
+        precipitation=pl.Series(a["precipitation"].mean(axis=1)),
+        pressure_surface=pl.Series(a["pressure_surface"].mean(axis=1)),
+        pl_mean=pl.Series(power.mean(axis=1)),
+        cell_mean=pl.Series(cell.mean(axis=1)),
+        elevation_deg=pl.Series(elevation),
+        azimuth_sin=pl.Series(np.sin(np.radians(azimuth))),
+        azimuth_cos=pl.Series(np.cos(np.radians(azimuth))),
+        ghi_sd=pl.Series(a["ghi"].std(axis=1)),
+        temp_sd=pl.Series(a["temp"].std(axis=1)),
+        wind_sd=pl.Series(wind.std(axis=1)),
+        pl_sd=pl.Series(power.std(axis=1)),
+        lead_hours=pl.Series(lead),
+        lead_scaled=pl.Series(lead / max_lead_hours),
+        doy=pl.Series(doy),
+        daylight=pl.Series(elevation > config["shared"]["sun_position"]["daylight_above_deg"]),
+    )
+
+
+def compare(*, name: str, mine: np.ndarray, stored: np.ndarray, tolerance: float) -> float:
+    """Return the largest absolute difference and raise when it exceeds `tolerance`.
+
+    Args:
+        name: The array's name, used in error messages.
+        mine: The array this script computed.
+        stored: The array stored in the bundle.
+        tolerance: The largest absolute difference allowed.
+
+    Returns:
+        The largest absolute difference between `mine` and `stored`, or 0.0 if both are empty.
+
+    Raises:
+        AssertionError: If the difference is above the tolerance or not finite.
+    """
+    if mine.shape != stored.shape:
+        msg = f"{name}: shapes {mine.shape} and {stored.shape} differ"
+        raise AssertionError(msg)
+    if mine.size == 0:
+        return 0.0
+    worst = float(np.max(np.abs(mine.astype(np.float64) - stored.astype(np.float64))))
+    print(f"  {name}: largest difference {worst:.2e} (tolerance {tolerance:g})", flush=True)
+    if not worst <= tolerance:
+        msg = f"{name}: largest difference {worst:.3e} exceeds {tolerance:g}"
+        raise AssertionError(msg)
+    return worst
+
+
+def relative(*, mine: np.ndarray, stored: np.ndarray) -> np.ndarray:
+    """Return the differences divided by the larger of 1 and the stored magnitude."""
+    return (mine - stored) / np.maximum(1.0, np.abs(stored))
+
+
+def load_weights(*, folder: Path) -> dict[int, dict[str, np.ndarray]]:
+    """Return every seed's arrays of one stage, keyed by seed."""
+    index = json.loads((folder / "weights_index.json").read_text())
+    return {
+        int(seed): dict(np.load(folder / "weights" / entry["file"]))
+        for seed, entry in index["seeds"].items()
+    }
+
+
+def keyed(*, frame: pl.DataFrame, keys: pl.DataFrame, name: str) -> pl.DataFrame:
+    """Return `frame` re-ordered to `keys`, raising when a key is missing from `frame`."""
+    joined = keys.join(
+        frame, on=["time_series_id", "valid_time"], how="left", maintain_order="left"
+    )
+    values = [c for c in frame.columns if c not in ("time_series_id", "valid_time")]
+    if joined.height != keys.height or joined.select(values).null_count().sum_horizontal().item():
+        msg = f"{name}: the fixture holds no row, or a null, for some recomputed half-hours"
+        raise AssertionError(msg)
+    return joined
+
+
+def check_a2(
+    *, origin: Path, day: pl.DataFrame, bundle: Path, config: dict, weights: dict
+) -> tuple[np.ndarray, dict[str, float]]:
+    """Recompute stage `weather_to_power` on the daylight rows and compare it with the fixtures.
+
+    Args:
+        origin: The fixture origin's folder.
+        day: The recomputed daylight rows, sorted by series and valid time.
+        bundle: The bundle folder.
+        config: The bundle's `config.json`.
+        weights: Every A2 seed's arrays.
+
+    Returns:
+        The seed mean of the A2 quantiles (rows, 13) and the largest differences found.
+    """
+    section = config["components"][COMPONENT]["weather_to_power"]
+    stage = bundle / "components" / COMPONENT / "weather_to_power"
+    columns = json.loads((stage / "columns.json").read_text())["columns"]
+    standard = json.loads((stage / "standardisers.json").read_text())
+    mean, std = np.array(standard["mean"]), np.array(standard["std"])
+    keys = day.select("time_series_id", "valid_time")
+    raw = day.select(columns).to_numpy().astype(np.float64)
+    x_std = (raw - mean) / std
+    stored_inputs = keyed(
+        frame=pl.read_parquet(origin / "weather_to_power_inputs.parquet"), keys=keys, name="inputs"
+    )
+    worst = {"inputs": 0.0, "standardised": 0.0, "raw": 0.0, "after": 0.0}
+    worst["inputs"] = compare(
+        name="weather_to_power inputs (relative)",
+        mine=relative(
+            mine=raw, stored=stored_inputs.select([f"raw__{c}" for c in columns]).to_numpy()
+        ),
+        stored=np.zeros_like(raw),
+        tolerance=INPUT_TOLERANCE,
+    )
+    worst["standardised"] = compare(
+        name="weather_to_power standardised inputs",
+        mine=x_std,
+        stored=stored_inputs.select([f"std__{c}" for c in columns]).to_numpy(),
+        tolerance=STANDARDISED_TOLERANCE,
+    )
+    native = pl.read_parquet(origin / "weather_to_power_outputs_native.parquet")
+    names = section["quantile_columns"]
+    mu = day["pl_mean"].to_numpy()
+    per_seed = []
+    for seed in sorted(weights):
+        raw_out, _, after = a2_quantiles(x_std=x_std, mu=mu, weights=weights[seed], section=section)
+        stored = keyed(frame=native.filter(pl.col("seed") == seed), keys=keys, name=f"seed {seed}")
+        worst["raw"] = max(
+            worst["raw"],
+            compare(
+                name=f"weather_to_power seed {seed} raw outputs",
+                mine=raw_out,
+                stored=stored.select([f"out{i}" for i in range(9)]).to_numpy(),
+                tolerance=RAW_TOLERANCE,
+            ),
+        )
+        worst["after"] = max(
+            worst["after"],
+            compare(
+                name=f"weather_to_power seed {seed} quantiles after the cap and sort",
+                mine=after,
+                stored=stored.select([f"after_{n}" for n in names]).to_numpy(),
+                tolerance=QUANTILE_TOLERANCE,
+            ),
+        )
+        per_seed.append(after)
+    return a2_seed_mean(per_seed=per_seed, cap=section["quantile_cap"]), worst
+
+
+def check_calibrator(
+    *,
+    origin: Path,
+    day: pl.DataFrame,
+    base: np.ndarray,
+    bundle: Path,
+    config: dict,
+    weights: dict,
+) -> tuple[np.ndarray, dict[str, float]]:
+    """Recompute stage `calibrator` from the A2 seed mean and compare it with the fixtures.
+
+    Args:
+        origin: The fixture origin's folder.
+        day: The recomputed daylight rows.
+        base: The recomputed A2 seed mean (rows, 13).
+        bundle: The bundle folder.
+        config: The bundle's `config.json`.
+        weights: Every calibrator seed's arrays.
+
+    Returns:
+        The calibrated seed mean (rows, 13) in units of `power_scale_mw`, and the largest
+        differences found.
+    """
+    section = config["components"][COMPONENT]["calibrator"]
+    stage = bundle / "components" / COMPONENT / "calibrator"
+    standard = json.loads((stage / "standardisers.json").read_text())
+    keys = day.select("time_series_id", "valid_time")
+    x = calibrator_features(
+        base=base,
+        spreads={n: day[n].to_numpy() for n in ("ghi_sd", "temp_sd", "wind_sd", "pl_sd")},
+        lead_scaled=day["lead_scaled"].to_numpy(),
+        elevation_deg=day["elevation_deg"].to_numpy(),
+        doy=day["doy"].to_numpy(),
+        section=section,
+    )
+    stored_inputs = keyed(
+        frame=pl.read_parquet(origin / "calibrator_inputs.parquet"), keys=keys, name="inputs"
+    )
+    worst = {"inputs": 0.0, "z": 0.0, "after": 0.0}
+    worst["inputs"] = compare(
+        name="calibrator inputs (relative)",
+        mine=relative(mine=x, stored=stored_inputs.select(section["input_columns"]).to_numpy()),
+        stored=np.zeros_like(x),
+        tolerance=QUANTILE_TOLERANCE,
+    )
+    native = pl.read_parquet(origin / "calibrator_outputs_native.parquet")
+    names = config["components"][COMPONENT]["weather_to_power"]["quantile_columns"]
+    per_seed = []
+    for seed in sorted(weights):
+        z, after = calibrator_quantiles(
+            x=x, base=base, weights=weights[seed], standardiser=standard, section=section
+        )
+        stored = keyed(frame=native.filter(pl.col("seed") == seed), keys=keys, name=f"seed {seed}")
+        worst["z"] = max(
+            worst["z"],
+            compare(
+                name=f"calibrator seed {seed} raw outputs",
+                mine=z,
+                stored=stored.select([f"z{i}" for i in range(section["n_outputs"])]).to_numpy(),
+                tolerance=RAW_TOLERANCE,
+            ),
+        )
+        worst["after"] = max(
+            worst["after"],
+            compare(
+                name=f"calibrator seed {seed} quantiles after the sort and clip",
+                mine=after,
+                stored=stored.select([f"after_{n}" for n in names]).to_numpy(),
+                tolerance=QUANTILE_TOLERANCE,
+            ),
+        )
+        per_seed.append(after)
+    served = np.sort(np.clip(np.mean(per_seed, axis=0), 0.0, section["quantile_cap"]), axis=1)
+    return served, worst
+
+
+def climatology_megawatts(
+    *, table: pl.DataFrame, rows: pl.DataFrame, scale: float, config: dict
+) -> np.ndarray:
+    """Return the climatology fallback in MW for `rows`: clipped to [0, cap x scale] and sorted.
+
+    Args:
+        table: The farm's climatology table (`month`, `half_hour`, and the level columns).
+        rows: The fixture rows from the climatology, with `valid_time` and `daylight`.
+        scale: The farm's `power_scale_mw`.
+        config: The bundle's `config.json`.
+
+    Returns:
+        The table values in MW, shape (rows, 13), zero where `daylight` is false.
+    """
+    section = config["components"][COMPONENT]["calibrator"]["climatology_fallback"]
+    cap = config["components"][COMPONENT]["calibrator"]["quantile_cap"]
+    part = rows.select("valid_time", "daylight").with_columns(
+        month=pl.col("valid_time").dt.month().cast(pl.Int8),
+        half_hour=(
+            (pl.col("valid_time").dt.hour() * 2 + pl.col("valid_time").dt.minute() // 30 - 1) % 48
+        ).cast(pl.Int8),
+    )
+    joined = part.join(table, on=["month", "half_hour"], how="left", maintain_order="left")
+    values = joined.select(section["columns"]).to_numpy().astype(np.float64)
+    values = np.sort(np.clip(values, 0.0, cap * scale), axis=1)
+    return np.where(joined["daylight"].to_numpy()[:, None], values, 0.0)
+
+
+def check_contract(
+    *,
+    origin: Path,
+    day: pl.DataFrame,
+    served: np.ndarray,
+    bundle: Path,
+    config: dict,
+    farms: dict[int, dict],
+) -> float:
+    """Compare the contract file's megawatts with the recomputed calibrated quantiles.
+
+    Args:
+        origin: The fixture origin's folder.
+        day: The recomputed daylight rows.
+        served: The calibrated seed mean (rows, 13) in units of `power_scale_mw`.
+        bundle: The bundle folder.
+        config: The bundle's `config.json`.
+        farms: The entries of `farms.json` by series id.
+
+    Returns:
+        The largest difference in MW divided by the farm's `power_scale_mw`.
+
+    Raises:
+        AssertionError: If a night half-hour is not zero or a flag differs.
+    """
+    names = config["components"][COMPONENT]["weather_to_power"]["quantile_columns"]
+    contract = pl.read_parquet(origin / "outputs_contract.parquet")
+    scale = np.array([farms[i]["power_scale_mw"] for i in day["time_series_id"].to_list()])
+    mine = pl.concat(
+        [
+            day.select("time_series_id", "valid_time"),
+            pl.DataFrame(
+                served * scale[:, None], schema=[f"mine_{n}" for n in names], orient="row"
+            ),
+        ],
+        how="horizontal",
+    )
+    model_day = contract.filter((pl.col("source") == "model") & pl.col("daylight"))
+    joined = model_day.join(
+        mine, on=["time_series_id", "valid_time"], how="left", maintain_order="left"
+    )
+    frac = np.array([farms[i]["power_scale_mw"] for i in joined["time_series_id"].to_list()])
+    worst = compare(
+        name="contract megawatts of the daylight half-hours (fraction of power_scale_mw)",
+        mine=joined.select([f"mine_{n}" for n in names]).to_numpy() / frac[:, None],
+        stored=joined.select(names).to_numpy() / frac[:, None],
+        tolerance=CONTRACT_TOLERANCE,
+    )
+    night = contract.filter(~pl.col("daylight"))
+    if night.height and float(np.abs(night.select(names).to_numpy()).max()) != 0.0:
+        msg = "a night half-hour of the contract file is not zero"
+        raise AssertionError(msg)
+    return max(
+        worst, check_climatology(bundle=bundle, contract=contract, farms=farms, config=config)
+    )
+
+
+def check_climatology(
+    *, bundle: Path, contract: pl.DataFrame, farms: dict[int, dict], config: dict
+) -> float:
+    """Check that rows marked `climatology` equal the table, clipped, sorted, and zero at night."""
+    names = config["components"][COMPONENT]["weather_to_power"]["quantile_columns"]
+    rows = contract.filter(pl.col("source") == "climatology")
+    worst = 0.0
+    for series_id in rows["time_series_id"].unique().to_list():
+        table = pl.read_parquet(
+            bundle / "components" / COMPONENT / "climatology" / f"{series_id}.parquet"
+        )
+        part = rows.filter(pl.col("time_series_id") == series_id)
+        scale = farms[series_id]["power_scale_mw"]
+        want = climatology_megawatts(table=table, rows=part, scale=scale, config=config)
+        worst = max(
+            worst,
+            compare(
+                name=f"climatology rows of series {series_id} (fraction of power_scale_mw)",
+                mine=want / scale,
+                stored=part.select(names).to_numpy() / scale,
+                tolerance=1e-9,
+            ),
+        )
+    return worst
+
+
+def check_origin(
+    *, bundle: Path, origin: Path, config: dict, farms: dict[int, dict], weights: dict
+) -> dict[str, float]:
+    """Recompute one fixture origin from its raw member file and compare every step.
+
+    Args:
+        bundle: The bundle folder.
+        origin: The origin's fixture folder.
+        config: The bundle's `config.json`.
+        farms: The entries of `farms.json` by series id.
+        weights: The weights of both stages, `weather_to_power` and `calibrator`.
+
+    Returns:
+        The largest difference of each step.
+
+    Raises:
+        AssertionError: If a daylight flag differs from the fixtures.
+    """
+    members = pl.read_parquet(origin / "ensemble_members_half_hourly.parquet")
+    calibrator = config["components"][COMPONENT]["calibrator"]
+    frames = [
+        recompute_inputs(
+            members=members.filter(pl.col("time_series_id") == series_id),
+            farm=farms[series_id],
+            config=config,
+            max_lead_hours=calibrator["max_lead_hours"],
+        )
+        for series_id in sorted(members["time_series_id"].unique().to_list())
+    ]
+    mine = pl.concat(frames).sort("time_series_id", "valid_time")
+    stored_flags = pl.read_parquet(origin / "weather_to_power_inputs.parquet").select(
+        "time_series_id", "valid_time", "daylight"
+    )
+    flags = mine.select("time_series_id", "valid_time", "daylight").join(
+        stored_flags, on=["time_series_id", "valid_time"], how="left", suffix="_stored"
+    )
+    if not (flags["daylight"] == flags["daylight_stored"]).all():
+        msg = "the recomputed daylight flags differ from the fixtures"
+        raise AssertionError(msg)
+    day = mine.filter(pl.col("daylight"))
+    base, a2_worst = check_a2(
+        origin=origin, day=day, bundle=bundle, config=config, weights=weights["weather_to_power"]
+    )
+    served, cal_worst = check_calibrator(
+        origin=origin,
+        day=day,
+        base=base,
+        bundle=bundle,
+        config=config,
+        weights=weights["calibrator"],
+    )
+    contract_worst = check_contract(
+        origin=origin, day=day, served=served, bundle=bundle, config=config, farms=farms
+    )
+    return {
+        **{f"weather_to_power_{k}": v for k, v in a2_worst.items()},
+        **{f"calibrator_{k}": v for k, v in cal_worst.items()},
+        "contract_fraction_of_power_scale": contract_worst,
+    }
+
+
+def check_hashes(*, bundle: Path) -> int:
+    """Check the SHA-256 of every file the manifest lists; return the number of files checked.
+
+    Args:
+        bundle: The bundle folder that holds `manifest.json`.
+
+    Returns:
+        The number of files whose hash was checked.
+
+    Raises:
+        AssertionError: If a listed file is missing or its hash differs.
+    """
+    manifest_path = bundle / "manifest.json"
+    if not manifest_path.exists():
+        return 0
+    listed = json.loads(manifest_path.read_text())["sha256"]
+    for name, expected in listed.items():
+        path = bundle / name
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            msg = f"{name}: missing or its SHA-256 differs from the manifest"
+            raise AssertionError(msg)
+    return len(listed)
+
+
+def main() -> None:
+    """Check every fixture origin of the bundle named on the command line."""
+    bundle = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent
+    config = json.loads((bundle / "config.json").read_text())
+    farms = {
+        f["time_series_id"]: f for f in json.loads((bundle / "farms.json").read_text())["farms"]
+    }
+    base = bundle / "components" / COMPONENT
+    weights = {
+        "weather_to_power": load_weights(folder=base / "weather_to_power"),
+        "calibrator": load_weights(folder=base / "calibrator"),
+    }
+    print(f"hashes checked: {check_hashes(bundle=bundle)}", flush=True)
+    results = {}
+    for origin in sorted((bundle / "fixtures" / COMPONENT).glob("origin=*")):
+        print(origin.name, flush=True)
+        results[origin.name] = check_origin(
+            bundle=bundle, origin=origin, config=config, farms=farms, weights=weights
+        )
+    print(json.dumps(results))
+    print("reference check passed")
+
+
+if __name__ == "__main__":
+    main()

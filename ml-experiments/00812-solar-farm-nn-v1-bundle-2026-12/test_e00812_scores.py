@@ -1,0 +1,414 @@
+# ruff: noqa: E402, D103
+"""Tests of experiment 812's December scorer, on synthetic frames only (no data, no fit).
+
+The tests that need experiment 807's code skip where its pinned checkout is missing. The output
+folder is a scratch folder unless `E00812_DATA_DIR` is set.
+"""
+
+import atexit
+import importlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+if "E00812_DATA_DIR" not in os.environ:
+    _scratch = tempfile.mkdtemp(prefix="e00812-test-")
+    os.environ["E00812_DATA_DIR"] = _scratch
+    atexit.register(shutil.rmtree, _scratch, ignore_errors=True)
+for _name, _value in (
+    ("NGED_S3_BUCKET_URL", "https://example.com"),
+    ("NGED_S3_BUCKET_ACCESS_KEY", "dummy"),
+    ("NGED_S3_BUCKET_SECRET", "dummy"),
+):
+    os.environ.setdefault(_name, _value)
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import e00812_calibrator_release as release
+import e00812_common as common
+import e00812_scores as scores
+import numpy as np
+import polars as pl
+
+needs_807 = pytest.mark.skipif(
+    not release.PINNED_807_DIR.exists(), reason="experiment 807's pinned checkout is missing"
+)
+RUN = datetime(2026, 11, 28, tzinfo=UTC)
+
+
+def evidence(
+    *,
+    days: int = 13,
+    farms: int = 6,
+    inside: float = 90.0,
+    above99: float = 1.0,
+    below01: float = 1.0,
+) -> scores.Evidence:
+    return scores.Evidence(
+        distinct_days=days,
+        farms_with_power=farms,
+        inside90=inside,
+        above99=above99,
+        below01=below01,
+    )
+
+
+@pytest.mark.parametrize(
+    ("gates", "ev", "expected"),
+    [
+        (False, evidence(), "invalid"),
+        (False, evidence(days=2), "invalid"),
+        (True, evidence(days=9), "inconclusive"),
+        (True, evidence(farms=3), "inconclusive"),
+        (True, evidence(days=10, farms=4), "supported"),
+        (True, evidence(inside=85.0), "supported"),
+        (True, evidence(inside=95.0), "supported"),
+        (True, evidence(above99=1.5, below01=1.5), "supported"),
+        (True, evidence(inside=95.01), "partly supported"),
+        (True, evidence(inside=97.0), "partly supported"),
+        (True, evidence(inside=84.99), "not supported"),
+        (True, evidence(above99=1.51), "not supported"),
+        (True, evidence(below01=1.51), "not supported"),
+        (True, evidence(inside=96.0, above99=1.6), "not supported"),
+        (True, evidence(inside=97.01), "inconclusive (too wide)"),
+        (True, evidence(inside=99.0, above99=0.0, below01=0.0), "inconclusive (too wide)"),
+    ],
+)
+def test_verdict_covers_every_branch(gates: bool, ev: scores.Evidence, expected: str) -> None:
+    assert scores.verdict(gates_passed=gates, evidence=ev) == expected
+
+
+def test_every_verdict_name_is_reachable() -> None:
+    reached = {
+        scores.verdict(gates_passed=g, evidence=e)
+        for g, e in (
+            (False, evidence()),
+            (True, evidence(days=1)),
+            (True, evidence()),
+            (True, evidence(inside=96.0)),
+            (True, evidence(inside=50.0)),
+            (True, evidence(inside=98.0)),
+        )
+    }
+    assert reached == {
+        "invalid",
+        "inconclusive",
+        "supported",
+        "partly supported",
+        "not supported",
+        "inconclusive (too wide)",
+    }
+
+
+def test_bootstrap_on_a_tiny_frame() -> None:
+    days = [datetime(2026, 12, d, tzinfo=UTC) for d in (1, 1, 2, 2, 3)]
+    data: dict[str, object] = {"day": [d.date() for d in days]}
+    for column in scores.METRICS:
+        data[column] = [10.0] * 5
+    data["inside90"] = [100.0, 100.0, 0.0, 0.0, 100.0]
+    boot = scores.day_block_bootstrap(stats=pl.DataFrame(data), resamples=500, seed=1)
+    assert boot.blocks == 3
+    assert boot.intervals["crps"] == (10.0, 10.0)
+    low, high = boot.intervals["inside90"]
+    assert 0.0 <= low <= high <= 100.0
+    assert high > low
+    again = scores.day_block_bootstrap(stats=pl.DataFrame(data), resamples=500, seed=1)
+    assert again == boot
+
+
+def test_bootstrap_refuses_an_empty_frame() -> None:
+    empty = pl.DataFrame({"day": [], **{c: [] for c in scores.METRICS}})
+    with pytest.raises(ValueError, match="empty"):
+        scores.day_block_bootstrap(stats=empty)
+
+
+def test_labels_are_anonymous_stable_and_complete() -> None:
+    ids = [3, 7, 9, 12, 15, 20]
+    path = common.SCORE_DIR / "test_farm_order.json"
+    first = scores.farm_labels(time_series_ids=ids, path=path)
+    second = scores.farm_labels(time_series_ids=ids, path=path)
+    assert first == second
+    assert sorted(first.values()) == [f"Farm {i}" for i in range(1, 7)]
+    stored = json.loads(path.read_text())
+    assert sorted(stored["order"]) == ids
+
+
+def test_labels_never_hold_a_farm_name() -> None:
+    scores.check_labels(labels={1: "Farm 1", 2: "Farm 2"})
+    for bad in ("Hill Farm Solar", "Farm Hill", "Farm 1 (A)", "A", "Farm 1 "):
+        with pytest.raises(ValueError, match="farm labels"):
+            scores.check_labels(labels={1: bad})
+    with pytest.raises(ValueError, match="farm labels"):
+        scores.check_labels(labels={1: "Farm 1", 2: "Farm 1"})
+
+
+def test_labels_refuse_a_stored_order_for_other_farms() -> None:
+    path = common.SCORE_DIR / "test_farm_order_other.json"
+    scores.farm_labels(time_series_ids=[1, 2], path=path)
+    with pytest.raises(ValueError, match="stored label order"):
+        scores.farm_labels(time_series_ids=[1, 2, 3], path=path)
+
+
+def test_label_file_is_refused_outside_the_experiment_folder() -> None:
+    with pytest.raises(ValueError, match="refusing to write outside"):
+        scores.farm_labels(time_series_ids=[1], path=common.EXPERIMENT_DIRS[807] / "labels.json")
+
+
+QUANTILES = (
+    "q01",
+    "q02",
+    "q05",
+    "q10",
+    "q20",
+    "q35",
+    "q50",
+    "q65",
+    "q80",
+    "q90",
+    "q95",
+    "q98",
+    "q99",
+)
+
+
+def a2_rows(*, times: list[datetime], run: datetime) -> pl.DataFrame:
+    n = len(times)
+    return pl.DataFrame(
+        {
+            "time_series_id": [1] * n,
+            "init_time": [run] * n,
+            "time": times,
+            "new_mw": [10.0] * n,
+            "mean_mw": [4.0] * n,
+            **{q: [float(i)] * n for i, q in enumerate(QUANTILES)},
+        },
+        schema_overrides={"time_series_id": pl.Int8},
+    )
+
+
+def side_rows(*, times: list[datetime], run: datetime, elevation: list[float]) -> pl.DataFrame:
+    n = len(times)
+    return pl.DataFrame(
+        {
+            "time_series_id": [1] * n,
+            "init_time": [run] * n,
+            "time": times,
+            **{c: [0.5] * n for c in scores.SPREAD_COLUMNS},
+            "elevation_deg": elevation,
+        },
+        schema_overrides={"time_series_id": pl.Int8},
+    )
+
+
+def test_assemble_rows_needs_an_a2_row_for_every_daylight_half_hour() -> None:
+    times = [datetime(2026, 12, 1, h, tzinfo=UTC) for h in (3, 12)]
+    capacity = pl.DataFrame(
+        {"time_series_id": [1], "cap_mw": [8.0]}, schema_overrides={"time_series_id": pl.Int8}
+    )
+    observed = pl.DataFrame(
+        {"time_series_id": [1], "time": [times[1]], "actual": [0.3]},
+        schema_overrides={"time_series_id": pl.Int8},
+    )
+    side = side_rows(times=times, run=RUN, elevation=[-20.0, 10.0])
+    rows = scores.assemble_rows(
+        a2=a2_rows(times=times[1:], run=RUN), side=side, capacity=capacity, observed=observed
+    )
+    assert rows["daylight"].to_list() == [False, True]
+    assert rows["actual"].to_list() == [None, 0.3]
+    assert rows["q50"].null_count() == 1
+    with pytest.raises(ValueError, match="no release A2 forecast"):
+        scores.assemble_rows(
+            a2=a2_rows(times=times[:1], run=RUN), side=side, capacity=capacity, observed=observed
+        )
+
+
+def test_scoring_rows_keep_december_valid_times_of_the_chosen_runs_only() -> None:
+    rows = pl.DataFrame(
+        {
+            "init_time": [
+                datetime(2026, 11, 27, tzinfo=UTC),
+                datetime(2026, 11, 28, tzinfo=UTC),
+                datetime(2026, 11, 28, tzinfo=UTC),
+                datetime(2026, 11, 28, tzinfo=UTC),
+                datetime(2026, 11, 28, tzinfo=UTC),
+            ],
+            "time": [
+                datetime(2026, 12, 1, 12, tzinfo=UTC),
+                datetime(2026, 12, 1, 12, tzinfo=UTC),
+                datetime(2026, 11, 30, 12, tzinfo=UTC),
+                datetime(2026, 12, 2, 12, tzinfo=UTC),
+                datetime(2026, 12, 3, 12, tzinfo=UTC),
+            ],
+            "daylight": [True, True, True, False, True],
+            "actual": [0.1, 0.1, 0.1, 0.1, None],
+        }
+    )
+    pre = scores.scoring_rows(rows=rows, first_run=scores.RUN_FIRST_PREREGISTERED)
+    assert pre.height == 1
+    both = scores.scoring_rows(rows=rows, first_run=scores.RUN_NOT_PREREGISTERED)
+    assert both.height == 2
+
+
+def test_lead_bands_cover_the_horizon_without_overlap() -> None:
+    leads = [0.5, 24.0, 24.5, 72.0, 168.0, 168.5, 347.5, 400.0]
+    out = pl.DataFrame({"lead_hours": leads}).select(band=scores.lead_band_expression())["band"]
+    assert out.to_list() == [
+        "0-24 h",
+        "0-24 h",
+        "24-72 h",
+        "24-72 h",
+        "72-168 h",
+        "168-348 h",
+        "168-348 h",
+        "other",
+    ]
+
+
+def test_farms_with_power_counts_the_share_of_december_half_hours() -> None:
+    first = scores.VALID_FIRST
+    steps = [first + timedelta(minutes=30 * i) for i in range(10)]
+    observed = pl.DataFrame(
+        {
+            "time_series_id": [1] * 10 + [2] * 4,
+            "time": steps + steps[:4],
+            "actual": [0.1] * 14,
+        },
+        schema_overrides={"time_series_id": pl.Int8},
+    )
+    table = scores.farms_with_power(observed=observed).sort("time_series_id")
+    assert table["share"].to_list() == [1.0, 0.4]
+    assert int(table.filter(pl.col("share") >= scores.MIN_POWER_SHARE).height) == 1
+
+
+def test_leakage_checks_read_the_calibrator_summary() -> None:
+    good = {
+        "train_last_valid_time": "2026-10-01 00:00:00+00:00",
+        "train_last_init_time": "2026-11-27 00:00:00+00:00",
+        "stop_last_valid_time": "2026-11-29 23:30:00+00:00",
+        "stop_last_init_time": "2026-11-27 00:00:00+00:00",
+    }
+    assert all(scores.leakage_checks(summary=good, seeds=5).values())
+    bad = {**good, "stop_last_valid_time": "2026-12-02 00:00:00+00:00"}
+    checks = scores.leakage_checks(summary=bad, seeds=5)
+    assert not checks["stop_valid_before_cutoff"]
+    assert not all(scores.leakage_checks(summary=good, seeds=4).values())
+
+
+def test_gates_missing_count_as_failed() -> None:
+    missing = common.DATA_DIR / "no_such_gates.json"
+    assert not any(scores.read_gates(path=missing).values())
+    partial = common.DATA_DIR / "partial_gates.json"
+    release.write_json(payload={"refit_gate": True}, path=partial)
+    gates = scores.read_gates(path=partial)
+    assert gates["refit_gate"]
+    assert not gates["fixture_gate"]
+    assert set(gates) == set(scores.REQUIRED_GATES)
+
+
+def test_backtest_table_holds_only_the_numbers_the_plan_quotes() -> None:
+    table = scores.backtest_table()
+    values = sorted(table["value"].to_list())
+    assert values == sorted([92.6, 88.9, 89.0, 1.65, 89.7, 89.0, 90.5, 0.58, 7.1])
+    assert all(table["source"].str.starts_with("Experiment 807"))
+
+
+@needs_807
+def test_attributes_taken_from_other_modules_exist() -> None:
+    release.ensure_import_paths()
+    wanted = {
+        "e00788_decompose": ("observed_power",),
+        "studies.pv_dataset": ("pv_sites",),
+        "plotting.ocf_theme": (
+            "BLACK_1",
+            "BRAND_ORANGE",
+            "DATA_BLUE",
+            "DATA_PURPLE",
+            "GREY_1",
+            "GREY_3",
+        ),
+    }
+    for name, attributes in wanted.items():
+        module = importlib.import_module(name)
+        missing = [a for a in attributes if not hasattr(module, a)]
+        assert not missing, f"{name} lacks {missing}"
+
+
+@needs_807
+def test_row_statistics_use_experiment_807_definitions_on_two_rows() -> None:
+    modules = release.load_807(need_torch=False)
+    keys = {
+        "time_series_id": [1, 1],
+        "init_time": [RUN, RUN],
+        "time": [datetime(2026, 12, 1, 12, tzinfo=UTC), datetime(2026, 12, 1, 12, 30, tzinfo=UTC)],
+    }
+    levels = np.array(
+        [0.01, 0.02, 0.05, 0.10, 0.20, 0.35, 0.50, 0.65, 0.80, 0.90, 0.95, 0.98, 0.99]
+    )
+    served = pl.DataFrame(
+        {
+            **keys,
+            "new_mw": [10.0, 10.0],
+            "mean_mw": [5.0, 5.0],
+            **{q: [10.0 * v, 10.0 * v] for q, v in zip(QUANTILES, levels, strict=True)},
+        },
+        schema_overrides={"time_series_id": pl.Int8},
+    )
+    rows = pl.DataFrame(
+        {**keys, "cap_mw": [10.0, 10.0], "actual": [0.5, 0.995], "lead_hours": [12.5, 13.0]},
+        schema_overrides={"time_series_id": pl.Int8},
+    )
+    stats = scores.row_statistics(rows=rows, served=served, modules=modules).sort("time")
+    assert stats["inside90"].to_list() == [100.0, 0.0]
+    assert stats["above99"].to_list() == [0.0, 1.0 * 100.0]
+    assert stats["above95"].to_list() == [0.0, 100.0]
+    assert stats["below01"].to_list() == [0.0, 0.0]
+    assert stats["lead_band"].to_list() == ["0-24 h", "0-24 h"]
+    assert stats["abs"][0] == pytest.approx(0.0)
+    assert stats["gap"][0] == pytest.approx(0.0)
+    assert (stats["crps"] > 0).all()
+    assert stats["at_cap"].to_list() == [0.0, 0.0]
+
+
+def forecast_frame() -> pl.DataFrame:
+    hours = [0.5 * i for i in range(1, 700)]
+    return pl.DataFrame(
+        {
+            "hours": hours,
+            "q05": [1.0] * len(hours),
+            "q50": [2.0] * len(hours),
+            "q95": [3.0] * len(hours),
+            "observed": [2.5 if i % 3 else None for i in range(len(hours))],
+        }
+    )
+
+
+def test_forecast_figure_is_valid_and_carries_no_calendar_date() -> None:
+    chart = scores.forecast_figure(
+        data=forecast_frame(), label="Farm 1", month_text="November 2026"
+    )
+    spec = json.dumps(chart.to_dict())
+    assert "Hours since the run started" in spec
+    assert "2026-" not in spec
+    assert '"aria": false' in spec
+
+
+def test_key_chart_has_a_glyph_and_a_label_for_each_entry() -> None:
+    glyphs = [
+        scores.Glyph(kind="line", colour="#306BFF", label="Training loss"),
+        scores.Glyph(kind="dashed", colour="#306BFF", label="Validation loss"),
+        scores.Glyph(kind="dot", colour="#000000", label="Observed"),
+        scores.Glyph(kind="diamond", colour="#FF4901", label="Stored epoch"),
+        scores.Glyph(kind="swatch", colour="#FF4901", label="Band", opacity=0.25),
+    ]
+    spec = scores.key_chart(glyphs=glyphs).to_dict()
+    text = json.dumps(spec)
+    for label in ("Training loss", "Validation loss", "Observed", "Stored epoch", "Band"):
+        assert label in text
+    assert "[6, 4]" in json.dumps(spec, separators=(", ", ": "))

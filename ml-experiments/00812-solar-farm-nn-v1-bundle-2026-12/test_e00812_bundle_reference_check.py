@@ -1,0 +1,502 @@
+"""Tests of experiment 812's `reference_check.py` on a synthetic bundle (no real data)."""
+
+import hashlib
+import importlib
+import json
+import math
+import subprocess
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import ModuleType
+from typing import Final
+
+import numpy as np
+import polars as pl
+import pytest
+
+CODE_DIR: Final[Path] = Path(__file__).resolve().parent
+SCRIPT: Final[Path] = CODE_DIR / "e00812_bundle_reference_check.py"
+COMPONENT: Final[str] = "solar_farm_nn_v1"
+LEVELS: Final[list[float]] = [
+    0.01,
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.35,
+    0.5,
+    0.65,
+    0.8,
+    0.9,
+    0.95,
+    0.98,
+    0.99,
+]
+NAMES: Final[list[str]] = [f"q{round(v * 100):02d}" for v in LEVELS]
+OFFSET_POSITIONS: Final[list[int]] = [i for i in range(13) if i != 6]
+OFFSET_COLUMNS: Final[list[str]] = [f"off_{NAMES[i]}" for i in OFFSET_POSITIONS]
+A2_COLUMNS: Final[list[str]] = [
+    "ghi_mean",
+    "temp_mean",
+    "wind_mean",
+    "relative_humidity",
+    "precipitation",
+    "pressure_surface",
+    "pl_mean",
+    "cell_mean",
+    "elevation_deg",
+    "azimuth_sin",
+    "azimuth_cos",
+]
+CAL_COLUMNS: Final[list[str]] = [
+    "q50_frac",
+    *OFFSET_COLUMNS,
+    "ghi_sd",
+    "temp_sd",
+    "wind_sd",
+    "pl_sd",
+    "lead_scaled",
+    "elevation_deg",
+    "doy_sin",
+    "doy_cos",
+]
+N_MEMBERS: Final[int] = 5
+RUN: Final[datetime] = datetime(2026, 6, 24, tzinfo=UTC)
+ORIGIN: Final[datetime] = RUN + timedelta(hours=12)
+SCALE_MW: Final[float] = 6.0
+CAP: Final[float] = 1.025
+
+
+def load_module(*, name: str) -> ModuleType:
+    """Import a module of this folder by name."""
+    if str(CODE_DIR) not in sys.path:
+        sys.path.insert(0, str(CODE_DIR))
+    return importlib.import_module(name)
+
+
+def write_json(*, path: Path, content: dict) -> None:
+    """Write JSON, creating the folder."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(content))
+
+
+def random_weights(*, rng: np.random.Generator, shape: tuple[int, int, int]) -> dict:
+    """Return random layer arrays for a three-layer network of the given widths."""
+    n_in, hidden, n_out = shape
+    return {
+        "w0": rng.normal(0, 0.3, (hidden, n_in)).astype(np.float32),
+        "b0": rng.normal(0, 0.1, hidden).astype(np.float32),
+        "w1": rng.normal(0, 0.3, (hidden, hidden)).astype(np.float32),
+        "b1": rng.normal(0, 0.1, hidden).astype(np.float32),
+        "w2": rng.normal(0, 0.2, (n_out, hidden)).astype(np.float32),
+        "b2": rng.normal(0, 0.1, n_out).astype(np.float32),
+    }
+
+
+def members_frame(*, rng: np.random.Generator) -> pl.DataFrame:
+    """Return two days of half-hourly member rows of one farm."""
+    times = [RUN + timedelta(minutes=30 * (i + 1)) for i in range(96)]
+    rows = []
+    for t in times:
+        sun = max(0.0, np.sin((t.hour + t.minute / 60 - 6) / 12 * np.pi))
+        for m in range(N_MEMBERS):
+            temp = 14.0 + 3 * rng.normal()
+            rows.append(
+                {
+                    "time_series_id": 1,
+                    "nwp_init_time": RUN,
+                    "valid_time": t,
+                    "ensemble_member": m,
+                    "ghi": 700.0 * sun * rng.uniform(0.6, 1.0),
+                    "temp": temp,
+                    "dew_point": temp - 3.0,
+                    "pressure_surface": 100_000.0 + 50 * rng.normal(),
+                    "precipitation": 1e-5 * rng.uniform(),
+                    "u10": 3 * rng.normal(),
+                    "v10": 3 * rng.normal(),
+                    "longwave": 300.0,
+                }
+            )
+    return pl.DataFrame(rows).with_columns(
+        pl.col("time_series_id").cast(pl.Int32),
+        pl.col("nwp_init_time").dt.replace_time_zone("UTC"),
+        pl.col("valid_time").dt.replace_time_zone("UTC"),
+        pl.col("ensemble_member").cast(pl.Int8),
+    )
+
+
+def make_config() -> dict:
+    """Return a minimal `config.json` with the fields the check reads."""
+    return {
+        "shared": {
+            "ens_members": N_MEMBERS,
+            "derived_per_member": {"constants": {"u0": 25.0, "u1": 6.84, "gamma": -0.004}},
+            "relative_humidity": {"constants": [17.625, 243.04]},
+            "sun_position": {"refraction_temperature_c": 12.0, "daylight_above_deg": 0.0},
+        },
+        "components": {
+            COMPONENT: {
+                "weather_to_power": {
+                    "activation": "gelu",
+                    "quantile_levels": LEVELS,
+                    "quantile_columns": NAMES,
+                    "quantile_cap": CAP,
+                    "mixture_readout": {
+                        "log_std_clamp": [-6.0, 1.0],
+                        "bisection_steps": 40,
+                        "bisection_half_width": 2.0,
+                    },
+                },
+                "calibrator": {
+                    "activation": "silu",
+                    "input_columns": CAL_COLUMNS,
+                    "offset_columns": OFFSET_COLUMNS,
+                    "offset_positions": OFFSET_POSITIONS,
+                    "median_index": 6,
+                    "n_outputs": 12,
+                    "scale_range_log2": 3.0,
+                    "quantile_cap": CAP,
+                    "max_lead_hours": 348.0,
+                    "climatology_fallback": {"columns": [f"p{round(v * 100)}" for v in LEVELS]},
+                },
+            }
+        },
+    }
+
+
+def climatology_table() -> pl.DataFrame:
+    """Return a 12 x 48 climatology table whose levels increase with the level."""
+    rows = [(m, h) for m in range(1, 13) for h in range(48)]
+    return pl.DataFrame(
+        {
+            "month": pl.Series([r[0] for r in rows], dtype=pl.Int8),
+            "half_hour": pl.Series([r[1] for r in rows], dtype=pl.Int8),
+            "n": pl.Series([10] * len(rows), dtype=pl.UInt32),
+            **{
+                f"p{round(v * 100)}": pl.Series([6.0 * v * (1 + 0.1 * r[1] / 48) for r in rows])
+                for v in LEVELS
+            },
+        }
+    )
+
+
+def write_stages(*, folder: Path, stages: tuple) -> None:
+    """Write each stage's weights, columns, and standardiser."""
+    for stage, weights, mean, std, names in stages:
+        stage_dir = folder / "components" / COMPONENT / stage
+        (stage_dir / "weights").mkdir(parents=True)
+        index = {}
+        for seed, arrays in weights.items():
+            np.savez(stage_dir / "weights" / f"seed{seed}.npz", **arrays)
+            index[str(seed)] = {"file": f"seed{seed}.npz"}
+        write_json(path=stage_dir / "weights_index.json", content={"seeds": index})
+        write_json(path=stage_dir / "columns.json", content={"columns": names})
+        write_json(
+            path=stage_dir / "standardisers.json",
+            content={"mean": mean.tolist(), "std": std.tolist()},
+        )
+
+
+def make_bundle(*, folder: Path, check: ModuleType) -> None:
+    """Write a tiny bundle, filling the fixtures with the check's own functions."""
+    rng = np.random.default_rng(0)
+    config = make_config()
+    farm = {
+        "time_series_id": 1,
+        "latitude": 52.0,
+        "longitude": -1.0,
+        "altitude_m": 100.0,
+        "pressure_pa": 100_000.0,
+        "power_scale_mw": SCALE_MW,
+    }
+    write_json(path=folder / "config.json", content=config)
+    write_json(path=folder / "farms.json", content={"farms": [farm]})
+    members = members_frame(rng=rng)
+    origin_dir = folder / "fixtures" / COMPONENT / f"origin={ORIGIN:%Y-%m-%d}"
+    origin_dir.mkdir(parents=True)
+    members.write_parquet(origin_dir / "ensemble_members_half_hourly.parquet")
+    mine = check.recompute_inputs(members=members, farm=farm, config=config, max_lead_hours=348.0)
+    day = mine.filter(pl.col("daylight"))
+    a2_w = {s: random_weights(rng=rng, shape=(11, 64, 9)) for s in (310, 311)}
+    cal_w = {s: random_weights(rng=rng, shape=(21, 32, 12)) for s in (8070, 8071)}
+    raw = day.select(A2_COLUMNS).to_numpy()
+    a2_mean, a2_std = raw.mean(axis=0), raw.std(axis=0) + 1e-3
+    x_std = (raw - a2_mean) / a2_std
+    a2_section = config["components"][COMPONENT]["weather_to_power"]
+    cal_section = config["components"][COMPONENT]["calibrator"]
+    keys = day.select("time_series_id", "valid_time")
+    inputs = mine.select(
+        "time_series_id",
+        "valid_time",
+        "lead_hours",
+        "daylight",
+        **{
+            f"raw__{c}": pl.when(pl.col("daylight")).then(pl.col(c)).otherwise(None)
+            for c in A2_COLUMNS
+        },
+    ).with_columns(
+        **{
+            f"std__{c}": (pl.col(f"raw__{c}") - float(a2_mean[i])) / float(a2_std[i])
+            for i, c in enumerate(A2_COLUMNS)
+        }
+    )
+    inputs.write_parquet(origin_dir / "weather_to_power_inputs.parquet")
+    native, per_seed = [], []
+    for seed, weights in a2_w.items():
+        raw_out, _, after = check.a2_quantiles(
+            x_std=x_std, mu=day["pl_mean"].to_numpy(), weights=weights, section=a2_section
+        )
+        per_seed.append(after)
+        native.append(
+            keys.with_columns(seed=pl.lit(seed).cast(pl.Int16)).with_columns(
+                **{f"out{i}": pl.Series(raw_out[:, i], dtype=pl.Float32) for i in range(9)},
+                **{f"after_{n}": pl.Series(after[:, k]) for k, n in enumerate(NAMES)},
+            )
+        )
+    pl.concat(native).write_parquet(origin_dir / "weather_to_power_outputs_native.parquet")
+    base = check.a2_seed_mean(per_seed=per_seed, cap=CAP)
+    x = check.calibrator_features(
+        base=base,
+        spreads={n: day[n].to_numpy() for n in ("ghi_sd", "temp_sd", "wind_sd", "pl_sd")},
+        lead_scaled=day["lead_scaled"].to_numpy(),
+        elevation_deg=day["elevation_deg"].to_numpy(),
+        doy=day["doy"].to_numpy(),
+        section=cal_section,
+    )
+    cal_mean, cal_std = x.mean(axis=0), x.std(axis=0) + 1e-3
+    standard = {"mean": cal_mean.tolist(), "std": cal_std.tolist()}
+    keys.with_columns(
+        **{c: pl.Series(x[:, i]) for i, c in enumerate(CAL_COLUMNS)},
+    ).write_parquet(origin_dir / "calibrator_inputs.parquet")
+    native, per_seed = [], []
+    for seed, weights in cal_w.items():
+        z, after = check.calibrator_quantiles(
+            x=x, base=base, weights=weights, standardiser=standard, section=cal_section
+        )
+        per_seed.append(after)
+        native.append(
+            keys.with_columns(seed=pl.lit(seed).cast(pl.Int16)).with_columns(
+                **{f"z{i}": pl.Series(z[:, i], dtype=pl.Float32) for i in range(12)},
+                **{f"after_{n}": pl.Series(after[:, k]) for k, n in enumerate(NAMES)},
+            )
+        )
+    pl.concat(native).write_parquet(origin_dir / "calibrator_outputs_native.parquet")
+    served = np.sort(np.clip(np.mean(per_seed, axis=0), 0.0, CAP), axis=1)
+    served_frame = keys.with_columns(
+        **{n: pl.Series(served[:, k] * SCALE_MW) for k, n in enumerate(NAMES)}
+    )
+    contract = (
+        mine.filter(pl.col("valid_time") >= ORIGIN)
+        .select("time_series_id", "valid_time", "lead_hours", "daylight")
+        .with_columns(source=pl.lit("model"))
+        .join(served_frame, on=["time_series_id", "valid_time"], how="left")
+        .with_columns(pl.col(n).fill_null(0.0) for n in NAMES)
+    )
+    table = climatology_table()
+    write_climatology_rows(folder=folder, contract=contract, table=table, check=check)
+    write_stages(
+        folder=folder,
+        stages=(
+            ("weather_to_power", a2_w, a2_mean, a2_std, A2_COLUMNS),
+            ("calibrator", cal_w, cal_mean, cal_std, CAL_COLUMNS),
+        ),
+    )
+    write_manifest(folder=folder)
+
+
+def write_climatology_rows(
+    *, folder: Path, contract: pl.DataFrame, table: pl.DataFrame, check: ModuleType
+) -> None:
+    """Append two climatology rows (one at night) to the contract and write the table."""
+    clim_dir = folder / "components" / COMPONENT / "climatology"
+    clim_dir.mkdir(parents=True)
+    table.write_parquet(clim_dir / "1.parquet")
+    times = [datetime(2026, 6, 25, 12, 30, tzinfo=UTC), datetime(2026, 6, 25, 23, 30, tzinfo=UTC)]
+    rows = pl.DataFrame(
+        {
+            "time_series_id": pl.Series([1, 1], dtype=pl.Int32),
+            "valid_time": pl.Series(times).dt.replace_time_zone("UTC"),
+            "lead_hours": [36.5, 47.5],
+            "daylight": [True, False],
+            "source": ["climatology", "climatology"],
+        }
+    )
+    config = json.loads((folder / "config.json").read_text())
+    values = check.climatology_megawatts(table=table, rows=rows, scale=SCALE_MW, config=config)
+    rows = rows.with_columns(**{n: pl.Series(values[:, k]) for k, n in enumerate(NAMES)})
+    origin_dir = next((folder / "fixtures" / COMPONENT).glob("origin=*"))
+    pl.concat([contract.select(rows.columns), rows]).write_parquet(
+        origin_dir / "outputs_contract.parquet"
+    )
+
+
+def write_manifest(*, folder: Path) -> None:
+    """Write a manifest that lists the SHA-256 of every file."""
+    files = sorted(p for p in folder.rglob("*") if p.is_file())
+    listed = {
+        p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files
+    }
+    write_json(path=folder / "manifest.json", content={"sha256": listed})
+
+
+@pytest.fixture(scope="module")
+def check() -> ModuleType:
+    """Return the reference-check module."""
+    return load_module(name="e00812_bundle_reference_check")
+
+
+@pytest.fixture
+def bundle(tmp_path: Path, check: ModuleType) -> Path:
+    """Return a freshly written synthetic bundle."""
+    folder = tmp_path / "bundle"
+    make_bundle(folder=folder, check=check)
+    return folder
+
+
+def run_check(*, check: ModuleType, folder: Path) -> dict:
+    """Run the check on every origin of a bundle and return the largest differences."""
+    config = json.loads((folder / "config.json").read_text())
+    farms = {
+        f["time_series_id"]: f for f in json.loads((folder / "farms.json").read_text())["farms"]
+    }
+    base = folder / "components" / COMPONENT
+    weights = {
+        "weather_to_power": check.load_weights(folder=base / "weather_to_power"),
+        "calibrator": check.load_weights(folder=base / "calibrator"),
+    }
+    origin = next((folder / "fixtures" / COMPONENT).glob("origin=*"))
+    return check.check_origin(
+        bundle=folder, origin=origin, config=config, farms=farms, weights=weights
+    )
+
+
+def test_check_passes_on_a_synthetic_bundle(bundle: Path, check: ModuleType) -> None:
+    """Check that check passes on a synthetic bundle."""
+    worst = run_check(check=check, folder=bundle)
+    assert worst["contract_fraction_of_power_scale"] <= 1e-5
+    assert worst["calibrator_after"] <= 1e-5
+
+
+@pytest.mark.parametrize(
+    ("file", "column", "step"),
+    [
+        ("calibrator_outputs_native.parquet", "after_q50", 1e-3),
+        ("weather_to_power_outputs_native.parquet", "after_q90", 1e-3),
+        ("outputs_contract.parquet", "q50", 1e-2),
+        ("calibrator_inputs.parquet", "ghi_sd", 1.0),
+    ],
+)
+def test_check_fails_when_one_fixture_value_is_perturbed(
+    bundle: Path, check: ModuleType, file: str, column: str, step: float
+) -> None:
+    """Check that check fails when one fixture value is perturbed."""
+    origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    path = origin / file
+    frame = pl.read_parquet(path)
+    if "daylight" in frame.columns:
+        frame = frame.filter(pl.col("daylight") | (pl.col("source") == "model"))
+    index = frame.height // 2
+    perturbed = frame.with_columns(
+        pl.when(pl.int_range(pl.len()) == index)
+        .then(pl.col(column) + step)
+        .otherwise(pl.col(column))
+        .alias(column)
+    )
+    perturbed.write_parquet(path)
+    with pytest.raises(AssertionError):
+        run_check(check=check, folder=bundle)
+
+
+def test_check_fails_when_a_raw_member_value_changes(bundle: Path, check: ModuleType) -> None:
+    """Check that check fails when a raw member value changes."""
+    origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    path = origin / "ensemble_members_half_hourly.parquet"
+    frame = pl.read_parquet(path)
+    frame = frame.with_columns(
+        pl.when(pl.col("ensemble_member") == 0)
+        .then(pl.col("dew_point") - 6.0)
+        .otherwise(pl.col("dew_point"))
+        .alias("dew_point")
+    )
+    frame.write_parquet(path)
+    with pytest.raises(AssertionError):
+        run_check(check=check, folder=bundle)
+
+
+def test_hash_check_detects_an_edited_file(bundle: Path, check: ModuleType) -> None:
+    """Check that hash check detects an edited file."""
+    assert check.check_hashes(bundle=bundle) > 0
+    (bundle / "farms.json").write_text("{}")
+    with pytest.raises(AssertionError):
+        check.check_hashes(bundle=bundle)
+
+
+def test_script_runs_isolated_and_passes(bundle: Path) -> None:
+    """Check that script runs isolated and passes."""
+    result = subprocess.run(
+        [sys.executable, "-I", str(SCRIPT), str(bundle)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    assert result.stdout.strip().splitlines()[-1] == "reference check passed"
+
+
+def test_script_fails_isolated_when_a_fixture_is_perturbed(bundle: Path) -> None:
+    """Check that script fails isolated when a fixture is perturbed."""
+    origin = next((bundle / "fixtures" / COMPONENT).glob("origin=*"))
+    path = origin / "outputs_contract.parquet"
+    frame = pl.read_parquet(path)
+    frame = frame.with_columns(
+        pl.when(pl.int_range(pl.len()) == 20)
+        .then(pl.col("q50") + 0.5)
+        .otherwise(pl.col("q50"))
+        .alias("q50")
+    )
+    frame.write_parquet(path)
+    (bundle / "manifest.json").unlink()
+    result = subprocess.run(
+        [sys.executable, "-I", str(SCRIPT), str(bundle)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+
+
+def test_gelu_and_silu_match_their_definitions(check: ModuleType) -> None:
+    """Check that gelu and silu match their definitions."""
+    x = np.linspace(-4, 4, 41).astype(np.float32)
+    assert np.allclose(check.silu(x=x), x / (1 + np.exp(-x)), atol=1e-6)
+    erf = np.array([math.erf(float(v) / math.sqrt(2)) for v in x])
+    assert np.allclose(check.gelu(x=x), 0.5 * x * (1 + erf), atol=1e-6)
+
+
+def test_forward_rejects_an_unknown_activation(check: ModuleType) -> None:
+    """Check that forward rejects an unknown activation."""
+    weights = random_weights(rng=np.random.default_rng(1), shape=(3, 4, 2))
+    with pytest.raises(ValueError, match="unknown activation"):
+        check.forward(x=np.zeros((2, 3)), weights=weights, activation="relu")
+
+
+def test_climatology_is_clipped_sorted_and_zero_at_night(check: ModuleType) -> None:
+    """Check that climatology is clipped sorted and zero at night."""
+    config = make_config()
+    table = climatology_table().with_columns(p99=pl.lit(100.0), p1=pl.lit(5.0))
+    rows = pl.DataFrame(
+        {
+            "valid_time": pl.Series(
+                [
+                    datetime(2026, 6, 25, 12, 30, tzinfo=UTC),
+                    datetime(2026, 6, 25, 23, 30, tzinfo=UTC),
+                ]
+            ).dt.replace_time_zone("UTC"),
+            "daylight": [True, False],
+        }
+    )
+    values = check.climatology_megawatts(table=table, rows=rows, scale=SCALE_MW, config=config)
+    assert values[0].max() == pytest.approx(CAP * SCALE_MW)
+    assert (np.diff(values[0]) >= 0).all()
+    assert (values[1] == 0.0).all()
