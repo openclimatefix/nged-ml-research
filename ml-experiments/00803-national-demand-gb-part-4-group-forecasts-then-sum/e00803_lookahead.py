@@ -34,7 +34,7 @@ from typing import Final
 
 import numpy as np
 import polars as pl
-from e00803_gate import SCRATCH_DIR, experiment_dir, write_atomic
+from e00803_gate import SCRATCH_DIR, code_fingerprint, experiment_dir, write_atomic
 from e00803_oof import drop_group, in_embargo, oof_group
 from e00803_paths import CODE_DIR, pythonpath
 from e00803_settings import (
@@ -96,7 +96,14 @@ def run_blocks() -> int:
     )
     write_atomic(
         path=experiment_dir() / "lookahead" / "blocks.json",
-        text=json.dumps({"violations": bad, "folds": report, "anchor": str(HELD_WEEK_ANCHOR)}),
+        text=json.dumps(
+            {
+                "violations": bad,
+                "folds": report,
+                "anchor": str(HELD_WEEK_ANCHOR),
+                "fingerprint": code_fingerprint(),
+            }
+        ),
     )
     return EXIT_VIOLATION if bad else 0
 
@@ -149,7 +156,13 @@ def run_canary(*, month: str, arms: str) -> int:
     print(f"Check (c): largest change in any stored test quantile is {worst:.6g} MW.", flush=True)
     write_atomic(
         path=experiment_dir() / "lookahead" / "canary.json",
-        text=json.dumps({"max_change_mw": worst, "violation": worst > 1e-3}),
+        text=json.dumps(
+            {
+                "max_change_mw": worst,
+                "violation": worst > 1e-3,
+                "fingerprint": code_fingerprint(),
+            }
+        ),
     )
     return EXIT_VIOLATION if worst > 1e-3 else 0
 

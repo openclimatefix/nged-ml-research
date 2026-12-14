@@ -413,3 +413,33 @@ def test_score_final_refuses_a_missing_pair(tmp_path: Path) -> None:
 
     bad = e00803_score.bad_pairs(root=tmp_path, months=["2023-01"], seeds=(0, 1))
     assert bad == {("2023-01", 0), ("2023-01", 1)}
+
+
+def test_a_retried_pair_does_not_count_as_failed(tmp_path: Path) -> None:
+    """Check that a pair with a stale failure record but a current done file is good."""
+    pytest.importorskip("torch")
+    import e00803_score
+
+    folder = e00803_gate.pair_dir(root=tmp_path, month="2023-01", seed=0)
+    folder.mkdir(parents=True)
+    (folder / "done.json").write_text(json.dumps({"fingerprint": e00803_gate.code_fingerprint()}))
+    e00803_gate.failure_path(root=tmp_path, month="2023-01", seed=0).write_text("{}")
+    assert e00803_score.bad_pairs(root=tmp_path, months=["2023-01"], seeds=(0,)) == frozenset()
+    (folder / "done.json").write_text(json.dumps({"fingerprint": "old"}))
+    assert e00803_score.bad_pairs(root=tmp_path, months=["2023-01"], seeds=(0,)) == {("2023-01", 0)}
+
+
+def test_the_projection_uses_whole_bundle_seconds(tmp_path: Path) -> None:
+    """Check that the screen's projection reads the groups bundle's wall seconds."""
+    pytest.importorskip("torch")
+    import e00803_score
+
+    for seed, seconds in ((0, 100.0), (1, 200.0)):
+        folder = e00803_gate.pair_dir(root=tmp_path, month="2022-06", seed=seed)
+        folder.mkdir(parents=True)
+        (folder / "summary.json").write_text(
+            json.dumps({"stage1_seconds_by_mode": {"groups": seconds, "all15": 999.0}})
+        )
+    out = e00803_score.projected_full_stage1_hours(root=tmp_path, months=["2022-06"], seeds=(0, 1))
+    assert out["measured_bundles"] == 2
+    assert out["projected_stage1_gpu_hours"] == pytest.approx(150.0 * cfg.FULL_RUN_PAIRS / 3600)

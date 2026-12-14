@@ -47,7 +47,6 @@ from e00803_gate import (
     EXIT_GATE,
     EXIT_PHASE_REFUSED,
     add_common_arguments,
-    failure_path,
     gate_or_smoke,
     pair_dir,
     pair_finished,
@@ -61,6 +60,7 @@ from e00803_settings import (
     CONTROL_LEVEL,
     DESCRIPTIVE_CONTRASTS,
     FAILED_CHAIN_SHARE,
+    FULL_RUN_PAIRS,
     FULL_RUN_STAGE1_FITS,
     FUTILITY_SHARE,
     INPUT_ROOT_SLUG,
@@ -272,16 +272,23 @@ def bad_pairs(
         (month, seed)
         for month in months
         for seed in seeds
-        if failure_path(root=root, month=month, seed=seed).exists()
-        or not pair_finished(folder=pair_dir(root=root, month=month, seed=seed))
+        if not pair_finished(folder=pair_dir(root=root, month=month, seed=seed))
     )
 
 
-def diagnostics_table(*, root: Path, months: list[str], seeds: tuple[int, ...]) -> dict[str, Any]:
-    """Return each pair's out-of-fold and test-month diagnostics, keyed by month and seed."""
+def diagnostics_table(
+    *,
+    root: Path,
+    months: list[str],
+    seeds: tuple[int, ...],
+    skip: frozenset[tuple[str, int]] = frozenset(),
+) -> dict[str, Any]:
+    """Return each scored pair's out-of-fold and test-month diagnostics, keyed by month and seed."""
     out: dict[str, Any] = {}
     for month in months:
         for seed in seeds:
+            if (month, seed) in skip:
+                continue
             path = pair_dir(root=root, month=month, seed=seed) / "diagnostics.json"
             if path.exists():
                 out[f"{month}_s{seed}"] = json.loads(path.read_text())
@@ -301,27 +308,48 @@ def print_diagnostics(*, diagnostics: dict[str, Any]) -> None:
             )
 
 
-def projected_full_stage1_hours(*, root: Path, months: list[str], seeds: tuple[int, ...]) -> dict:
-    """Project the full run's stage 1 GPU-process-hours from the screen's measured fits."""
+def projected_full_stage1_hours(
+    *,
+    root: Path,
+    months: list[str],
+    seeds: tuple[int, ...],
+    skip: frozenset[tuple[str, int]] = frozenset(),
+) -> dict[str, Any]:
+    """Project the full run's stage 1 GPU-process-hours from the screen's measured bundles.
+
+    The measure is the whole wall time of the `groups` stage 1 bundle of each screen pair: building
+    the fold, the five fits, and every forecast. That is the time that `stage1_gpu_seconds` counts
+    against the stop line.
+
+    Args:
+        root: The output root.
+        months: The screen months.
+        seeds: The seeds.
+        skip: Pairs to leave out.
+
+    Returns:
+        The measured bundles, the mean seconds per bundle, and the projected hours.
+    """
     seconds: list[float] = []
     for month in months:
         for seed in seeds:
-            path = pair_dir(root=root, month=month, seed=seed) / "losses.json"
-            if not path.exists():
+            path = pair_dir(root=root, month=month, seed=seed) / "summary.json"
+            if (month, seed) in skip or not path.exists():
                 continue
-            for key, results in json.loads(path.read_text()).items():
-                if key.startswith("stage1_groups_"):
-                    seconds.append(sum(step["seconds"] for step in results))
+            by_mode = json.loads(path.read_text()).get("stage1_seconds_by_mode", {})
+            if "groups" in by_mode:
+                seconds.append(by_mode["groups"])
     if not seconds:
         return {}
     mean = sum(seconds) / len(seconds)
-    fits = FULL_RUN_STAGE1_FITS
+    hours = mean * FULL_RUN_PAIRS / 3600
     return {
-        "measured_fits": len(seconds),
-        "mean_fit_seconds": mean,
-        "full_run_stage1_fits": fits,
-        "projected_stage1_gpu_hours": mean * fits / 3600,
-        "asks_manager": mean * fits / 3600 > STOP_LINE_FULL_STAGE1_GPU_HOURS,
+        "measured_bundles": len(seconds),
+        "mean_bundle_seconds": mean,
+        "mean_fit_seconds": mean / (FULL_RUN_STAGE1_FITS / FULL_RUN_PAIRS),
+        "full_run_pairs": FULL_RUN_PAIRS,
+        "projected_stage1_gpu_hours": hours,
+        "asks_manager": hours > STOP_LINE_FULL_STAGE1_GPU_HOURS,
     }
 
 
@@ -369,9 +397,9 @@ def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
         level=CONTROL_LEVEL,
         block="month",
     )
-    diagnostics = diagnostics_table(root=root, months=months, seeds=RUN.seeds)
+    diagnostics = diagnostics_table(root=root, months=months, seeds=RUN.seeds, skip=bad)
     print_diagnostics(diagnostics=diagnostics)
-    projection = projected_full_stage1_hours(root=root, months=months, seeds=RUN.seeds)
+    projection = projected_full_stage1_hours(root=root, months=months, seeds=RUN.seeds, skip=bad)
     print(f"Projected full-run stage 1 cost: {projection}", flush=True)
     result = {
         "advance": not reasons,

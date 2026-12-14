@@ -142,8 +142,10 @@ CONTROL_LEVEL: Final[float] = 95.0
 C1_FACTOR: Final[float] = 0.98
 
 # Budget: its own line of 20 GPU-process-hours, with a stop line for each stage.
-FULL_RUN_STAGE1_FITS: Final[int] = 37 * 3 * (OOF_GROUPS + 1)
-"""The full run's stage 1 fits: 37 months, 3 seeds, one all-rows and 4 out-of-fold networks."""
+FULL_RUN_PAIRS: Final[int] = 37 * 3
+"""The full run's pairs: the 37 development months outside the screen, 3 seeds each."""
+FULL_RUN_STAGE1_FITS: Final[int] = FULL_RUN_PAIRS * (OOF_GROUPS + 1)
+"""The full run's stage 1 fits: one all-rows and `OOF_GROUPS` out-of-fold networks per pair."""
 STOP_LINE_SCREEN_GPU_HOURS: Final[float] = 4.0
 STOP_LINE_FULL_STAGE1_GPU_HOURS: Final[float] = 12.0
 STOP_LINE_FULL_H3_GPU_HOURS: Final[float] = 3.0

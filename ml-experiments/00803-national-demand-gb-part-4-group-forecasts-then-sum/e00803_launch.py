@@ -42,6 +42,7 @@ from e00803_gate import (
     EXIT_SHORT_FOLD,
     EXIT_STOP_LINE,
     add_common_arguments,
+    code_fingerprint,
     gate_or_smoke,
     pair_dir,
     pair_finished,
@@ -145,6 +146,8 @@ def lookahead_problem(*, root: Path) -> str | None:
         report = json.loads(path.read_text())
         if report.get("violations") or report.get("violation"):
             return f"{path} records a look-ahead violation"
+        if path.parent == root / "lookahead" and report.get("fingerprint") != code_fingerprint():
+            return f"{path} was written by other code than the code now in the folder"
     return None
 
 

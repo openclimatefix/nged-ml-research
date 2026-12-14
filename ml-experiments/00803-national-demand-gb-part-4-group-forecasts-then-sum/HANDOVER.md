@@ -10,3 +10,8 @@
 - Run with `.venv/bin/python`, cores 26-31, one GPU process only when the GPU is light.
 - Known risk: the out-of-fold level leak through monthly knots is clamped and measured.
 - Known risk: 802 stage B chains must finish before the full contrasts can be scored.
+- Stage F never re-runs the 4 screen months, so the final score reads their pairs from the screen.
+  A screen pair that failed, or went stale after a code edit, makes the final score refuse until
+  that pair is re-run by hand with `e00803_chain.py`.
+- A pair's failure record is deleted when the pair finishes, and the scorer judges a pair by a
+  `done.json` that matches the current code.

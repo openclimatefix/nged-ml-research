@@ -77,6 +77,11 @@ PINNED_IMPORT_HASHES: Final[dict[str, str]] = {
     "e00778_settings.py": "a79dc10dfff6b0242c51414ca630dcbcae5e626d54b985b9995a06f984ba20af",
     "e00778_tables.py": "5940036e531473206a8ed0d5a33366b39d90da619d0d79bf5ccd0564e32da205",
     "e00799_paths.py": "1b7780047cabd1d049bb1acf3163a1318da619176c734a5b947683acd92e1276",
+    "e00565_model_variants.py": "edd6271fdab86e92357b2c470392426f5616cffca6718fcc8abe531947ea963a",
+    "e00559_model_drift.py": "32a4bce525f469c1310e3dd3f33ffd8fb3b2037fd03cf9d9d1e20291ced1b86a",
+    "e00778_ens_interpolation.py": (
+        "1bddc5ca0360a05adec576c9af22787bbddfdc473bb1ab407c74eab55d8691c1"
+    ),
 }
 """The sha256 of each imported file at commit 26868b5d0 (experiments 799, 778, 677, and earlier)."""
 

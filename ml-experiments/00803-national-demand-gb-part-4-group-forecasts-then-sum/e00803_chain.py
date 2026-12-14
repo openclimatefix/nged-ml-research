@@ -1161,6 +1161,7 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
             torch.save(fit_stage1_out.state_dict(), folder / "stage1_finetuned.pt")
         pl.concat(frames).write_parquet(folder / "predictions.parquet")
         summaries[arm.name] = {
+            "stage2_widths": None if nat.widths is None else list(nat.widths),
             "train_hours": len(train),
             "held_hours": len(held),
             **{k: v for k, v in asdict(fit).items() if k != "log"},
@@ -1218,6 +1219,7 @@ def run_pair(  # noqa: PLR0912, PLR0915 - one pass over the arms, as 799's run_c
         "device": device,
         "gpu_seconds": gpu_seconds,
         "stage1_gpu_seconds": stage1_seconds,
+        "stage1_seconds_by_mode": {mode: b.gpu_seconds for mode, b in bundles.items()},
         "joint_gpu_seconds": joint_seconds,
         "seconds": time.monotonic() - started,
         "peak_gpu_gb": torch.cuda.max_memory_allocated() / 1e9
@@ -1280,6 +1282,7 @@ def main() -> None:
             limit_days=args.limit_days,
             canary=args.canary,
         )
+        failure_path(root=root, month=args.month, seed=args.seed).unlink(missing_ok=True)
     except Exception as error:  # noqa: BLE001 - every failure is recorded, then the exit code says so
         record = {
             "message": str(error),
