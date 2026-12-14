@@ -1,0 +1,284 @@
+---
+id: "00806"
+slug: solar-a2-calibration-network
+title: >-
+  Can a small neural network, fed the forecast ranges of the solar network trained on CAMS and ERA5
+  (arm A2), the ENS ensemble spread of the weather, and the forecast lead, output calibrated ranges
+  whose CRPS is no worse than the ENS-trained network's (arm E0), while keeping A2's smaller autumn
+  bias?
+theme: generator-forecasting
+also_relevant_to:
+  - metered-solar-farms
+status: planned
+kind: other
+date: 2026-12-14
+size: >-
+  Anything else, full tier. (1) Stores private Parquet tables (quantile tables per refit, per
+  calibrator candidate and seed), calibrator state files, and per-epoch loss histories in the data
+  folder only. (2) Several designs would test the hypothesis (one calibrator that rescales the
+  ranges only, one that also moves the median, and an ablation without the month inputs); all three
+  are fixed here before any score. (3) Spans code from experiments 666, 742, 745, 788, 791, 792,
+  795, and 796, imported without edits. (4) Touches no serving path, no degradation rule, and no
+  production package. (5) Changes no contract. About 0.9 GPU-process-hours (100 extra refits of
+  A2) and about 3 CPU-process-hours (the calibrators). Reviews: a fresh Opus review of this plan,
+  the manager's review markers for the new fit code (`code_review`, `smoke_review`,
+  `fixed_code_review`), a fresh Opus review of the write-up, and a Sonnet prose review.
+hypothesis: >-
+  A small neural network (the calibrator, about 2,100 parameters) that reads the 11 quantiles of A2,
+  the ENS ensemble spread of four weather variables, the lead, the sun elevation, and the month
+  gives ranges whose daylight CRPS over the 14 origin months of block Y is no more than 0.10 points
+  of capacity above E0's, with 85% to 95% of observations inside its 5th to 95th percentile band and
+  at most 2.5% above its 99th percentile, while keeping A2's smaller autumn bias. The mechanism is
+  that A2's ranges are too narrow because A2 trains on weather without forecast error, and the
+  ENS spread and the lead tell the calibrator how uncertain the weather is on each day. Candidate
+  C-med rescales A2's offsets from the median and leaves A2's median alone. Candidate C-all also
+  shifts the median.
+prediction: >-
+  Written before any score. H_x is CRPS(x) minus CRPS(E0), in points of capacity, positive when x is
+  worse. C-med: H over Y -0.02 (-0.20 to +0.15); H over D -0.05 (-0.35 to +0.30); inside90 over Y
+  89% to 93%; share above q99 about 1.5%; C-med minus A2S over Y -0.05 (-0.15 to +0.05); bias B
+  equals A2's to 1e-9; verdict `supported` or `partly supported`. C-all: H over Y -0.05 (-0.25 to
+  +0.15); B over D 2.5 (1.7 to 4.0), so the median shift gives back part of A2's bias gain;
+  inside90 89% to 93%. The month ablation (C-med without the month inputs) differs from C-med by
+  under 0.05 points of CRPS over Y. The step check passes for both candidates, and fails for A2S at
+  the 24-hour lead-band edges.
+decision_rule: >-
+  Written before any score. Rows, truth, and blocks are experiment 795's. Y: the 14 origin months
+  2025-09 to 2026-10. Y10: the 10 months of Y outside D. D: origin months 2025-09, 2025-10, 2026-09,
+  2026-10. K: runs 2026-11-01 to 2026-11-27, scored once, after the Y and D facts are committed.
+  Candidates x in {C-med, C-all}. Deciding contrasts: H_x over Y (97.5% interval, Bonferroni across
+  the two candidates, inflated by the square root of 4/3, 20,000 resamples of the four origin blocks
+  of each month, one set of draws for every arm, RNG seed 806) against the margin +0.10 points of
+  CRPS (kept from experiment 796: 1.4% of E0's 7.09 over Y, under a fifth of A2's harm of 0.56);
+  and the bias gain B(E0) minus B(x) over D (97.5% interval) against the bar 1.0 point of capacity
+  (experiment 795's bar). The mapping from results to a verdict is in "Verdict mapping" below, and
+  the experiment's verdict is the better of the two candidates'. The 95% intervals of H_x over Y10,
+  D, and K, of CRPS(x) minus CRPS(A2S) over Y, and of B over K are descriptive.
+benchmark: >-
+  Arm E0 (trained and fed on ENS), arm A2 (trained on CAMS and ERA5, fed ENS), and arm A2S (A2 with
+  the trailing 28-day spread scaling of experiment 796, rebuilt by experiment 796's code). E0 and A2
+  are experiment 795's stored quantile tables, seeds 310 to 319. Descriptive: arm E0B (E0 with a
+  trailing 28-day bias correction) and the ablation C-med-nm (C-med without the two month inputs).
+row_set_id: solar_origins_2025-09_to_2026-11_v1
+metric: >-
+  Daylight continuous ranked probability score (CRPS, twice the mean pinball loss over 11 quantile
+  levels) in points of stored effective capacity; with the bias statistic B (the mean over months of
+  the absolute monthly mean error of the median, in points of capacity), the mean absolute error
+  (MAE) of the median, the q01, q05, q95, and q99 pinball losses, the share of observations above
+  q99, inside90 (the share between the 5th and 95th percentiles), and the step statistics of the
+  ranges between adjacent half-hours.
+---
+
+We ask whether a small neural network can repair the forecast ranges of a solar forecast after the
+fact. The forecast is arm A2 of [experiment
+795](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md): a neural network
+that trains on estimates of past weather and is fed ECMWF's 51-member ensemble forecast (ENS) when
+it forecasts. A2 forecasts the middle of the power range with a smaller autumn bias than arm E0, the
+same network trained on ENS, but its ranges are too narrow: 5.85% of observations lie above its
+99th percentile (E0: 1.55%), and its continuous ranked probability score (CRPS, a score for the
+whole forecast range; smaller is better) is 0.56 points of capacity worse than E0's over 14 months.
+[Experiment 796](../00796-solar-a2-band-recalibration/result.md) widened A2's ranges by factors
+learned from A2's last 28 days of errors (A2S), reaching +0.045 (interval -0.071 to +0.166) against
+E0, which does not rule out harm beyond +0.10 and may step at the edges of the lead bands. This
+experiment trains a calibrator, a neural network of about 2,100 parameters, that reads A2's own
+quantiles, the spread of the ENS members for four weather variables, and the lead, and outputs the
+ranges directly. The plan below fixes every setting before any score.
+
+## Plan
+
+### Verdict mapping
+
+Written before any score, for each candidate x in {C-med, C-all}; the first row that matches
+decides.
+
+| Row | Condition | Verdict for x |
+|---|---|---|
+| a | A leakage check fails | `invalid` |
+| b | A control fails: the A2, E0, and A2S known answers, the training-window check, or a refit of A2 does not finish | `inconclusive` |
+| c | The lower bound of the 97.5% interval of H_x over Y is above +0.10, or the bias gain B(E0) minus B(x) over D has a 97.5% upper bound below 0 | `refuted` |
+| d | The point estimate of H_x over Y is below +0.10, the upper bound of its 97.5% interval is below +0.10, inside90 over Y is 85% to 95%, the share above q99 over Y is at most 2.5%, the bias gain over D is at least 1.0 with a 97.5% lower bound above 0, and the step check passes | `supported` |
+| e | The point estimate of H_x over Y is below +0.10, both calibration conditions hold, the bias gain over D is at least 1.0 with a 97.5% lower bound above 0, and the step check passes, but the upper bound of the interval of H_x is not below +0.10 | `partly supported` |
+| f | Row e holds except that the bias gain over D is under 1.0 or its lower bound is not above 0 | `small gain` if H_x is below 0 with an interval excluding 0, else `not supported` |
+| g | Anything else | `not supported` |
+
+K does not change a verdict, as in experiment 796; K is read as a descriptive result. The write-up
+also states, separately from the verdict, whether CRPS(x) minus CRPS(A2S) over Y has a 97.5%
+interval wholly below 0 ("better than A2S") or wholly above 0 ("worse than A2S"). A candidate that
+passes row d but is not better than A2S is a candidate for production only if it is smoother than
+A2S, because A2S needs no second neural network.
+
+### Arms
+
+- **E0:** trained and fed on ENS (experiment 795's control). **A2:** trained on CAMS and ERA5, fed
+  ENS (experiment 795's reference). Both are the seed-averaged stored quantile tables, seeds 310 to
+  319.
+- **A2S:** A2 with its offsets from the median multiplied by a factor for the lower half and one for
+  the upper half, from A2's errors over the trailing 28 days, for each of 14 lead-day bands. It is
+  rebuilt with experiment 796's `e00796_arms.py` and must reproduce experiment 796's 7.13 over Y to
+  0.001.
+- **C-med:** the calibrator rescales A2's offsets from the median and leaves A2's median unchanged.
+- **C-all:** the calibrator rescales the offsets and also shifts the whole band, so A2's median
+  moves.
+- **C-med-nm:** C-med without the two month inputs. The no-calendar-memorisation rule asks for this
+  control, because the calibrator trains on about 14 seasons of days at most and could learn which
+  months were narrow.
+- **E0B:** E0 multiplied by its trailing 28-day bias ratio (descriptive, from experiment 795).
+
+### The training rows are the binding limit
+
+**The stored A2 forecasts hold too few out-of-fold rows for the early folds, so the plan refits A2
+on ten earlier origin months.** A calibrator must learn from forecasts that the forecasting network
+did not train on. Experiment 795 stored such forecasts for 16 monthly refits, 2025-08-01 to
+2026-11-01 (a refit at the first of a month forecasts the runs of that month; 00 UTC runs only,
+valid times 12 to 347.5 hours ahead). Block Y starts in 2025-09, so the first fold would see only
+the month of 2025-08, about 70,000 daylight rows from about 31 run-days at 6 farms. ENS tables
+exist from 2024-04-01 (experiment 792's tables, 341,844 rows per farm and 6 farms). The plan
+therefore adds A2 refits for 2024-10-01 to 2025-07-01 (ten months, each with at least six months of
+training history), seeds 310 to 319, and E0 is not refitted.
+
+- **Rows per fold.** The calibrator of fold month m trains on out-of-fold A2 rows with a run in an
+  earlier month and a valid time before the fold's refit minus one day. The first fold (2025-09)
+  has 11 months of rows (2024-10 to 2025-08), about 0.7 million daylight rows from about 330
+  run-days at 6 farms; the last fold (2026-11, block K) has 25 months, about 1.6 million rows. The
+  actual counts per fold are printed by the code and published, after the rows are built.
+- **The independent information is the run-days.** The rows of one run-day share one weather
+  situation, so 330 run-days at 6 farms is the sample size that bounds a calibrator of 2,100
+  parameters. The plan keeps the calibrator small, stops it early on the last 61 days of its
+  training window, and adds weight decay.
+- **Cost of the extra refits.** One A2 fit took 30 s in experiment 795 (161 fits, mean 29.8 s), so
+  100 fits take about 0.83 GPU-process-hours. The stop line is 1.5 GPU-process-hours, the warn line
+  1.0, and the calibrators use CPU only.
+- **Weaker early networks.** A2 refitted in 2024-10 trains on 6 months, where the network in
+  experiment 795's tables trains on 16 months at most, so the early rows come from a weaker network.
+  The write-up reports A2's MAE by refit month and states this limit. A learning-curve reading
+  (CRPS of a fold against the months of training rows it had) is descriptive.
+- **Longer ENS history.** The maintainer notes that ENS exists since 2020. Rows from before 2024-04
+  would need a new fetch and build of experiment 792's tables and are not in the plan. The
+  learning-curve reading says whether the extra years would help.
+
+### The calibrator
+
+- **Inputs (20, each standardised on its training rows):** A2's median divided by the effective
+  capacity (1); A2's 10 offsets from the median, the other 10 quantiles minus the median, each
+  divided by the capacity (10); the ENS member standard deviation of irradiance, temperature, wind,
+  and total cloud cover, plus the flag that says whether cloud cover exists (5; the columns
+  `ghi_sd`, `temp_sd`, `wind_sd`, `tcc_sd`, `has_tcc` of experiment 792's tables); the lead in hours
+  divided by 348 (1); the sun elevation in degrees (1); and the sine and cosine of the day of the
+  year (2). These are all known at the origin: A2's quantiles use the origin's ENS, the spreads are
+  ENS members of the same run, and the lead and the sun need no data.
+- **Layers:** two hidden layers of 32 units with SiLU activations. C-med's output has 10 values, one
+  per quantile other than the median, and C-all's has one more. 2,058 parameters for C-med, 2,091
+  for C-all (counted by the code, asserted in the smoke test).
+- **Outputs.** C-med: q_k' = q50 + s_k × (q_k - q50), where s_k = 2 to the power of 2 tanh(z_k), so
+  that s_k lies between 0.25 and 4 and equals 1 at initialisation (the last layer starts at zero).
+  C-all: the whole band also moves by 0.15 × capacity × tanh(z_0). The result is sorted and clipped
+  to 0 and the capacity, as `e00795_score.served` does.
+- **Loss, optimiser, and stopping.** Mean pinball loss over the 11 quantile levels on observed power
+  divided by capacity, Adam with a learning rate of 1e-3, weight decay 1e-4, batch 4,096, at most 30
+  epochs, stopped on the last 61 days of the fold's training window (the same stopping window as
+  experiment 795's networks). The validation rows are chosen by valid time, so no run-day sits on
+  both sides. Five seeds per fold and candidate; the five quantile tables are averaged quantile by
+  quantile and sorted, as experiment 795 does for its ten seeds.
+- **Smoothness.** The calibrator reads the lead as a continuous input, so its factors vary smoothly
+  with the lead, where A2S's factors are constant inside each 24-hour band. The step check is
+  pre-registered under "Checks".
+
+### Folds and scoring
+
+- **Folds:** one calibrator per origin month from 2025-09 to 2026-11, 15 folds, trained only on rows
+  before the fold, as above. Each calibrator scores the runs of its own month.
+- **Rows, blocks, and intervals:** experiment 795's rows, blocks Y, Y10, D, and the confirmatory
+  block K, and its `Contrasts` machinery (month-block bootstrap, RNG seed 806 for this
+  experiment). K is scored once, after the facts of Y, Y10, and D are committed and pushed.
+- **Metrics:** CRPS, B, MAE of the median, q01, q05, q95, and q99 pinball loss and coverage,
+  inside90, and the share above q99, in points of capacity; B is reported with its direction (a
+  signed monthly mean of observed minus forecast median) beside the absolute figure.
+
+### Checks pre-registered before any score
+
+- **No look-ahead.** A test builds every calibrator's training rows from stored rows with explicit
+  filters and asserts that every row has a run and a valid time before the fold's refit minus one
+  day, that the ENS spread columns come from the row's own run, and that the stopping window is the
+  last 61 days of the training rows. The calibrator's inputs are listed in a constant and asserted
+  against the table's columns.
+- **Known answers.** The code reproduces experiment 795's E0 and A2 numbers over D and Y to 0.001
+  and experiment 796's A2S numbers to 0.001. A synthetic known-answer test (A2 offsets that are too
+  narrow by a known factor 2, and a calibrator fed a spread feature that signals the factor) must
+  recover the factor to 10%. A control that must change nothing: a calibrator trained on A2 rows
+  whose offsets already equal the empirical ones returns factors within 5% of 1.
+- **Step check.** For each farm, run, and pair of adjacent half-hours with daylight in both, let d
+  be the absolute change of the width q95 - q05, divided by the capacity. The check passes for an
+  arm when (i) its 99th percentile of d is at most 1.5 times A2's, and (ii) its mean d at the
+  half-hours that cross a 24-hour lead-band edge (leads 36, 60, and so on) is at most 1.5 times its
+  mean d elsewhere. A2S is scored on the same check for comparison.
+- **Median minus mean.** The median minus the mixture mean of each arm, per farm; and the MAE of the
+  median beside every CRPS contrast.
+- **Seeds.** The five calibrator seeds are scored separately; the verdict reads the averaged table,
+  and the write-up reports the spread of H over Y between seeds.
+- **Leave one farm out.** H over Y with each farm removed from scoring (the calibrators are not
+  refitted).
+- **Triggers.** The audit triggers of the `ml-experiment` skill are checked after the scoring, and
+  an audit runs if one fires.
+
+### Compute, memory, and review gates
+
+- **Review tier: full.** The calibrator is new fit code, so the plan has markers `code_review`,
+  `smoke_review`, and `fixed_code_review`, each from a fresh Opus agent and recorded by the
+  manager, and a phase script refuses to start a phase without its marker. The 100 extra A2 refits
+  reuse experiment 795's reviewed fit script unchanged; its commit and the diff against it are the
+  subject of a read-only Opus check, as for experiment 797.
+- **Slots and cores.** Cores 20 to 25, one GPU process at most. The A2 refits run as one worker
+  pinned to core 25 with `OMP_NUM_THREADS=1` and a memory cap of 12 GB. The calibrators run on CPU,
+  one process per seed on cores 20 to 24, each at one thread and capped at 6 GB.
+- **Memory.** The scorer streams one fold at a time. A fold's table is at most 1.6 million rows of
+  about 20 float32 columns (130 MB) for training, and about 60,000 rows of 11 quantiles per arm per
+  fold for scoring. The expected peak is under 3 GB per process; the measured peak is recorded in the
+  time log.
+- **Stop lines.** GPU: warn at 1.0 and stop at 1.5 GPU-process-hours for the extra refits. CPU: warn
+  at 3.0 and stop at 5.0 CPU-process-hours for the calibrators. On a stop line the worker asks the
+  manager.
+- **Time log and fits starting.** Each job writes its device, start, and end to `time_log.csv`, and
+  the manager receives a "fits starting" line (fit count, projected hours, memory caps, cores) at
+  the start of each fit phase.
+- **Smoke test.** One epoch of every arm on the real device and input files, writing to a scratch
+  folder, takes each stage once on validation rows only (the stopping window), without reading a
+  fold's test months.
+
+### Standing practices followed and departed from
+
+- **Followed:** cleaned data (experiment 795's rows already drop the flagged half-hours); monthly
+  refits; reuse of stored predictions as the control and the reference; the tails and the MAE beside
+  CRPS; plots of the forecasts (a day-ahead forecast and a full 14-day horizon of one forecast, with
+  random farms and no farm labels); a loss plot of the calibrator (solid is the training loss,
+  dashed is the validation loss on the held-out last 61 days); no calendar dates on a generator's
+  time-series axis (days 1 to 7).
+- **Departures:** none. There is no synthetic data, so no synthetic-world gallery.
+- **Advice from earlier experiments.** This plan follows experiment 795's advice to add a spread
+  correction and then retest CRPS over the 14 months (this experiment is that retest), and experiment
+  796's advice to compare with the trailing 28-day bias correction (E0B is reported), and its
+  advice to expect wider factors at long leads (the lead is an input). It does not scale E0,
+  following experiment 796's advice not to expect a gain there.
+
+### What a production port would need
+
+- **A2:** a solar network trained on CAMS and ERA5 and fed ENS, refitted monthly, as in experiment
+  795.
+- **Out-of-fold A2 forecasts for training the calibrator:** at each refit, A2's forecasts from
+  earlier refits for the months before the refit. Production would need to keep those forecasts, or
+  to recompute them by the same monthly refits.
+- **ENS spread in the serving path:** the standard deviation across the 51 members of irradiance,
+  temperature, wind, and cloud cover at each valid time. Production's weather tables hold the
+  ensemble mean today, so the spread has to be kept as well.
+- **At serve time the calibrator reads** A2's 11 quantiles for the half-hour, the four ENS standard
+  deviations and the cloud-cover flag, the lead, the sun elevation, and the day of the year, and
+  returns 11 quantiles. It needs no observed power, unlike A2S, which needs the last 28 days of
+  telemetry, so a missing day of telemetry does not touch it.
+
+### Reviews and order of work
+
+1. Opus review of this plan; findings triaged in the plan commit; the manager receives the plan PR
+   number.
+2. After the manager's markers: write the code, the Sonnet code reviews, the smoke test, then the 100
+   extra A2 refits, the calibrator fits, the scoring of Y, Y10, and D, and the commit of those
+   facts; then K once.
+3. The write-up, an Opus review of the write-up, the prose review, and the manager's merge.
