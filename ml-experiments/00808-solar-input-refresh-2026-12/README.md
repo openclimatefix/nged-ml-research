@@ -3,9 +3,8 @@
 **Every stale research table of the solar network now reaches 2026-11-30.** No weather model was
 fitted. Stored rows were never rewritten: each extended table is a new file holding the stored rows
 followed by the new rows, and a SHA-256 comparison of 48 stored files before and after found no
-change. The 48 hashes, with file names relative to the data folder, are in `stored_file_hashes.sha256`; check them with
-`sha256sum -c` from the data folder.
-Nothing was paid for, and the downloads came to under 1 MB.
+change. The 48 hashes, with file names relative to the data folder, are in
+`stored_file_hashes.sha256`; check them with `sha256sum -c` from the data folder. Nothing was paid for, and the downloads came to under 1 MB.
 
 ## What was extended
 
@@ -63,11 +62,12 @@ of 0. The full per-farm numbers are in `validation.json`.
   as in the stored rows.
 - **Ranges:** irradiance 0 to 327 W/m2 (November maximum, against 909 in the stored summer rows),
   temperature 2.0 to 12.1 deg C at farm A (-1.3 to 12.1 at farms B, D, and F), pressure 97,510 to
-  103,760 Pa at farm A, relative humidity 52.9 to 100% at farm A, precipitation never negative, and the ERA5
-  dew point never above the air temperature.
-- **Hour-of-day profile:** a single midday peak, 184 W/m2 (experiment 791) and 190 W/m2 (experiment 795) at
-  12:00 UTC at farm A, no irradiance before 07:00 or after 17:00 UTC, and no irradiance at night in the ENS rows. The profile is higher
-  than November 2025's (173 W/m2 at 12:00 UTC at farm A), which agrees with a sunnier month.
+  103,760 Pa at farm A, relative humidity 52.9 to 100% at farm A, precipitation never negative,
+  and the ERA5 dew point never above the air temperature.
+- **Hour-of-day profile:** a single midday peak, 184 W/m2 (experiment 791) and 190 W/m2
+  (experiment 795) at 12:00 UTC at farm A, no irradiance before 07:00 or after 17:00 UTC, and no
+  irradiance at night in the ENS rows. The profile is higher than November 2025's (173 W/m2 at
+  12:00 UTC at farm A), which agrees with a sunnier month.
 - **Stuck runs:** the longest run of an unchanged value in the new rows is 7 half-hours for
   temperature, 5 for pressure, and 3 for wind.
 - **Step at the join:** the mean irradiance, temperature, and wind fall from the last week of
