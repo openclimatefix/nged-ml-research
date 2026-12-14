@@ -21,44 +21,48 @@ size: >-
 hypothesis: >-
   A neural network that sums the forecasts of Great Britain's 14 grid supply point (GSP) groups,
   with the forecasts of each group made by experiment 799's K1 network trained on the 14 groups
-  alone, forecasts the next British calendar day's hourly national demand, issued at 09:00 UTC on
-  the day before, with a lower mean absolute error (MAE) of its median than experiment 799's `K1`
-  (which forecasts the national series directly), over the 41 development months January 2023 to
-  May 2026.
+  alone, and with NESO's embedded solar forecast as an input to the group networks and to the
+  summation network, forecasts the next British calendar day's hourly national demand, issued at
+  09:00 UTC on the day before, with a lower mean absolute error (MAE) of its median than
+  experiment 802's `K1-Ns` (experiment 799's K1 given the same NESO solar forecast, which
+  forecasts the national series directly), over the 41 development months January 2023 to May
+  2026.
 prediction: >-
-  Written before any fit. Experiment 799's K1 scored 752 MW over the 41 months. C1 (`H1` minus
-  K1): `H1`'s MAE between 3% below and 6% above K1's, so 730 to 800 MW; the most likely result is
-  a difference inside the interval's half-width of 62 to 100 MW. C2 (`H2` minus K1): 0% to 7%
-  above. C3 (`H3a` minus K1) and C4 (`H3b` minus K1): 4% below to 5% above. C5 (`H3a` minus `H1`)
-  and C6 (`H3b` minus `H1`): 0% to 2% below, because `H3` starts from `H1` with small learning
-  rates and keeps `H1`'s weights when the held-out loss does not improve. C7 (`H1` minus `H2`): 0%
-  to 3% below. The plain sum of the 14 group medians has an MAE 8% to 20% above K1's, because the
-  groups are netted AGV demand and the national series is INDO. On the 4 screen months, `H1-ins`
-  (stage 2 reads in-sample group forecasts) scores 2% to 10% above `H1`, and `H1-held` scores 0%
-  to 8% above `H1`. The direction of the bias that the out-of-fold forecasts carry is not
-  predicted; the plan measures it (see "Design choices"). Stage 1's group MAE is within 3% of K1's
-  group MAE.
+  Written before any fit. Experiment 802's `K1-Ns` scored 661.4 MW on the 4 screen months against
+  682.9 MW for experiment 799's K1 (3.1% lower), so the plan expects `K1-Ns` to score 700 to 735
+  MW over the 41 months against K1's 752 MW. C1 (`H1` minus `K1-Ns`): `H1`'s MAE between 3% below
+  and 6% above `K1-Ns`'s; the most likely result is a difference inside the interval's half-width
+  of 62 to 100 MW. C2 (`H2` minus `K1-Ns`): 0% to 7% above. C3 (`H3a` minus `K1-Ns`) and C4 (`H3b`
+  minus `K1-Ns`): 4% below to 5% above. C5 (`H3a` minus `H1`) and C6 (`H3b` minus `H1`): 0% to 2%
+  below, because `H3` starts from `H1` with small learning rates and keeps `H1`'s weights when the
+  held-out loss does not improve. C7 (`H1` minus `H2`): 0% to 3% below. D1 (`K1-Ns` minus K1,
+  descriptive): 2% to 7% below. D2 (`H1` minus K1, descriptive): 6% below to 3% above. The plain
+  sum of the 14 group medians has an MAE 8% to 20% above K1's, because the groups are netted AGV
+  demand and the national series is INDO. On the 4 screen months, `H1-ins` scores 2% to 10% above
+  `H1`, and `H1-held` scores 0% to 8% above `H1`. The direction of the bias that the out-of-fold
+  forecasts carry is not predicted; the plan measures it. Stage 1's group MAE is within 3% of
+  K1-Ns's group MAE.
 decision_rule: >-
   Exploratory family of 7 contrasts (C1 to C7), each with a 99.29% interval (Bonferroni across 7)
   from 20,000 resamples of whole calendar months of target days over the seeds 0, 1, and 2,
   through `studies.bootstrap.bootstrap_difference_at_level`, and a t interval over the 41 monthly
   differences that must agree in sign at the same level. The verdict reads C1 as experiment 799's
-  C1 does, with `H1`'s MAE against 0.98 times K1's: supported when the upper bound is below zero
+  C1 does, with `H1`'s MAE against 0.98 times `K1-Ns`'s: supported when the upper bound is below zero
   and the t interval agrees; small gain when that interval contains zero and the plain
   difference's upper bound is below zero; refuted when the plain difference's lower bound is above
   zero; inconclusive otherwise. C1 answers the practical question (does the two-stage system beat
   K1) and cannot attribute a difference to the route, because stage 1 trains on different rows
   from K1 (the screen-only control `H1-all15` separates the two). A verdict of supported needs a
   gain of roughly 10% to 15% (the 2% margin plus the half-width), because the interval's
-  half-width is 62 to 100 MW (8% to 13% of K1's MAE), while the smallest gain worth adopting is
+  half-width is 62 to 100 MW (8% to 13% of `K1-Ns`'s MAE), while the smallest gain worth adopting is
   2%. The 2% threshold is set by the cost of adopting two networks (stage 1 and stage 2) and a GPU
   refit of 5 stage 1 fits each month, where K1 needs one network. C2 to C7 set no verdict, and
   each reports its interval and its sign. The controls (`H1-ins`, `H1-held`, `H1-all15`) and the
   `H1-P` arm sit outside the family and use a 95% interval.
 benchmark: >-
-  Experiment 799's `K1` (stored forecasts, same folds, seeds, and origin), and experiment 793's
-  stored `GK`, NESO's day-ahead forecast, the debiased NESO forecast, and the climatology, as
-  descriptive references.
+  Experiment 802's `K1-Ns` (stored forecasts, same folds, seeds, and origin) is the comparator,
+  and experiment 799's `K1` is the second reference. Experiment 793's stored `GK`, NESO's
+  day-ahead forecast, the debiased NESO forecast, and the climatology are descriptive references.
 row_set_id: gb_national_d1_09utc_hourly_2023_01_to_2026_05
 metric: >-
   MAE of the median forecast in MW against INDO, hourly, with the 11-quantile score, and the
@@ -66,7 +70,7 @@ metric: >-
   for each group, the MAE of the median against the group's settled take.
 verdict: null
 ---
- **Status: plan, revised after the first Opus plan review (4 blocking findings, 10 to fix, 6 nits;
+**Status: plan, revised after the first Opus plan review (4 blocking findings, 10 to fix, 6 nits;
 each answer is in `PLAN_REVIEW_TRIAGE.md` beside the code folder). No code has run and no number
 exists.**
 
@@ -81,8 +85,17 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 
 ## Arms
 
-- **`K1` (reference):** experiment 799's stored chains, unchanged, plus experiment 793's stored GAM
-  with a Kalman filter (`GK`) and NESO's stored forecasts.
+- **`K1-Ns` (comparator):** experiment 802's stored chains of experiment 799's K1 given NESO's
+  embedded solar forecast for the target hour as one more weather column (41 months, 3 seeds, once
+  experiment 802's stage B finishes). **`K1` (second reference):** experiment 799's stored chains,
+  unchanged, plus experiment 793's stored `GK` and NESO's stored forecasts.
+- **NESO's embedded solar forecast as an input (maintainer decision of 2026-12-14):** every stage 1
+  network, including `H1-all15`'s K1, reads `embedded_solar_forecast_gw` as one more column of the
+  weather block, as `K1-Ns` does. NESO publishes this forecast for Great Britain only, with no
+  regional breakdown, so each group row carries the same national value, a nationwide solar signal
+  and not a regional forecast. Stage 2 reads the column on the national row where it reads the
+  national weather (`H1`, `H3a`, `H3b`, and the controls); `H2` has no weather encoder, so its only
+  route to the forecast is through stage 1.
 - **Stage 1 (shared by every `H` arm):** experiment 799's `GbK1` trained on the 14 group series
   only, with no national rows, through `e00799_train.train_step` unedited. Stage 1 therefore keeps
   799's behaviour of keeping the fine-tuned weights even when the held-out loss rose, for
@@ -214,7 +227,7 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   paired half-widths about 3.2 times those of 41 months, so `H1-ins`, `H1-held`, and `H1-all15`
   against `H1` have half-widths of roughly 200 to 300 MW. They are point estimates with very wide
   intervals, `H1-all15` can flag a route or training-row effect only above about 30%, and no
-  adoption decision rests on them. `H1-all15` minus K1 isolates the route (the same 15-series
+  adoption decision rests on them. `H1-all15` minus `K1-Ns` isolates the route (the same 15-series
   network, summed against read off directly), and `H1` minus `H1-all15` isolates the training rows.
   The plain full run waits for experiment 799's pre-training verdict (D1) or 2026-12-19, as the
   manager ordered, and not for the `H1-P` arm, which runs afterwards if D1 supports `K1-P`.
@@ -226,10 +239,17 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
 
 ## Group-level and structure outputs
 
-- **Group scores (published):** for each group, the MAE and the mean error of stage 1's median
-  forecast against the group's settled take (the SF run), beside K1's stored group forecasts, as a
-  table and a chart of those statistics. The page states: "Group demand: Elexon, settlement data for
-  the 14 GSP groups (the GSP group take of each settlement run), from [Elexon's open settlement
+- **Effect of the NESO input on the plan:** the contrasts C1 to C4 now read against `K1-Ns` (so each
+  tests the route and the stage 1 training rows, with the input held equal), and D1 (`K1-Ns` minus
+  K1) and D2 (`H1` minus K1) are descriptive contrasts outside the family at the 95% interval. The
+  family stays at 7 contrasts. The power is unchanged at 62 to 100 MW, and may be a little narrower
+  because the two systems read the same input. The cost is unchanged, because the input is one more
+  column and `K1-Ns`'s chains are stored.
+- **Group scores (published):** for each group, the MAE and
+  the mean error of stage 1's median forecast against the group's settled take (the SF run), beside
+  the group forecasts of `K1-Ns` (experiment 802) and K1, as a table and a chart of those
+  statistics. The page states: "Group demand: Elexon, settlement data for the 14 GSP groups (the GSP
+  group take of each settlement run), from [Elexon's open settlement
   data](https://elexon.co.uk/data/open-settlement-data), read on [date]. The page states no licence.
   With the maintainer's agreement of 2026-12-14, this page publishes only performance statistics
   derived from the data, the mean absolute error and mean error of each group, and no Elexon time
