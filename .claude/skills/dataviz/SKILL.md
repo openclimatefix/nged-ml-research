@@ -73,18 +73,29 @@ images" section has the full rule: run the export through `npx svgo@4 --multipas
 
 **When panels repeat one kind of chart for different subjects, give the same mark the same colour
 in every panel, and name the subject in the panel's title.** If each panel is one forecast, one
-arm, or one farm, a colour for each subject says the same thing twice: once by position and once by
-colour. It also makes the reader look up the legend to find what a colour means in a panel that is
-already titled. Draw the median in one colour and its band in a lighter shade of that colour in
-every panel, and keep the observations in a second colour that is also constant. Use a different
-colour for a second subject only where one panel holds both subjects.
+arm, or one farm, a colour for each subject names the subject twice: once by the panel's position
+and title, and once by colour. A colour for each subject also sends the reader to the legend to
+decode a colour in a panel whose title already names the subject. Draw the median in one colour and
+its band in a lighter shade of that colour in every panel, and keep the observations in a second
+colour that is also constant. Where one panel holds several subjects together, such as the median
+forecasts of the arms being compared, colour by subject as "Distinguish series by colour first"
+says. Then keep each subject's colour the same in every panel. Every mark still gets its legend
+entry ("Median forecast", "80% band", "Observed"), drawn once in a single key above the top panel
+and not repeated in each panel, as "Legends" below describes.
 
 **Set each panel's title in bold, and leave clear white space between a panel's x-axis and the
 title of the panel below.** A title that sits close to the axis above reads as that axis's label.
-The gap above a title should be clearly larger than the gap between the title and its own plot, so
-that the title visibly belongs to the panel below it. In Altair, set `title=alt.TitleParams(...,
-fontWeight="bold", anchor="start", offset=...)` and raise the `spacing` of the vertical
-concatenation until the gap above each title is about twice the gap below it.
+Make the gap above a title about twice the gap between the title and its own plot, so that the
+title visibly belongs to the panel below it. In Altair, give each panel
+`title=alt.TitleParams(text, fontWeight="bold", anchor="start", fontSize=..., offset=4)`, which
+overrides `plotting.ocf_theme`'s normal weight for panel titles only. Set `fontSize` at or below the
+figure title's size, so that the figure title still reads as the title of the whole figure.
+`offset` is the gap in pixels between a panel's title and its own plot. The `spacing` of
+`alt.vconcat` is the gap from the bottom of one panel's x-axis title to the top of the next panel's
+title. Raise `spacing` until it is about twice `offset` plus the axis title's descent, and check the
+render. This advice covers `alt.vconcat`. A chart built with `.facet(row=...)` takes its panel
+titles from `alt.Header(labelFontWeight="bold", labelAnchor="start", labelOrient="top")`, and its
+gap from the facet's `spacing`.
 
 ## Axes
 
