@@ -16,7 +16,7 @@ Usage:
 
 ```bash
 python e00804_chain.py --arm enc128 --month 2025-07 --seed 0 [--device cuda] [--gpu-memory-gb 3]
-python e00804_chain.py --arm k1 --month 2025-07 --seed 0 --smoke --max-epochs 1
+python e00804_chain.py --arm k1-ns --month 2025-07 --seed 0 --smoke --max-epochs 1
 ```
 """
 
@@ -31,6 +31,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+import e00799_train as trainer
 import polars as pl
 import torch
 from e00799_chain import QUANTILE_COLUMNS, _frames, _limit, _predict, _write_losses
@@ -162,6 +163,7 @@ def run_chain(  # noqa: PLR0915
             for name, rows in (("train", train_rows), ("val", held_rows))
         }
         with patched_training(weight_decay=sweep.weight_decay, batch=sweep.batch):
+            weight_decay_read, batch_read = trainer.WEIGHT_DECAY, trainer.BATCH
             result = train_step(
                 model=model,
                 step=step,
@@ -211,6 +213,15 @@ def run_chain(  # noqa: PLR0915
         "smoke": smoke,
         "max_epochs": max_epochs,
         "limit_days": limit_days,
+        "layout": asdict(last_layout),
+        "standardiser": standardiser_final,
+        "target_scale": {
+            series: {"mean_mw": float(mean), "std_mw": float(std)}
+            for series, mean, std in zip(scale.series_ids, scale.mean_mw, scale.std_mw, strict=True)
+        },
+        "n_knots": knot_count(settings=settings, month=month),
+        "weight_decay_read": weight_decay_read,
+        "batch_read": batch_read,
         "counts": counts,
         "steps": [
             {key: value for key, value in asdict(result).items() if key != "log"}
@@ -269,10 +280,14 @@ def main() -> None:
     if not args.smoke and (args.max_epochs is not None or args.limit_days is not None):
         print("Refused: --max-epochs and --limit-days are for a smoke run only.", file=sys.stderr)
         sys.exit(EXIT_CHAIN_FAILED)
-    combined = None
-    if args.combined_json is not None:
-        combined = SweepArm(**json.loads(args.combined_json.read_text()))
-    sweep = arm_by_name(name=args.arm, combined=combined)
+    try:
+        combined = None
+        if args.combined_json is not None:
+            combined = SweepArm(**json.loads(args.combined_json.read_text()))
+        sweep = arm_by_name(name=args.arm, combined=combined)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print(f"Refused: the arm cannot be built: {error!r}", file=sys.stderr)
+        sys.exit(EXIT_CHAIN_FAILED)
     destination = chain_dir(root=root, arm=sweep.name, month=args.month, seed=args.seed)
     failure = failure_path(root=root, arm=sweep.name, month=args.month, seed=args.seed)
     if chain_finished(folder=destination, arm_sha=arm_fingerprint(arm=sweep)):

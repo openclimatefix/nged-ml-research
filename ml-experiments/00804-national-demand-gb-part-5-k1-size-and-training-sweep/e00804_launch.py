@@ -12,13 +12,13 @@ Every real stage starts only if the three review markers, the pins, and the tabl
   `EXIT_PHASE_REFUSED`;
 - the stage's logged GPU-process-hours reach its stop line, or the sweep's reach theirs: exit
   `EXIT_STOP_LINE`;
-- the first chain of the stage measured more than `ESTIMATE_OVERRUN_FACTOR` times the plan's
-  estimate per chain: exit `EXIT_STOP_LINE`.
+- the first chain of an arm in the stage measured more than `ESTIMATE_OVERRUN_FACTOR` times the
+  plan's estimate per chain: exit `EXIT_STOP_LINE`.
 
 Every finished chain appends a line to `logs/time_log.jsonl` (stage, arm, month, seed, device,
 start, end, seconds, exit code, and the exception message of a failed chain). A failed chain makes
 the launcher exit `EXIT_CHAIN_FAILED` once the stage ends. The `smoke` phase runs one epoch of every
-arm on the first screen month under `--smoke-dir` and forecasts the held-out rows only.
+arm on the reproduction month (2025-07) under `--smoke-dir` and forecasts the held-out rows only.
 
 Usage:
 
@@ -29,6 +29,7 @@ python e00804_launch.py smoke --smoke --gpu-share-gb 6
 """
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -43,6 +44,7 @@ from e00799_launch import (
     SINGLE_THREAD_ENVIRONMENT,
     gpu_is_busy,
     gpu_processes,
+    lookahead_problem,
     worker_preexec,
 )
 from e00804_gate import (
@@ -56,12 +58,13 @@ from e00804_gate import (
     chain_finished,
     gate_or_smoke,
     reference_source,
+    rows_root,
 )
-from e00804_paths import pythonpath
+from e00804_paths import REPO_ROOT, pythonpath
 from e00804_settings import (
     ESTIMATE_OVERRUN_FACTOR,
     ONE_CHANGE_ARMS,
-    SCREEN_MONTHS,
+    REPRO_MONTH,
     STAGE_BY_NAME,
     SWEEP_STOP_LINE_GPU_HOURS,
     Job,
@@ -73,6 +76,8 @@ from e00804_settings import (
 
 SECONDS_PER_HOUR: Final[float] = 3600.0
 SMOKE_MAX_EPOCHS: Final[int] = 1
+ALLOWED_CORES: Final[frozenset[int]] = frozenset(range(26, 32))
+"""The cores the brief gives this experiment."""
 
 
 def logged_gpu_hours(*, log_path: Path, phase: str | None = None) -> float:
@@ -94,6 +99,93 @@ def logged_gpu_hours(*, log_path: Path, phase: str | None = None) -> float:
             if str(entry["device"]).startswith("cuda") and phase in (None, entry["phase"]):
                 seconds += float(entry["seconds"])
     return seconds / SECONDS_PER_HOUR
+
+
+def gpu_busy() -> bool:
+    """Return whether another process holds the GPU, treating an `nvidia-smi` failure as busy."""
+    try:
+        return gpu_is_busy(processes=gpu_processes())
+    except RuntimeError as error:
+        print(f"Treating the GPU as busy: {error}", file=sys.stderr)
+        return True
+
+
+def cores_problem() -> str | None:
+    """Return why the process's CPU affinity is outside the brief's cores, or None."""
+    cores = set(os.sched_getaffinity(0))
+    if cores <= ALLOWED_CORES:
+        return None
+    return f"the launcher may run on cores {sorted(cores)}, outside {sorted(ALLOWED_CORES)}"
+
+
+def record_inputs(*, root: Path, phase: str) -> str | None:
+    """Pin the stage's inputs on first launch and return why a later launch differs, or None.
+
+    Stage `C` records the sha256 of `scores/screen.json` and `scores/combined_arm.json`; every real
+    stage records the git commits of this repository and of `src/studies`, and the sha256 of
+    `pyproject.toml` and `uv.lock`, which pin the production packages.
+
+    Args:
+        root: The output folder.
+        phase: The stage.
+
+    Returns:
+        The reason a recorded input has changed, or None.
+    """
+
+    def sha(path: Path) -> str | None:
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], capture_output=True, text=True, check=True, cwd=REPO_ROOT
+        ).stdout.strip()
+
+    inputs: dict[str, str | None] = {
+        "repository_head": git("rev-parse", "HEAD"),
+        "src_studies_last_commit": git("log", "-1", "--format=%H", "--", "src/studies"),
+        "pyproject_sha256": sha(REPO_ROOT / "pyproject.toml"),
+        "uv_lock_sha256": sha(REPO_ROOT / "uv.lock"),
+    }
+    if phase == "C":
+        inputs["screen_json_sha256"] = sha(root / "scores" / "screen.json")
+        inputs["combined_arm_json_sha256"] = sha(root / "scores" / "combined_arm.json")
+    path = root / "logs" / f"inputs_{phase}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        before = json.loads(path.read_text())
+        changed = sorted(
+            key
+            for key in before
+            if key in inputs and before[key] != inputs[key] and key.endswith("json_sha256")
+        )
+        path.with_name(f"inputs_{phase}_latest.json").write_text(json.dumps(inputs, indent=1))
+        return (
+            f"inputs of stage {phase} changed since the first launch: {changed}"
+            if changed
+            else None
+        )
+    path.write_text(json.dumps(inputs, indent=1))
+    return None
+
+
+def log_killed_chain(*, root: Path, log_path: Path) -> None:
+    """Add a time-log line for a chain that a killed launcher left running, if there is one."""
+    marker = root / "logs" / "running.json"
+    if not marker.exists():
+        return
+    job = json.loads(marker.read_text())
+    start = datetime.fromisoformat(job["start"])
+    append_log(
+        log_path=log_path,
+        job=Job(phase=job["phase"], arm=job["arm"], month=job["month"], seed=job["seed"]),
+        device=job["device"],
+        start=start,
+        end=datetime.now(tz=UTC),
+        code=-9,
+        message="the launcher was killed during this chain; the seconds run to the next launch",
+    )
+    marker.unlink()
 
 
 def screen_record(*, root: Path) -> dict | None:
@@ -118,7 +210,12 @@ def refuse_phase(*, root: Path, phase: str) -> str | None:  # noqa: PLR0911
     Returns:
         The reason, or None.
     """
-    if phase in ("S1", "smoke", "repro"):
+    if phase in ("smoke", "repro"):
+        return None
+    if phase == "S1":
+        path = root / "scores" / "repro.json"
+        if not path.exists() or not json.loads(path.read_text()).get("passed"):
+            return f"stage S1 needs {path} to record a passed reproduction check: run `repro`"
         return None
     if phase == "R":
         if reference_source(root=root) != "804":
@@ -150,9 +247,7 @@ def jobs_of(*, root: Path, phase: str) -> list[Job]:
         The jobs.
     """
     if phase == "smoke":
-        return [
-            Job(phase="S1", arm=arm.name, month=SCREEN_MONTHS[0], seed=0) for arm in ONE_CHANGE_ARMS
-        ]
+        return [Job(phase="S1", arm=arm.name, month=REPRO_MONTH, seed=0) for arm in ONE_CHANGE_ARMS]
     record = screen_record(root=root) or {}
     return plan_jobs(phase=phase, confirm_arms=tuple(record.get("confirm", ())))
 
@@ -208,7 +303,7 @@ def append_log(*, log_path: Path, job: Job, device: str, start: datetime, end: d
         handle.write(json.dumps(entry) + "\n")
 
 
-def main() -> None:  # noqa: PLR0915
+def main() -> None:  # noqa: PLR0912, PLR0915
     """Run the phase and exit with the launcher's code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=["S1", "S2", "C", "repro", "R", "smoke"])
@@ -225,11 +320,22 @@ def main() -> None:  # noqa: PLR0915
     if reason:
         print(f"Refused: {reason}", file=sys.stderr)
         sys.exit(EXIT_PHASE_REFUSED)
-    if args.device.startswith("cuda") and gpu_is_busy(processes=gpu_processes()):
+    if not args.smoke:
+        problem = cores_problem() or lookahead_problem(root=rows_root())
+        if problem:
+            print(f"Refused: {problem}", file=sys.stderr)
+            sys.exit(EXIT_PHASE_REFUSED)
+    if args.device.startswith("cuda") and gpu_busy():
         print("Refused: another process holds the GPU.", file=sys.stderr)
         sys.exit(EXIT_GPU_BUSY)
     log_path = root / "logs" / "time_log.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_killed_chain(root=root, log_path=log_path)
+    if not args.smoke:
+        problem = record_inputs(root=root, phase=args.phase)
+        if problem:
+            print(f"Refused: {problem}", file=sys.stderr)
+            sys.exit(EXIT_PHASE_REFUSED)
     combined = combined_arm(root=root)
     jobs = [
         job
@@ -244,9 +350,10 @@ def main() -> None:  # noqa: PLR0915
     env = {**os.environ, **SINGLE_THREAD_ENVIRONMENT, "PYTHONPATH": pythonpath()}
     print(f"Phase {args.phase}: {len(jobs)} unfinished chains.", flush=True)
     failed, stopped = 0, False
+    timed_arms: set[str] = set()
     started = datetime.now(tz=UTC)
-    for number, job in enumerate(jobs):
-        if args.device.startswith("cuda") and gpu_is_busy(processes=gpu_processes()):
+    for job in jobs:
+        if args.device.startswith("cuda") and gpu_busy():
             print("Stop: another process holds the GPU.", flush=True)
             sys.exit(EXIT_GPU_BUSY)
         stop = None if args.smoke else stop_reason(log_path=log_path, phase=args.phase)
@@ -255,6 +362,18 @@ def main() -> None:  # noqa: PLR0915
             stopped = True
             break
         start = datetime.now(tz=UTC)
+        (root / "logs" / "running.json").write_text(
+            json.dumps(
+                {
+                    "phase": job.phase,
+                    "arm": job.arm,
+                    "month": job.month,
+                    "seed": job.seed,
+                    "device": args.device,
+                    "start": start.isoformat(),
+                }
+            )
+        )
         process = subprocess.run(
             chain_command(
                 job=job,
@@ -269,6 +388,7 @@ def main() -> None:  # noqa: PLR0915
             check=False,
         )
         end = datetime.now(tz=UTC)
+        (root / "logs" / "running.json").unlink(missing_ok=True)
         message = None
         if process.returncode:
             failure = chain_dir(root=root, arm=job.arm, month=job.month, seed=job.seed).with_name(
@@ -280,7 +400,8 @@ def main() -> None:  # noqa: PLR0915
             log_path=log_path, job=job, device=args.device, start=start, end=end,
             code=process.returncode, message=message,
         )  # fmt: skip
-        if number == 0 and stage and not args.smoke and not process.returncode:
+        if job.arm not in timed_arms and stage and not args.smoke and not process.returncode:
+            timed_arms.add(job.arm)
             hours = (end - start).total_seconds() / SECONDS_PER_HOUR
             per_chain = stage.estimate_gpu_hours / stage.chains
             if hours > ESTIMATE_OVERRUN_FACTOR * per_chain:

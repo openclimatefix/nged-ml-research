@@ -137,8 +137,8 @@ def test_pins_match_the_disk_and_the_import_closure_is_pinned() -> None:
 
 
 def test_every_imported_attribute_exists() -> None:
-    pytest.importorskip("torch")
     """Every `from module import name` of the 804 scripts names an attribute that exists."""
+    pytest.importorskip("torch")
     for path in sorted(CODE_DIR.glob("e00804_*.py")):
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("e00"):
@@ -147,8 +147,36 @@ def test_every_imported_attribute_exists() -> None:
                     assert hasattr(module, alias.name), f"{path.name}: {node.module}.{alias.name}"
 
 
-def test_launcher_refuses_a_stage_before_its_screen(tmp_path) -> None:
+def test_stage_s1_needs_a_passed_reproduction_check(tmp_path) -> None:
+    assert "repro" in str(e00804_launch.refuse_phase(root=tmp_path, phase="S1"))
+    (tmp_path / "scores").mkdir()
+    (tmp_path / "scores" / "repro.json").write_text(json.dumps({"passed": False}))
+    assert "repro" in str(e00804_launch.refuse_phase(root=tmp_path, phase="S1"))
+    (tmp_path / "scores" / "repro.json").write_text(json.dumps({"passed": True}))
     assert e00804_launch.refuse_phase(root=tmp_path, phase="S1") is None
+    assert e00804_launch.refuse_phase(root=tmp_path, phase="repro") is None
+
+
+def test_the_launcher_pins_the_screen_files_at_the_first_stage_c_launch(tmp_path) -> None:
+    (tmp_path / "scores").mkdir()
+    (tmp_path / "scores" / "screen.json").write_text("{}")
+    assert e00804_launch.record_inputs(root=tmp_path, phase="C") is None
+    (tmp_path / "scores" / "screen.json").write_text('{"confirm": ["enc128"]}')
+    assert "screen_json_sha256" in str(e00804_launch.record_inputs(root=tmp_path, phase="C"))
+
+
+def test_a_chain_left_running_by_a_killed_launcher_is_logged(tmp_path) -> None:
+    (tmp_path / "logs").mkdir()
+    marker = {"phase": "S1", "arm": "enc128", "month": "2025-07", "seed": 0, "device": "cuda",
+              "start": "2026-12-14T10:00:00+00:00"}  # fmt: skip
+    (tmp_path / "logs" / "running.json").write_text(json.dumps(marker))
+    log = tmp_path / "logs" / "time_log.jsonl"
+    e00804_launch.log_killed_chain(root=tmp_path, log_path=log)
+    assert json.loads(log.read_text())["exit_code"] == -9
+    assert not (tmp_path / "logs" / "running.json").exists()
+
+
+def test_launcher_refuses_a_stage_before_its_screen(tmp_path) -> None:
     assert "missing" in str(e00804_launch.refuse_phase(root=tmp_path, phase="C"))
     (tmp_path / "scores").mkdir()
     (tmp_path / "scores" / "screen.json").write_text(json.dumps({"confirm": [], "combined": None}))

@@ -40,7 +40,13 @@ from statistics import median
 from typing import Any, Final
 
 import polars as pl
-from e00799_score import N_RESAMPLES, quantile_losses, scored_national_rows, t_interval
+from e00799_score import (
+    N_RESAMPLES,
+    QUANTILE_COLUMNS,
+    quantile_losses,
+    scored_national_rows,
+    t_interval,
+)
 from e00799_settings import NATIONAL_SERIES_ID
 from e00804_gate import (
     EXIT_PHASE_REFUSED,
@@ -48,11 +54,14 @@ from e00804_gate import (
     GateError,
     chain_dir,
     code_fingerprint,
+    failure_path,
     output_root,
     reference_root,
+    reference_source,
     require_markers,
     rows_root,
 )
+from e00804_paths import REPO_ROOT
 from e00804_settings import (
     ADVANCE_MARGIN_MW,
     ADVANCE_MIN_MONTHS,
@@ -64,6 +73,7 @@ from e00804_settings import (
     REFERENCE_ARM,
     REFERENCE_CODE_FOLDER,
     REFERENCE_COMMIT,
+    REFERENCE_SWEEP_ARM,
     REPRO_EPOCH_TOLERANCE,
     REPRO_MAE_TOLERANCE_MW,
     REPRO_MONTH,
@@ -74,15 +84,13 @@ from e00804_settings import (
     SLOW_CHAIN_THRESHOLD_SHARE,
     SweepArm,
     arm_by_name,
+    arm_fingerprint,
     choose,
 )
 from studies.bootstrap import bootstrap_difference_at_level
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
 
 MEDIAN_COLUMN: Final[str] = "q50"
-QUANTILE_COLUMNS: Final[tuple[str, ...]] = (
-    "q01", "q05", "q10", "q25", "q40", "q50", "q60", "q75", "q90", "q95", "q99",
-)  # fmt: skip
 INPUT_SLUG: Final[str] = "00793-national-demand-gb-part-1-data-benchmarks-and-gam"
 LOSS_COLUMNS: Final[tuple[str, ...]] = (
     "ae",
@@ -111,23 +119,35 @@ def sha256_of(*, path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def require_own_chain_current(*, folder: Path) -> None:
-    """Refuse a chain of this experiment that finished under other code.
+def require_own_chain_current(*, folder: Path, arm_sha: str | None = None) -> None:
+    """Refuse a chain of this experiment that finished under other code or another arm definition.
 
     Args:
         folder: The chain's folder.
+        arm_sha: The hash of the arm the chain must have run (`arm_fingerprint`), or None.
 
     Raises:
-        RuntimeError: If the chain is unfinished or records another code fingerprint.
+        RuntimeError: If the chain is unfinished, records another code fingerprint, or (given
+            `arm_sha`) another arm hash.
     """
     done = folder / "done.json"
-    if not done.exists() or json.loads(done.read_text()).get("fingerprint") != code_fingerprint():
-        msg = f"chain {folder} is unfinished or finished under other code"
+    record = json.loads(done.read_text()) if done.exists() else {}
+    if record.get("fingerprint") != code_fingerprint() or (
+        arm_sha is not None and record.get("arm_sha") != arm_sha
+    ):
+        msg = f"chain {folder} is unfinished or finished under other code or another arm"
         raise RuntimeError(msg)
 
 
 def chain_losses(
-    *, root: Path, arm: str, month: str, seed: int, hours: pl.DataFrame, own: bool
+    *,
+    root: Path,
+    arm: str,
+    month: str,
+    seed: int,
+    hours: pl.DataFrame,
+    own: bool,
+    arm_sha: str | None = None,
 ) -> pl.DataFrame:
     """Return one chain's national losses at each scored hour of its month.
 
@@ -138,6 +158,7 @@ def chain_losses(
         seed: The seed.
         hours: The output of `scored_hours`.
         own: Whether the chain is this experiment's (its code fingerprint must be current).
+        arm_sha: For an own chain, the hash of the arm it must have run, or None.
 
     Returns:
         Columns `time`, `month`, `seed`, and `LOSS_COLUMNS` (and `actual_mw`).
@@ -151,7 +172,7 @@ def chain_losses(
         msg = f"chain {folder} has not finished"
         raise FileNotFoundError(msg)
     if own:
-        require_own_chain_current(folder=folder)
+        require_own_chain_current(folder=folder, arm_sha=arm_sha)
     forecast = (
         pl.scan_parquet(folder / "predictions.parquet")
         .filter((pl.col("row_kind") == "test") & (pl.col("series_id") == NATIONAL_SERIES_ID))
@@ -168,12 +189,20 @@ def chain_losses(
 
 
 def arm_losses(
-    *, root: Path, arm: str, months: tuple[str, ...], hours: pl.DataFrame, own: bool
+    *,
+    root: Path,
+    arm: str,
+    months: tuple[str, ...],
+    hours: pl.DataFrame,
+    own: bool,
+    arm_sha: str | None = None,
 ) -> pl.DataFrame:
     """Return every chain's losses of an arm over the months and the three seeds."""
     return pl.concat(
         [
-            chain_losses(root=root, arm=arm, month=month, seed=seed, hours=hours, own=own)
+            chain_losses(
+                root=root, arm=arm, month=month, seed=seed, hours=hours, own=own, arm_sha=arm_sha
+            )
             for month in months
             for seed in SEEDS
         ]
@@ -197,15 +226,20 @@ def seed_means(*, losses: pl.DataFrame) -> dict[int, float]:
     return {int(seed): float(mae) for seed, mae in table.iter_rows()}
 
 
-def check_reference_chains(*, ref_root: Path, months: tuple[str, ...]) -> dict[str, str]:
+def check_reference_chains(
+    *, ref_root: Path, months: tuple[str, ...], own: bool = False
+) -> dict[str, str]:
     """Check every reference chain of the months, and return the sha256 of each one's files.
 
-    A chain is refused if it is missing, unfinished, from a smoke run, capped in epochs or rows, or
-    not of the arm `k1-ns`.
+    A chain is refused if it is missing, unfinished, has a `failure.json` beside it, is from a
+    smoke run, is capped in epochs or rows, or is not of the arm `k1-ns`. When the reference is
+    this experiment's own stage `R`, the chain must also carry the current code fingerprint.
 
     Args:
         ref_root: The folder whose `chains/k1-ns` holds the reference.
         months: The months whose chains (all seeds) are read.
+        own: Whether the reference is this experiment's own stage `R` (then the code fingerprint
+            and the arm hash must be current).
 
     Returns:
         `<month>/s<seed>/<file>` mapped to the sha256 of `summary.json` and `predictions.parquet`.
@@ -221,12 +255,21 @@ def check_reference_chains(*, ref_root: Path, months: tuple[str, ...]) -> dict[s
             if not (folder / "done.json").exists():
                 problems.append(f"{month} s{seed}: not finished")
                 continue
+            if failure_path(root=ref_root, arm=REFERENCE_ARM, month=month, seed=seed).exists():
+                problems.append(f"{month} s{seed}: a failure record sits beside the chain")
+            if own:
+                try:
+                    require_own_chain_current(
+                        folder=folder, arm_sha=arm_fingerprint(arm=REFERENCE_SWEEP_ARM)
+                    )
+                except RuntimeError as error:
+                    problems.append(f"{month} s{seed}: {error}")
             summary = json.loads((folder / "summary.json").read_text())
             if summary["smoke"] or summary["max_epochs"] is not None or summary["limit_days"]:
                 problems.append(f"{month} s{seed}: a smoke or capped run")
             if summary["arm"] != REFERENCE_ARM or summary["seed"] != seed:
                 problems.append(f"{month} s{seed}: holds {summary['arm']} seed {summary['seed']}")
-            for name in ("summary.json", "predictions.parquet"):
+            for name in ("summary.json", "predictions.parquet", "done.json"):
                 hashes[f"{month}/s{seed}/{name}"] = sha256_of(path=folder / name)
     if problems:
         msg = f"reference chains refused: {problems}"
@@ -234,26 +277,30 @@ def check_reference_chains(*, ref_root: Path, months: tuple[str, ...]) -> dict[s
     return hashes
 
 
-def record_reference_hashes(*, root: Path, name: str, hashes: dict[str, str]) -> None:
+def record_reference_hashes(*, root: Path, name: str, hashes: dict[str, str], source: str) -> None:
     """Write the reference hashes of a scoring step, after comparing them with earlier records.
+
+    Only records of the same reference source (`802` or `804`) are compared, so a recorded switch
+    to stage `R` does not clash with the hashes of experiment 802's chains.
 
     Args:
         root: The 804 output folder.
         name: `screen` or `confirm`.
         hashes: The hashes of the chains the step read.
+        source: The reference source, from `reference_source`.
 
     Raises:
         RuntimeError: If a chain that an earlier record also holds has changed.
     """
     scores = root / "scores"
     scores.mkdir(parents=True, exist_ok=True)
-    for earlier in scores.glob("reference_hashes_*.json"):
+    for earlier in scores.glob(f"reference_hashes_*_{source}.json"):
         before = json.loads(earlier.read_text())
         changed = sorted(key for key in before.keys() & hashes.keys() if before[key] != hashes[key])
         if changed:
             msg = f"reference chains changed since {earlier.name}: {changed}"
             raise RuntimeError(msg)
-    (scores / f"reference_hashes_{name}.json").write_text(json.dumps(hashes, indent=1))
+    (scores / f"reference_hashes_{name}_{source}.json").write_text(json.dumps(hashes, indent=1))
 
 
 def commit_fingerprint() -> str:
@@ -267,7 +314,11 @@ def commit_fingerprint() -> str:
         capture_output=True,
         text=True,
         check=True,
+        cwd=REPO_ROOT,
     ).stdout.split()
+    if not listing:
+        msg = f"git lists no files of {REFERENCE_CODE_FOLDER} at {REFERENCE_COMMIT}"
+        raise RuntimeError(msg)
     hashes = {}
     for path in sorted(listing):
         if path.endswith(".py"):
@@ -275,9 +326,19 @@ def commit_fingerprint() -> str:
                 ["git", "show", f"{REFERENCE_COMMIT}:{path}"],
                 capture_output=True,
                 check=True,
+                cwd=REPO_ROOT,
             ).stdout
             hashes[Path(path).name] = hashlib.sha256(blob).hexdigest()
     return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+
+
+def reference_fingerprints(*, ref_root: Path) -> dict[str, int]:
+    """Return how many finished reference chains carry each code fingerprint."""
+    counts: dict[str, int] = {}
+    for done in sorted((ref_root / "chains" / REFERENCE_ARM).glob("*/s*/done.json")):
+        fingerprint = json.loads(done.read_text())["fingerprint"]
+        counts[fingerprint] = counts.get(fingerprint, 0) + 1
+    return counts
 
 
 def provenance(*, root: Path) -> None:
@@ -287,10 +348,7 @@ def provenance(*, root: Path) -> None:
         root: The 804 output folder.
     """
     ref_root = reference_root(root=root)
-    counts: dict[str, int] = {}
-    for done in sorted((ref_root / "chains" / REFERENCE_ARM).glob("*/s*/done.json")):
-        fingerprint = json.loads(done.read_text())["fingerprint"]
-        counts[fingerprint] = counts.get(fingerprint, 0) + 1
+    counts = reference_fingerprints(ref_root=ref_root)
     expected = commit_fingerprint()
     record = {
         "commit": REFERENCE_COMMIT,
@@ -313,6 +371,9 @@ def repro(*, root: Path) -> None:
     Args:
         root: The 804 output folder.
     """
+    if reference_source(root=root) != "802":
+        msg = "repro compares with experiment 802's stored chain; the reference source is 804"
+        raise RuntimeError(msg)
     ref = reference_root(root=root)
     stored = chain_dir(root=ref, arm=REFERENCE_ARM, month=REPRO_MONTH, seed=REPRO_SEED)
     mine = chain_dir(root=root, arm=REFERENCE_ARM, month=REPRO_MONTH, seed=REPRO_SEED)
@@ -327,7 +388,13 @@ def repro(*, root: Path) -> None:
     maes = [
         mean_of(
             losses=chain_losses(
-                root=r, arm=REFERENCE_ARM, month=REPRO_MONTH, seed=REPRO_SEED, hours=hours, own=own
+                root=r,
+                arm=REFERENCE_ARM,
+                month=REPRO_MONTH,
+                seed=REPRO_SEED,
+                hours=hours,
+                own=own,
+                arm_sha=arm_fingerprint(arm=REFERENCE_SWEEP_ARM) if own else None,
             )
         )
         for r, own in ((ref, False), (root, True))
@@ -413,7 +480,14 @@ def screen_row(
         The arm's screen MAE and metrics, its difference from K1-Ns (hour-weighted for both), its
         per-seed differences, the months below K1-Ns, its training facts, and whether it advances.
     """
-    losses = arm_losses(root=root, arm=arm.name, months=SCREEN_MONTHS, hours=hours, own=True)
+    losses = arm_losses(
+        root=root,
+        arm=arm.name,
+        months=SCREEN_MONTHS,
+        hours=hours,
+        own=True,
+        arm_sha=arm_fingerprint(arm=arm),
+    )
     ref_month, arm_month = month_means(losses=reference), month_means(losses=losses)
     ref_seed, arm_seed = seed_means(losses=reference), seed_means(losses=losses)
     mean, ref_mean = mean_of(losses=losses), mean_of(losses=reference)
@@ -444,8 +518,9 @@ def screen_scores(*, root: Path) -> dict[str, Any]:
         The record of `choose` plus `rows`, the reference's screen row, and `combined_row`.
     """
     ref_root = reference_root(root=root)
-    hashes = check_reference_chains(ref_root=ref_root, months=SCREEN_MONTHS)
-    record_reference_hashes(root=root, name="screen", hashes=hashes)
+    source = reference_source(root=root)
+    hashes = check_reference_chains(ref_root=ref_root, months=SCREEN_MONTHS, own=source == "804")
+    record_reference_hashes(root=root, name="screen", hashes=hashes, source=source)
     hours = scored_hours(months=list(SCREEN_MONTHS))
     reference = arm_losses(
         root=ref_root, arm=REFERENCE_ARM, months=SCREEN_MONTHS, hours=hours, own=False
@@ -453,6 +528,8 @@ def screen_scores(*, root: Path) -> dict[str, Any]:
     rows = [screen_row(arm=a, root=root, hours=hours, reference=reference) for a in ONE_CHANGE_ARMS]
     record: dict[str, Any] = choose(rows=rows) | {
         "rows": rows,
+        "reference_source": source,
+        "reference_fingerprints": reference_fingerprints(ref_root=ref_root),
         "k1_ns": {
             "per_month_mw": month_means(losses=reference),
             "metrics": metric_row(losses=reference),
@@ -577,8 +654,11 @@ def confirm(*, root: Path) -> None:
         msg = "scores/screen.json differs from the choice recomputed from the screen scores"
         raise RuntimeError(msg)
     ref_root = reference_root(root=root)
-    hashes = check_reference_chains(ref_root=ref_root, months=(*SCREEN_MONTHS, *CONFIRM_MONTHS))
-    record_reference_hashes(root=root, name="confirm", hashes=hashes)
+    source = reference_source(root=root)
+    hashes = check_reference_chains(
+        ref_root=ref_root, months=(*SCREEN_MONTHS, *CONFIRM_MONTHS), own=source == "804"
+    )
+    record_reference_hashes(root=root, name="confirm", hashes=hashes, source=source)
     combined = SweepArm(**record["combined"]) if record["combined"] else None
     hours = scored_hours(months=list(CONFIRM_MONTHS))
     reference = arm_losses(
@@ -590,7 +670,12 @@ def confirm(*, root: Path) -> None:
     for name in record["confirm"]:
         arm = arm_by_name(name=name, combined=combined)
         treatment = arm_losses(
-            root=root, arm=arm.name, months=CONFIRM_MONTHS, hours=hours, own=True
+            root=root,
+            arm=arm.name,
+            months=CONFIRM_MONTHS,
+            hours=hours,
+            own=True,
+            arm_sha=arm_fingerprint(arm=arm),
         )
         paired = paired_frame(treatment=treatment, reference=reference)
         lower, upper = bootstrap_difference_at_level(
@@ -636,7 +721,16 @@ def confirm(*, root: Path) -> None:
         print(json.dumps(results[-1], default=str))
     overall = overall_verdict(arm_verdicts=[r["reading"] for r in results])
     (root / "scores" / "confirm.json").write_text(
-        json.dumps({"results": results, "verdict": overall}, indent=1, default=str)
+        json.dumps(
+            {
+                "results": results,
+                "verdict": overall,
+                "reference_source": source,
+                "reference_fingerprints": reference_fingerprints(ref_root=ref_root),
+            },
+            indent=1,
+            default=str,
+        )
     )
     print(f"Verdict: {overall}")
 
@@ -644,21 +738,42 @@ def confirm(*, root: Path) -> None:
 def checks(*, root: Path) -> None:
     """Write the median minus the mean of the 11 stored quantiles, per series, for every arm.
 
-    The forecast's mean is not stored, so the mean of the 11 quantiles stands in for it. A spread
-    that shifts the forecast shows as a difference far from zero.
+    The forecast's mean is not stored, so the plain average of the 11 quantiles stands in for it.
+    The 11 levels are symmetric about 0.5, so the gap is zero for a symmetric forecast and its sign
+    follows the skew. The average gives the centre a heavy weight (3 of the 11 levels lie between
+    q40 and q60) and the tails a light one, so the true mean lies further from the median than the
+    gap shows: read the gap as a skew indicator, not as an estimate of the mean. The command reads
+    the chains of this experiment whose code fingerprint is current, and K1-Ns's reference chains.
 
     Args:
         root: The output folder.
     """
     out: dict[str, dict[str, float]] = {}
-    for folder in sorted((root / "chains").glob("*")):
-        frames = [
-            pl.scan_parquet(path)
-            .filter(pl.col("row_kind") == "test")
-            .select("series_id", MEDIAN_COLUMN, *QUANTILE_COLUMNS)
-            .collect()
-            for path in sorted(folder.glob("*/s*/predictions.parquet"))
-        ]
+    folders = [
+        *(root / "chains").glob("*"),
+        *(
+            [reference_root(root=root) / "chains" / REFERENCE_ARM]
+            if reference_source(root=root) == "802"
+            else []
+        ),
+    ]
+    for folder in sorted(folders):
+        frames = []
+        for path in sorted(folder.glob("*/s*/predictions.parquet")):
+            done = path.parent / "done.json"
+            if not done.exists():
+                continue
+            if (
+                folder.parent.parent == root
+                and json.loads(done.read_text()).get("fingerprint") != code_fingerprint()
+            ):
+                continue
+            frames.append(
+                pl.scan_parquet(path)
+                .filter(pl.col("row_kind") == "test")
+                .select("series_id", *QUANTILE_COLUMNS)
+                .collect()
+            )
         if not frames:
             continue
         gap = (
@@ -668,7 +783,8 @@ def checks(*, root: Path) -> None:
             .agg(mean_gap_mw=pl.col("gap").mean())
             .sort("series_id")
         )
-        out[folder.name] = dict(gap.iter_rows())
+        key = f"{folder.name} (reference)" if folder.parent.parent != root else folder.name
+        out[key] = dict(gap.iter_rows())
     (root / "scores").mkdir(parents=True, exist_ok=True)
     (root / "scores" / "median_minus_mean.json").write_text(json.dumps(out, indent=1))
     worst = max((abs(v) for arm in out.values() for v in arm.values()), default=float("nan"))

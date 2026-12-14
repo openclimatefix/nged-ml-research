@@ -161,16 +161,20 @@ and a check compares its layout with the layout stored in a K1-Ns chain's `summa
   experiment's code, and `e00804_report.py repro` compares it with experiment 802's stored chain.
   The layout, the standardiser, the target scale, the number of knots, and the row counts must be
   equal; each step's epochs may differ by at most 3, and the test MAE by at most 15 MW (below the
-  20 MW advance margin; GPU arithmetic is not exactly reproducible). A failure stops the sweep and
-  goes to the manager.
+  20 MW advance margin; GPU arithmetic is not exactly reproducible). The launcher refuses stage S1
+  until `scores/repro.json` records a pass. A failure stops the sweep and goes to the manager. The
+  check applies only while the reference is read from experiment 802's folder.
 - **Provenance.** `e00804_report.py provenance` compares the code fingerprint recorded in each
   reference chain's `done.json` with the fingerprint of experiment 802's folder at commit
   `e611216e4`, and the code review diffs the K1-Ns path of 802's chain script against 799's chain. A
   mismatch is disclosed on the page.
-- **Reference chain checks.** A reference chain is refused if it is unfinished, from a smoke run,
-  capped in epochs or rows, or not of the arm `k1-ns`. The screen records the sha256 of the 12
-  screen chains' `summary.json` and `predictions.parquet`, and the confirmation records them for
-  all 111 chains and compares the 12 screen chains with the screen's record.
+- **Reference chain checks.** A reference chain is refused if it is unfinished, has a failure record
+  beside it, is from a smoke run, is capped in epochs or rows, or is not of the arm `k1-ns`. The
+  screen records the sha256 of the 12 screen chains' `summary.json`, `predictions.parquet`, and
+  `done.json`, and the confirmation records them for all 111 chains and compares the 12 screen
+  chains with the screen's record. Records are kept per reference source (802 or 804), so a recorded
+  switch to stage R starts new records. The score files also store the code fingerprints of the
+  reference chains that were read.
 - **Descriptive contrast.** Beside each confirmed contrast, the page reports the arm's MAE minus
   the stored K1's of experiment 799 and K1-Ns minus K1 (experiment 802's contrast C3 reports the
   same difference with an interval), with no verdict. The per-seed differences of the arms that
@@ -229,7 +233,7 @@ chain; at the line the run stops and the manager decides.
   embedding at the arm's widths and depths. Input columns, rows, and look-ahead rules are K1-Ns's
   (NESO's forecast is the one known at
   the origin, which 799's look-ahead test asserts for the column), and a test compares each arm's
-  column list with K1-Ns's.
+  column list with K1-Ns's (`test_every_arm_reads_the_same_column_list_as_k1_ns`).
 - **Training regime:** experiment 710's two-step recipe as 799 runs it. The learning rates come
   from `dataclasses.replace` on 799's steps. `e00804_model.patched_training` sets
   `e00799_train.WEIGHT_DECAY`
@@ -252,7 +256,10 @@ chain; at the line the run stops and the manager decides.
   changes); a per-phase time log with device; the loss history saved for every chain, with a plot
   of one fold and one seed per arm; a streamed scorer (one seed at a time, peak memory under 4 GB,
   to be measured); model files saved in the data folder; a Checks list with the median-minus-mean
-  forecast per series and the MAE beside every quantile-score contrast. There is no synthetic
+  forecast per series (the median minus the plain average of the 11 stored quantiles, a skew
+  indicator that understates the gap between the median and the true mean, because the average
+  weights the centre heavily) for every arm and for K1-Ns, and the MAE beside every quantile-score
+  contrast. There is no synthetic
   data, so no gallery is needed.
 - **Selection files are recomputed.** The confirmation recomputes the choice of arms from the screen
   scores instead of trusting `scores/screen.json`; a combined chain finished under another

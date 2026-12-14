@@ -136,8 +136,11 @@ def loss_curves(*, root: Path, month: str, seed: int) -> alt.Chart:
                         "kept": kept,
                     }
                 )
-    frame = pl.DataFrame(records)
-    scale = alt.Scale(domain=[TRAIN, HELD, KEPT], range=[DATA_BLUE, BRAND_ORANGE, BLACK_2])
+    frame = pl.DataFrame(records).with_columns(
+        panel=pl.format("{} ({})", pl.col("arm"), pl.col("step"))
+    )
+    panels = [f"{arm} ({step})" for arm in ARM_NAMES for step in ("ens", "finetune")]
+    scale = alt.Scale(domain=[TRAIN, HELD], range=[DATA_BLUE, BRAND_ORANGE])
     lines = (
         alt.Chart(frame)
         .mark_line(aria=False)
@@ -151,17 +154,24 @@ def loss_curves(*, root: Path, month: str, seed: int) -> alt.Chart:
         alt.Chart(
             frame.filter(pl.col("kept") & (pl.col("kind") == HELD)).with_columns(kind=pl.lit(KEPT))
         )
-        .mark_point(shape="diamond", size=80, filled=True, aria=False)
-        .encode(x="epoch:Q", y="loss:Q", color=alt.Color("kind:N", scale=scale, title=None))  # ty: ignore[missing-attribute]
+        .mark_point(color=BLACK_2, size=80, filled=True, aria=False)
+        .encode(  # ty: ignore[missing-attribute]
+            x="epoch:Q",
+            y="loss:Q",
+            shape=alt.Shape(
+                "kind:N",
+                scale=alt.Scale(domain=[KEPT], range=["diamond"]),
+                title=None,
+                legend=alt.Legend(symbolFillColor=BLACK_2, symbolType="diamond"),
+            ),
+        )
     )
     return (
         alt.layer(lines, marks)  # ty: ignore[invalid-explicit-return]
-        .properties(width=150, height=90)
-        .facet(
-            row=alt.Row("step:N", title=None),
-            column=alt.Column("arm:N", sort=ARM_NAMES, title=None),
-        )
-        .properties(
+        .properties(width=130, height=90)
+        .facet(facet=alt.Facet("panel:N", sort=panels, title=None), columns=4)
+        .resolve_scale(color="independent", shape="independent")
+        .properties(  # ty: ignore[missing-union-attribute]
             title=alt.TitleParams(
                 [
                     f"Training and held-out loss of every arm, fold {month}, seed {seed}.",

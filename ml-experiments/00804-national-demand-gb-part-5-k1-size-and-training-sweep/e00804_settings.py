@@ -1,8 +1,9 @@
 """Experiment 804: the arms, the stages, and the advance rule of the K1 size and training sweep.
 
-Every arm is K1 of experiment 799 (arm `k1`, 09:00 UTC) with sizes or training settings changed.
-`SweepArm` states the changes. An arm that changes no layer size keeps K1's initial weights for the
-same seed (`e00804_model`); an arm that changes a size cannot.
+Every arm is K1-Ns (experiment 799's K1 plus NESO's embedded solar forecast column, 09:00 UTC)
+with sizes or training settings changed. `SweepArm` states the changes. An arm that changes no
+layer size keeps the initial weights of experiment 799's `GbK1` for the same seed
+(`e00804_model`); an arm that changes a size cannot.
 
 The stages are `S1` (the 13 one-change arms on the 4 screen months, 3 seeds), `S2` (the combined
 arm on the screen months), and `C` (the confirmed arms on the 37 other development months). `C`
@@ -56,15 +57,15 @@ CONFIRM_MONTHS: Final[tuple[str, ...]] = tuple(
 """The 37 development months the screen did not use."""
 
 ADVANCE_MARGIN_MW: Final[float] = 20.0
-"""An arm advances when its screen MAE is at least this far below K1's."""
+"""An arm advances when its screen MAE is at least this far below K1-Ns's."""
 ADVANCE_MIN_MONTHS: Final[int] = 3
-"""An arm must also beat K1 in at least this many of the 4 screen months."""
+"""An arm must also beat K1-Ns in at least this many of the 4 screen months."""
 CONFIRM_LEVEL: Final[float] = 97.5
 """The interval level of the 2 confirmation contrasts (Bonferroni across 2)."""
 SLOW_CHAIN_FACTOR: Final[float] = 2.0
-"""An arm whose mean chain time exceeds this many K1 chains gets the stricter threshold."""
+"""An arm whose mean chain time exceeds this many K1-Ns chains gets the stricter threshold."""
 SLOW_CHAIN_THRESHOLD_SHARE: Final[float] = 0.02
-"""That threshold: the gain must exceed this share of K1's MAE."""
+"""That threshold: the gain must exceed this share of K1-Ns's MAE."""
 
 AxisType = Literal[
     "reference", "width", "depth", "embedding", "dropout", "learning rate", "weight decay", "batch"
@@ -172,7 +173,7 @@ def combine(*, kept: tuple[SweepArm, ...]) -> SweepArm:
         kept: The best advancing arm of each axis that advanced.
 
     Returns:
-        The combined arm: every setting that a kept arm changes from K1's. Two kept arms of the
+        The combined arm: every setting that a kept arm changes from K1-Ns's. Two kept arms of the
         same axis are refused, because the plan keeps one arm per axis.
 
     Raises:
@@ -235,7 +236,7 @@ class Stage:
     """One stage of the plan.
 
     Attributes:
-        name: `S1`, `S2`, or `C`.
+        name: `S1`, `S2`, `C`, `repro`, or `R`.
         content: What the stage runs.
         chains: The most chains.
         estimate_gpu_hours: The plan's estimate, in GPU-process-hours.

@@ -183,12 +183,18 @@ def test_reference_chains_are_checked_hashed_and_compared(monkeypatch, tmp_path)
     folder = tmp_path / "chains" / "k1-ns" / month / "s0"
     _write_chain(folder)
     hashes = e00804_report.check_reference_chains(ref_root=tmp_path, months=(month,))
-    assert set(hashes) == {f"{month}/s0/summary.json", f"{month}/s0/predictions.parquet"}
-    e00804_report.record_reference_hashes(root=tmp_path / "own", name="screen", hashes=hashes)
+    assert set(hashes) == {
+        f"{month}/s0/{name}" for name in ("summary.json", "predictions.parquet", "done.json")
+    }
+    e00804_report.record_reference_hashes(
+        root=tmp_path / "own", name="screen", hashes=hashes, source="802"
+    )
     (folder / "predictions.parquet").write_bytes(b"changed")
     changed = e00804_report.check_reference_chains(ref_root=tmp_path, months=(month,))
     with pytest.raises(RuntimeError, match="changed"):
-        e00804_report.record_reference_hashes(root=tmp_path / "own", name="confirm", hashes=changed)
+        e00804_report.record_reference_hashes(
+            root=tmp_path / "own", name="confirm", hashes=changed, source="802"
+        )
     for kwargs in ({"smoke": True}, {"max_epochs": 1}, {"arm": "k1"}):
         other = tmp_path / "other"
         _write_chain(other / "chains" / "k1-ns" / month / "s0", **kwargs)
@@ -249,3 +255,20 @@ def test_the_default_arm_trains_exactly_as_the_799_trainer_does() -> None:
     reference = GbK1(n_series=N_SERIES, n_knots=N_KNOTS, widths=WIDTHS)
     ours = _build(arm=K1, seed=11)
     assert train(reference, patched=False) == train(ours, patched=True)
+
+
+def test_every_arm_reads_the_same_column_list_as_k1_ns() -> None:
+    """Every arm's step has the layout of K1-Ns's step of that name, with the NESO column in it."""
+    from e00799_world import layout_for
+    from e00804_chain import base_arm
+    from e00804_settings import BASE_ARM_799, ONE_CHANGE_ARMS, RUN_SETTINGS
+
+    reference = {
+        step.name: layout_for(settings=RUN_SETTINGS, arm=BASE_ARM_799, step=step)
+        for step in BASE_ARM_799.steps
+    }
+    for arm in ONE_CHANGE_ARMS:
+        for step in arm.steps:
+            layout = layout_for(settings=RUN_SETTINGS, arm=base_arm(), step=step)
+            assert layout == reference[step.name], arm.name
+            assert "embedded_solar_forecast_gw" in repr(layout), arm.name
