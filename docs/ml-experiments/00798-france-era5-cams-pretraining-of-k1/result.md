@@ -51,7 +51,7 @@ take_home_message: >-
   trained on weather from the wrong years made the forecast worse than the untrained network, so the
   experiment cannot say whether the gain comes from learning the link between weather and demand or
   from a better starting point for the network. Pre-training is worth testing for Great Britain,
-  with the same control beside it.
+  with the same wrong-years control beside it.
 lessons: >-
   The placebo decides what a pre-training gain means, and it must be read against the untrained arm
   as well as against the pre-trained arm. Raising the ENS-step cap to 120 epochs gained 10.8 MW,
@@ -67,7 +67,8 @@ advice:
     the untrained arm (placebo minus K1, +112.3 MW).
   - >-
     Do not raise K1's ENS-step cap from 60 to 120 epochs for accuracy, because the gain was 10.8 MW
-    with an interval that contains zero, although L ran under newer code than K1's stored chains (C4,
+    with an interval that contains zero, although L ran under newer code than K1's stored chains
+    (C4,
     control check).
   - >-
     Raise the epoch cap of the pre-training step above 60 in a follow-up, because P stopped at the
@@ -85,36 +86,32 @@ learn from only 3.7 to 5.7 years of those forecasts, depending on the test month
 forecast archive starts in October 2020. We gave one copy of K1 a first training step on weather
 from 2015 onward, paired with the demand measured at the same hours. The weather came from two
 reanalysis products. A reanalysis is a weather model re-run over past years with the observations
-folded in. We used ERA5, the European Centre's reanalysis, for temperature, wind, humidity, and rain,
+folded in. We used ERA5, the European Centre's reanalysis, for temperature, wind, humidity, and
+rain,
 and the 15-minute solar radiation product of the Copernicus Atmosphere Monitoring Service (CAMS) for
 sunshine.
 
-**The pre-trained network had a mean error 76.0 MW smaller than K1's, but a placebo shows we
-cannot yet say why.**
-The measure is the mean absolute error (MAE) of the middle of each forecast range (the median
+**The pre-trained network had a mean error 76.0 MW smaller than K1's, but a control trained on the
+wrong years' weather means we cannot yet say why.** The measure is the mean absolute error (MAE) of
+the middle of each forecast range (the median
 forecast), in megawatts, over 24 months of test days from July 2024 to June 2026. K1's MAE is 854.1
 MW, about 1.7% of France's average demand of about 50,000 MW. The pre-trained network's MAE was
-76.0 MW (9%) smaller. A second copy of K1 was allowed up to twice as many passes over its training
+76.0 MW (9%) smaller. The test days are scored against the actual load that ENTSO-E (the European
+body of electricity transmission operators) publishes for France, with RTE, France's transmission
+operator, as data owner. A second copy of K1 was allowed up to twice as many passes over its
+training
 data (epochs), to check that the gain is not just extra training, and gained only 10.8 MW. A
 placebo then took the same first step with weather from the wrong years, so that the weather no
 longer belonged to the demand. The placebo was 112.3 MW worse than K1. The experiment therefore
 cannot separate "the network learned how weather drives demand" from "the first step gave the
 network a better starting point of some other kind".
 
-## Verdict
+## The four arms
 
-**Verdict: partly supported.** The plan fixed six ordered outcomes before any fit, and the result is
-outcome 2, "pre-training helps, cause not attributed". P's estimates beat K1 and L by more than the
-17 MW threshold, both intervals exclude zero, and P beat the placebo by 188.3 MW. Outcome 1 would
-also have needed the lower bound of placebo minus K1 to be at or below zero, and it is +41.4 MW.
-Outcome 2's own C3 condition does not hold. The plan's manager decision S3 sends a failed
-placebo-minus-K1 condition to outcome 2. The prediction failed for P: the plan expected a gain of 30
-to 60 MW, and P gained 76.0 MW. It held for L (less than 17 MW) and for C3 (at or below -17 MW),
-although the placebo raised the error, which the plan did not expect. The verdict covers the
-wide-encoder design only, in which the weather encoder reads 9 weather columns and 11
-temperature-history columns.
-
-The four arms, each defined by what the network was trained on:
+The experiment compares four arms, each defined by what its network was trained on. A chain is
+one training run of one arm for one test month and one seed, and the experiment ran 216 chains of
+L, P, and the placebo beside K1's 72 stored chains. The ENS step trains on the ensemble weather
+forecasts, the only weather that K1 sees at forecast time.
 
 - **K1:** experiment 779's stored chains, trained on the ENS forecasts only.
 - **L:** K1 with the ENS step allowed up to 120 epochs instead of 60.
@@ -124,6 +121,22 @@ The four arms, each defined by what the network was trained on:
 - **Placebo:** the same recipe as P, but each demand day's weather comes from the same ISO week and
   weekday of another year, chosen by a derangement of years (a shuffle in which no year keeps its
   own weather), so the weather no longer belongs to the demand.
+
+## Verdict
+
+**Verdict: partly supported.** The plan fixed six ordered outcomes before any fit, and the result is
+outcome 2, "pre-training helps, cause not attributed". P's estimates beat K1 and L by more than the
+17 MW threshold, both intervals exclude zero, and P beat the placebo by 188.3 MW.
+
+**The placebo is why the cause is not attributed.** Outcome 1 would also have needed the lower
+bound of placebo minus K1 to be at or below zero, and that bound is +41.4 MW. Outcome 2's own C3
+condition does not hold, because P beat the placebo. The plan's manager decision S3 sends a failed
+placebo-minus-K1 condition to outcome 2.
+
+**The prediction failed for P and held for L and C3.** The plan expected P to gain 30 to 60 MW, and
+P gained 76.0 MW. L gained less than 17 MW, and C3 is at or below -17 MW, as predicted. The placebo
+raised the error, which the plan did not expect. The verdict covers the wide-encoder design only,
+in which the weather encoder reads 9 weather columns and 11 temperature-history columns.
 
 | Arm | MAE of the median (MW) | CRPS (MW) | Mean error (MW) | Coldest-tenth MAE (MW) |
 |---|---|---|---|---|
@@ -203,7 +216,8 @@ forecasts, picked by hand in January 2025 and not chosen on error.
   smaller gain than P's. Trigger 5 fired, because the placebo, a control that should leave the score
   at K1's, moved it by 112.3 MW, more than the half-width of its own interval (75.7 MW). Trigger 7
   fired, because the plan for experiment 799 (the Great Britain follow-on) depends on C1's sign and
-  nobody has replicated it. Trigger 1 (a failed placebo control) is arguably met by the same
+  no replication of it exists in this repository. Trigger 1 (a failed placebo control) is arguably
+  met by the same
   placebo result and is treated as fired. Trigger 3 did not fire (the contrasts on the mean forecast
   and the CRPS agree), trigger 4 does not apply to a single national series, and trigger 6 did not
   fire: C4's interval has the width that the plan's power statement gave for two K1 variants, and
@@ -216,8 +230,9 @@ forecasts, picked by hand in January 2025 and not chosen on error.
   rebuilt the 2025-07 fold only: the placebo and P keep the same rows, and all 51 columns that are
   not weather (target, demand lags, calendar) are identical, while every weather and history column
   of the placebo equals the donor hour's value. The correlation between temperature anomaly and
-  demand anomaly is -0.43 for P and +0.04 for the placebo. The audit's other finding was the sign of
-  the mean error, which this page now states as measured minus forecast.
+  demand anomaly is -0.43 for P and +0.04 for the placebo. The audit also found that the mean
+  error's sign had been
+  described backwards, and the page states it as measured minus forecast.
 - **Recipe confound.** C1 measures P's whole recipe, not step 0 alone. After step 0, P freezes the
   weather and date-time encoders, uses a learning rate of 2e-4 for most weights, and stops after 8
   epochs without improvement, where K1 trains every weight at 5e-4 and stops after 6. The
@@ -241,8 +256,7 @@ forecasts, picked by hand in January 2025 and not chosen on error.
   from 2015-01-15 to the step-0 cut-off), against 0.36 to 0.56 million for the ENS step. ERA5 and
   CAMS cover the same 13 series × 104,592 hours in the table that step 0 read, which matches
   experiment 789's validation. The lockdown days that every arm drops are 101 days in 2020 and 30
-  days in 2021 (3,144 hours). The page does not tabulate the hours dropped for a null or filled
-  target.
+  days in 2021 (3,144 hours). Hours dropped for a null or filled target are not tabulated.
 - **No look-ahead.** Each chain's `summary.json` records the latest weather time and the latest
   demand time that step 0 used. In the 2025-07 fold the cut-off is 2025-04-01, and P's latest
   weather time and latest demand time are both 2025-03-30 21:00. The placebo's latest weather
@@ -264,18 +278,19 @@ forecasts, picked by hand in January 2025 and not chosen on error.
 
 - **The first ERA5 table doubled 2015.** Stale pilot chunks of experiment 789 gave 15.76 million
   rows instead of 1.36 million. The row-count check against 13 series × the expected hours found
-  it. The build now refuses duplicate keys, and the table used here has 1,359,696 rows (13 series ×
+  it. The build refuses duplicate keys, and the table used here has 1,359,696 rows (13 series ×
   104,592 hours).
 - **ERA5 instantaneous values were half an hour early.** The first Opus code review found that an
   ENS hourly row labelled `t` is centred on `t + 30 min`. The mean absolute difference from the ENS
-  value fell from 0.685 K (the stamp alone) to 0.581 K (the mean of the stamps at `t` and `t + 1 h`).
-  The code now takes that mean (`ColumnSource.mean_of_bounding_stamps`). ERA5 accumulations
+  value fell from 0.685 K (the stamp alone) to 0.581 K (the mean of the stamps at `t` and `t + 1
+  h`).
+  The code takes that mean (`ColumnSource.mean_of_bounding_stamps`). ERA5 accumulations
   (long-wave radiation and precipitation) and the CAMS hourly mean keep the label of stamp minus one
   hour, which gave the lowest difference from the ENS value for long-wave (4.70 W/m²) and CAMS
   short-wave (14.7 W/m²) radiation.
 - **CAMS hourly means were grouped 15 minutes off (experiment 789).** The hourly value is the mean
   of the four 15-minute values stamped `t - 45 min` to `t`, in W/m². Experiment 789's own
-  checks found the error, and a test now fixes the arithmetic.
+  checks found the error, and a test checks the arithmetic.
 - **ENTSO-E stamps are one hour late in two windows.** From 21 July to 31 October 2023 and from
   1 February to 30 March 2024 (31 March is set to null), the actual load is stamped one hour late.
   Experiment 778 found it from the hourly changes of the load, and confirmed it by reading 778's
@@ -293,7 +308,7 @@ forecasts, picked by hand in January 2025 and not chosen on error.
 - **The last local day before each cut-off is unusable in step 0.** That day's lags need weather
   from the day after it.
 - **The history warm-up is 14 days in step 0 and 16 days in the ENS steps.**
-- **Imported code is no longer hash-protected.** The review markers hash the 798 folder's own
+- **Imported code is not hash-protected.** The review markers hash the 798 folder's own
   scripts only. The gate first hashed every imported file as well, so the control check refused to
   start, and the gate was narrowed to match experiment 779's. The imported files matched `main` at
   commit `133d31f79`. The `CODE_DIR` docstring in `e00798_gate.py` still says the markers hash "the
@@ -301,7 +316,7 @@ forecasts, picked by hand in January 2025 and not chosen on error.
 - **The report script was added after the markers.** `e00798_report.py` holds no fit or scoring
   code.
 - **A test gap found by the independent review.** No test would have failed if the placebo had read
-  the demand date's weather instead of the donor date's. A test now asserts the donor date, and
+  the demand date's weather instead of the donor date's. A test asserts the donor date, and
   mutating the code makes it fail.
 - **Narrow P was not run.** The plan named a P whose encoder reads only 2 m temperature and dew
   point, as the station control of experiment 779 did, as a follow-up (about 72 chains, 2.5
@@ -312,10 +327,13 @@ forecasts, picked by hand in January 2025 and not chosen on error.
 **The placebo's score needs explaining before the gain is credited to the weather link.** Two
 explanations are untested. The placebo's weather encoder learned little in step 0 (its best
 held-out loss was -0.26 against P's -0.83) and then stayed frozen, which may have left the network
-worse placed than no step 0. Or the placebo's ENS step, which stopped at the epoch cap in every
-chain with its encoders frozen, may simply be under-trained. The next experiment should be the
-narrow-encoder P of the plan, with a step 0 allowed up to 120 epochs, because P's step 0 stopped at
-the epoch cap in every chain, and an arm that runs the frozen-encoder recipe without step 0.
+worse placed than no step 0. Alternatively, the placebo's ENS step, which stopped at the epoch cap
+in every chain with its encoders frozen, may be under-trained.
+
+**Two experiments would separate these explanations.** The first is the narrow-encoder P that the
+plan named as a follow-up, with a step 0 allowed up to 120 epochs, because P's step 0 stopped at
+the epoch cap in every chain. The second is an arm that runs the frozen-encoder recipe without
+step 0.
 
 ## Method
 
