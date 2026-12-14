@@ -306,6 +306,14 @@ load-shift scenarios, synthetic data. Audit triggers are listed in the write-up.
    form, deciding fits, score Y, Y10, D, Z, commit facts, then K.
 3. Write-up, Opus write-up review, prose review, manager merges.
 
+## Training inputs use the production cap
+
+Production feeds the calibrator A2's quantiles capped at 1.025 times `new_mw`, so every arm's
+training inputs (A2's median and offsets, which the calibrator divides by `new_mw`), stopping rows,
+and scored outputs use the 1.025 cap. Experiment 806 capped A2's quantiles at 1.0 times `new_mw`. The
+diagnostic arm C-med-806clip (2 folds, five seeds) trains on bases and outputs capped at 1.0 times
+`new_mw` and so reports the effect of the old cap on one arm; it is within the stop line.
+
 ## Code changes the 13 levels need
 
 The calibrator's median index (hard-coded as 5 in experiment 806's `e00806_calibrator.py`) becomes
