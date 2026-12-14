@@ -92,9 +92,10 @@ take_home_message: >-
   (the score for the whole forecast range). Adding the interval score of the 5% to 95% band to the
   loss (a coverage term of form F2, the only one tested over the full year) did not change the
   coverage (93.4%), so in these tests the extra width was tied to the training data and not to that
-  loss. The cloud arms and their placebos also reach about 90%, so cleaning may not be the only
-  cause. Whether to drop those readings in production depends on whether they are faults in the
-  telemetry. Total cloud cover as an extra input showed no gain, and that result is inconclusive.
+  loss. The cloud arms hold about 90% over Y only as an average of two wrong coverages (V-tcc holds
+  about 95% over Z and about 87% over YZ), so they are not a second route to 90%. Whether to drop
+  the zero readings in production depends on whether they are faults in the telemetry. Total cloud
+  cover as an extra input showed no gain, and that result is inconclusive.
 production_status: candidate
 adopted_in: none
 advice:
@@ -452,17 +453,30 @@ C-med's is 95.74% and V-clean's 90.00%, a drop of 5.75 points.
 inside C-med's band on 87.04% of such rows, because C-med's 5% quantile is often at zero, and inside
 V-clean's band on 33.33%. On all other scored rows inside90 is 93.77% for C-med and 91.28% for
 V-clean. Weighting the two groups by their share of the rows (2.56% zero rows over Y), about 1.4 of
-the 4.0 points come from the zero rows and about 2.4 from the other rows. The page does not say why
-the other rows lose coverage.
+the 4.0 points come from the zero rows and about 2.4 from the other rows. The zero readings pushed
+C-med's 5% quantile to exactly zero on 57.8% of the rows over Y, against 18.6% for V-clean (over Z,
+93.7% against 38.1%). On the rows without a zero reading, the share below q05 is 2.75% for C-med and
+5.25% for V-clean (ideal 5%), and the share above q95 is 3.26% and 3.19%. On those rows V-clean's
+CRPS is better than C-med's by 0.044 points (99.4% interval -0.076 to -0.015). The tie in CRPS over
+Y is therefore a balance: V-clean gains on the 97.4% of rows without a zero reading and loses on the
+2.6% with one, and the +0.037 over Z comes from the zero rows alone.
 
-**The cloud arms and their placebos also reach 90% without cleaning, so cleaning is not the only
-change that lowers coverage.** Over Y, V-tcc holds 90.51% and its placebo 90.92%, and V-cov-tcc and
-its placebo hold 90.01% and 90.08%, against 93.73% for C-med and 93.40% for V-cov. The placebo arms
-read another day's cloud, so the movement is not caused by cloud information. The three extra inputs
-include a presence flag that is 0 for the runs before 2025-11-21 and 1 after, and the flag may act
-as a marker of the period, which would mimic V-recent. This is untested here. The consequence is
-that the supported verdict names cleaning as one way to reach 90%, and does not show that no other
-change to the inputs would also do so.
+**The cloud arms and their placebos reach 90% over Y without cleaning, but the figure averages two
+wrong coverages.** Over Y, V-tcc holds 90.51% and its placebo 90.92%, and V-cov-tcc and its placebo
+hold 90.01% and 90.08%, against 93.73% for C-med. V-tcc holds about 95% over Z and about 87% over
+YZ. Over Tc, V-tcc holds 88.3% and its placebo 88.7%, against 92.4% for C-med, with 8.4% of
+observations above q95 for V-tcc against 5.2% for C-med (ideal 5%). The placebo arms read another
+day's cloud, so the cloud information does not cause the movement. The three extra inputs include a
+presence flag that is 0 for the runs before 2025-11-21 and 1 after, and the flag acts as a marker of
+the period. The cloud arms' coverage is therefore not a second route to 90%.
+
+**V-tcc's loss to C-med comes from two origin months.** V-tcc's CRPS minus C-med's is +0.73 in
+2026-02 and +0.46 in 2026-03, and between -0.11 and +0.09 in every other month. The fitting rows of
+those two folds hold 10 and 38 run-days with cloud, while the stopping rows hold 71 and 75, so early
+stopping selects on rows dominated by a flag that the training rows barely contain. The placebo
+shows the same loss (+0.68 and +0.28). In the folds of 2025-12 and 2026-01 the test rows carry the
+flag at 1 although no training row did, and the effect on CRPS is +0.005 and -0.008. Neither fold is
+in Tc.
 
 ### Where the zero readings are
 
@@ -795,27 +809,37 @@ interval -0.0213 to +0.0382).** Inside90 is 93.78% against 93.51% for V-cov with
 
 - **Which triggers fired:** T1, T2, T4, and T5 fired, T3 did not, T6 cannot be assessed, and T7 is
   possible.
-    - T1 fired. The known-answer tolerance for A2 had to be loosened before any score was read, with
-      the off rows characterised. The A2S rebuild check missed its 5e-4 tolerance at 9.18e-4 and did
-      not affect the verdict. The control over D (the 806 control) differs by -0.0248 against the
-      expected bound of 0.02.
-    - T2 fired. V-clean and V-trail landed 3.8 and 1.8 points below their predicted ranges. This
-      experiment finds no exact-zero reading from 2026-04 and 34 farm-days over Y with at least 80%
-      zero readings, where experiment 806's audit reported 0.04% to 0.9% of scored rows from April
-      2026 and 100 farm-days. The two counts are unreconciled: the code and data available here do
-      not say whether the difference comes from the rows (R0 against R5), a later rebuild of the
-      cleaned power record, or the definition of a flat day.
+    - T1 fired. The known-answer tolerance for A2 was loosened twice, both times before any
+      calibrator fit and after the A2 control's result was seen (the first loosening followed a
+      smoke-test gap of 2.2e-4 of `new_mw`, the second the first real A2 pass, which showed a row
+      6.3e-4 off). The A2S rebuild check missed its 5e-4 tolerance at 9.18e-4 and did not affect the
+      verdict. The control over D (the 806 control) differs by -0.0248 against the expected bound of
+      0.02. The plan registered that a larger gap is reported and is not by itself a failed control,
+      because the level set and the clip both changed. Three inputs differ from experiment 806's
+      C-med: the 13 levels, the R0 training rows in place of R5, and the per-seed cap of the
+      13-level A2 at 1.025 times `new_mw`, which moves shared-level A2 quantiles by up to 1.75% of
+      `new_mw` on high-power rows.
+    - T2 fired. V-clean and V-trail landed 3.8 and 1.8 points below their predicted ranges. The zero
+      counts of experiments 806 and 807 reconcile. Experiment 806's audit counted `actual <= 1e-9`,
+      which includes small negative readings, and experiment 807 counts `actual == 0.0`. No R0 row
+      reads exactly zero after 2026-03-25 16:30 UTC at any elevation, and the 806 figure of 0.04% to
+      0.9% of scored rows from April 2026 is the negative readings (14 to 344 rows a month with the
+      sun at least 5 degrees up). The 100 farm-days of experiment 806 with at least 80% zero
+      readings span all 26 origin months, and the same rule gives 100 farm-days over the 26 months
+      and 65 over Y, while the exact-zero rule gives 68 and 34.
     - T4 fired. V-clean's leave-one-farm-out CRPS contrast over Y runs from -0.021 to +0.014.
     - T5 fired. C-med, which is V-tcc without the cloud inputs, beats V-tcc by 0.075 CRPS over Y,
       and the placebo arm's inside90 differs from C-med's by about 3 points, as V-tcc's does.
     - T6 cannot be assessed, because experiment 806 used R5 and 11 levels. T7 is possible.
-    - An audit is required. The manager has ordered the audit, which has not run yet.
+    - The manager's audit has run, and this page carries its findings.
 - **Reference tables.** E0, A2, and A2S hold every R0 row in every month, so no reference table was
   replaced and no row was dropped. The rebuilt A2S matches the stored A2S to within 9.2e-4 of
-  `new_mw` in the worst month (2026-09), above the 5e-4 tolerance. The check did not affect the
-  verdict, because the stored A2S was scored.
-- **A2's median never reaches the clip.** No A2 median exceeds `new_mw` in any of the 14 months of
-  Y (0 of 863,553 rows of the re-predicted A2 tables).
+  `new_mw` in the worst month (2026-09), above the 5e-4 tolerance. The gap is one off row of the
+  re-predicted A2 (q10, 4.96e-4 of `new_mw`) multiplied by A2S's widening factor of about 1.85. The
+  check did not affect the verdict, because the stored A2S was scored and the rebuilt A2S is never
+  scored.
+- **A2's median never reaches the clip.** No A2 median exceeds `new_mw` in any of the 14 months of Y
+  (0 of 863,553 rows of the re-predicted A2 tables).
 - **V-trail reproduces experiment 796's A2S.** The reimplemented trailing rule gives A2S's CRPS of
   7.1332 over Y, identical to the stored table.
 - **Calibrator fits.** Every calibrator has 2,156 parameters (21 inputs), the cloud arms 2,252 (24
@@ -845,6 +869,16 @@ interval -0.0213 to +0.0382).** Inside90 is 93.78% against 93.51% for V-cov with
       pattern is in the [data-processing page](../data-processing.md): no solar farm reads exactly 0
       in any half-hour after 2026-03-26, although each read 0 on 47% to 68% of half-hours a month in
       the six months before, and the cause there is also undetermined.
+    - *Reconciled with experiment 806's counts:* experiment 806's audit counted `actual <= 1e-9`,
+      which also counts small negative readings (-0.0002 to -0.007 of capacity), and this experiment
+      counts `actual == 0.0`. The last exact zero with the sun at least 5 degrees up has a valid
+      time of 2026-03-25 16:30 UTC, and no R0 row reads exactly zero after 2026-03-26 at any
+      elevation. The 806 figure of 0.04% to 0.9% from April 2026 is the negative readings (32, 41,
+      14, 344, 84, 20, 325, and 60 rows in 2026-04 to 2026-11), and the exact-zero counts agree to
+      the row where both row sets overlap. The 100 farm-days of experiment 806 span all 26 origin
+      months (65 over Y), while the 34 of this experiment span Y. The rule keeps the negative
+      near-zero readings and the near-zero outage days after the change (16 farm-days in 2026-07 and
+      15 in 2026-10, on which V-clean's inside90 is 90.8% and 88.9%).
 - **Total cloud cover is absent before 2025-11-21.** The ensemble's cloud field has no value for
   runs 2024-04-01 to 2025-11-20. *Detected:* the presence flag in the input tables, and the count of
   cloud run-days per fold in `step1.json` (0 in the folds up to 2026-01, 10 in 2026-02, 99 in
@@ -861,14 +895,19 @@ interval -0.0213 to +0.0382).** Inside90 is 93.78% against 93.51% for V-cov with
 - **The re-predicted A2 differs from the stored A2 on 6 rows of 1,590,521.** The cause is the
   float32 precision of the lowest quantile, where the cumulative distribution is nearly flat.
   *Detected:* the known-answer check. *Corrected:* the pre-registered tolerance below.
-- **The facts file was re-serialised before it was committed.** `facts_dev.json` was first written
-  with two-space indentation (663,095 bytes, SHA-256
+- **The facts files were re-serialised before they were committed.** `facts_dev.json` was first
+  written with two-space indentation (663,095 bytes, SHA-256
   `6a9e626e1e46403261ac1b0aaeb4371bd452e037bb3660096b44c8f18159b5f0`), which is over the
   repository's 500 KB hook limit. It was then written compactly (366,280 bytes, SHA-256
-  `7e9cfd4604fbbbee42aa60541d5a5dab894e030f8455eb676cd56f0d1a2b2e30`). The two files parse to equal
-  objects with `json.loads`, and the compact file in the private `scores/` folder and the committed
-  copy beside this page are byte-identical. `facts_confirm.json` is 796,575 bytes, so it stays in
-  the private data folder.
+  `7e9cfd4604fbbbee42aa60541d5a5dab894e030f8455eb676cd56f0d1a2b2e30`) with the same operation as
+  `post/e00807_compact_facts.py`, which reproduces the committed compact file byte for byte from the
+  indented copy. The script rewrites a json file with `json.dumps` and `separators=(',', ':')` and
+  checks that `json.loads` of the two files is equal. Running it on `facts_confirm.json` gave a
+  compact copy (436,401 bytes, SHA-256
+  `f5bbbcfc6b82380b7f9c9cff44096749b392c4f8725a9e9029425dd294401536`) from the indented file
+  (796,575 bytes, SHA-256 `ea9b23b45041f14636e71407f24f6ee921e1c1823885a7bf9b2aa4e5c0317c18`), and
+  the compact copy is committed beside this page. The private `scores/` folder keeps the indented
+  `facts_confirm.json` and the compact `facts_dev.json`.
 
 ## Compute used
 
@@ -907,6 +946,20 @@ V-trail adds the last 28 days of telemetry, as A2S does. The cloud arms add two 
 a presence flag, which production's ensemble ingest holds only for runs from 2025-11-21. A
 production calibrator that drops the exact-zero readings relies on the zeros being faults, which
 this experiment did not settle.
+
+**Over the months without exact zeros, V-clean is better than C-med on both CRPS and coverage.**
+From 2026-04 to 2026-10 the scored rows hold no exact zero. V-clean's CRPS is lower than C-med's by
+0.076 (95% interval -0.115 to -0.043), and its inside90 is 90.3% against 92.4%. The three origin
+months outside 85% to 95% are zero-heavy. On the rows without a zero reading, V-clean's inside90 is
+89.3% in January 2026 and 87.3% in March 2026, inside the window, and October 2025 stays at 97.4%
+(C-med 97.3%) because the training months differ from the scored months. The +0.037 over Z comes
+from the zero rows alone.
+
+**Four caveats apply to a production version.** After 2026-03-26 the cleaning rule removes nothing
+from new data, so a retrain drops only the historical zeros. V-clean's lower tail is too tight in
+spring: on rows without a zero reading, the share below q05 is 11.2% in March 2026 and 9.0% in April
+2026 (C-med 4.4% and 5.9%). The 1.025 cap binds on q99 for 9.2% of V-clean's rows over Y. The rule
+keeps outage-like days that read near zero rather than exactly zero.
 
 ## Method
 
@@ -1030,7 +1083,10 @@ The tolerance is a numerical-equivalence bound for re-predicting experiment 795'
 not a threshold tuned on outcomes. The re-prediction passes when, for every farm and refit, the
 largest gap from the stored table is at most 1e-3 of `new_mw`, and at most max(2, 0.01% of the
 farm's rows) rows differ by more than 1e-4 of `new_mw`. Two earlier read-only checks found rows
-above 1e-4:
+above 1e-4. The first tolerance change followed a smoke-test gap of 2.2e-4 of `new_mw`, and the
+second followed the first real A2 pass, which showed the row 6.3e-4 off. Both came before any
+calibrator fit or score, and after the A2 control's own result had been seen. The wording "to 1e-4"
+in row b of the verdict mapping at scoring time (commit 69b44596c) was superseded by this section:
 
 | Refit | Level | Stored MW | Re-predicted MW | Gap, MW | Gap, share of `new_mw` | Lead, hours | Cumulative-distribution slope, per MW | Implied probability error |
 |---|---|---|---|---|---|---|---|---|
@@ -1092,7 +1148,8 @@ anonymised farms, torch 2.15.0. These practices do not apply: load-shift scenari
   `step1.json`, `tc_months.json`, `analysis_807_private.json`), `selected_form.json`, `checks.json`,
   `time_log.csv`, `logs/`, and `review/`.
 - Committed beside this page: `facts_dev.json` (aggregates over Y, committed before K was scored),
-  `analysis_807.json` (aggregates only), and the six SVG figures.
+  `facts_confirm.json` (the compact copy of the confirmatory facts), `analysis_807.json` (aggregates
+  only), and the six SVG figures. `post/e00807_compact_facts.py` compacts a facts file.
 - Reused code, unchanged: experiments 666 (a one-year backtest of simple wind and solar neural
   networks), 745 (the ENS interpolation fast path), 788 (the solar autumn bias decomposition), and
   791 (a solar network trained on CAMS and ERA5 for the autumn bias),
