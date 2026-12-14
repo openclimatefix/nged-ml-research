@@ -205,14 +205,16 @@ forecast. A further arm lets the national task adjust the 14 group forecasters.
   out-of-fold network, which is the binding case: for January 2023 an out-of-fold network trains on
   three of four block groups (75%), loses 6 embargo days per held block, and loses one week in 12 to
   early stopping, about 10,700 hours. The page prints that count per fold. If a fold falls below
-  10,000 hours, the code uses 5 out-of-fold groups for that fold (80% of the rows, one more fit per
-  pair): the rule is deterministic, applied per stage 1 mode from the training hours of the fold,
-  with 4 groups when every out-of-fold network has at least 10,000 hours and 5 otherwise. The pair's
-  `summary.json` records `folds_used`, and the page flags every fold that used 5 groups. A fold that
-  is short even with 5 groups stops with exit code 10, and the manager decides. Each out-of-fold
-  network's own held block is excluded from its early-stopping rows, so the held weeks inside block
-  g, which reach stage 2 through network g, did not select network g's epoch. `H1-held` trains on
-  about 1,400 hours in that fold and is exempt from the rule.
+  10,000 hours, the code tries more out-of-fold groups. The rule is deterministic and applied per
+  stage 1 mode from the fold's training hours: take the first count in 4, 5, 6, 7, 8 for which every
+  out-of-fold network has at least 10,000 hours, and stop with exit code 10, for the manager to
+  decide, if none does. Only January 2023 changes among the scored folds, to 5 groups (smallest
+  network 10,033 hours in the smoke run), and the page flags it. Each pair's `summary.json` records
+  the count as `folds_used`, and each pair's `diagnostics.json` records it as `oof_groups`, with the
+  out-of-fold training hours of every network; the score files do not name the months. Each
+  out-of-fold network's own held block is excluded from its early-stopping rows, so the held weeks
+  inside block g, which reach stage 2 through network g, did not select network g's epoch. `H1-held`
+  trains on about 1,400 hours in that fold and is exempt from the rule.
 - **Targets and lags.** Every training target is its value as of the fold's training cutoff (799's
   `apply_training_targets`). Group lags are the vintage-aware settlement runs of 799. Group scores
   use the SF settlement run, as 799 does.

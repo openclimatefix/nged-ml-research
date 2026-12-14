@@ -15,3 +15,7 @@
   that pair is re-run by hand with `e00803_chain.py`.
 - A pair's failure record is deleted when the pair finishes, and the scorer judges a pair by a
   `done.json` that matches the current code.
+- The launcher and the scorer need `PYTHONPATH=$(.venv/bin/python <folder>/e00803_paths.py)` set
+  before they start, because 799's folder and the earlier experiments' folders are not on the path.
+- `scores/*.json` holds `pairs_by_oof_groups` as counts only. Each pair's `diagnostics.json` names
+  the month and the group count (`oof_groups`).
