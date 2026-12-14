@@ -169,6 +169,15 @@ size.
 **Render the chart and check each legend glyph against its mark before the chart is finished.** A
 chart that leaves a mark unexplained is not finished.
 
+**Say in the legend which line is the training loss and which is the validation loss, in every
+plot of a learning curve.** A reader cannot tell a training curve from a validation curve by looking
+at it. Draw the training loss as a solid line and the validation loss as a dashed line, give each
+its own legend entry ("Training loss" and "Validation loss"), and say in the legend entry or the
+subtitle what the validation set is, for example "the held-out weeks". Say too which loss each curve
+is: a weighted or unweighted negative log-likelihood, a mean absolute error, or another. Where one
+colour stands for each arm, the line style alone separates training from validation. Where the plot
+marks the epoch that was stored, give that mark its own legend entry as well.
+
 ## Anonymising an NGED metered generator's time series
 
 **The rules in this section cover NGED's private generators only.** A chart of public data, such as
