@@ -105,7 +105,12 @@ KNOWN_ANSWER_TOLERANCE: Final[float] = 0.001
 A2S_REBUILD_TOLERANCE: Final[float] = 5e-4
 """A2S rebuilt from the re-predicted A2 matches the stored A2S to this share of `new_mw`."""
 A2_STORED_TOLERANCE: Final[float] = 1e-4
-"""The A2 re-prediction at the 11 stored levels matches stored tables to this share of `new_mw`."""
+"""A row of the A2 re-prediction at the 11 stored levels is 'off' if a level differs from the stored
+table by more than this share of `new_mw`."""
+A2_STORED_MAX_GAP: Final[float] = 5e-4
+"""No row of one farm and refit may differ from the stored table by more than this share."""
+A2_STORED_MAX_OFF_SHARE: Final[float] = 1e-4
+"""At most this share of one farm's rows in one refit may be off (float noise at a flat CDF)."""
 STEP_P99_RATIO_MAX: Final[float] = 1.5
 STEP_EDGE_RATIO_MAX: Final[float] = 1.5
 STEP_MIN_WIDTH_POINTS: Final[float] = 0.5

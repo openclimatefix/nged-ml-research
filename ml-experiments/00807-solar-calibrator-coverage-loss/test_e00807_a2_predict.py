@@ -93,3 +93,19 @@ def test_missing_networks_are_listed() -> None:
     assert a2.state_path(refit=refits[0], seed=310).parent == paths.EXTRA_MODEL_DIR
     assert a2.state_path(refit=refits[-1], seed=319).parent == paths.MODEL_DIR_795
     assert len(a2.missing_networks(refits=[])) == 0
+
+
+def test_known_answer_tolerance_rule() -> None:
+    """One farm of 20,000 rows: a 3e-4 row passes, a 6e-4 row fails, 0.02% of rows off fails."""
+    farms = np.zeros(20_000, dtype=np.int64)
+    gaps = np.full(20_000, 1e-6)
+    assert a2.judge_gaps(row_gaps=gaps, farms=farms)["passed"]
+    one = gaps.copy()
+    one[0] = 3e-4
+    assert a2.judge_gaps(row_gaps=one, farms=farms)["passed"]
+    too_big = gaps.copy()
+    too_big[0] = 6e-4
+    assert not a2.judge_gaps(row_gaps=too_big, farms=farms)["passed"]
+    many = gaps.copy()
+    many[:4] = 2e-4
+    assert not a2.judge_gaps(row_gaps=many, farms=farms)["passed"]
