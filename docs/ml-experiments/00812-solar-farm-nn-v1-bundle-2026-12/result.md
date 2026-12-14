@@ -139,6 +139,11 @@ worker sends the manager the list of names that the calibrator needs beyond A2's
 four spreads and the two day-of-year terms), so the solar serving session can confirm that
 production's loader builds each. If any name cannot be built, the worker stops.
 
+**The climatology fallback is clipped to [0, 1.025 times `power_scale_mw`] and then sorted.** Production
+does this, whereas experiment 785's climatology clips only at 0. The export's climatology files keep
+experiment 785's values, and `reference_check.py` applies the production clip and sort when it
+assembles the fixture output, so the fixtures agree with production. The README states the rule.
+
 **Manifest.** `model_release` is 0. `refit_month` is 2026-12. `refit_time_utc` is the training
 cut-off, the latest cut-off of the two stages, and the manifest also records each stage's own
 cut-off and rule. `built_utc` is separate. The manifest records the research commit, the
