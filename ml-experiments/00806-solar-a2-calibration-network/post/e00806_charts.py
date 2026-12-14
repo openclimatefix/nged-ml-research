@@ -229,7 +229,7 @@ def figure_reliability(*, facts: dict[str, Any]) -> alt.TopLevelMixin:
 
 
 def figure_contrasts(*, dev: dict[str, Any], confirm: dict[str, Any] | None) -> alt.TopLevelMixin:
-    """Draw each candidate's CRPS minus E0's by block, with intervals (97.5% over Y, 95% elsewhere) and the margin."""
+    """Draw each candidate's CRPS minus E0's by block, with intervals and the margin."""
     rows = []
     for arm in paths.CANDIDATES:
         for name in ("Y", "Y10", "D", "K"):
