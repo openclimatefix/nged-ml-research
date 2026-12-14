@@ -527,11 +527,23 @@ def print_seeds(*, rows: pl.DataFrame) -> None:
     )
 
 
+def stage_a_b_log(*, root: Path) -> pl.DataFrame:
+    """Read the time log without the `cheat-` and D1 phases, which are not stages A or B."""
+    log = pl.read_ndjson(root / "logs" / "time_log.jsonl")
+    return log.filter(
+        ~pl.col("phase").str.starts_with("cheat-"), ~pl.col("phase").str.starts_with("D1")
+    )
+
+
 def print_training(*, root: Path) -> None:
     """Print the training length of every chain, the chain counts, and the GPU time."""
+    log = stage_a_b_log(root=root)
+    stage_arms = set(log["arm"].unique())
     records = []
     for path in sorted(root.glob("chains/*/*/s*/losses.json")):
         arm, month, seed = path.parts[-4:-1]
+        if arm not in stage_arms:
+            continue
         for step, entry in read_json(path=path).items():
             records.append(
                 {
@@ -560,10 +572,12 @@ def print_training(*, root: Path) -> None:
     done = {
         arm_dir.name: len(list(arm_dir.glob("*/s*/done.json")))
         for arm_dir in sorted((root / "chains").iterdir())
+        if arm_dir.name in stage_arms
     }
-    failed = len(list((root / "chains").glob("*/*/s*/failure.json")))
+    failed = sum(
+        len(list((root / "chains" / arm).glob("*/s*/failure.json"))) for arm in sorted(stage_arms)
+    )
     print(f"finished chains by arm: {done}; total {sum(done.values())}; failure files {failed}")
-    log = pl.read_ndjson(root / "logs" / "time_log.jsonl")
     print(
         log.group_by("phase")
         .agg(
@@ -588,6 +602,43 @@ def print_training(*, root: Path) -> None:
         log.sort("start").select(pl.col("start") < pl.col("end").shift(1)).to_series().sum()
     )
     print(f"chains that start before the previous chain ended: {starts_before_previous_end}")
+
+
+def print_d1_e200(*, root: Path) -> None:
+    """Print the numbers of stage D1c (K1-E200) that the page quotes."""
+    section(title="Stage D1c: K1-E200 against K1 (exploratory, contrast D-C4)")
+    scores = read_json(path=root / "scores" / "d1_e200.json")
+    contrast = scores["D-C4"]
+    print(
+        f"origin {contrast['origin']}, {contrast['treatment']} minus {contrast['reference']}, "
+        f"{contrast['blocks']} {contrast['block']} blocks, level {contrast['level_pct']}%"
+    )
+    print(
+        f"MAE {contrast['treatment']} {contrast['treatment_mean']:.2f} MW, "
+        f"{contrast['reference']} {contrast['reference_mean']:.2f} MW"
+    )
+    print(
+        f"difference {contrast['estimate']:+.1f} MW; bootstrap {contrast['bootstrap_lower']:+.1f} "
+        f"to {contrast['bootstrap_upper']:+.1f} MW; t {contrast['t_lower']:+.1f} to "
+        f"{contrast['t_upper']:+.1f} MW; wider interval {contrast['wider_lower']:+.1f} to "
+        f"{contrast['wider_upper']:+.1f} MW"
+    )
+    print(f"lower bound on more training: {contrast['lower_bound_on_more_training']}")
+    limit = scores["epoch_limit"]
+    print(
+        f"first steps at the 200-epoch cap: {limit['capped']} of {limit['chains']} chains "
+        f"(share {limit['share']:.2f}); exploratory {scores['exploratory']}"
+    )
+    log = pl.read_ndjson(root / "logs" / "time_log.jsonl").filter(pl.col("phase") == "D1c")
+    print(
+        f"D1c chains in the time log: {log.height}; arms {log['arm'].unique().to_list()}; "
+        f"non-zero exits {(log['exit_code'] != 0).sum()}; GPU-process-hours "
+        f"{log['seconds'].sum() / 3600:.2f}; first start {log['start'].min()}; "
+        f"last end {log['end'].max()}"
+    )
+    failures = len(list((root / "chains" / "k1-e200").glob("*/s*/failure.json")))
+    done = len(list((root / "chains" / "k1-e200").glob("*/s*/done.json")))
+    print(f"K1-E200 finished chains {done}, failure files {failures}")
 
 
 def print_audit_checks(*, root: Path, rows: pl.DataFrame) -> None:
@@ -1062,6 +1113,7 @@ def main() -> None:
     contrasts = print_months(rows=rows, final=final)
     print_seeds(rows=rows)
     print_training(root=root)
+    print_d1_e200(root=root)
     print_audit_checks(root=root, rows=rows)
     winter, winter_mae, winter_season = pick_week(rows=rows, months=WINTER_MONTHS)
     summer, summer_mae, summer_season = pick_week(rows=rows, months=SUMMER_MONTHS)

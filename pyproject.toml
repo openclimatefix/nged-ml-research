@@ -23,7 +23,12 @@ dependencies = [
     "xgboost_forecaster",
     "altair>=6.0.0",
     "deltalake",
-    "holidays>=0.106",
+    # Production pins `holidays==0.107`, and a bundle's manifest records the `holidays` version that
+    # built the bundle, so research uses the same version. Production cannot move to 0.110, which
+    # needs `python-dateutil>=4`, because `botocore` (through `dagster-aws` and `moto`) needs `<3`.
+    # England's holidays are identical in 0.107 and 0.110 for 1990 to 2050. Raise this pin only
+    # after production raises its own.
+    "holidays==0.107",
     "httpx",
     "numpy>=1.24",
     "openpyxl",
@@ -682,10 +687,12 @@ include = [
     "ml-experiments/00779-national-demand-france-part-2-k1-network/*.py",
     "ml-experiments/00799-national-demand-gb-part-2-k1-network/*.py",
     "ml-experiments/00806-solar-a2-calibration-network/*.py",
+    "ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/*.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/e00801_chain.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/e00801_model.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/e00801_train.py",
     "ml-experiments/00780-national-demand-france-part-3-msa-network/*.py",
+    "ml-experiments/00798-france-era5-cams-pretraining-of-k1/*.py",
     "ml-experiments/00781-national-demand-france-part-4-summation-network/*.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_cap_scores.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_export_bundle.py",
@@ -1167,11 +1174,13 @@ include = [
 unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
-# Experiment 799's review markers hash these two files, so a `# ty: ignore` comment would void them.
+# Experiments 799 and 802 hash these files in their review markers, so a `# ty: ignore` comment
+# would void them.
 # Polars types `Series.max()` as a wide union, which `ty` rejects as an argument and as an operand.
 include = [
     "ml-experiments/00799-national-demand-gb-part-2-k1-network/e00799_chain.py",
     "ml-experiments/00799-national-demand-gb-part-2-k1-network/test_e00799_code.py",
+    "ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/e00802_chain.py",
 ]
 
 [tool.ty.overrides.rules]

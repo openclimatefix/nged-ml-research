@@ -757,6 +757,16 @@ list them. The data run to 2026-10-14 23:30 UTC. Evidence: [experiment
 756](00756-gsp-msa-level-following-arms-part-1/result.md), the two GSPs. The confidence is
 medium, and the entry is provisional until the experiment has had its reviews.
 
+**Expect PV_Live's national and 14 licence-area series to be complete from 2020-10 to 2026-05, to
+carry an `updated_at` that cannot date their revisions, and not to add up to the national series (provisional).**
+*Applies to: experiments.* The download of [experiment
+802](00802-national-demand-gb-part-2b-pvlive-oracle/result.md) has all 99,312 half-hours of each of
+the 15 series, with no duplicate key and no negative or night-time (22:00 to 02:59 UTC) value. Every
+`updated_at` lies in one minute of 2026-11-23, so the column does not date each value's revision.
+The sum of the 14 licence areas has a median of 1.025 times the national series, and ranges from
+0.38 to 1.57, so use each area's own series and do not rescale the national value. The confidence is
+medium, and the entry is provisional until the experiment has had its reviews.
+
 ## Weather products
 
 **Find a grid supply point's (GSP's) region in NESO's boundary map or Sheffield Solar's PV_Live by
@@ -973,6 +983,16 @@ named them `init_time=...%2000%3A00...`. Every script that builds a folder name 
 experiments that rebuild ENS summaries. Evidence: [experiment
 751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
 equal experiment 633's stored summaries on the overlap.
+
+**Take the mean of the stamps at `t` and `t + 1 h` for an instantaneous ERA5 variable that you join to
+an ECMWF ensemble (ENS) hourly row labelled `t` (provisional; moderate confidence).** *Applies to:
+experiments.* An ENS hourly row labelled `t` is the mean of half-hour values centred on `t + 30
+min`. Against the national ENS 08:00 UTC values for France from 2020-10-15 to 2024-06-30, the mean
+absolute difference of the 2 m temperature was 0.685 K for the ERA5 stamp alone, 0.627 K with the
+label moved back one hour, and 0.581 K for the mean of the two stamps. Keep the stamp minus one hour
+for ERA5 accumulations (long-wave radiation and precipitation) and for the hourly mean of CAMS 15-minute
+irradiance ([the France pre-training write-up, experiment
+798](00798-france-era5-cams-pretraining-of-k1/result.md)).
 
 ## Wind farms
 
