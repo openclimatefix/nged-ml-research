@@ -80,45 +80,53 @@ best_arm: >-
   averaged): CRPS 7.10 points of capacity over the 14 origin months, against 7.09 for E0 and 7.65
   for A2.
 headline: >-
-  A calibrator network of about 2,000 parameters that rescales A2's forecast ranges brings A2's
-  CRPS to 7.10, within 0.013 points of E0's 7.09 (97.5% interval -0.070 to +0.097), and keeps A2's
-  smaller autumn bias (a gain over E0 of 3.77 points over the four autumn months and 2.63 in
+  A calibrator network of about 2,000 parameters that rescales A2's forecast ranges brings A2's CRPS
+  to 7.10, within 0.013 points of capacity of E0's 7.09 (97.5% interval -0.070 to +0.097), and keeps
+  A2's smaller autumn bias (a gain over E0 of 3.77 points over the four autumn months and 2.63 in
   November 2026). The verdict is `not supported` because the 5% to 95% band holds 95.3% of the
-  observations over the 14 months, 0.3 points above the pre-registered window of 85% to 95%. The
-  calibrators' CRPS is not distinguishable from A2S's (-0.033, -0.125 to +0.053).
+  observations over the 14 months, 0.3 percentage points above the pre-registered window of 85% to
+  95%. The interval for C-med's CRPS minus A2S's (A2S is experiment 796's recalibration) includes
+  zero (-0.033, -0.125 to +0.053).
 lessons: >-
   A second neural network on A2's quantiles removes A2's CRPS harm (A2 minus E0 is +0.56, C-med
-  minus E0 is +0.013), but it does so with bands about 5 points wider than the nominal 90%
-  (95.3% inside the 5% to 95% band over 14 months, 98% to 99% in the first autumn), where the
-  trailing 28-day scaling of experiment 796 (A2S) reaches the same CRPS with 93.4%. The ENS spread
+  minus E0 is +0.013), but its 5% to 95% band holds about 5 percentage points more observations
+  than the nominal 90% (95.3% over 14 months, 98% to 99% in the first autumn), where the trailing
+  28-day scaling of experiment 796 (A2S) reaches the same CRPS with 93.4% of observations inside the
+  band. The ENS spread
   inputs lower the CRPS by 0.026 (95% interval -0.048 to -0.007), the month inputs change nothing
   visible, and training only on refits with at least 10 months of history is 0.038 worse. A2S steps
   at the 24-hour lead edges (1.67 times A2's step statistic, limit 1.5), and the calibrators do
-  not. The learning curve by fold is flat and noisy, so more history does not obviously help.
+  not. The learning curve by fold is noisy: C-med's CRPS minus E0's correlates -0.62 with the number
+  of training rows, but the first two autumns differ in sign (+0.29 and +0.50 in September and
+  October of the first year, -0.31 and -0.40 in the second), so more history may help.
 take_home_message: >-
   A small neural network can repair the forecast ranges of the solar forecast that learns from
   satellite and reanalysis weather: the repaired forecast scores as well as the forecast that
   learns from ensemble weather forecasts (within 0.013 points of capacity), and it keeps the smaller
   autumn bias. The repaired ranges are wider than they need to be, however, with 95.3% of
-  observations inside a band that should hold 90%, so the experiment is recorded as not supported
-  by a 0.3-point miss of the pre-registered window of 85% to 95%. A simple rescaling from the last
-  28 days of errors (experiment 796) scores the same.
+  observations inside a band that should hold 90%. The verdict is not supported because 95.3% is
+  0.3 percentage points above the pre-registered window of 85% to 95%. A simple rescaling from the
+  last 28 days of errors (experiment 796) scores within 0.03 points of capacity, with 93.4% of
+  observations inside the band.
 production_status: not-for-production
 adopted_in: none
 advice:
   - >-
     Put a coverage target (about 90% inside the 5% to 95% band) into the loss or the stopping
-    rule of any calibrator on A2, because the pinball loss alone gave 95.3% over 14 months and
-    98% to 99% in the first autumn (coverage table).
+    rule of any calibrator on A2, because the pinball loss alone left 95.3% of observations inside
+    the band over 14 months and 98% to 99% in the first autumn (coverage table).
   - >-
-    Compare any new recalibration of A2 against A2S first, because the calibrators' CRPS gain over
-    A2S is within the interval (C-med minus A2S -0.033, -0.125 to +0.053).
+    Compare any new recalibration of A2 against A2S (experiment 796's trailing 28-day rescaling)
+    first, because the interval for C-med's CRPS minus A2S's includes zero (-0.033, -0.125 to
+    +0.053).
   - >-
     Keep the ENS spread inputs and drop the month inputs of a calibrator on A2, because the spread
-    lowers CRPS by 0.026 and the month inputs change it by less than 0.05 (ablation contrasts).
+    inputs lower CRPS by 0.026 and dropping the month inputs lowers it by 0.017 to 0.048, within
+    the intervals (ablation contrasts).
   - >-
-    Do not restrict a calibrator's training rows to refits with at least 10 months of history,
-    because that is 0.038 worse over 14 months (C-med-late contrast).
+    Do not restrict a calibrator's training rows to refits of A2 that had at least 10 months of
+    history, because that gave a CRPS 0.038 points of capacity worse over 14 months (C-med-late
+    contrast).
   - >-
     Read the coverage by month, not only over the block, before judging a calibrator, because the
     block figure hid 98% to 99% coverage in the first autumn (coverage-by-month table).
@@ -127,41 +135,49 @@ advice:
 We asked whether a small neural network can repair the forecast ranges of a solar forecast after the
 fact. The forecast is arm A2 of [experiment
 795](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md): a neural network
-that trains on estimates of past weather (CAMS satellite-derived irradiance and ERA5 reanalysis) and
-is fed the European Centre for Medium-Range Weather Forecasts' 51-member ensemble forecast (ENS)
-when it forecasts. A2's median has a smaller autumn bias than the median of arm E0, the same network
-trained on ENS, but A2's ranges are too narrow. We trained a calibrator, a neural network of about
-2,000 parameters, that reads A2's 11 quantiles, the spread of the ENS members, the lead, the sun's
-elevation, and the month, and outputs new quantiles. We trained one calibrator per month on
-forecasts that A2 had made earlier, and scored each on the next month's runs. **The calibrators
-bring the CRPS (the continuous ranked probability score, a score for the whole forecast range;
-smaller is better) to within 0.013 points of capacity of E0's for the candidate that keeps A2's
-median (C-med), and they keep A2's smaller autumn bias, but the verdict is `not supported`: C-med's
-5% to 95% band holds 95.3% of the observations over the 14 months, and the pre-registered window was
-85% to 95%.** The calibrators trade a wider band for a CRPS equal to E0's. Over November 2026 the
-same band holds 92.2% (C-med) and 92.5% (C-all) of the observations, inside the window.
+that trains on estimates of past weather (CAMS, the Copernicus Atmosphere Monitoring Service's
+satellite-derived irradiance, and ERA5, the reanalysis that rebuilds past weather on a grid from
+observations) and is fed the European Centre for Medium-Range Weather Forecasts' 51-member ensemble
+forecast (ENS) when it forecasts. A2's median is closer to the observed power in September and
+October than the median of arm E0, the same neural network trained on ENS (mean error 1.69 against
+5.46 points of capacity, the percentage of a farm's capacity), but A2's ranges are too narrow. We
+trained a calibrator, a neural network of about 2,000 parameters, that reads A2's 11 quantiles, the
+spread of the ENS members, the lead, the sun's elevation, and the month, and outputs new quantiles.
+We trained one calibrator per month on forecasts that A2 had made earlier, and scored each on the
+next month's 00 UTC forecast runs. Success required a CRPS (the continuous ranked probability score,
+a score for the whole forecast range; smaller is better) no more than 0.10 points of capacity above
+E0's, the share of observations inside the 5% to 95% band within 85% to 95%, and the smaller autumn
+bias kept. We tested two candidates: C-med, which leaves A2's median unchanged, and C-all, which can
+also shift the median.
 
-**Every block except November 2026 (K) was scored before for A2 and E0, and experiment 796 scored K
-for A2, E0, and A2S.** The idea of a calibrator on A2 comes from those scores. The settings, the
-margin, and the verdict mapping were fixed in the plan before any calibrator number existed, and
-nothing changed after the first score. K is fresh for the calibrator arms only. The page reports the
-pre-registered mapping and does not read the numbers differently after the fact.
+**The verdict is `not supported`: C-med's 5% to 95% band holds 95.3% of the observations over the 14
+origin months (September 2025 to October 2026), and the pre-registered window was 85% to 95%.**
+C-med's CRPS is within 0.013 points of E0's 7.09, and C-med keeps A2's smaller autumn bias. C-med
+reaches E0's CRPS with a band wider than nominal. C-all's CRPS is 0.088 above E0's (7.18) with a
+band that holds 95.2%. In November 2026, the final month, the band holds 92.2% (C-med) and 92.5%
+(C-all) of the observations, inside the 85% to 95% window.
+
+**Experiments 795 and 796 had already scored every block for A2 and E0, and A2S had been scored on
+every block too, so the blocks are new only for the calibrator arms.** The idea of a calibrator on
+A2 comes from those scores. The settings, the margin, and the verdict mapping were fixed in the plan
+before any calibrator number existed. Nothing changed after the first score.
 
 ## Verdict
 
-**The verdict is `not supported`, by a miss of 0.3 points on one condition.** The score is the
-daylight CRPS in points of stored effective capacity, over the daylight half-hours (sun at least 5
-degrees up) of the six metered solar farms, on 00 UTC runs at leads of 12 to 347.5 hours. The arms
-are:
+**The verdict is `not supported`: C-med misses the coverage window by 0.3 percentage points, and
+C-all misses it by 0.2.** The score is the daylight CRPS in points of stored effective capacity (the
+percentage of each farm's stored capacity). Scored rows are the daylight half-hours (sun at least 5
+degrees up) of the six metered solar farms. They come from 00 UTC runs at leads of 12 to 347.5
+hours. The arms are:
 
 - **E0:** trained and fed on ENS (experiment 795's control).
 - **A2:** trained on CAMS and ERA5, fed ENS (experiment 795's reference).
-- **A2S:** A2 with its offsets from the median multiplied by factors learned from A2's own last 28
-  days of errors ([experiment 796](../00796-solar-a2-band-recalibration/result.md)).
-- **E0B:** E0 multiplied by its trailing 28-day bias ratio (experiment 795's best production-ready
-  forecast without new data).
-- **C-med:** the calibrator, which rescales A2's offsets from its median and leaves A2's median
-  unchanged. Five seeds, averaged.
+- **A2S:** A2 with its quantiles' offsets from A2's median multiplied by factors learned from A2's
+  own last 28 days of errors ([experiment 796](../00796-solar-a2-band-recalibration/result.md)).
+- **E0B:** E0 multiplied by its trailing 28-day bias ratio (the production-ready reference of
+  experiment 795 that needs no new data).
+- **C-med:** the calibrator, which rescales the offsets of A2's quantiles from A2's median and
+  leaves A2's median unchanged. Five seeds, averaged.
 - **C-all:** the calibrator, which also shifts the whole band, so A2's median moves. Five seeds,
   averaged.
 
@@ -178,8 +194,8 @@ outside D), D (the four autumn months: September and October of 2025 and 2026), 
 | C-med | 7.10 (6.91 to 7.28) | 6.77 (6.53 to 7.01) | 7.93 (7.67 to 8.20) | 6.59 (5.09 to 7.66) |
 | C-all | 7.18 (6.98 to 7.37) | 6.85 (6.60 to 7.09) | 7.99 (7.73 to 8.28) | 6.61 (5.05 to 7.71) |
 
-**Both point estimates are inside the +0.10 margin, and C-med's CRPS is not distinguishable from
-A2S's.** H is the CRPS of the candidate minus the CRPS of E0, so a positive value means the
+**Both point estimates are inside the +0.10 margin, and the interval for C-med's CRPS minus A2S's
+includes zero.** H is the CRPS of the candidate minus the CRPS of E0, so a positive value means the
 candidate is worse, and the margin is +0.10. Over Y (97.5% intervals, inflated by the square root of
 4/3): C-med +0.013 (-0.070 to +0.097), C-all +0.088 (-0.003 to +0.177). Supporting readings (95%):
 C-med over Y10 +0.010 (-0.069 to +0.087), over D +0.020 (-0.136 to +0.188), over K -0.055 (-0.254 to
@@ -189,12 +205,12 @@ C-med over Y10 +0.010 (-0.069 to +0.087), over D +0.020 (-0.136 to +0.188), over
 to -0.014). Against A2 over Y (95%): C-med -0.548 (-0.677 to -0.424), C-all -0.472 (-0.629 to
 -0.325).
 
-**Coverage of the 5% to 95% band: the calibrators' bands are about 5 points wider than the nominal
-90%.** "Inside90" is the percentage of scored half-hours where observed power lies between the 5th
-and the 95th percentile of the forecast. The ideal is 90; a smaller figure means the band is too
-narrow, and a larger figure means it is too wide. "Above q99" is the percentage of observations
-above the 99th percentile; the ideal is 1. Each month's share is taken first, and the block value is
-the equal-weight mean over the block's months.
+**Coverage of the 5% to 95% band: the calibrators' bands hold about 5 percentage points more of the
+observations than the nominal 90%.** "Inside90" is the percentage of scored half-hours where
+observed power lies between the 5th and the 95th percentile of the forecast. The ideal is 90; a
+smaller figure means the band is too narrow, and a larger figure means it is too wide. "Above q99"
+is the percentage of observations above the 99th percentile; the ideal is 1. Each month's share is
+taken first, and the block value is the equal-weight mean over the block's months.
 
 | Arm | Inside90 Y | Inside90 D | Inside90 K | Above q99 Y | Above q99 D | Above q99 K |
 |---|---|---|---|---|---|---|
@@ -205,22 +221,23 @@ the equal-weight mean over the block's months.
 | C-med | 95.3 | 96.5 | 92.2 | 0.62 | 0.44 | 2.01 |
 | C-all | 95.2 | 96.7 | 92.5 | 0.57 | 0.35 | 1.77 |
 
-**The pre-registered coverage window is 85% to 95% over Y, and C-med misses it by 0.3 points.**
-C-med holds 95.3% over Y and C-all 95.2%, against 88.9% for E0, 93.4% for A2S, and 71.6% for A2.
-Both calibrators pass the other conditions: H over Y and over D is under the margin, the share above
-q99 is 0.62% (C-med) and 0.57% (C-all) against the 2.5% limit, and the step check passes. The failed
-condition puts both candidates in row g of the verdict mapping, which reads `not supported`. Over K
+**The pre-registered coverage window is 85% to 95% over Y, and C-med misses it by 0.3 percentage
+points.** C-med holds 95.3% over Y and C-all 95.2%, against 88.9% for E0, 93.4% for A2S, and 71.6%
+for A2. For both calibrators, the point estimates of H over Y and over D are under the margin, the
+share above q99 is 0.62% (C-med) and 0.57% (C-all) against the 2.5% limit, and the step check
+passes. The coverage condition fails for both, so both candidates fall to the catch-all row g of the
+[verdict mapping](#verdict-mapping), which reads `not supported`. C-all would also miss `supported`
+on its interval alone, because the upper bound of its H over Y is +0.177, above the margin. Over K
 the bands hold 92.2% (C-med) and 92.5% (C-all) of the observations, inside the window, so a reader
-can judge how much the 0.3-point miss over Y matters. The page does not argue for or against
-production use.
+can judge how much the miss over Y matters.
 
-**The calibrators' coverage swings with the season: they are widest in the first autumn.** The table
-gives the coverage of every arm by origin month, in the 14 months of Y and then November 2026. Year
-1 is the first run year, and year 2 the second. The first autumn's calibrators trained on 11 to 13
-months of A2 forecasts, from refits that had themselves trained on only 6 to 16 months of history,
-and their bands are wide in autumn and winter of year 1 (C-med 98% to 99% in September to December
-of year 1), close to 90% in spring (C-med 91% to 92% in March to May), and a little wide in summer
-(93% to 96%). In year 2 the same months are at 96% (September), 92% (October), and 92% (November).
+**The calibrators' bands are widest in the first autumn, and C-med's coverage is close to 90% in
+spring.** Year 1 is September 2025 to August 2026, and year 2 begins in September 2026. The
+calibrators of the first autumn trained on 11 to 13 months of A2 forecasts, which came from refits
+that had themselves trained on only 6 to 16 months of history. C-med's coverage is 98% to 99% in
+September to December of year 1, 91% to 92% in March to May, and 93% to 96% in summer. In year 2 the
+coverage in the same months is 96% (September), 92% (October), and 92% (November). The table gives
+each arm's coverage by origin month, except E0B, for the 14 months of Y and then November 2026.
 
 | Origin month | Scored half-hours | E0 | A2 | A2S | C-med | C-all |
 |---|---|---|---|---|---|---|
@@ -240,9 +257,9 @@ of year 1), close to 90% in spring (C-med 91% to 92% in March to May), and a lit
 | Oct Y2 | 37,543 | 87.4 | 70.7 | 93.6 | 92.4 | 92.7 |
 | Nov Y2 | 26,173 | 86.1 | 69.8 | 91.1 | 92.2 | 92.5 |
 
-By meteorological season (autumn is September to November; the six autumn months are September to
-November of year 1, and September to November of year 2, the last being K; the months within a
-season are weighted equally):
+The next table groups the months by meteorological season. Autumn is September to November, so its
+six months are September to November of year 1 and of year 2 (November of year 2 is K). Each month
+has equal weight within a season.
 
 | Season | E0 | A2 | A2S | C-med | C-all |
 |---|---|---|---|---|---|
@@ -251,14 +268,16 @@ season are weighted equally):
 | Spring (3 months) | 90.3 | 72.4 | 92.9 | 91.7 | 91.4 |
 | Summer (3 months) | 93.6 | 72.0 | 92.2 | 94.5 | 94.1 |
 
-**The autumn bias fix survives for C-med and shrinks for C-all.** B is the bias statistic: the mean
-over the months of the absolute monthly mean error of the median, in points of capacity. Over D, B
-is 5.46 for E0, 1.69 for A2 (and for A2S and C-med, which keep A2's median), and 3.51 for C-all. The
-bias gain, B(E0) minus B(x), over D (97.5% interval) is +3.77 (+0.89 to +5.09) points for C-med and
-+1.95 (+0.50 to +2.79) for C-all. Over K (95%): C-med +2.63 (+0.74 to +4.53) and C-all +0.73 (-0.79
-to +2.26). C-all shifts the median, so it gives back part of A2's gain, as the plan predicted.
-Direction: the signed error is the median minus the observed power, so a negative value means the
-forecast is too low. Over D, E0's signed mean error is -5.46 points (a forecast too low in every
+**The autumn bias gain survives for C-med and shrinks for C-all.** B is the bias statistic: the mean
+over the months of the absolute monthly mean error of the median, in points of capacity (smaller is
+better). Over D, B is 5.46 for E0, 1.69 for A2 (and for A2S and C-med, which keep A2's median), and
+3.51 for C-all. The bias gain, B(E0) minus B(x), over D (97.5% interval) is +3.77 (+0.89 to +5.09)
+points for C-med and +1.95 (+0.50 to +2.79) for C-all. Over K (95%): C-med +2.63 (+0.74 to +4.53)
+and C-all +0.73 (-0.79 to +2.26). C-all shifts the median, so it keeps only part of A2's bias gain,
+as the plan predicted.
+
+The signed error is the median minus the observed power, so a negative value means the forecast is
+too low. Over D, E0's signed mean error is -5.46 points (a forecast too low in every
 autumn month), A2's is +0.40 (months of both signs, which is why B is larger than the signed mean),
 and C-all's is -3.51. Over Y the signed means are -1.68 (E0), +0.27 (A2, A2S, C-med), and -1.02
 (C-all).
@@ -275,14 +294,15 @@ and C-all's is -3.51. Over Y the signed means are -1.68 (E0), +0.27 (A2, A2S, C-
 B and the mean absolute error (MAE) of the median are in points of capacity; smaller is better. A2S
 and C-med have A2's median, so their B and MAE equal A2's to 1e-9.
 
-**Against A2S, the existing recalibration, the calibrators gain nothing in CRPS and add a smoother
-band.** The CRPS gap between C-med and A2S over Y is -0.033 (-0.125 to +0.053), and its interval
-includes zero, so the CRPS gain over A2S is within the interval. A2S's bands hold 93.4% of the
-observations over Y, closer to 90% than C-med's 95.3%. A2S's widths step at the 24-hour edges of its
-lead bands (the edge ratio below is 1.67 against A2's, and the pre-registered limit is 1.5), while
-the calibrators do not (0.82 for C-med). A2S needs the last 28 days of observed power at each run,
-and the calibrators need none, but a calibrator needs A2's forecasts from earlier refits to train
-on, and so 100 extra A2 refits in this experiment.
+**Against A2S, the existing recalibration, the calibrators show no CRPS gain, and their bands do not
+step at the 24-hour lead edges.** The CRPS gap between C-med and A2S over Y is -0.033 (-0.125 to
++0.053), and the interval includes zero. A2S's bands hold 93.4% of the observations over Y, closer
+to 90% than C-med's 95.3%. A2S's band widths step at the 24-hour edges of its lead bands: its step
+ratio at the edges is 1.67 times A2's, and the pre-registered limit is 1.5. The ratio for C-med is
+0.82. C-med's 99th-percentile width change between adjacent half-hours is 1.07 times A2's, against
+0.99 for A2S, so C-med is slightly rougher on that measure. A2S needs the last 28 days of observed
+power at each run, and the calibrators need none. A calibrator needs A2's forecasts from earlier
+refits to train on, which took 100 extra A2 refits in this experiment.
 
 | Arm | Tails over Y: q01 | q05 | q95 | q99 | Below q05 (%) |
 |---|---|---|---|---|---|
@@ -296,8 +316,9 @@ on, and so 100 extra A2 refits in this experiment.
 The columns q01 to q99 are the pinball loss at that quantile level, in points of capacity (smaller
 is better). "Below q05" is the percentage of observations below the 5th percentile; the ideal is 5.
 
-**The ablations separate the inputs that matter from the inputs that do not.** The cells show the
-CRPS (points of capacity) and inside90; compare them with C-med and C-all above.
+**The ENS spread inputs lower the CRPS slightly, and the month inputs do not help.** The cells show
+the CRPS (points of capacity) and inside90 (the percentage inside the band); compare them with C-med
+and C-all above.
 
 | Arm | CRPS Y | CRPS D | CRPS K | Inside90 Y | Inside90 K |
 |---|---|---|---|---|---|
@@ -306,19 +327,19 @@ CRPS (points of capacity) and inside90; compare them with C-med and C-all above.
 | C-med-nospread (no ENS spread inputs) | 7.13 | 7.96 | 6.57 | 95.2 | 90.2 |
 | C-med-late (mature refits only) | 7.14 | 7.91 | 6.65 | 93.1 | 86.7 |
 
-- **The month inputs do nothing visible.** C-med minus C-med-nm (the same arm without the two month
-  inputs, three seeds) over Y is -0.017 (-0.056 to +0.025), and C-all minus C-all-nm is -0.048
-  (-0.111 to +0.019), both under the pre-registered cap of 0.10, so the month cap does not apply.
+- **Dropping the month inputs does not raise the CRPS.** C-med-nm (the same arm without the two
+  month inputs, three seeds) minus C-med over Y is -0.017 (-0.056 to +0.025), and C-all-nm minus
+  C-all is -0.048 (-0.111 to +0.019). Both gaps are under the pre-registered cap of 0.10, so the
+  month cap does not apply.
 - **The ENS spread inputs help a little.** C-med (three seeds) minus C-med-nospread over Y is -0.026
-  (-0.048 to -0.007) (95%), so the four spread inputs lower the CRPS by 0.026 points, and the claim
-  "A2's own quantiles and the lead suffice" is not supported at that precision.
+  (-0.048 to -0.007) (95%), so the four spread inputs lower the CRPS by 0.026 points of capacity.
 - **Training only on mature refits is worse.** C-med-late minus C-med (three seeds) over Y is +0.038
   (+0.009 to +0.067): dropping the training rows of the four earliest refits (2024-10 to 2025-01)
   raises the CRPS by 0.038 points.
 
-**The five seeds agree on the sign.** H over Y of single seeds runs from +0.027 to +0.045 for C-med
-(the average of the five tables is +0.013) and from +0.094 to +0.142 for C-all (average +0.088), so
-averaging the seeds lowers the CRPS by about 0.02 to 0.03 points.
+**All five seeds put both calibrators slightly worse than E0.** H over Y of single seeds runs from
++0.027 to +0.045 for C-med (the average of the five tables is +0.013) and from +0.094 to +0.142 for
+C-all (average +0.088), so averaging the seeds lowers the CRPS by about 0.02 to 0.03 points.
 
 ## Figures
 
@@ -328,39 +349,43 @@ run, chosen as the captions say.
 ![Reliability of E0, A2, and each calibrator over the 14 origin months](reliability.svg)
 
 **Reliability: A2's quantiles sit far from the dashed line, and the calibrators' sit close to it, a
-little low in the lower quantiles and a little high in the upper ones.** A line above the dashed
-line means that the quantile is set too low.
+little low in the lower quantiles and a little high in the upper ones.** The vertical axis is the
+share of observations below the quantile, so a line above the dashed line means that the quantile is
+set too high.
 
 ![Each candidate's CRPS minus E0's by block of origin months, with intervals and the margin](contrasts.svg)
 
-**Contrasts: both calibrators sit inside the margin of +0.10 as point estimates, and their intervals
-are wide.** The dot is the estimate, the bar the interval, and the dashed line the margin.
+**Contrasts: both calibrators sit inside the margin of +0.10 as point estimates, and the
+calibrators' intervals are wide (about 0.17 points of capacity over Y).** The dot is the estimate,
+the bar the interval, and the dashed line the margin.
 
 ![Training and validation loss of one calibrator fit per candidate](loss-curves.svg)
 
-**Loss: the validation loss (dashed) stops falling after epoch 3 or 4, and the stored network is the
-one with the lowest validation loss.** One fold (March 2026) and one seed (the first). The
-validation set is the last 61 days of the fold's training pool.
+**Loss: the validation loss (dashed) stops falling after epoch 3 or 4, and the stored neural network
+is the one with the lowest validation loss.** The figure shows one fold (the calibrator for origin
+month March 2026) and one seed (the first). Solid lines show the training loss, and dashed lines the
+validation loss. The validation set is the last 61 days of the fold's training pool.
 
 ![Step check of the band width between adjacent half-hours](step-check.svg)
 
-**Step check: the calibrators' band widths change at most 1.10 times as fast as A2's, and A2S steps
-at the 24-hour lead edges.**
+**Step check: the band widths of the two deciding calibrators change at most 1.09 times as fast as
+A2's, and A2S steps at the 24-hour lead edges.**
 
 ![Example forecasts of A2, C-med, and C-all against observed power at one farm](example-forecasts.svg)
 
-**Example forecasts: two 7-day panels for each candidate from one run, and A2's median hides behind
+**Example forecasts: two 7-day panels for each candidate from one run, and A2's median overlaps
 C-med's.** The farm carries a letter from P to U drawn at random, never one of the site labels A to
-F that the repository uses elsewhere. The run starts in October 2025. At this farm the observed
+F that the repository uses elsewhere. The run starts in autumn 2025. At this farm the observed
 power is near zero on days 4 to 7 while all the medians forecast 30% to 50% of capacity.
 
 ## Checks
 
 - **Known answers: passed.** The code reproduces experiment 795's E0 and A2 figures over D and Y (B,
-  MAE, and CRPS) and experiment 796's A2S CRPS (7.8942 over D, 7.1332 over Y) to 0.001: 24 of 24
-  match. The read of experiment 796's A2S tables bypassed its `load_arm`, which refuses the stored
-  files because of a stale code stamp; the manager approved reading the Parquet files directly, and
-  the known-answer match gates the verdict.
+  MAE, and CRPS) and experiment 796's A2S figures (B, MAE, and CRPS over D and Y) to 0.001, and
+  E0B's: 24 of 24 values match (A2S's CRPS is 7.8942 over D and 7.1332 over Y). The read of
+  experiment 796's A2S tables bypassed its `load_arm`, which refuses the stored files because of a
+  stale code stamp; the manager approved reading the Parquet files directly, and the known-answer
+  match gates the verdict.
 - **Median control: passed.** The largest gap between the median of C-med, C-med-nm, C-med-nospread,
   C-med-late, or C-med (three seeds) and A2's median is 1.8e-15 megawatts.
 - **Synthetic checks: passed.** A calibrator trained on synthetic bands whose width grows with the
@@ -373,47 +398,56 @@ power is near zero on days 4 to 7 while all the medians forecast 30% to 50% of c
   spreads come from the row's own run.
 - **Folder check: passed.** The contents of every file of experiments 795 and 796 were hashed before
   the first phase, before each scoring phase, and after the last, and did not change.
-- **Step check: passed for both calibrators.** For each arm, the 99th percentile of the relative
-  width change between adjacent half-hours and the mean change at 24-hour lead edges, each as a
-  ratio to A2's (pre-registered limit 1.5). A2S fails at the edges.
+- **Step check: passed for both calibrators.** The table gives, for each arm, the 99th percentile of
+  the relative width change between adjacent half-hours and the mean change at 24-hour lead edges,
+  each as a ratio to A2's (pre-registered limit 1.5). A2S fails at the edges.
 
 | Arm | 99th percentile of the width change, ratio to A2 | Change at the 24-hour edges, ratio to A2 | Check |
 |---|---|---|---|
 | A2 | 1.00 | 1.00 | pass |
 | A2S | 0.99 | 1.67 | fail |
 | E0 | 1.02 | 0.80 | pass |
-| Cmed | 1.07 | 0.82 | pass |
-| Call | 1.09 | 0.87 | pass |
-| CmedNM | 1.10 | 0.88 | pass |
-| CallNM | 1.10 | 0.89 | pass |
-| CmedNS | 1.07 | 0.91 | pass |
-| CmedLate | 1.05 | 0.79 | pass |
+| C-med | 1.07 | 0.82 | pass |
+| C-all | 1.09 | 0.87 | pass |
+| C-med-nm | 1.10 | 0.88 | pass |
+| C-all-nm | 1.10 | 0.89 | pass |
+| C-med-nospread | 1.07 | 0.91 | pass |
+| C-med-late | 1.05 | 0.79 | pass |
 
-- **Median minus mean, per farm.** The median of A2 (and so of C-med) is 0.29 to 0.71 points of
-  capacity above the mixture mean across the six farms, ranked from the lowest to the highest and
-  without farm names. C-all's gap is the same to two decimals.
-- **Error of the median beside every CRPS contrast.** The MAE of the median is in the bias table
-  above: C-med's equals A2's (13.37 over Y), E0's is 13.69, and C-all's is 13.54. The direction of
-  every CRPS contrast and of its MAE counterpart agrees: C-med and A2S are better than E0 on MAE and
-  no worse on CRPS.
-- **Leave one farm out.** H over Y with each farm removed (without refitting) runs from -0.011 to
-  +0.054 for C-med and from +0.064 to +0.130 for C-all. The sign of C-all's H never changes. C-med's
-  changes for the one farm that, removed, gives -0.011; the verdict reads the same with every farm
-  in or out.
-- **Calibrator fits.** 75 fits per deciding candidate, mean best epoch 3.0 (C-med) and 2.5 (C-all),
-  of at most 30 epochs allowed, stopped early on the validation set; the share of rows whose
-  quantiles cross before the sort is 1.95% (C-med) and 1.52% (C-all) on average. The training rows
-  per fold run from 441,407 (September 2025) to 1,159,409 (November 2026), and the mean factor that
-  the calibrator multiplies A2's offsets by is 2.08.
-- **Audit triggers.** Two triggers of the `ml-experiment` skill fired, and no audit was run. Trigger
-  3 (the CRPS contrast and the same contrast on the error of the median point in different
-  directions) fired for C-med against E0 over Y: the CRPS gap is +0.013 (C-med slightly worse,
-  interval including zero) and the MAE gap is -0.32 (C-med better). The direction is the starting
-  point of the experiment, because A2's median is better than E0's and the calibrator leaves it
-  alone. Trigger 2 (a result contradicting its own prediction) fired for coverage: the plan
-  predicted 89% to 93% of observations inside the band over Y, and the calibrators hold 95.3%
-  and 95.2%. The tested explanation is in the coverage-by-month table: the calibrators' bands are
-  widest in the first autumn and winter. The manager decides whether either trigger needs an audit.
+- **Median minus mean, per farm: the median is above the mean at every farm.** The median of A2 (and
+  so of C-med) is 0.29 to 0.71 points of capacity above the mean of the forecast distribution at the
+  six farms, shown without farm names. C-all's gap is the same to two decimals.
+- **Error of the median beside every CRPS contrast: against E0 the directions differ.** The MAE of
+  the median is in the bias table above. Against E0 over Y, C-med is 0.013 worse on CRPS and 0.31
+  better on MAE (13.37 against 13.69), C-all is 0.088 worse on CRPS and 0.15 better on MAE (13.54),
+  and A2S is 0.04 worse on CRPS and 0.31 better on MAE.
+- **Leave one farm out: H over Y keeps its place under the margin, and C-med's sign flips for one
+  farm.** H over Y with each farm removed (without refitting) runs from -0.011 to +0.054 for C-med
+  and from +0.064 to +0.130 for C-all, so C-all's maximum is above the +0.10 margin. The sign of
+  C-all's H never changes. C-med's H changes sign for the one farm that, removed, gives -0.011. Only
+  H was recomputed, not the coverage that decides the verdict.
+- **Calibrator fits.** Each deciding candidate has 75 fits (15 folds times 5 seeds). The mean best
+  epoch is 3.0 (C-med) and 2.5 (C-all) of at most 30 epochs allowed, because training stops early
+  on the validation set. On average 1.95% (C-med) and 1.52% (C-all) of rows have quantiles that
+  cross before the sort. In the fit with the most crossings, C-med-nospread has 91.9% of its rows
+  crossing, against a mean of 5.3% for that arm. The training rows per fold run from 441,407
+  (September 2025) to 1,159,409 (November 2026). The mean factor that C-med multiplies A2's offsets
+  by is 2.08, and C-all's is 2.04.
+- **Audit triggers: five fired, and no audit has run.** The `ml-experiment` skill requires an audit
+  when a trigger fires, and the plan said an audit would run if one fired. The audit has not run
+  yet, and the manager decides whether it does.
+    - **Trigger 3 (CRPS and median error point in different directions)** fired for C-med and C-all
+      against E0 over Y, with the numbers in the bullet above. The direction is the starting point
+      of the experiment, because A2's median is better than E0's and C-med leaves that median alone.
+    - **Trigger 2 (a result contradicts its own prediction)** fired for coverage. The plan predicted
+      89% to 93% of observations inside the band over Y, and the calibrators hold 95.3% and 95.2%.
+      The share above q99 also missed its prediction (about 1.5% predicted, 0.62% for C-med). The
+      coverage-by-month table describes where the bands are wide, and the page has not tested why.
+    - **Trigger 4 (leaving one farm out flips a sign)** fired for C-med, whose H over Y has sign
+      -0.011 with one farm removed.
+    - **Trigger 5 (a nested arm with less input beats its parent)** fired for the month inputs:
+      C-med-nm has CRPS 7.087 against C-med's 7.104 (three seeds), and C-all-nm 7.133 against
+      C-all's 7.180. The differences are inside the intervals.
 
 ## Data bugs found and how they were corrected
 
@@ -421,32 +455,36 @@ power is near zero on days 4 to 7 while all the medians forecast 30% to 50% of c
   792's tables: `tcc_sd` is missing for every run before that date. The calibrator does not use the
   column, and the code asserts that no input holds a null or a NaN in any training or scored row.
 - **The capacity that A2's tables are scaled by (`new_mw`) is 2% to 12% above the stored effective
-  capacity at every farm.** Found by the plan review. A2's median exceeds the stored capacity on
-  1,264 rows of seed 310. The calibrator, like experiments 795 and 796, uses `new_mw` for its
-  inputs, loss, and clip, and scoring is in points of the stored capacity.
+  capacity at every farm, on 96.9% of rows.** Found by the plan review. A2's median exceeds the
+  stored capacity on 1,264 rows of seed 310. The calibrator, like experiments 795 and 796, uses
+  `new_mw` for its inputs, loss, and clip, and scoring is in points of the stored capacity.
 - **The stored A2 table holds every half-hour of every run, not only the scored rows.** Found when
   the median check failed on its first real run (A2's table for September 2025 has 61,032 rows and
-  the scored rows number 49,037). The check compared row counts of the whole table, which is wrong;
-  the corrected check restricts A2's table to the scored rows and compares in both directions.
-- **Experiment 796's loader refuses its own stored A2S tables.** Its code stamp hashes files that
-  have since changed. We read the Parquet files directly, and the known-answer match against 796's
-  committed numbers gates the verdict.
+  the scored rows number 49,037). The check compared row counts of the whole table, so the check
+  itself was wrong; the corrected check restricts A2's table to the scored rows and compares in both
+  directions.
+- **Experiment 796's loader refuses its own stored A2S tables.** Experiment 796's code stamp hashes
+  files that have since changed. We read the Parquet files directly, and the known-answer match
+  against 796's committed numbers gates the verdict.
 - **A stretch of zero observed power.** In the example figure's run, one farm reports power near
-  zero on 4 consecutive days in the middle of a sunny forecast. The scored rows already exclude the
-  half-hours that the cleaning rule flags, so this stretch is in the scored rows. We did not
+  zero on 4 consecutive days in the middle of a sunny forecast. The cleaning rule that
+  removes flagged half-hours from the scored rows did not flag this stretch, so it is in the scored
+  rows. We did not
   investigate its cause and did not remove it.
 
-## What the experiment cost
+## Compute used
 
-The 100 extra A2 refits took 0.53 GPU-process-hours (the plan projected 0.83; the stop line
-was 1.5), with a host peak of 3.0 GB and a GPU peak of 0.43 GB. The 330 calibrator fits and the row
+The 100 extra A2 refits took 0.53 GPU-process-hours (the plan projected 0.83; the stop line was
+1.5), with a host peak of 3.0 GB and a GPU peak of 0.43 GB. The 330 calibrator fits and the row
 builds took 0.96 CPU-process-hours (the plan projected about 5.5; the stop line was 7.0), with a
-peak of 2.7 GB resident per worker. The smoke run projected 10.4 CPU-process-hours from 72,000 rows
-and 2 epochs, and the projection was an upper bound dominated by fixed costs, as the manager judged.
+peak of 2.8 GB (2.6 GiB) resident per worker. The smoke run projected 10.4 CPU-process-hours from
+72,000 rows and 2 epochs, and the projection was an upper bound dominated by fixed overhead, as the
+manager judged.
 
 ## What a production version would need
 
-See "What a production port would need" in the Method section.
+The production requirements are listed under [What a production port would
+need](#what-a-production-port-would-need) in the Method section.
 
 ## What was not done
 
@@ -454,18 +492,20 @@ See "What a production port would need" in the Method section.
   experiments.
 - **Longer ENS history.** The ENS tables begin in 2024-04; ENS exists from 2020, and the
   learning-curve reading below does not show that more months would help.
-- **The learning curve is flat and noisy.** C-med's CRPS minus E0's, by fold, runs from -0.40 to
-  +0.50 with no trend in the number of training rows (441,407 to 1,092,839 for the 14 folds of Y),
-  which does not support the guess that more history would close a gap. A2's own MAE and band width
-  by refit month show no trend either (8.7 to 17.5 points of capacity MAE; 22 to 45 band width), and
-  the 10 extra refits give 8.6 to 19.9.
+- **The learning curve is noisy, and its trend points to more history helping.** C-med's CRPS minus
+  E0's, by fold, runs from -0.40 to +0.50 over 441,407 to 1,092,839 training rows (the 14 folds of
+  Y), and the correlation with the number of training rows is -0.62. The same months differ between
+  years: September and October of year 1 are +0.29 and +0.50, and of year 2 are -0.31 and -0.40.
+  The season is the same in both pairs, so the gap between C-med and E0 narrows with more history in
+  these months. A2's own MAE by refit month shows no trend (8.7 to 17.5 points of capacity), and
+  the 10 extra refits give MAE 8.6 to 19.9.
 
 ## What the next experiment should answer
 
-Whether the width of the bands, not their calibration, is what a user needs: C-med's CRPS equals
-E0's with bands 5 points wider than nominal, and A2S reaches the same CRPS with bands 3 points
-wider. A next experiment can add a coverage target to the calibrator's loss, or train it on a longer
-ENS history, and score both against A2S and C-med.
+**Open question: can a calibrator reach E0's CRPS with coverage near 90%?** C-med's CRPS is within
+0.013 points of E0's with 95.3% of observations inside the 5% to 95% band, and A2S reaches 7.13
+with 93.4%. An experiment could add a coverage target to the calibrator's loss, or train the
+calibrator on a longer ENS history, and score each against A2S and C-med.
 
 ## Method
 
@@ -502,7 +542,7 @@ interval wholly below 0 ("better than A2S") or wholly above 0 ("worse than A2S")
 passes row d but is not better than A2S is a candidate for production only if it is smoother than
 A2S, because A2S needs no second neural network.
 
-### Bias and power, stated before any score
+### Bias and statistical power, stated before any score
 
 - **C-med's bias gain is known before the fit.** C-med's median is A2's, so B(E0) minus B(C-med)
   over D equals experiment 795's 3.77 points (97.5% interval 0.93 to 5.09). For C-med the verdict
@@ -648,7 +688,7 @@ history), seeds 310 to 319, and E0 is not refitted.
   K is scored once, after the facts of Y, Y10, and D are committed and pushed.
 - **Metrics:** CRPS, B, MAE of the median, q01, q05, q95, and q99 pinball loss and coverage,
   inside90, and the share above q99, in points of capacity; B is reported with its direction (a
-  signed monthly mean of observed minus forecast median) beside the absolute figure.
+  signed monthly mean of forecast median minus observed) beside the absolute figure.
 
 ### Checks pre-registered before any score
 
@@ -750,6 +790,14 @@ history), seeds 310 to 319, and E0 is not refitted.
   differs between rows), where the plan wrote one fixed factor of 2. The recovered mean factor is
   compared with the true mean factor in the lowest and in the highest third of the spread input. The
   pre-registered tolerances stay: 10% for the known answer and 5% for the null control.
+- **Departure: CPU tests before the review markers.** Before the review markers existed, the worker
+  ran short CPU tests of the calibrator code on development fold March 2026 and April 2026 (one
+  farm, 1 to 3 epochs), inside block Y. Their outputs were not kept or quoted, and the real run
+  rebuilt every fold. The first `score_confirm` run also exited after 2 seconds, before scoring
+  November 2026, because the committed copy of `facts_dev.json` was missing. November 2026 was
+  scored once, after the commit.
+- **Departure: no audit yet.** The plan said an audit would run if a trigger fired, and five fired
+  (see "Audit triggers" under "Checks"). The audit has not run.
 - **Reading the folder check.** The folder check runs after the last scoring phase and writes its
   result to `checks.json`. The write-up reads `checks.json` after that last check, and sets the
   verdict to `invalid` by hand if the folder check failed.
