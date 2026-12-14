@@ -974,6 +974,16 @@ experiments that rebuild ENS summaries. Evidence: [experiment
 751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
 equal experiment 633's stored summaries on the overlap.
 
+**Take the mean of the stamps at `t` and `t + 1 h` for an instantaneous ERA5 variable that you join to
+an ECMWF ensemble (ENS) hourly row labelled `t` (provisional; moderate confidence).** *Applies to:
+experiments.* An ENS hourly row labelled `t` is the mean of half-hour values centred on `t + 30
+min`. Against the national ENS 08:00 UTC values for France from 2020-10-15 to 2024-06-30, the mean
+absolute difference of the 2 m temperature was 0.685 K for the ERA5 stamp alone, 0.627 K with the
+label moved back one hour, and 0.581 K for the mean of the two stamps. Keep the stamp minus one hour
+for ERA5 accumulations (long-wave radiation and precipitation) and for the hourly mean of CAMS 15-minute
+irradiance ([the France pre-training write-up, experiment
+798](00798-france-era5-cams-pretraining-of-k1/result.md)).
+
 ## Wind farms
 
 **Do not compute air density from the ECMWF ensemble's surface pressure for a model trained on ERA5
