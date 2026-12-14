@@ -251,6 +251,15 @@ def standardise(
 ) -> torch.Tensor:
     """Return `x` standardised, with cloud NaNs set to zero, as float32.
 
+    Args:
+        x: The raw inputs, rows by input columns.
+        mean: The per-column mean of the training rows.
+        std: The per-column standard deviation of the training rows.
+        spec: The arm's input specification, which names the cloud columns.
+
+    Returns:
+        The standardised inputs as a float32 tensor.
+
     Raises:
         ValueError: If a value is not finite after the cloud NaNs are set to zero, or a spread is 0.
     """

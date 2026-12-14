@@ -345,6 +345,9 @@ def arm_months(*, spec: ArmSpec) -> tuple[date, ...]:
 def selected_form() -> str:
     """Return the loss form chosen on block Z, from `selected_form.json`.
 
+    Returns:
+        The name of the selected loss form.
+
     Raises:
         FileNotFoundError: If the selection has not been run and committed.
     """

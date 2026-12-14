@@ -138,6 +138,14 @@ def join_inputs(
 ) -> pl.DataFrame:
     """Join the 13-level A2 quantiles, the spreads, and the cloud columns onto scored rows.
 
+    Args:
+        rows: The scored rows.
+        refits: The first day of each refit month whose A2 table is joined.
+        sites: The metadata table's farms to read the side table for.
+
+    Returns:
+        The scored rows with the A2 quantiles, the spreads, and the cloud columns added.
+
     Raises:
         ValueError: If a row has no A2 forecast, or an input is null or NaN.
     """

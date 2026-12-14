@@ -320,6 +320,15 @@ def trail_rescale(
     The median and the mixture mean are unchanged; the quantiles are clipped to 0 and
     `clip_factor` times `new_mw` and then sorted.
 
+    Args:
+        table: A reference or arm table with the quantile columns, `q50`, and `new_mw`.
+        scales: The lower and upper factors per run day and lead band.
+        names: The quantile column names.
+        clip_factor: The multiple of `new_mw` at which the quantiles are clipped.
+
+    Returns:
+        The table with the offsets from q50 rescaled.
+
     Raises:
         ValueError: If a row has no factor, or the median changed.
     """

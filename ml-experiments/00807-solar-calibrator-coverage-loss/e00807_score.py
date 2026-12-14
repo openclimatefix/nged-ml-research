@@ -611,6 +611,9 @@ def part_trail(*, months: list[date] | None = None) -> None:
 def trail_reproduction(*, sites: list[str]) -> dict[str, Any]:
     """Rebuild A2S from A2's 11-level tables with the 13-level-capable code and compare CRPS over Y.
 
+    Args:
+        sites: The farms whose rows are scored.
+
     Returns:
         CRPS of the rebuilt tables and of experiment 796's stored A2S tables over Y, and whether
         they agree to 0.001.
@@ -694,6 +697,14 @@ def complete_references(  # noqa: PLR0912
     table is used then. A2S is rebuilt by experiment 796's rule from the re-predicted A2 when its
     stored table lacks rows. E0 cannot be rebuilt: a month where E0 lacks more than
     `MAX_MISSING_R0_SHARE` of R0 raises, and a smaller lack drops those rows for every arm.
+
+    Args:
+        rows: The R0 rows.
+        tables: Each reference arm's stored table per refit.
+        months: The origin months to cover.
+
+    Returns:
+        The R0 rows that every reference table covers, and the report of what was replaced.
 
     Raises:
         ValueError: If the stored E0 table lacks more than 0.1% of R0 in some month.
@@ -832,6 +843,9 @@ def part_step1(*, sites: list[str]) -> None:
 
 def read_tc() -> list[date]:
     """Return the Tc months committed by step 1.
+
+    Returns:
+        The first day of each Tc month.
 
     Raises:
         FileNotFoundError: If step 1 has not written `tc_months.json`.
