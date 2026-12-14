@@ -39,8 +39,9 @@ from e00778_tables import history_column_names
 from e00799_d1_score import monthly_mean_mae, pair_with_bounds
 from e00799_d1_settings import K1_ARM, P_ARM
 from e00799_d1_weather import ENS_COLUMN_MAP, history_frame
+from e00799_launch import logged_gpu_hours
 from e00799_score import QUANTILE_COLUMNS, gather, national_chain_losses, scored_national_rows
-from e00799_settings import RunSettings
+from e00799_settings import PART_STOP_LINE_GPU_HOURS, RunSettings
 from e00799_world import CAPACITY_PRODUCT_COLUMNS, month_start
 
 OPTIONS: Final[tuple[str, ...]] = ("a", "b")
@@ -85,6 +86,66 @@ STORED_FILES: Final[tuple[str, ...]] = ("predictions.parquet", "summary.json", "
 """The files of a stored chain besides `model_*.pt` that a cheat run must leave byte-identical."""
 SCORE_PREFIX: Final[str] = "cheat_"
 POST_ORIGIN_LABEL: Final[str] = "post-origin weather by design"
+
+
+def cheat_phase(*, key: str) -> str:
+    """Return the time-log phase of a stop-line key: `cheat-a`, `cheat-b-k1`, or `cheat-b-k1p`."""
+    return f"cheat-{key}"
+
+
+def time_log_path(*, root: Path) -> Path:
+    """Return `logs/time_log.jsonl`, the launcher's time log, which the cheat chains also use."""
+    return root / "logs" / "time_log.jsonl"
+
+
+def log_cheat_chain(
+    *,
+    root: Path,
+    key: str,
+    arm: str,
+    month: str,
+    seed: int,
+    device: str,
+    start: datetime,
+    end: datetime,
+    exit_code: int,
+) -> None:
+    """Append one finished cheat chain, reproduction chains included, to the launcher's time log.
+
+    The line has the launcher's fields, so the launcher's part line counts it.
+    """
+    path = time_log_path(root=root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry = {
+        "phase": cheat_phase(key=key),
+        "arm": arm,
+        "month": month,
+        "seed": seed,
+        "device": device,
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "seconds": (end - start).total_seconds(),
+        "exit_code": exit_code,
+    }
+    with path.open("a") as handle:
+        handle.write(json.dumps(entry) + "\n")
+
+
+def cheat_stop_reason(*, root: Path, key: str) -> str | None:
+    """Return why the next chain of a cheat stage may not start, or None.
+
+    The stage's own line counts every logged chain of the stage's phase, across restarts. The
+    part's line counts every phase's logged hours.
+    """
+    log = time_log_path(root=root)
+    total = logged_gpu_hours(log_path=log)
+    if total >= PART_STOP_LINE_GPU_HOURS:
+        line = PART_STOP_LINE_GPU_HOURS
+        return f"{total:.2f} GPU-process-hours reach the part's stop line of {line}"
+    own = logged_gpu_hours(log_path=log, phase=cheat_phase(key=key))
+    if own >= STOP_LINES[key]:
+        return f"{own:.2f} GPU-process-hours reach the stop line {STOP_LINES[key]} of cheat {key}"
+    return None
 
 
 def require_waiver(*, allow_post_origin_weather: bool) -> None:
@@ -333,7 +394,7 @@ def coverage_problem(*, weather: pl.DataFrame, month: str) -> str | None:
 
     Returns:
         A message, or None. The last label with a value must be at or after the local midnight that
-        ends the month, less one day of slack for the clock change, one hour for the bounding stamp.
+        ends the month, less two hours: one for the bounding stamp and one for the clock change.
     """
     needed = last_label_needed(month=month) - timedelta(hours=2)
     complete = weather.drop_nulls(list(WEATHER_COLUMNS))
@@ -434,6 +495,13 @@ def cheat_frame(
     keys = ["series_id", "time"]
     names = history_column_names(settings=settings.country)
     ens_missing = pl.any_horizontal(pl.col(column).is_null() for column in WEATHER_COLUMNS)
+    null_counts = frame.select(
+        pl.sum_horizontal(pl.col(column).is_null() for column in WEATHER_COLUMNS).alias("nulls")
+    )["nulls"]
+    partial = int(((null_counts > 0) & (null_counts < len(WEATHER_COLUMNS))).sum())
+    if partial:
+        msg = f"{partial} ENS rows have some but not all weather columns null"
+        raise ValueError(msg)
     joined = (
         frame.join(
             weather.select(*keys, *[pl.col(c).alias(f"{c}__w") for c in WEATHER_COLUMNS]),
@@ -511,7 +579,13 @@ def gap_share_interval(
 
 
 def cheat_wording(
-    *, option: str, estimate: float, lower: float, upper: float, share: tuple[float, float, float]
+    *,
+    option: str,
+    estimate: float,
+    lower: float,
+    upper: float,
+    share: tuple[float, float, float],
+    reference: str = "K1",
 ) -> str:
     """Word the contrast of a cheat arm against its reference (the estimate is arm minus reference).
 
@@ -521,6 +595,7 @@ def cheat_wording(
         lower: The lower bound of the 95% interval.
         upper: The upper bound.
         share: `gap_share_interval`'s output for the gain over the K1-to-NESO gap.
+        reference: The reference arm's name in the sentence (`K1` or `K1-P`).
 
     Returns:
         The option-specific sentence of the amendment. No verdict word of the family is used.
@@ -534,8 +609,8 @@ def cheat_wording(
                 f"input is not in the distribution it was trained on ({POST_ORIGIN_LABEL})"
             )
         return (
-            f"the trained network fed ERA5 and CAMS in place of the ENS mean lowers K1's error "
-            f"by {gain:.1f} MW ({interval}); {POST_ORIGIN_LABEL}"
+            "the trained network fed ERA5 and CAMS in place of the ENS mean lowers "
+            f"{reference}'s error by {gain:.1f} MW ({interval}); {POST_ORIGIN_LABEL}"
         )
     if estimate > 0:
         return (
@@ -553,9 +628,9 @@ def cheat_wording(
         )
     )
     return (
-        f"with ERA5 and CAMS weather in place of the ENS forecast, option B lowers K1's error by "
-        f"{gain:.1f} MW ({interval}), which is {comparison}. The weather is post-origin by "
-        "design. This is an approximate ceiling for this network with the weather taken as ERA5 "
+        "with ERA5 and CAMS weather in place of the ENS forecast, option B lowers "
+        f"{reference}'s error by {gain:.1f} MW ({interval}), which is {comparison}. "
+        "The weather is post-origin by design. This is an approximate ceiling for this network with the weather taken as ERA5 "
         "and CAMS, an upper bound on what better weather forecasts could give, and ERA5 is "
         "itself an estimate of the weather."
     )
@@ -768,6 +843,7 @@ def score_cheat(
                 lower=float(result["wider_lower"]),
                 upper=float(result["wider_upper"]),
                 share=share,
+                reference="K1-P" if "-p-" in system else "K1",
             )
     payload = {
         "option": option,

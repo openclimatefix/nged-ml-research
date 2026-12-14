@@ -103,6 +103,8 @@ BUILD_MODULES: Final[tuple[str, ...]] = (
     "e00799_d1_step0.py",
     "e00799_d1_sources.py",
     "e00799_d1_calendar.py",
+    "e00799_d1_weather.py",
+    "e00799_world.py",
 )
 """The scripts whose code decides what the base tables hold; `complete.json` records their hashes,
 and `read_base` refuses a base built by other code."""

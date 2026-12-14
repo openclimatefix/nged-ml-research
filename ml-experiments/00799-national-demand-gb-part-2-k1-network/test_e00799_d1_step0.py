@@ -1810,7 +1810,7 @@ def test_the_pw_stages_are_gated_on_the_screen_gain_and_planned_on_the_right_mon
         assert e00799_launch.d1_prerequisite_problem(root=tmp_path, phase=phase) is None
     assert e00799_launch.d1_prerequisite_problem(root=tmp_path, phase="D1pw") is None
     stop = {stage.name: stage.stop_line_gpu_hours for stage in D1_STAGES}
-    assert (stop["D1pw"], stop["D1pwb"], stop["D1pwe"]) == (0.3, 5.0, 0.5)
+    assert (stop["D1pw"], stop["D1pwb"], stop["D1pwe"]) == (0.5, 5.0, 0.5)
 
 
 def test_the_screen_advances_only_on_a_mean_gain_of_15_mw() -> None:
@@ -1945,13 +1945,13 @@ def test_the_ns_reference_check_names_every_missing_or_unaccepted_chain(tmp_path
 
 
 def test_the_ns_stages_are_planned_on_the_screen_and_the_rest_and_gated(tmp_path: Path) -> None:
-    """D1ns is 12 chains with stop 0.3; D1nsb is the other 37 months and needs D1ns finished."""
+    """D1ns is 12 chains with stop 0.5; D1nsb is the other 37 months and needs D1ns finished."""
     screen = plan_jobs_d1(settings=SETTINGS, phase="D1ns")
     rest = plan_jobs_d1(settings=SETTINGS, phase="D1nsb")
     assert {job.arm for job in screen + rest} == {NS_ARM}
     assert (len(screen), len(rest)) == (12, 111)
     stages = {stage.name: stage for stage in D1_STAGES}
-    assert stages["D1ns"].stop_line_gpu_hours == 0.3
+    assert stages["D1ns"].stop_line_gpu_hours == 0.5
     assert stages["D1nsb"].stop_line_gpu_hours == 5.0
     assert e00799_d1_settings.D1_STOP_LINE_COUNTS["D1nsb"] == ("D1ns", "D1nsb")
     (tmp_path / "scores").mkdir()

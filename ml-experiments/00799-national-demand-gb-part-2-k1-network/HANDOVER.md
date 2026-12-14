@@ -125,14 +125,18 @@ Choices the plan left open, for the write-up:
    `e00799_d1_sources.py`, and `e00799_d1_calendar.py`, and a base built by other code is refused.
    `last_built_day` is now 2026-05-31.
 3. Control check under the new fingerprint, then D1a, D1b, and the placebo.
-4. `D1pw` (K1-Pw screen: 4 months, 12 chains, stop line 0.3) and `D1ns` (K1-P-Ns screen: 12 chains,
-   stop line 0.3). Score with `e00799_d1_score.py --mode pw_screen` and `--mode ns_screen`.
+4. `D1pw` (K1-Pw screen: 4 months, 12 chains, stop line 0.5) and `D1ns` (K1-P-Ns screen: 12 chains,
+   stop line 0.5). Score with `e00799_d1_score.py --mode pw_screen` and `--mode ns_screen`.
 5. `D1pwb` and `D1pwe` run only if `scores/d1_pw_screen.json` says `advance` (a mean gain of at least
    15 MW against K1-P); the launcher checks this. `D1nsb` (the other 37 months, stop line 5.0 with
    the screen counted) needs `D1ns` finished.
 6. Cheat option A with its reproduction first, then option B for K1, then option B for K1-P only if
    `K1-cheat` minus `K1` has a point estimate below -15 MW. The launcher does not run the cheat
-   stages; the cheat runner tracks its own stop lines (A 2.0, B K1 1.5, B K1-P 3.5 GPU-process-hours).
+   stages. The cheat runner appends every chain, the reproduction chains included, to
+   `logs/time_log.jsonl` under the phases `cheat-a`, `cheat-b-k1`, and `cheat-b-k1p`. Before each
+   chain it checks the stage's logged hours (across restarts) against its line (A 2.0, B K1 1.5, B K1-P
+   3.5 GPU-process-hours) and all phases against the part's 42. It refuses with exit 7 when more than
+   2 other processes hold the GPU, stops after 3 failed chains, and uses 1 torch thread.
 
 **K1-Pw** weights each step-0 row by `w = max(0.25, 0.5**(a/730))`, where `a` is the days from the
 fold's first day back to the row's date. The weight applies to step 0's loss and to its held-week
@@ -147,17 +151,25 @@ meets the column at its normal scale. The constant is in `summary.json` (`step0.
 
 **Reading 802's chains.** The contrast K1-P-Ns minus K1-Ns reads 802's chains at
 `data/ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/chains/k1-ns/<month>/s<seed>/`.
-Those chains were run under other code, so pass their fingerprints with `--accept-fingerprint`. The
-scorer needs all 41 months by 3 seeds with a recorded fingerprint, names each one missing or not
-accepted, and refuses the contrast otherwise. The fingerprints to accept so far are `75d52885`,
-`f83cac64`, and `633e3e03` (full hashes from each chain's `done.json`), and the new fingerprint of
-this code once recorded.
+Those chains were run under other code, so pass their fingerprint with `--accept-fingerprint`. The
+`k1-ns` chains of 802 that exist so far all carry
+`45b3e6f4898d60a72d4029986189305dbecffd2ba661b137771d3ab1dd96ef40`; read the full hash from each
+`done.json` again once 802 has finished, because the scorer needs all 41 months by 3 seeds, names each
+chain that is missing or not accepted, and refuses the contrast otherwise. The fingerprints of 799's
+own earlier chains (`75d52885`, `f83cac64`, `633e3e03`) are a separate matter: pass those for 799's
+chains finished before the amendment code, and the fingerprint of this code needs no flag.
+
+**Order of the later stages.** Run `D1nsb` before `D1pwb` and `D1pwe`. The launcher gates `D1pwb` and
+`D1pwe` on the screen only, so the operator checks that the hours left under the part's 42-hour line
+cover them. The `K1-Pw` screen advances on the maintainer's rule alone: a mean gain of at least 15 MW
+against K1-P on the screen months. The earlier "negative in 3 of 4 months" rule no longer applies,
+and the write-up must say so.
 
 **Cheat commands** (the runner is gated by the three D1 markers, has no smoke run, and needs the
 waiver named on the command line):
 
 ```bash
-.venv/bin/python e00799_d1_cheat_run.py --option a --mode reproduce --allow-post-origin-weather
+.venv/bin/python e00799_d1_cheat_run.py --option a --mode reproduce
 .venv/bin/python e00799_d1_cheat_run.py --option a --mode run --allow-post-origin-weather
 .venv/bin/python e00799_d1_cheat_run.py --option b --mode run --allow-post-origin-weather
 .venv/bin/python e00799_d1_cheat_run.py --option b --mode run --arm k1-p --allow-post-origin-weather
@@ -168,5 +180,6 @@ Option A refuses a stored chain whose fingerprint has no passing reproduction in
 `cheat/a/reproduction.json` (every forecast within 1 MW). Outputs go only under
 `cheat/<option>/<arm>/<month>/s<seed>/` and `scores/cheat_*.json`, never `chains/`, `verdict.json`,
 or `production_candidate`. The runner hashes the stored chain files (`model_*.pt` included) before
-and after and raises on any change. Run with `uv run --no-sync` is not enough here: use the
-environment's `.venv/bin/python` so the cgroup limits hold.
+and after and raises on any change. Run it with the environment's `.venv/bin/python`, not `uv run`,
+so the cgroup limits hold. The `--mode score` runs refuse stored chains under other code unless
+`--accept-fingerprint` names them.

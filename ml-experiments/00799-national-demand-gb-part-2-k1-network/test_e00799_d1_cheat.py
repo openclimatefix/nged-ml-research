@@ -254,3 +254,250 @@ def test_the_share_of_the_gap_and_the_option_wording() -> None:
     assert "more than the measured gap to NESO" in beyond
     for text in (a_text, worse, b_text, beyond):
         assert "production candidate" not in text
+
+
+# --- The cheat rows and the expected-input table ------------------------------------------------
+
+from e00778_tables import history_column_names
+from e00799_d1_settings import STEPS_PRETRAINED
+from e00799_d1_step0 import step0_layout
+from e00799_world import expected_table, lag_index
+from test_e00799_d1_step0 import (
+    COUNTRY,
+    SERIES,
+    SETTINGS,
+    P,
+    hourly_weather,
+    synthetic_ens,
+)
+
+MONTH = "2021-03"
+MISSING_HOUR = datetime(2021, 3, 10, 5)
+
+
+def cheat_inputs() -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, list[str]]:
+    """Return ENS rows (one hour with no ENS weather), hourly weather, history, and the columns."""
+    layout = step0_layout(settings=SETTINGS, arm=P, step=STEPS_PRETRAINED[1])
+    columns = [*layout.features]
+    names = history_column_names(settings=COUNTRY)
+    extra = [
+        name
+        for name in (*cheat.WEATHER_COLUMNS, *names, "solar_capacity_gw", "wind_capacity_gw")
+        if name not in columns
+    ]
+    ens = synthetic_ens(layout_columns=[*columns, *extra])
+    ens = ens.with_columns(
+        pl.when(pl.col("time") == MISSING_HOUR).then(None).otherwise(pl.col(c)).alias(c)
+        for c in cheat.WEATHER_COLUMNS
+    ).with_columns(
+        solar_capacity_gw=pl.lit(10.0),
+        wind_capacity_gw=pl.lit(5.0),
+        wind_speed_100m_mean=pl.lit(1.0),
+    )
+    weather = hourly_weather(
+        first=datetime(2020, 9, 1), last=datetime(2021, 4, 1, 6), series=SERIES
+    ).with_columns((pl.col(c) + 1.5).alias(c) for c in cheat.WEATHER_COLUMNS if c != SHORT_WAVE)
+    history = cheat.cheat_history(settings=SETTINGS, weather=weather, frame=ens)
+    return ens, weather, history, columns
+
+
+def test_the_cheat_rows_change_only_the_weather_history_and_derived_columns() -> None:
+    """Mixer, lag, calendar, target, and capacity columns are identical; the others change."""
+    ens, weather, history, _ = cheat_inputs()
+    rows, report = cheat.cheat_frame(
+        settings=SETTINGS,
+        frame=ens,
+        weather=weather,
+        history=history,
+        month=MONTH,
+        allow_post_origin_weather=True,
+    )
+    assert rows.columns == ens.columns
+    assert rows.height == ens.height
+    allowed = {
+        *cheat.WEATHER_COLUMNS,
+        *history_column_names(settings=COUNTRY),
+        *cheat.RECOMPUTED_COLUMNS,
+        "wind_speed_100m_mean",
+    }
+    unchanged = [name for name in ens.columns if name not in allowed]
+    assert unchanged
+    for name in unchanged:
+        assert rows[name].equals(ens[name]), name  # N7': byte-identical, not just close
+    changed = {name for name in allowed if name in ens.columns and not rows[name].equals(ens[name])}
+    assert (
+        set(cheat.WEATHER_COLUMNS) - {"downward_long_wave_radiation_flux_surface_mean"} <= changed
+    )
+    assert report["rows"] == ens.height
+    missing = rows.filter(pl.col("time") == MISSING_HOUR)
+    assert missing.select(cheat.WEATHER_COLUMNS).null_count().row(0) == (missing.height,) * len(
+        cheat.WEATHER_COLUMNS
+    )  # the ENS-missing hour stays missing
+    derived = cheat.recompute_derived(frame=rows)
+    assert derived.select(*cheat.RECOMPUTED_COLUMNS).equals(rows.select(*cheat.RECOMPUTED_COLUMNS))
+
+
+def test_the_cheat_table_differs_only_in_weather_and_keeps_its_grid_and_lag_indices() -> None:
+    """The expected-input table has the same NaN grid, and the two lag indices are unchanged."""
+    ens, weather, history, _ = cheat_inputs()
+    rows, _ = cheat.cheat_frame(
+        settings=SETTINGS,
+        frame=ens,
+        weather=weather,
+        history=history,
+        month=MONTH,
+        allow_post_origin_weather=True,
+    )
+    layout = step0_layout(settings=SETTINGS, arm=P, step=STEPS_PRETRAINED[1])
+    standardiser = {
+        name: (
+            float(ens.select(pl.col(name).mean()).item()),
+            float(ens.select(pl.col(name).std()).item()) or 1.0,
+        )
+        for name in layout.expected
+    }
+    normal, start = expected_table(
+        rows=ens, layout=layout, standardiser=standardiser, settings=SETTINGS
+    )
+    cheated, cheat_start = expected_table(
+        rows=rows, layout=layout, standardiser=standardiser, settings=SETTINGS
+    )
+    assert start == cheat_start
+    assert np.array_equal(np.isnan(normal[:, :, 0]), np.isnan(cheated[:, :, 0]))
+    assert np.isnan(normal[:, :, 0]).any()  # the ENS-missing hour is a hole in both
+    weather_positions = [
+        i
+        for i, name in enumerate(layout.expected)
+        if name in rows.columns and not rows[name].equals(ens[name])
+    ]
+    other = [i for i in range(len(layout.expected)) if i not in weather_positions]
+    assert weather_positions
+    assert np.array_equal(normal[:, :, other], cheated[:, :, other], equal_nan=True)
+    for lag in ("day", "week"):
+        normal_index = lag_index(
+            frame=ens, lag=lag, table=normal, table_start=start, settings=SETTINGS
+        )
+        cheat_index = lag_index(
+            frame=rows, lag=lag, table=cheated, table_start=start, settings=SETTINGS
+        )
+        assert np.array_equal(normal_index, cheat_index)
+        assert (normal_index == -1).any()
+
+
+def test_a_substituted_gap_or_a_partly_null_ens_row_raises() -> None:
+    """A weather gap where ENS exists, or some ENS columns null, would move the lag indices."""
+    ens, weather, history, _ = cheat_inputs()
+    kwargs = {"settings": SETTINGS, "month": MONTH, "allow_post_origin_weather": True}
+    gap = weather.filter(pl.col("time") != datetime(2021, 3, 12, 7))
+    with pytest.raises(ValueError, match="no ERA5 or CAMS value"):
+        cheat.cheat_frame(frame=ens, weather=gap, history=history, **kwargs)
+    partly = ens.with_columns(
+        pl.when(pl.col("time") == datetime(2021, 3, 12, 8))
+        .then(None)
+        .otherwise(pl.col(cheat.SHORT_WAVE))
+        .alias(cheat.SHORT_WAVE)
+    )
+    with pytest.raises(ValueError, match="some but not all"):
+        cheat.cheat_frame(frame=partly, weather=weather, history=history, **kwargs)
+    with pytest.raises(PermissionError):
+        cheat.cheat_frame(
+            settings=SETTINGS, frame=ens, weather=weather, history=history, month=MONTH
+        )
+
+
+def test_the_cheat_history_is_the_step_0_history_of_the_days_in_the_rows() -> None:
+    """`cheat_history` returns the 11 history columns for every hour of every day in the rows."""
+    ens, _weather, history, _ = cheat_inputs()
+    names = history_column_names(settings=COUNTRY)
+    assert len(names) == 11
+    assert set(names) <= set(history.columns)
+    days = ens["local_date"].n_unique()
+    assert history.height >= (days - 1) * 24 * len(SERIES)
+
+
+# --- The time log and the stop lines -------------------------------------------------------------
+
+
+def test_cheat_chains_are_logged_and_the_stop_lines_count_across_restarts(tmp_path: Path) -> None:
+    """The stage's logged hours persist across restarts, and every phase counts toward 42."""
+    assert cheat.cheat_stop_reason(root=tmp_path, key="a") is None
+    start = datetime(2026, 12, 20)
+    for index in range(2):
+        cheat.log_cheat_chain(
+            root=tmp_path,
+            key="a",
+            arm="k1-cheat",
+            month="2025-02",
+            seed=index,
+            device="cuda",
+            start=start,
+            end=start.replace(hour=1),
+            exit_code=0,
+        )
+    reason = cheat.cheat_stop_reason(root=tmp_path, key="a")
+    assert reason is not None
+    assert "stop line 2.0" in reason
+    assert cheat.cheat_stop_reason(root=tmp_path, key="b-k1") is None  # another phase
+    entries = [
+        json.loads(line) for line in (tmp_path / "logs" / "time_log.jsonl").read_text().splitlines()
+    ]
+    assert {entry["phase"] for entry in entries} == {"cheat-a"}
+    other = tmp_path / "other"
+    cheat.log_cheat_chain(
+        root=other,
+        key="b-k1p",
+        arm="k1-p-cheat-b",
+        month="2025-02",
+        seed=0,
+        device="cuda",
+        start=start,
+        end=start.replace(hour=0, minute=30),
+        exit_code=1,
+    )
+    # a chain on the CPU does not count, as in the launcher
+    cheat.log_cheat_chain(
+        root=other,
+        key="b-k1p",
+        arm="x",
+        month="2025-02",
+        seed=1,
+        device="cpu",
+        start=start,
+        end=start.replace(hour=23),
+        exit_code=0,
+    )
+    assert cheat.cheat_stop_reason(root=other, key="b-k1p") is None
+
+
+def test_the_part_line_counts_the_cheat_hours_with_every_other_phase(tmp_path: Path) -> None:
+    """Forty-two logged hours in other phases stop a cheat stage, and the launcher counts cheat."""
+    import e00799_launch
+
+    log = tmp_path / "logs"
+    log.mkdir()
+    line = {
+        "phase": "D1b",
+        "arm": "k1",
+        "month": "2025-02",
+        "seed": 0,
+        "device": "cuda",
+        "start": "2026-12-20T00:00:00",
+        "end": "2026-12-22T18:00:00",
+        "seconds": 42 * 3600.0,
+        "exit_code": 0,
+    }
+    (log / "time_log.jsonl").write_text(json.dumps(line) + "\n")
+    assert "part's stop line" in str(cheat.cheat_stop_reason(root=tmp_path, key="b-k1"))
+    clean = tmp_path / "clean"
+    cheat.log_cheat_chain(
+        root=clean,
+        key="a",
+        arm="k1-cheat",
+        month="2025-02",
+        seed=0,
+        device="cuda",
+        start=datetime(2026, 12, 20),
+        end=datetime(2026, 12, 20, 1),
+        exit_code=0,
+    )
+    assert e00799_launch.logged_gpu_hours(log_path=clean / "logs" / "time_log.jsonl") == 1.0

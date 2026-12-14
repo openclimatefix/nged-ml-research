@@ -30,6 +30,7 @@ import shutil
 import sys
 import time
 import traceback
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -42,7 +43,6 @@ from e00799_chain import QUANTILE_COLUMNS, _finish, _frames, _predict
 from e00799_d1_chain import ens_frame, fit_chain
 from e00799_d1_cheat import (
     CHEAT_ARM_FOLDERS,
-    STOP_LINES,
     WEATHER_COLUMNS,
     ShiftCorrection,
     apply_shift_correction,
@@ -50,9 +50,11 @@ from e00799_d1_cheat import (
     cheat_destination,
     cheat_frame,
     cheat_history,
+    cheat_stop_reason,
     file_hashes,
     fit_shift_correction,
     last_label_needed,
+    log_cheat_chain,
     option_b_k1p_allowed,
     reproduction_report,
     require_waiver,
@@ -72,13 +74,17 @@ from e00799_gate import (
     D1_MARKERS,
     EXIT_CHAIN_FAILED,
     EXIT_GATE,
+    EXIT_GPU_BUSY,
+    EXIT_STOP_LINE,
     add_common_arguments,
     chain_dir,
     chain_fingerprint,
     code_fingerprint,
     experiment_dir,
+    foreign_chains,
     gate_or_smoke,
 )
+from e00799_launch import MAX_OTHER_GPU_PROCESSES, gpu_is_busy, gpu_processes
 from e00799_model import GbK1, Widths
 from e00799_settings import STEP_FINETUNE, Arm, RunSettings
 from e00799_world import (
@@ -94,6 +100,8 @@ from e00799_world import (
 
 MODES: Final[tuple[str, ...]] = ("run", "reproduce", "score")
 REPRODUCTION_FILE: Final[str] = "reproduction.json"
+MAX_FAILED_CHAINS: Final[int] = 3
+"""A cheat stage stops after this many failed chains in one invocation."""
 VARIANTS_A: Final[tuple[tuple[str, bool], ...]] = (("", True), ("-uncorrected", False))
 """Option A's folder suffix and whether the shift correction is applied."""
 
@@ -287,6 +295,7 @@ def run_option_a_chain(
     Returns:
         The reproduction report when `reproduce`, otherwise None.
     """
+    torch.set_num_threads(1)
     folder = chain_dir(root=root, arm=arm_name, month=month, seed=seed)
     if not (folder / "done.json").exists():
         msg = f"the stored chain {folder} has not finished"
@@ -320,6 +329,15 @@ def run_option_a_chain(
     pairs = paired_rows(settings=settings, arm=arm, ens=ens, weather=weather, month=month)
     correction = fit_shift_correction(paired=pairs)
     for suffix, corrected in VARIANTS_A:
+        destination = cheat_destination(
+            root=root,
+            option="a",
+            arm=CHEAT_ARM_FOLDERS[("a", arm_name)] + suffix,
+            month=month,
+            seed=seed,
+        )
+        if (destination / "done.json").exists():
+            continue
         used = correction if corrected else None
         rows, report = build_cheat_ens(
             settings=settings,
@@ -338,13 +356,6 @@ def run_option_a_chain(
             scale=scale,
             rows=rows,
             device=device,
-        )
-        destination = cheat_destination(
-            root=root,
-            option="a",
-            arm=CHEAT_ARM_FOLDERS[("a", arm_name)] + suffix,
-            month=month,
-            seed=seed,
         )
         write_cheat_chain(
             destination=destination,
@@ -526,6 +537,116 @@ def stage_key(*, option: str, arm_name: str) -> str:
     return "b-k1" if arm_name == K1_ARM else "b-k1p"
 
 
+def option_a_done(*, root: Path, arm_name: str, month: str, seed: int) -> bool:
+    """Return whether both of option A's outputs (corrected and uncorrected) have a `done.json`."""
+    return all(
+        (
+            cheat_destination(
+                root=root,
+                option="a",
+                arm=CHEAT_ARM_FOLDERS[("a", arm_name)] + suffix,
+                month=month,
+                seed=seed,
+            )
+            / "done.json"
+        ).exists()
+        for suffix, _ in VARIANTS_A
+    )
+
+
+def gpu_refusal(*, device: str) -> str | None:
+    """Return why the GPU is busy (more than `MAX_OTHER_GPU_PROCESSES` other processes), or None."""
+    if not device.startswith("cuda"):
+        return None
+    try:
+        busy = gpu_processes()
+    except RuntimeError as error:
+        return str(error)
+    if gpu_is_busy(processes=busy):
+        return f"the GPU is busy (more than {MAX_OTHER_GPU_PROCESSES} other processes): {busy}"
+    return None
+
+
+def timed(
+    *, root: Path, key: str, arm: str, month: str, seed: int, device: str, work: Callable[[], Any]
+) -> Any:
+    """Run one cheat chain and append its time, and its exit code, to the launcher's time log."""
+    start = datetime.now(tz=UTC)
+    code = 1
+    try:
+        result = work()
+        code = 0
+    finally:
+        log_cheat_chain(
+            root=root,
+            key=key,
+            arm=arm,
+            month=month,
+            seed=seed,
+            device=device,
+            start=start,
+            end=datetime.now(tz=UTC),
+            exit_code=code,
+        )
+    return result
+
+
+def chain_finished(*, root: Path, option: str, arm_name: str, month: str, seed: int) -> bool:
+    """Return whether a cheat chain's outputs all have a `done.json`."""
+    if option == "a":
+        return option_a_done(root=root, arm_name=arm_name, month=month, seed=seed)
+    folder = cheat_destination(
+        root=root, option=option, arm=CHEAT_ARM_FOLDERS[(option, arm_name)], month=month, seed=seed
+    )
+    return (folder / "done.json").exists()
+
+
+def stage_refusal(*, root: Path, key: str, device: str) -> tuple[int, str] | None:
+    """Return the exit code and reason that stop a cheat stage before its first chain, or None."""
+    if key == "b-k1p" and not option_b_k1p_allowed(root=root):
+        return EXIT_GATE, "option B for K1-P needs K1-cheat minus K1 below -15 MW (cheat_b.json)"
+    busy = gpu_refusal(device=device)
+    if busy is not None:
+        return EXIT_GPU_BUSY, busy
+    return None
+
+
+def run_one_chain(
+    *,
+    settings: RunSettings,
+    root: Path,
+    option: str,
+    arm_name: str,
+    month: str,
+    seed: int,
+    device: str,
+    allow: bool,
+) -> None:
+    """Run and time one cheat chain of either option."""
+    runner = run_option_a_chain if option == "a" else run_option_b_chain
+
+    def work() -> None:
+        runner(
+            settings=settings,
+            arm_name=arm_name,
+            month=month,
+            seed=seed,
+            root=root,
+            device=device,
+            allow_post_origin_weather=allow,
+        )
+
+    timed(
+        root=root,
+        key=stage_key(option=option, arm_name=arm_name),
+        arm=CHEAT_ARM_FOLDERS[(option, arm_name)],
+        month=month,
+        seed=seed,
+        device=device,
+        work=work,
+    )
+
+
 def run_stage(
     *,
     settings: RunSettings,
@@ -536,94 +657,99 @@ def run_stage(
     allow: bool,
     limit_chains: int | None,
 ) -> int:
-    """Run the chains of one cheat stage until done, the stop line, or the chain limit.
+    """Run the chains of one cheat stage until done, a stop line, too many failures, or the limit.
+
+    Every chain is appended to `logs/time_log.jsonl` under the phase `cheat-<key>`. Before each
+    chain the stage's logged hours (across restarts) are checked against its stop line, and every
+    phase's logged hours against the part's 42 hours.
 
     Returns:
         The process exit code.
     """
     key = stage_key(option=option, arm_name=arm_name)
-    stop_hours = STOP_LINES[key]
-    if key == "b-k1p" and not option_b_k1p_allowed(root=root):
-        print(
-            "Refused: option B for K1-P needs K1-cheat minus K1 below -15 MW (cheat_b.json).",
-            file=sys.stderr,
-        )
-        return EXIT_GATE
-    started = time.monotonic()
+    refusal = stage_refusal(root=root, key=key, device=device)
+    if refusal is not None:
+        print(f"Refused: {refusal[1]}.", file=sys.stderr)
+        return refusal[0]
     ran = 0
     failed = 0
     for month in settings.country.dev_months:
         for seed in settings.seeds:
-            folder_name = CHEAT_ARM_FOLDERS[(option, arm_name)]
-            done = (
-                cheat_destination(root=root, option=option, arm=folder_name, month=month, seed=seed)
-                / "done.json"
-            )
-            if done.exists():
+            if chain_finished(root=root, option=option, arm_name=arm_name, month=month, seed=seed):
                 continue
             if limit_chains is not None and ran >= limit_chains:
                 return 0
-            hours = (time.monotonic() - started) / 3600
-            if hours >= stop_hours:
-                print(
-                    f"Stop line of {stop_hours} GPU-process-hours reached after {ran} chains.",
-                    file=sys.stderr,
+            reason = cheat_stop_reason(root=root, key=key)
+            if reason is None and failed >= MAX_FAILED_CHAINS:
+                reason = f"{failed} chains failed in this run"
+            if reason is not None:
+                print(f"Stopped after {ran} chains: {reason}.", file=sys.stderr)
+                return EXIT_CHAIN_FAILED if failed else EXIT_STOP_LINE
+            if option == "a":
+                stored = chain_dir(root=root, arm=arm_name, month=month, seed=seed)
+                refused = option_a_refusal(
+                    root=root, arm_name=arm_name, fingerprint=chain_fingerprint(folder=stored)
                 )
-                return EXIT_CHAIN_FAILED
+                if refused is not None:
+                    print(f"Refused: {refused}", file=sys.stderr)
+                    return EXIT_GATE
             try:
-                if option == "a":
-                    stored = chain_dir(root=root, arm=arm_name, month=month, seed=seed)
-                    refusal = option_a_refusal(
-                        root=root, arm_name=arm_name, fingerprint=chain_fingerprint(folder=stored)
-                    )
-                    if refusal is not None:
-                        print(f"Refused: {refusal}", file=sys.stderr)
-                        return EXIT_GATE
-                    run_option_a_chain(
-                        settings=settings,
-                        arm_name=arm_name,
-                        month=month,
-                        seed=seed,
-                        root=root,
-                        device=device,
-                        allow_post_origin_weather=allow,
-                    )
-                else:
-                    run_option_b_chain(
-                        settings=settings,
-                        arm_name=arm_name,
-                        month=month,
-                        seed=seed,
-                        root=root,
-                        device=device,
-                        allow_post_origin_weather=allow,
-                    )
+                run_one_chain(
+                    settings=settings,
+                    root=root,
+                    option=option,
+                    arm_name=arm_name,
+                    month=month,
+                    seed=seed,
+                    device=device,
+                    allow=allow,
+                )
             except PermissionError:
                 raise
             except Exception:  # noqa: BLE001 - recorded, then the stage goes on
                 failed += 1
                 print(traceback.format_exc(), file=sys.stderr, flush=True)
             ran += 1
-            print(
-                f"{key} {month} s{seed}: {(time.monotonic() - started) / 3600:.3f} GPU-process-h",
-                flush=True,
-            )
+            print(f"{key} {month} s{seed}: {ran} chains this run, {failed} failed", flush=True)
     return EXIT_CHAIN_FAILED if failed else 0
 
 
 def run_reproduction(*, settings: RunSettings, root: Path, device: str) -> int:
-    """Run the substitution-off reproduction on the chosen stored chains and write the record."""
+    """Run the substitution-off reproduction on the chosen stored chains and write the record.
+
+    Each reproduction chain is logged under the phase `cheat-a` and counts against option A's line.
+    """
+    refusal = gpu_refusal(device=device)
+    if refusal is not None:
+        print(f"Refused: {refusal}", file=sys.stderr)
+        return EXIT_GPU_BUSY
     records = []
     for arm_name, month, seed in reproduction_chains(settings=settings, root=root):
-        record = run_option_a_chain(
-            settings=settings,
-            arm_name=arm_name,
+        reason = cheat_stop_reason(root=root, key="a")
+        if reason is not None:
+            print(f"Stop line before the reproduction of {arm_name} {month} s{seed}: {reason}.")
+            return EXIT_STOP_LINE
+
+        def work(arm_name: str = arm_name, month: str = month, seed: int = seed) -> Any:
+            return run_option_a_chain(
+                settings=settings,
+                arm_name=arm_name,
+                month=month,
+                seed=seed,
+                root=root,
+                device=device,
+                allow_post_origin_weather=False,
+                reproduce=True,
+            )
+
+        record = timed(
+            root=root,
+            key="a",
+            arm=f"reproduce-{arm_name}",
             month=month,
             seed=seed,
-            root=root,
             device=device,
-            allow_post_origin_weather=False,
-            reproduce=True,
+            work=work,
         )
         print(f"Reproduction {record}", flush=True)
         records.append(record)
@@ -646,6 +772,7 @@ def main() -> None:
     parser.add_argument("--arm", choices=[K1_ARM, P_ARM], default=K1_ARM)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--limit-chains", type=int, default=None)
+    parser.add_argument("--accept-fingerprint", action="append", default=[])
     parser.add_argument(
         "--allow-post-origin-weather",
         action="store_true",
@@ -659,7 +786,16 @@ def main() -> None:
     if args.smoke or root != experiment_dir(settings=settings):
         print("The cheat arms have no smoke run.", file=sys.stderr)
         sys.exit(EXIT_GATE)
+    torch.set_num_threads(1)
     if args.mode == "score":
+        foreign = foreign_chains(root=root, accepted=frozenset(args.accept_fingerprint))
+        if foreign:
+            print(
+                f"Refused: {len(foreign)} stored chains finished under other code, e.g. "
+                f"{dict(list(foreign.items())[:3])}; pass --accept-fingerprint <sha>.",
+                file=sys.stderr,
+            )
+            sys.exit(EXIT_GATE)
         score_cheat(
             settings=settings, root=root, source=source_dir(settings=settings), option=args.option
         )
