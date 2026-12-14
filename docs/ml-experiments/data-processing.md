@@ -1643,6 +1643,24 @@ it is 1.2% to 1.4%, so the "at or below" figure overstates the lower-tail miss b
 ([experiment 321](00321-metered-farm-lower-tail-recalibration-and-tail-head/result.md)). Applies to
 experiments, for the 12 to 252 hour lead range. Confidence: provisional, six farms, one scored year.
 
+**Compare a stored fixture with a recomputed Gaussian-mixture quantile by a hard bound plus a
+share-within-tolerance rule, never by excluding ill-conditioned rows.** *Applies to: experiments and
+production (a golden test).* At one fixture origin, three implementations (the stored fixture, a
+numpy reference, and a torch recomputation) differed pairwise by about 3e-5 of `power_scale_mw` at 3
+of 2,839 daylight rows, all at the 1% level. The smallest mixture weight (0.00999) sat on the 0.01
+level. A weight change of about 1e-7 therefore moved the quantile by about 3e-5. A rule that
+excluded such rows failed its own 0.5% cap (141 of 2,839 rows at a relative perturbation of 1e-5).
+The rule that held was a bound of 5e-4 of `power_scale_mw` on every row and a gap of at most 2e-5 of
+`power_scale_mw` on at least 95% of rows ([experiment 812, the Solar farm neural net v1
+bundle](00812-solar-farm-nn-v1-bundle-2026-12/result.md)). The scope is the six metered solar farms
+and four fixture origins. Confidence: provisional.
+
+**Pin the weather run that a stale-run fixture names in the serving side's golden test.**
+*Applies to: production.* A fixture built from a run that the serving weather table has since
+superseded cannot be reproduced unless the test pins that run ([experiment 812, the Solar farm
+neural net v1 bundle](00812-solar-farm-nn-v1-bundle-2026-12/result.md)). The scope is one stale-run
+origin. Confidence: provisional.
+
 ## Privacy and anonymisation
 
 **Never publish the name, the identifier, or the time series of an NGED metered generator, and label
