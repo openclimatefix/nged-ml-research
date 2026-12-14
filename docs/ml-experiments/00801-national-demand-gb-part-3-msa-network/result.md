@@ -88,8 +88,7 @@ lessons: >-
 take_home_message: >-
   Reading the last 14 days of Great Britain's electricity demand as a grid with attention did not
   forecast the next day's national demand better than the simpler K1 network, and the experiment
-  could not tell the two apart (770 MW against 752 MW average error, with an uncertainty of about
-  95 MW either way). The recent days do matter, because random older days made the forecast worse,
+  could not tell the two apart (770 MW against 752 MW average error, with an interval for the difference of -50 MW to +95 MW). The recent days do matter, because random older days made the forecast worse,
   but attention itself earns no credit, and NESO's own forecast (650 MW) is better than both
   networks. The result narrows the next step to cheaper changes to K1 and to its inputs, not a
   bigger network.
@@ -98,7 +97,7 @@ adopted_in: none
 advice:
   - >-
     Do not build a 14-day axial-attention network for national demand to gain accuracy over K1,
-    because its plain difference from K1 was +18 MW with an interval of -50 to +95 MW (C1).
+    because the plain difference from K1 was +18 MW with an interval of -50 to +95 MW (verdict section).
   - >-
     Keep the most recent days in the inputs of a national-demand network, because replacing 12 of
     the 14 history days with random older days raised the MAE by 64 MW (C2).
@@ -137,14 +136,15 @@ axial-attention network)](../00780-national-demand-france-part-3-msa-network/res
 the National Energy System Operator (NESO) and Elexon for publishing the demand, forecast, and
 settlement data that this experiment reads.
 
-**We trained both networks the same way on the same weather forecasts, and scored their forecasts
-for every hour from 1 January 2023 to 31 May 2026.** Each forecast covers the next British calendar
-day and is issued at 09:00 UTC (Coordinated Universal Time) on the day before. We scored each
-forecast against the national demand that NESO measures in real time, which Elexon publishes as
-"INDO" (the initial national demand outturn). We also tested two changes to the look-back network:
-replacing 12 of the 14 most recent days with random days that are 15 to 365 days older, and removing
-the attention. The maintainer asked for this experiment although the series plan's gate for it was
-not met, because the French experiment 780 was inconclusive, so the experiment is exploratory.
+**We trained the look-back network as K1 was trained (experiment 799's stored forecasts) on the same
+weather forecasts, and scored their forecasts for every hour from 1 January 2023 to 31 May 2026.**
+Each forecast covers the next British calendar day and is issued at 09:00 UTC (Coordinated Universal
+Time) on the day before. We scored each forecast against the national demand that NESO measures in
+real time, which Elexon publishes as "INDO" (the initial national demand outturn). We also tested
+two changes to the look-back network: replacing 12 of the 14 most recent days with random days that
+are 15 to 365 days older, and removing the attention. The maintainer asked for this experiment
+although the series plan's gate for it was not met, because the French experiment 780 was
+inconclusive, so the experiment is exploratory.
 
 **The two networks forecast about equally well, and the experiment could not tell them apart.** The
 look-back network's average error was 770 megawatts (MW) against 752 MW for K1. The difference of
@@ -156,10 +156,10 @@ cannot credit the attention itself. NESO's own day-ahead forecast scored 650 MW,
 neural network here. The look-back network's bands were also too narrow: its 5% to 95% band held the
 measured demand in 80% of hours, not 90%, against 87% for K1.
 
-**The result rules out a gain larger than about 95 MW from reading the last 14 days with attention,
-and it narrows the next step to changes that are cheaper than a new network.** The look-back network
-is slower to train and to serve than K1, and the experiment found no gain to justify the extra work.
-The verdict is **inconclusive**.
+**The interval rules out a gain larger than about 50 MW from reading the last 14 days with
+attention, and it narrows the next step to changes that are cheaper than a new network.** The
+look-back network is slower to train and to serve than K1, and the experiment found no gain to
+justify the extra work. The verdict is **inconclusive**.
 
 ## Terms used on this page
 
@@ -202,8 +202,8 @@ other verdicts, and none of the four holds. "Supported" needs C1's upper bound b
 +109.4 MW. "Small gain" needs the plain difference's upper bound below zero, and it is +94.8 MW.
 "Partly supported" needs C1's or the plain difference's upper bound below zero, and neither is.
 "Refuted" needs the plain difference's lower bound above zero, and it is -50.3 MW. The plain
-difference of `M` and K1 is the one reading of the pair that the interval cannot place on either
-side of zero. C3 credits the attention only when its upper bound is below zero, and it is +42.1 MW.
+difference of `M` and K1 spans zero. C3 credits the attention only when its upper bound is below
+zero, and it is +42.1 MW.
 
 | Contrast | Estimate (MW) | Share of the reference MAE | 98.33% bootstrap interval (MW) | t interval over 41 months (MW) | Months within season (MW) | 3-month blocks (MW) |
 |---|---|---|---|---|---|---|
@@ -221,15 +221,16 @@ verdict. The half-width of the plain difference's interval is 72.6 MW (9.7% of K
 of 2% of K1's MAE (15 MW) could not have been resolved.
 
 **C2's size may be somewhat too large (post hoc).** The fine-tune step always keeps at least one
-epoch, so its kept state can be worse than the state before the fine-tune. That happened in 42.3%
-of `M` chains (52 of 123), 54.5% of `Q` chains (67 of 123), and 48.8% of `K` chains (60 of 123).
-The rule therefore hurts `Q` somewhat more than `M`. The gap is smaller than in experiment 780 (61%
-of `M` chains against 88% of `Q` chains), and C2's upper bound of -17.2 MW sits below zero in every
-resampling, so the rule is unlikely to change C2's sign. The `Q` arm also shows the GSP groups older
-visible demand than `M` does, because the groups' newest history rows are usually still hidden
-(see Visibility under Checks), but only the national series is scored, and its rows are almost
-always visible, so the difference acts on the scored forecast only through the training of the
-pooled groups.
+epoch, so its kept state can be worse than the state before the fine-tune. That happened in 42.3% of
+`M` chains (52 of 123), 54.5% of `Q` chains (67 of 123), and 48.8% of `K` chains (60 of 123). The
+rule therefore may hurt `Q` more than `M`, although the kept-worse share measures how often the rule
+applies and not how many MW it costs. The gap is smaller than in experiment 780 (61% of `M` chains
+against 88% of `Q` chains), and C2's upper bound of -17.2 MW sits below zero in every resampling.
+The resamplings measure sampling noise and not the rule's bias, so the page cannot say how large
+that bias is. The `Q` arm also shows the GSP groups older visible demand than `M` does, because the
+groups' newest history rows are usually still hidden (see Visibility under Checks), but only the
+national series is scored, and its rows are almost always visible, so the difference acts on the
+scored forecast only through the training of the pooled groups.
 
 **On the three-seed average of the median, `M` is 5.6 MW ahead of K1 (post hoc, no interval).** The
 planned contrasts use the mean of the per-seed MAEs, which is 770.4 MW for `M` and 752.2 MW for K1.
@@ -265,15 +266,33 @@ the comparison does not say why its forecast is better. `M`'s tails: the pinball
 its 1% quantile lies above the demand in 3.9% of hours (K1: 2.8%), and its 99% quantile lies below
 the demand in 2.7% of hours (K1: 1.3%).
 
+### Temperature deciles
+
+**The decile table is exploratory, with no intervals.** `M` is ahead of K1 in only 2 of the 10
+deciles (the second and the fourth coldest) and behind it in the other 8, by 58 MW in the eighth.
+
+| Decile of daily mean temperature (days) | Range (°C) | `M` | K1 | NESO |
+|---|---|---|---|---|
+| 1 (125) | -1.5 to 4.3 | 879 | 870 | 703 |
+| 2 (125) | 4.3 to 6.5 | 824 | 842 | 676 |
+| 3 (125) | 6.5 to 7.9 | 844 | 761 | 719 |
+| 4 (124) | 8.0 to 9.3 | 819 | 835 | 680 |
+| 5 (125) | 9.3 to 10.5 | 937 | 904 | 693 |
+| 6 (125) | 10.5 to 12.1 | 774 | 754 | 659 |
+| 7 (124) | 12.1 to 13.6 | 700 | 695 | 632 |
+| 8 (125) | 13.6 to 15.5 | 672 | 614 | 596 |
+| 9 (125) | 15.5 to 17.4 | 617 | 612 | 564 |
+| 10 (124) | 17.4 to 22.2 | 638 | 634 | 573 |
+
 ### Pre-registered predictions
 
 - **C1 predicted `M`'s MAE within 3% of K1's.** The plain difference is +2.4% of K1, inside the
   range, so the prediction holds and C1 is inconclusive as predicted.
 - **C2 predicted -8% to -20% of `Q`'s MAE.** The observed -7.6% is just outside the range, in the
   direction predicted and 0.4 percentage points short of the smallest predicted effect. The
-  fine-tune rule hurts `Q` less here than on France, which may explain the smaller size.
-- **C3 predicted a difference within 3% of `K`'s MAE.** The observed -3.6% is just outside the
-  range, and the interval of -78.5 to +42.1 MW contains the predicted range.
+  fine-tune rule hurts `Q` less here than on France, which may explain the smaller size (post hoc).
+- **C3 predicted a difference within 3% of `K`'s MAE.** The observed -3.6% misses the predicted
+  range by 0.6 points, and the interval of -78.5 to +42.1 MW contains the predicted range.
 - **`M`'s MAE on the 4 screen months was predicted at most 1.2 times K1's.** The observed ratio is
   1.055 (720.8 MW against 682.9 MW).
 
@@ -303,10 +322,10 @@ MW for `K`, and 720.8 MW for `M`. `M` is behind all three on the screen, and `Q`
 behind it in summer, on bank holidays, on the coldest tenth of days, and on the sunniest middays.**
 By season `M` and K1 score 913 and 881 MW in winter, 750 and 721 MW in spring, 627 and 611 MW in
 summer, and 769 and 782 MW in autumn. These are point estimates of one network over one window, with
-no interval. `M`'s largest single-day error is Monday 25 December 2023 (4,047 MW, against 2,850 MW
-for K1 and 1,106 MW for NESO), a day on which every network and the additive model forecast poorly.
-The scores of the 14 GSP groups are not published here, because Elexon's open settlement data names
-no licence for re-publication.
+no interval. `M`'s largest single-day error (seed 0) is Monday 25 December 2023 (4,047 MW, against
+2,850 MW for K1 and 1,106 MW for NESO), a day on which every network and the additive model forecast
+poorly. The scores of the 14 GSP groups are not published here, because Elexon's open settlement
+data names no licence for re-publication.
 
 ### Read-out weights and attention
 
@@ -323,10 +342,10 @@ to the attention.
 
 ![The training and held-out loss of each arm, for two training steps](losses.svg)
 
-**The figure draws the training loss and the held-out loss of each arm for seed 0 and the test
-month July 2025, with the kept epoch marked.** `M` stopped its first step at epoch 25 of 32 and its
-fine-tune at epoch 3 of 10. `K`'s fine-tune kept epoch 0, its starting state. No chain stopped at an
-epoch cap.
+**The figure draws the training loss and the held-out loss of each arm for seed 0 and the test month
+July 2025, with the kept epoch marked.** `M` stopped its first step at epoch 25 of 32 and its
+fine-tune at epoch 3 of 10. `K`'s fine-tune kept epoch 0, the state after its first trained epoch.
+No chain stopped at an epoch cap.
 
 ![Winter and summer weeks and six single days of demand and three forecasts](forecast_weeks.svg)
 
@@ -340,8 +359,8 @@ shape, and each is drawn from the stored hourly values with no flat hold.
 ![Mean absolute error by local hour and by month](error_by_hour_and_month.svg)
 
 **The figure draws the MAE of `M`, K1, NESO, NESO debiased, and `GK` by local hour of the day (top)
-and by target month (bottom).** Every network is worst at hour 13, where `M` reaches 1,119 MW. `M`'s
-monthly MAE runs from 539 MW (August 2025) to 1,652 MW (February 2024).
+and by target month (bottom).** `M`, K1, and NESO are worst at hour 13, where `M` reaches 1,119 MW.
+`M`'s monthly MAE runs from 539 MW (August 2025) to 1,652 MW (February 2024).
 
 ![Attention weights across the 15 grid rows for five target days](attention_days.svg)
 
@@ -386,11 +405,11 @@ after the settlement day.
 - **Median forecast minus mean forecast:** the mean forecast is approximate, integrated from the 11
   stored quantiles by the trapezoid rule over the quantile levels, with linear tails extending the
   outermost segments to levels 0 and 1. The median minus this mean, averaged over the 29,925 hours
-  and the seeds, is +4.6 MW for `M`, +4.4 MW for `K`, +6.6 MW for `Q`, and +1.4 MW for K1, so no
-  spread shifts a forecast by more than about 7 MW. The mean error of the median against the
-  measured demand (measured minus median) is separate: -86.0 MW for `M`, against -24.4 MW for K1.
-  `M`'s forecasts sit above the demand on average, which is a bias that a later correction could
-  remove. Only the national series is scored, so there is no table by site.
+  and the seeds, is +4.6 MW for `M`, +4.4 MW for `K`, +6.6 MW for `Q`, and +1.4 MW for K1, so the
+  average spread shift is at most about 7 MW. The mean error of the median against the measured
+  demand (measured minus median) is separate: -86.0 MW for `M`, against -24.4 MW for K1. `M`'s
+  forecasts sit above the demand on average, which is a bias that a later correction could remove.
+  Only the national series is scored, so there is no table by site.
 - **Error of the median forecast beside every quantile-score contrast:** the planned contrasts are
   on the MAE of the median, and the CRPS is approximated from 11 quantiles. `M`'s CRPS is 219.1 MW
   against 214.1 MW for K1 (+5.0 MW), `K`'s is 228.4 MW, and `Q`'s is 240.5 MW. The CRPS contrast of
@@ -422,8 +441,8 @@ after the settlement day.
   `fixed_code_review`, and `smoke_review` exist and that 18 script hashes match. The look-ahead
   report is current for the code, and the pinned hashes of 14 imported files of experiments 799,
   778, 713, 559, and 397 match their commit `66ce4d657`.
-- **Compute:** the launcher logged 18.18 GPU-process-hours (screen 1.346, main 5.350, comparison
-  11.482) against a plan of 38.2, and no stop line was reached. `M`'s first chain took 0.039
+- **Compute:** the time log sums to 11.48 GPU-process-hours (screen 1.35, main 4.00, comparison
+  6.13) against a plan of 38.2, and no stop line was reached. `M`'s first chain took 0.039
   GPU-process-hours against the 0.114 the plan estimated, because the plan scaled experiment 780's
   rates measured while three chains shared the GPU. The host memory peak of the screen stage's unit
   was 4.4 GB, the scorer's peak was 1.9 GB (465 MB for the screen), and the peak GPU memory in the
@@ -575,7 +594,7 @@ lists each source again. This experiment reads these sources:
   of `M`, `Q`, and `K`, at the 09:00 UTC origin, so 369 chains of two steps each. The months from
   June 2026 are sealed and never read.
 - **Compute:** one GPU process at a time on cores 8 to 13 in a `systemd-run --user` unit with
-  `MemoryMax=12G`, one-thread BLAS, torch 2.15.0, 18.18 GPU-process-hours in all.
+  `MemoryMax=12G`, one-thread BLAS, torch 2.15.0, 11.48 GPU-process-hours in all.
 - **Reused code:** the network classes come from experiment 713's folder and the data code from
   experiment 799, imported and not edited. The world builder, the training loop, the launcher, the
   gate, and the scorer are copies of experiment 780's, adapted to British data. The adaptation is
