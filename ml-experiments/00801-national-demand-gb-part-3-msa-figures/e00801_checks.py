@@ -22,7 +22,19 @@ import polars as pl
 
 EXPERIMENT_FOLDER: Final[str] = "00801-national-demand-gb-part-3-msa-network"
 REFERENCE_FOLDER: Final[str] = "00799-national-demand-gb-part-2-k1-network"
-LEVELS: Final[tuple[float, ...]] = (0.01, 0.05, 0.10, 0.25, 0.40, 0.50, 0.60, 0.75, 0.90, 0.95, 0.99)
+LEVELS: Final[tuple[float, ...]] = (
+    0.01,
+    0.05,
+    0.10,
+    0.25,
+    0.40,
+    0.50,
+    0.60,
+    0.75,
+    0.90,
+    0.95,
+    0.99,
+)
 QUANTILE_COLUMNS: Final[tuple[str, ...]] = (
     "q01",
     "q05",
