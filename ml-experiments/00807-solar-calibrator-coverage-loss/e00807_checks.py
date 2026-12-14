@@ -24,6 +24,7 @@ r"""Controls and known-answer checks of experiment 807, recorded in `checks.json
 import argparse
 import csv
 import json
+import os
 import sys
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
@@ -76,7 +77,19 @@ def expected_parameters(*, spec: paths.ArmSpec) -> int:
 
 
 def record(*, key: str, passed: bool, detail: dict[str, Any]) -> None:
-    """Write one check's result into `checks.json`, keeping the other checks."""
+    """Write one check's result into `checks.json`, keeping the other checks.
+
+    Args:
+        key: The check's name.
+        passed: Whether the check passed.
+        detail: The numbers that the check printed.
+
+    Raises:
+        RuntimeError: If the write would touch the real data folder without `E00807_REAL_RUN=1`.
+    """
+    if not paths.SMOKE and os.environ.get("E00807_REAL_RUN") != "1":
+        msg = "set E00807_DATA_DIR (a scratch folder), or E00807_REAL_RUN=1 for a real run"
+        raise RuntimeError(msg)
     paths.CHECKS_PATH.parent.mkdir(parents=True, exist_ok=True)
     checks = json.loads(paths.CHECKS_PATH.read_text()) if paths.CHECKS_PATH.exists() else {}
     checks[key] = {"passed": bool(passed), **detail}
