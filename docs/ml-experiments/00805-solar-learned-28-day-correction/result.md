@@ -32,8 +32,8 @@ hypothesis: >-
   (arm E0B), a smaller bias than E0 in the four autumn months, and a bias not significantly larger
   than E0B's in those months and in November 2026. The mechanism is that the fixed multiplier
   carries all of the recent bias forward at every lead, which helps when the bias persists and
-  harms when it does not, while a learned model can shrink the carried bias with lead and with how well the recent errors
-  predicted themselves.
+  harms when it does not, while a learned model can shrink the carried bias with lead and with how
+  well the recent errors predicted themselves.
 prediction: >-
   Written before any fit. Every contrast is the comparison arm minus L, so a positive value favours
   L. B is the mean over a block's months of the absolute monthly mean error of the median, in points
