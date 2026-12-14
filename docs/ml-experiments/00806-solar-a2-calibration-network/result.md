@@ -211,7 +211,8 @@ training history), seeds 310 to 319, and E0 is not refitted.
   for C-all, and 1,962 for C-med-nm (counted by the code, asserted in the smoke test).
 - **Outputs.** C-med: q_k' = q50 + s_k × (q_k - q50), where s_k = 2 to the power of 3 tanh(z_k), so
   that s_k lies between 0.125 and 8 and equals 1 at initialisation (the last layer starts at zero).
-  C-all: the whole band also moves by 0.15 × capacity × tanh(z_0). The result is sorted (as `e00795_score.served` does) and clipped
+  C-all: the whole band also moves by 0.15 × capacity × tanh(z_0). The result is sorted (as
+  `e00795_score.served` does) and clipped
   to 0 and the fold's capacity.
 - **Loss, optimiser, and stopping.** Mean pinball loss over the 11 quantile levels on observed power
   divided by capacity, AdamW with a learning rate of 1e-3, weight decay 1e-4, batch 4,096, at most
