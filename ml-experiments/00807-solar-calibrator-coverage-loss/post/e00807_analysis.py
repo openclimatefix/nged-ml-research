@@ -299,6 +299,76 @@ def gap_by_farm(*, rows: pl.DataFrame, months: tuple[date, ...], ranks: dict[int
     }
 
 
+def decomposition(*, rows: pl.DataFrame) -> dict[str, Any]:
+    """Return how V-clean's inside90 differs from C-med's by block, split by band side and zeros.
+
+    Args:
+        rows: The scored rows with the `add_statistics` columns for `Cmed` and `Vclean`.
+
+    Returns:
+        Per block (Y, YZ, Z): each arm's inside90, share below the 5th percentile, and share above
+        the 95th percentile (100 minus the other two), plus the CRPS contrast and its share of
+        C-med's CRPS; over Y, each arm's inside90 on the exact-zero rows with the sun 5 degrees up
+        and on the other rows.
+    """
+    blocks = {"Y": paths.Y_MONTHS, "YZ": paths.YZ_MONTHS, "Z": paths.Z_MONTHS}
+    out: dict[str, Any] = {}
+    for name, months in blocks.items():
+        entry: dict[str, Any] = {}
+        for arm in ("Cmed", "Vclean"):
+            inside = stats_module.month_means(rows=rows, arm=arm, stat="inside90", months=months)
+            below = stats_module.month_means(rows=rows, arm=arm, stat="below05", months=months)
+            entry[arm] = {
+                "inside90": inside,
+                "below_q05": below,
+                "above_q95": 100.0 - inside - below,
+            }
+        sub = rows.filter(pl.col("month_start").is_in(list(months)))
+        monthly = sub.group_by("month_start").agg(
+            diff=(pl.col("crps_Vclean") - pl.col("crps_Cmed")).mean(),
+            base=pl.col("crps_Cmed").mean(),
+        )
+        diff = float(monthly.select(pl.col("diff").mean()).item())
+        base = float(monthly.select(pl.col("base").mean()).item())
+        entry["crps_vclean_minus_cmed"] = diff
+        entry["crps_vclean_minus_cmed_share_of_cmed_percent"] = 100.0 * diff / base
+        entry["inside90_vclean_minus_cmed"] = (
+            entry["Vclean"]["inside90"] - entry["Cmed"]["inside90"]
+        )
+        out[name] = entry
+    zero = (pl.col("actual") == 0.0) & (pl.col("elevation_deg") >= paths.V_CLEAN_MIN_ELEVATION_DEG)
+    sub_y = rows.filter(pl.col("month_start").is_in(list(paths.Y_MONTHS)))
+    out["Y_exact_zero_rows_inside90"] = {
+        arm: float(sub_y.filter(zero).select(pl.col(f"inside90_{arm}").mean()).item())
+        for arm in ("Cmed", "Vclean")
+    }
+    out["Y_other_rows_inside90"] = {
+        arm: float(sub_y.filter(~zero).select(pl.col(f"inside90_{arm}").mean()).item())
+        for arm in ("Cmed", "Vclean")
+    }
+    return out
+
+
+def epochs_run() -> dict[str, Any]:
+    """Return the range of epochs run by the 745 stored fits and how many hit the epoch cap."""
+    runs = [
+        json.loads(path.read_text())["epochs_run"]
+        for path in sorted(paths.LOSS_DIR.glob("*/*.json"))
+    ]
+    return {
+        "fits": len(runs),
+        "min": min(runs),
+        "max": max(runs),
+        "at_cap": sum(1 for n in runs if n >= cal_max_epochs()),
+        "cap": cal_max_epochs(),
+    }
+
+
+def cal_max_epochs() -> int:
+    """Return the calibrator's epoch cap (30)."""
+    return 30
+
+
 def file_facts(*, path: Path) -> dict[str, Any]:
     """Return the SHA-256 and byte size of a file."""
     data = path.read_bytes()
@@ -401,6 +471,11 @@ def main() -> None:
         "lofo"
     ]
     show(title="(d) V-clean", payload=public["d_vclean"])
+
+    public["g_decomposition"] = decomposition(rows=stats_rows)
+    show(title="(g) V-clean against C-med: decomposition", payload=public["g_decomposition"])
+    public["h_epochs_run"] = epochs_run()
+    show(title="(h) epochs run", payload=public["h_epochs_run"])
 
     public["e_facts_dev_copies"] = facts_copies()
     show(title="(e) facts_dev.json copies", payload=public["e_facts_dev_copies"])

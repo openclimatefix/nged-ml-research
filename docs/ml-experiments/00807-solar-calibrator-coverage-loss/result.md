@@ -67,32 +67,36 @@ headline: >-
   inside, 2.12% above q99). Recency weights are not supported (93.87%), and total cloud cover is
   inconclusive against a permuted-cloud placebo (CRPS -0.014 and +0.005 points).
 lessons: >-
-  The better coverage came from the training data, not the loss: the exact-zero daytime readings are
-  2.84% of the scored rows with the sun at least 5 degrees up (4.71% of the training rows removed,
-  19.63% at the farm with the most), they occur only in origin months up to 2026-03, and removing
-  them narrows the band in all 15 origin months by 0.5 to 9.3 points. Cleaning also raises the share
-  of observations below the 5th percentile from 3.01% to 7.08%, so the supported verdict depends on
-  the zero readings being faults, which this experiment did not settle. V-clean's coverage by origin
-  month runs from 83.7% to 96.4%, outside 85% to 95% in three months, and V-trail's lower tail is
-  too tight (2.12% above q99, 4.08% below q01). Over the six months that selected the loss form,
-  every form held 95.2% to 95.8%, so the coverage term could not move coverage there. Total cloud
-  cover gave no CRPS gain against a permuted placebo, and the ensemble's cloud has existed only
-  since 2025-11-21.
+  In these arms and settings the better coverage came from cleaning the training data, not from the
+  interval-score loss (form F2, the only coverage-related form scored beyond the selection months):
+  the exact-zero daytime readings are 2.84% of the scored rows with the sun at least 5 degrees up
+  (4.71% of the training rows removed, 19.63% at the farm with the most), they occur only in origin
+  months up to 2026-03, and removing them narrows the band in all 15 origin months by 0.5 to 9.3
+  points. Cleaning also raises the share of observations below the 5th percentile from 3.01% to
+  7.08%, so the supported verdict depends on the zero readings being faults, which this experiment
+  did not settle. V-clean's coverage by origin month runs from 83.7% to 96.4%, outside 85% to 95% in
+  three months, and V-trail's runs from 81.6% to 97.3%, outside 85% to 95% in six of 15 months, with
+  a lower tail that is too tight (2.12% above q99, 4.08% below q01). Over the six months that
+  selected the loss form, every form held 95.2% to 95.8%, so the coverage term could not move
+  coverage there. Total cloud cover gave no CRPS gain against a permuted placebo, and the ensemble's
+  cloud has existed only since 2025-11-21.
 take_home_message: >-
   Taking the daytime readings of exactly zero power out of the training data brings the calibrated
   solar forecast's 5% to 95% band from holding 93.7% of the observations to 89.7% (the target is
-  90%), with the same overall score. Adding a coverage term to the loss did not change the coverage
-  (93.4%), so the extra width came from the training data and not from the loss. Whether to drop
-  those readings in production depends on whether they are faults in the telemetry, and total cloud
-  cover as an extra input did not help.
+  90%), with the same overall score. Adding the interval score of the 5% to 95% band to the loss (a
+  coverage term of form F2, the only one tested over the full year) did not change the coverage
+  (93.4%), so in these tests the extra width was tied to the training data and not to that loss. The
+  cloud arms and their placebos also reach about 90%, so cleaning may not be the only cause. Whether
+  to drop those readings in production depends on whether they are faults in the telemetry, and
+  total cloud cover as an extra input did not help.
 production_status: candidate
 adopted_in: none
 advice:
   - >-
     Remove the exact-zero daytime readings (sun at least 5 degrees up) from the training and
-    stopping rows of a calibrator on A2, and do not add a coverage term to its loss, because
-    cleaning moved inside90 over Y from 93.73% to 89.74% and the coverage term moved it by -0.03
-    points (verdict table, Figure 1).
+    stopping rows of a calibrator on A2, and do not add the interval-score term (form F2) to its
+    loss, because cleaning moved inside90 over Y from 93.73% to 89.74% and the coverage term moved
+    it by -0.03 points (verdict table, Figure 1).
   - >-
     Settle with NGED whether the exact-zero daytime readings are faults before a production
     calibrator drops them, because V-clean's share of observations below its 5th percentile is
@@ -119,26 +123,29 @@ advice:
 *Status: finished.*
 
 We asked why the 5% to 95% band of a calibrated solar forecast holds too many of the observations
-(95.3% over 14 months, where a well-calibrated band holds 90%), and which of four fixes brings the
-band close to 90% without worsening the forecast's score. The forecast is the calibrator of
-[experiment 806](../00806-solar-a2-calibration-network/result.md), a small neural network that
-rescales the ranges of a solar forecast for six metered solar farms. We tried four fixes: a term in
-the training loss that rewards the right coverage, weighting recent training months more, removing
-from the training data the daytime readings of exactly zero power, and rescaling the band by the
-forecast's own errors over the last 28 days. We also asked whether the total cloud cover predicted by
-the ensemble weather forecast helps. We fitted every variant on forecasts made before each scored
-month and scored it on the next month's forecasts.
+(95.3% over 14 months on the rows with the sun at least 5 degrees up, which is experiment 806's
+figure, and 93.73% on every row with the sun above the horizon, which is this experiment's; a
+well-calibrated band holds 90%), and which of four fixes brings the band close to 90% without
+worsening the forecast's score. The forecast is the calibrator of [experiment
+806](../00806-solar-a2-calibration-network/result.md), a small neural network that rescales the
+ranges of a solar forecast for six metered solar farms. We tried four fixes: a term in the training
+loss that rewards the right coverage, weighting recent training months more, removing from the
+training data the daytime readings of exactly zero power, and rescaling the band by the forecast's
+own errors over the last 28 days. We also asked whether the total cloud cover predicted by the
+ensemble weather forecast helps. We fitted every variant on forecasts made before each scored month
+and scored it on the next month's forecasts.
 
-**The better coverage rests on the training-data cleaning rule, not on the coverage term in the
-loss.** Dropping the exact-zero daytime readings (a zero reading with the sun at least 5 degrees
-above the horizon) from the training data brought the band to 89.74% of the observations over the 14
-scored months (the ideal is 90%), against 93.73% without the cleaning. Adding the coverage term to
-the loss left coverage at 93.40%, and over the 8 months its verdict reads (block YZ), the change
-against the uncleaned forecast is -0.03 points (99.4% interval -0.40 to +0.27). The cleaning removes
-4.71% of the training rows over all 15 fits (3.9% to 5.2% per fit, and 0.62% to 19.63% across the
-six farms, ranked here by their share of zero readings). Exact zeros are 2.84% of the scored rows
-with the sun at least 5 degrees up, and none of them falls in a scored month from April 2026 on.
-Cleaning leaves the median forecast, and so its mean absolute error, unchanged.
+**In these tests the better coverage rests on the training-data cleaning rule, not on a coverage
+term in the loss.** Dropping the exact-zero daytime readings (a zero reading with the sun at least 5
+degrees above the horizon) from the training data brought the band to 89.74% of the observations
+over the 14 scored months (the ideal is 90%), against 93.73% without the cleaning. Adding the
+interval score (form F2, a proper score for the 5% to 95% band; "the coverage term" below means this
+form) to the loss left coverage at 93.40%, and over the 8 months its verdict reads (block YZ), the
+change against the uncleaned forecast is -0.03 points (99.4% interval -0.40 to +0.27). The cleaning
+removes 4.71% of the training rows over all 15 fits (3.9% to 5.2% per fit, and 0.62% to 19.63%
+across the six farms, ranked here by their share of zero readings). Exact zeros are 2.84% of the
+scored rows with the sun at least 5 degrees up, and none of them falls in a scored month from April
+2026 on. Cleaning leaves the median forecast, and so its mean absolute error, unchanged.
 
 **The verdict is `supported`: the best candidate is V-clean (the cleaned-data calibrator), and
 V-trail (the trailing 28-day rescaling) is also supported.** V-clean's CRPS (the continuous ranked
@@ -203,9 +210,13 @@ above the 93% edge of the window. V-trail passes all conditions, with 2.12% abov
 87.79% inside90 over K. No candidate's CRPS lower bound is above the margin, so none is `refuted`.
 
 **The pre-registered cause claim holds, scoped to these arms and settings: a coverage term did not
-close the gap, and cleaning and trailing recalibration did.** The coverage term changed inside90 by
--0.03 points, recency weights by +0.14 points (-0.04 to +0.31), cleaning by -4.00 points, and
-trailing recalibration by -5.53 points.
+close the gap, and cleaning and trailing recalibration did.** "A coverage term" here is form F2, the
+interval score of the 5% to 95% band, which is 20 times the sum of the pinball losses at levels 0.05
+and 0.95. F2 is a proper score that reweights two levels, so it is not a target that pushes coverage
+to 90%. The forms with real coverage targets (F1a and F1b) were tested only on the six selection
+months with three seeds, where their inside90 was 95.81% and 95.40%. The coverage term changed
+inside90 by -0.03 points, recency weights by +0.14 points (-0.04 to +0.31), cleaning by -4.00
+points, and trailing recalibration by -5.53 points.
 
 **The written predictions held for V-cov, V-recent, V-trail's CRPS, and the cloud arms, and failed
 for the coverage of V-clean and V-trail.** The prediction in the front matter put V-cov at 94.5%
@@ -254,7 +265,7 @@ month (C-med blue, V-cov purple, V-clean orange, V-trail green). The dashed line
 and the green band is the 87% to 93% window. V-trail's first month equals C-med's, because V-trail
 has no earlier forecasts to learn from.*
 
-**Each fit stops after 4 to 14 epochs, when the validation loss stops falling.** Figure 3 shows the
+**Each fit runs 5 to 30 epochs, and 4 of the 745 fits reach the 30-epoch cap.** Figure 3 shows the
 loss against the epoch for one fit of each of C-med, V-cov, and V-clean (fold 2026-03, first seed).
 The validation loss is below the training loss because the validation weeks (the last 61 days of the
 training pool) differ from the training months, and the two losses are not comparable in level.
@@ -380,7 +391,8 @@ E0's differs (12.375, 10.823).
 V-trail in each origin month. The zero readings are heaviest from September 2025 to January 2026,
 and V-clean's coverage is lowest in January and March 2026. In the eight months from April to
 November 2026, which hold no zero reading, V-clean's coverage runs from 88.8% to 92.6%, and C-med's
-from 90.3% to 95.2%.
+from 90.3% to 95.2%. V-trail's monthly inside90 runs from 81.6% to 97.3% and falls outside 85% to
+95% in six of the 15 months (2025-09, 2025-11, 2025-12, 2026-04, 2026-06, and 2026-10).
 
 | Origin month | C-med | V-cov | V-clean | V-clean, 1.0 clip | V-trail | V-clean against 85% to 95% |
 |---|---|---|---|---|---|---|
@@ -399,6 +411,31 @@ from 90.3% to 95.2%.
 | 2026-09 | 95.2 | 95.3 | 92.6 | 92.6 | 91.2 | inside |
 | 2026-10 | 90.5 | 90.4 | 88.9 | 88.9 | 82.9 | inside |
 | 2026-11 | 90.3 | 90.2 | 89.0 | 89.0 | 87.8 | inside |
+
+### Why V-clean's coverage is lower than C-med's
+
+**The drop is almost all in the lower tail.** Over Y, V-clean holds 4.00 points fewer observations
+inside the band than C-med (89.74% against 93.73%). The share below the 5th percentile rises from
+3.01% to 7.08% (+4.07 points), and the share above the 95th percentile stays at 3.26% (C-med) and
+3.19% (V-clean). Over YZ (the 8 months its verdict reads), C-med's inside90 is 92.23% and V-clean's
+89.54%, a drop of 2.69 points. Over Z (the six selection months, with the most zero readings),
+C-med's is 95.74% and V-clean's 90.00%, a drop of 5.75 points.
+
+**Part of the drop is the zero readings themselves, and part is not.** A scored exact-zero row sits
+inside C-med's band on 87.04% of such rows, because C-med's 5% quantile is often at zero, and inside
+V-clean's band on 33.33%. On all other scored rows inside90 is 93.77% for C-med and 91.28% for
+V-clean. Weighting the two groups by their share of the rows (2.56% zero rows over Y), about 1.4 of
+the 4.0 points come from the zero rows and about 2.4 from the other rows. The page does not say why
+the other rows lose coverage.
+
+**The cloud arms and their placebos also reach 90% without cleaning, so cleaning is not the only
+change that lowers coverage.** Over Y, V-tcc holds 90.51% and its placebo 90.92%, and V-cov-tcc and
+its placebo hold 90.01% and 90.08%, against 93.73% for C-med and 93.40% for V-cov. The placebo arms
+read another day's cloud, so the movement is not caused by cloud information. The three extra inputs
+include a presence flag that is 0 for the runs before 2025-11-21 and 1 after, and the flag may act
+as a marker of the period, which would mimic V-recent. This is untested here. The consequence is that
+the supported verdict names cleaning as one way to reach 90%, and does not show that no other change
+to the inputs would also do so.
 
 ### Where the zero readings are
 
@@ -510,8 +547,9 @@ rows. The bias is the same for arms that keep A2's median.
 | A2 | 15-30 | 244,147 | 7.738 | 73.8 | 4.44 | 0.21 |
 | A2 | >30 | 245,241 | 11.308 | 62.9 | 7.16 | 2.44 |
 
-**Over K and over Z, V-clean's CRPS is lower than C-med's over K and slightly higher over Z.** Z is
-the six origin months 2025-09 to 2026-02 on which the loss form was selected, and K is the single
+**Over K, V-clean's CRPS is lower than C-med's, and over Z it is higher: +0.037 points, which is 0.78%
+of C-med's CRPS and above the 0.7% margin, with leave-one-farm-out values from +0.014 to +0.053.**
+Z is the six origin months 2025-09 to 2026-02 on which the loss form was selected, and K is the single
 confirmatory month, in which the sun does not rise above 30 degrees. Over Z, C-med's inside90 is
 97.2% to 98.5% in the three bands above 5 degrees, and V-clean's is 91.0% to 91.5%.
 
@@ -585,10 +623,10 @@ form, averaged.
 
 ### Clips and row sets
 
-**The primary upper clip is 1.025 times `new_mw`; changing it to 1.0 times `new_mw` lowers
-inside90 by 0.0 to 0.14 points, and clipping at the stored effective capacity lowers it by 0.3 to 1.1
-points.** The table gives inside90 under each clip over Y. The stored E0, A2, and A2S tables were
-capped at 1.0 times `new_mw`, so the primary clip does not change them.
+**The primary upper clip is 1.025 times `new_mw`; changing it to 1.0 times `new_mw` lowers inside90
+by 0.0 to 0.14 points, and clipping at the stored effective capacity lowers it by 0.2 to 1.2 points
+across the arms.** The table gives inside90 under each clip over Y. The stored E0, A2, and A2S
+tables were capped at 1.0 times `new_mw`, so the primary clip does not change them.
 
 | Arm | 1.025 times `new_mw` (primary) | 1.0 times `new_mw` | Stored effective capacity |
 |---|---|---|---|
@@ -676,7 +714,7 @@ against 93.51% for V-cov with three seeds.
   and 0.3% (upper third, target 1.746, recovered 1.741) against a 10% tolerance. A calibrator trained
   on bands that are already right returns factors of 1.006 against a 5% tolerance. The positive
   control trained with a target of 85% coverage reaches 85.9% in sample. A zero-clipped row has a
-  non-zero gradient through q05 for the coverage form (0.0091), and none for C-med's loss.
+  non-zero gradient through q05 for form F1a (0.0091), and none for C-med's loss.
 - **Verdict mapping tested: passed.** 22 constructed cases give the expected rows, including both
   clips and the confirmatory block.
 - **No look-ahead: passed.** The brute-force check built every fold's training, stopping, and test
@@ -724,7 +762,23 @@ against 93.51% for V-cov with three seeds.
 | K | V-clean | -0.1229 | +0.0000 | 10.744 | 10.744 |
 | K | V-trail | -0.0726 | +0.0000 | 10.744 | 10.744 |
 
-- **Which triggers fired:** TRIGGERS: to be filled by the session.
+- **Which triggers fired:** T1, T2, T4, and T5 fired, T3 did not, T6 cannot be assessed, and T7 is
+  possible.
+    - T1 fired. The known-answer tolerance for A2 had to be loosened before any score was read, with
+      the off rows characterised. The A2S rebuild check missed its 5e-4 tolerance at 9.18e-4 and did
+      not decide the verdict. The control over D (the 806 control) differs by -0.0248 against the
+      expected bound of 0.02.
+    - T2 fired. V-clean and V-trail landed 3.8 and 1.8 points below their predicted ranges. This
+      experiment finds no exact-zero reading from 2026-04 and 34 farm-days over Y with at least 80%
+      zero readings, where experiment 806's audit reported 0.04% to 0.9% of scored rows from April
+      2026 and 100 farm-days. The two counts are unreconciled: the code and data available here do
+      not say whether the difference comes from the rows (R0 against R5), a later rebuild of the
+      cleaned power record, or the definition of a flat day.
+    - T4 fired. V-clean's leave-one-farm-out CRPS contrast over Y runs from -0.021 to +0.014.
+    - T5 fired. C-med, which is V-tcc without the cloud inputs, beats V-tcc by 0.075 CRPS over Y, and
+      the placebo arm's inside90 differs from C-med's by about 3 points, as V-tcc's does.
+    - T6 cannot be assessed, because experiment 806 used R5 and 11 levels. T7 is possible.
+    - An audit is required. The manager has ordered it, and it has not run yet.
 - **Reference tables.** E0, A2, and A2S lack none of the R0 rows in any month, so no reference table
   was replaced and no row was dropped. The rebuilt A2S matches the stored A2S to within 9.2e-4 of
   `new_mw` in the worst month (2026-09), above the 5e-4 tolerance. The check did not decide the
@@ -770,7 +824,7 @@ against 93.51% for V-cov with three seeds.
   and the cap, and the C-med-806clip diagnostic bounds the cap's effect on one arm (under 0.004
   points of CRPS).
 - **Experiment 806's stored C-med covers only the rows with the sun at least 5 degrees up.** It has
-  49,037 rows in the fold of 2025-09 against 61,032 in R0. *Detected:* the row-count check.
+  49,037 rows in the fold of 2025-09 against 54,275 in R0. *Detected:* the row-count check.
   *Corrected:* the comparison with 806 uses R5 and 7 shared levels.
 - **The re-predicted A2 differs from the stored A2 on 6 rows of 1,590,521.** The cause is the
   float32 precision of the lowest quantile, where the cumulative distribution is nearly flat.
@@ -788,7 +842,7 @@ against 93.51% for V-cov with three seeds.
 
 **The run used 4.36 CPU-process-hours, against 2.7 projected and a stop line of 5.0.** The launcher's
 warning line (4.0) was crossed and the stop line was not. The time log has 232 jobs, no GPU, and
-58 minutes of wall-clock time on 6 workers of one thread each. The 745 calibrator fits took 3.64
+57 minutes of wall-clock time on 6 workers of one thread each. The 745 calibrator fits took 3.64
 hours, the A2 prediction pass 0.71 hours (47 jobs, against up to 0.5 projected), and the row builds
 0.02 hours.
 
@@ -911,6 +965,9 @@ experiment did not settle.
 - **Audit checks:** listed under "Checks".
 
 ### Verdict mapping (written before any score)
+
+The wording of rows b to f was reworded after scoring, with the meaning unchanged. Commit 69b44596c
+holds the original text.
 
 The first matching row decides, for each candidate x in {V-cov, V-recent, V-clean, V-trail}. The
 experiment's verdict is the best candidate's, ranked by the order d, e, f, g, c, with ties broken by
