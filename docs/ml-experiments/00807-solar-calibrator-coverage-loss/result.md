@@ -899,7 +899,9 @@ interval -0.0213 to +0.0382).** Inside90 is 93.78% against 93.51% for V-cov with
   written with two-space indentation (663,095 bytes, SHA-256
   `6a9e626e1e46403261ac1b0aaeb4371bd452e037bb3660096b44c8f18159b5f0`), which is over the
   repository's 500 KB hook limit. It was then written compactly (366,280 bytes, SHA-256
-  `7e9cfd4604fbbbee42aa60541d5a5dab894e030f8455eb676cd56f0d1a2b2e30`) with the same operation as
+  `7e9cfd4604fbbbee42aa60541d5a5dab894e030f8455eb676cd56f0d1a2b2e30`; the committed copy is 366,281
+  bytes, SHA-256 `71a543738855de092c6399aa327c574fa1c7050aad7e566d453620f039b59369`, because the
+  end-of-file hook requires a final newline) with the same operation as
   `post/e00807_compact_facts.py`, which reproduces the committed compact file byte for byte from the
   indented copy. The script rewrites a json file with `json.dumps` and `separators=(',', ':')` and
   checks that `json.loads` of the two files is equal. Running it on `facts_confirm.json` gave a
