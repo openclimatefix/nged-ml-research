@@ -256,13 +256,12 @@ chain; at the line the run stops and the manager decides.
 - **Standing practices followed:** the data cleaning and look-ahead tests of 799 (no input
   changes); a per-phase time log with device (a chain killed by SIGKILL gets a line whose seconds
   are a lower bound, so the GPU-hours the page quotes are then a lower bound too); the loss history
-  saved for every chain, with a plot of one fold and one seed per arm; a streamed scorer (one seed at a time, peak memory under 4 GB,
-  to be measured); model files saved in the data folder; a Checks list with the median-minus-mean
+  saved for every chain, with a plot of one fold and one seed per arm; a streamed scorer (one seed
+  at a time, peak memory under 4 GB, to be measured); model files saved in the data folder; a Checks list with the median-minus-mean
   forecast per series (the median minus the plain average of the 11 stored quantiles, a skew
   indicator that understates the gap between the median and the true mean, because the average
   weights the centre heavily) for every arm and for K1-Ns, and the MAE beside every quantile-score
-  contrast. There is no synthetic
-  data, so no gallery is needed.
+  contrast. There is no synthetic data, so no gallery is needed.
 - **Selection files are recomputed.** The confirmation recomputes the choice of arms from the screen
   scores instead of trusting `scores/screen.json`; a combined chain finished under another
   `combined_arm.json` counts as unfinished; stage C is refused until the combined arm's screen is
