@@ -738,6 +738,19 @@ import-not-found = "ignore"
 not-callable = "ignore"
 
 [[tool.ty.overrides]]
+# Experiment 807's calibrator files import `torch`, which CI does not install (the optional `gpu`
+# group), so `ty` cannot resolve it there. Only the unresolved import is ignored.
+include = [
+    "ml-experiments/00807-solar-calibrator-coverage-loss/e00807_a2_predict.py",
+    "ml-experiments/00807-solar-calibrator-coverage-loss/e00807_calibrator.py",
+    "ml-experiments/00807-solar-calibrator-coverage-loss/e00807_checks.py",
+    "ml-experiments/00807-solar-calibrator-coverage-loss/e00807_fit.py",
+]
+
+[tool.ty.overrides.rules]
+import-not-found = "ignore"
+
+[[tool.ty.overrides]]
 # Triton's kernel decorators and `torch.autograd.Function`'s context object are not typed in a way
 # `ty` can follow, so the kernel file is checked for the other rules only.
 include = ["src/studies/battery_recurrence.py"]
