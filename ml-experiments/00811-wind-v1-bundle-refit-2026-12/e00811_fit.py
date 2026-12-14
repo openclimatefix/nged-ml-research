@@ -44,6 +44,7 @@ import e00745_wind_fit as e745  # ty: ignore[import-not-found]
 import e00811_common as paths
 import e00811_data as data
 import polars as pl
+import torch  # ty: ignore[import-not-found]
 from studies.pv_dataset import wind_sites
 
 paths.require_attributes(
@@ -57,6 +58,8 @@ paths.require_attributes(
 
 PHASES: Final[tuple[str, ...]] = ("gate", "dev", "held-out", "wl", "release")
 GATE_TOLERANCE_MW: Final[float] = 1e-4
+TORCH_VERSION: Final[str] = "2.15.0"
+"""Every fit of the release recipe runs under this torch version."""
 GATE_REFIT: Final[datetime] = datetime(2026, 6, 1, tzinfo=UTC)
 SCRIPTS: Final[tuple[Path, ...]] = (
     Path(__file__),
@@ -121,6 +124,13 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
         refits = tuple(datetime.fromisoformat(r).replace(tzinfo=UTC) for r in args.refits)
     if args.seeds:
         seeds = tuple(args.seeds)
+        if args.phase == "dev" and set(seeds) & set(paths.DEV_STORED_SEEDS):
+            parser.error(
+                "the dev phase never fits seeds 100 to 104: experiment 784's networks stand"
+            )
+    if not torch.__version__.startswith(TORCH_VERSION):
+        msg = f"torch {torch.__version__} is installed; the fits need {TORCH_VERSION}"
+        raise RuntimeError(msg)
     smoke = args.smoke_farm is not None or args.epochs != old.EPOCHS
     if smoke and "E00811_DATA_DIR" not in os.environ:
         parser.error("a smoke test (--smoke-farm or --epochs) needs E00811_DATA_DIR set")
@@ -178,6 +188,7 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
             history["last_train_time"] = f"{last_train}"
             history["gpu_peak_gb"] = fitting.check_gpu_memory()
             history["stamp"] = stamp
+            history["torch_version"] = torch.__version__
             new_mw = target["site"].replace_strict(
                 {f: cap[f]["new_mw"] for f in sites}, return_dtype=pl.Float64
             )

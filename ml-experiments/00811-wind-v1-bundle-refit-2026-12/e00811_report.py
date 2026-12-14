@@ -15,10 +15,8 @@ map in the plan; intervals (week blocks of valid time) are printed beside them.
 
 import json
 import os
-import random
-import secrets
 from datetime import UTC, datetime
-from typing import Final
+from typing import Any, Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
@@ -29,6 +27,7 @@ import e00811_data as data
 import e00811_scoring as scoring
 import numpy as np
 import polars as pl
+from studies.anonymise import WIND_SITE_LABELS, site_labels_for
 from studies.pv_dataset import wind_sites
 
 PREVIOUS_REFITS: Final[tuple[datetime, ...]] = tuple(
@@ -36,16 +35,43 @@ PREVIOUS_REFITS: Final[tuple[datetime, ...]] = tuple(
 )
 HIGH_OUTPUT: Final[float] = 0.5
 """A high-output half-hour has a reading or median forecast of at least this share of `new_mw`."""
+PCHIP_NO_WORSE_POINTS: Final[float] = 0.001
+"""The pre-registered limit: the upper end of the WS-minus-WL interval, in points of capacity."""
+LABEL_SEED_ENV: Final[str] = "E00784_LABEL_SEED"
+"""The environment variable that holds experiment 784's private seed for the farm labels."""
+INTERNAL_SITE_NUMBER: Final[dict[int, int]] = {6: 1, 4: 2, 5: 3}
+"""Experiment 784's number for each wind farm, keyed by `time_series_id`."""
+LEAKAGE_CHECKS: Final[tuple[str, ...]] = (
+    "every training case has a run stamp before the refit (asserted in e00811_data.refit_frames)",
+    "every training case has a valid time before the refit (asserted in e00811_data.refit_frames)",
+)
 
 
-def farm_labels(*, sites: list[str]) -> dict[str, str]:
-    """Return anonymous labels A, B, C for the farms, from a private seed in the data folder."""
-    seed_file = paths.DATA_DIR / "private_label_seed.txt"
-    if not seed_file.exists():
-        seed_file.write_text(secrets.token_hex(16))
-    order = sorted(sites)
-    random.Random(seed_file.read_text()).shuffle(order)
-    return {site: chr(ord("A") + i) for i, site in enumerate(order)}
+def farm_labels(*, sites_frame: pl.DataFrame) -> dict[str, str]:
+    """Return each farm's anonymised label, the same as experiment 784's.
+
+    Args:
+        sites_frame: The wind farms, with `site` and `time_series_id`.
+
+    Returns:
+        The label of each `site`.
+
+    Raises:
+        RuntimeError: If `E00784_LABEL_SEED` is not set.
+    """
+    seed = os.environ.get(LABEL_SEED_ENV)
+    if seed is None:
+        msg = f"Set {LABEL_SEED_ENV} to experiment 784's private seed for the farm labels."
+        raise RuntimeError(msg)
+    by_number = site_labels_for(
+        eligible_ids=sorted(INTERNAL_SITE_NUMBER.values()),
+        labels=WIND_SITE_LABELS,
+        seed=int(seed),
+    )
+    return {
+        row["site"]: by_number[INTERNAL_SITE_NUMBER[int(row["time_series_id"])]]
+        for row in sites_frame.iter_rows(named=True)
+    }
 
 
 def collect(*, k: float) -> tuple[pl.DataFrame, dict[str, np.ndarray]]:
@@ -157,6 +183,53 @@ def summarise(*, rows: pl.DataFrame, forecast: np.ndarray, select: np.ndarray) -
     }
 
 
+def leakage_checks(*, frame: pl.DataFrame, sites_frame: pl.DataFrame) -> dict[str, dict[str, str]]:
+    """Re-run the training-row asserts for every refit and return the latest dates they found."""
+    found = {}
+    for refit in (*paths.DEV_REFITS, *paths.HELD_OUT_REFITS, paths.RELEASE_REFIT):
+        train, _, _ = data.refit_frames(frame=frame, sites=sites_frame, refit=refit)
+        found[f"{refit:%Y-%m-%d}"] = {
+            "latest_training_valid_time": str(train["valid_time"].max()),
+            "latest_training_run_stamp": str(train["power_fcst_init_time"].max()),
+        }
+    return found
+
+
+def paired_contrast(
+    *, rows: pl.DataFrame, first: np.ndarray, second: np.ndarray, blocks: np.ndarray
+) -> dict[str, list[float]]:
+    """Return the mean paired quantile-score difference, first minus second, with its interval.
+
+    The rows that either forecast lacks (NaN) are left out. The result holds `pooled` and
+    `band_0` to `band_3`, each `[mean, low, high]` of a 95% week-block interval.
+    """
+    both = ~(np.isnan(first).any(axis=1) | np.isnan(second).any(axis=1))
+    bands = rows["band"].to_numpy()
+    actual = rows["actual"].to_numpy()
+    out = {}
+    for b in (-1, 0, 1, 2, 3):
+        sel = both if b < 0 else both & (bands == b)
+        diff = scoring.pinball(actual=actual[sel], forecast=first[sel]) - scoring.pinball(
+            actual=actual[sel], forecast=second[sel]
+        )
+        out["pooled" if b < 0 else f"band_{b}"] = list(
+            scoring.block_interval(values=diff, blocks=blocks[sel])
+        )
+    return out
+
+
+def pchip_verdicts(*, contrast: dict[str, list[float]]) -> dict[str, str]:
+    """Return "no worse" or "worse" for the pooled and each band's WS-minus-WL interval.
+
+    "PCHIP is no worse than linear" holds when the upper end of the 95% interval of the paired
+    quantile-score difference (arm WS minus arm WL) is at most `PCHIP_NO_WORSE_POINTS`.
+    """
+    return {
+        name: "no worse" if interval[2] <= PCHIP_NO_WORSE_POINTS else "worse"
+        for name, interval in contrast.items()
+    }
+
+
 def held_out() -> None:
     """Score the held-out block once and write `held_out_report.json`."""
     out = paths.DATA_DIR / "held_out_report.json"
@@ -164,23 +237,36 @@ def held_out() -> None:
         msg = f"{out} exists; the held-out block is scored once"
         raise FileExistsError(msg)
     choice = json.loads((paths.DATA_DIR / "k_choice.json").read_text())
-    gates = [paths.DATA_DIR / "readout_gate.json"]
+    sites_frame = wind_sites().sort("site")
+    frame = data.load_cases(sites=sites_frame, folder=paths.features_dir(inputs="WS"))
+    leakage = leakage_checks(frame=frame, sites_frame=sites_frame)
     gates_passed = (
-        all(p.exists() for p in gates)
+        (paths.DATA_DIR / "readout_gate.json").exists()
         and (paths.fit_dir(arm="WS") / "refit=2026-06-01_seed=100.parquet").exists()
+        and bool(leakage)
     )
     k = float(choice["k"])
     rows, forecasts = collect(k=k)
-    labels = farm_labels(sites=rows["site"].unique().to_list())
+    labels = farm_labels(sites_frame=sites_frame)
     blocks = scoring.week_blocks(
         valid_days=(rows["valid_time"].dt.epoch("d")).to_numpy().astype(np.int64)
     )
-    everything = np.ones(rows.height, dtype=bool)
     bands = rows["band"].to_numpy()
-    report: dict[str, object] = {"k": k, "gates_passed": gates_passed, "arms": {}}
+    actual = rows["actual"].to_numpy()
+    condition = forecasts["widened"][:, scoring.Q50]
+    report: dict[str, Any] = {
+        "k": k,
+        "gates_passed": gates_passed,
+        "leakage_checks": {"checks": list(LEAKAGE_CHECKS), "found": leakage},
+        "high_output_forecast_condition": (
+            "half-hours whose median in the widened network is at least 50% of new_mw, the same "
+            "rows for every arm"
+        ),
+        "arms": {},
+    }
     for name, forecast in forecasts.items():
         base = ~np.isnan(forecast).any(axis=1)
-        arm: dict[str, object] = {"pooled": summarise(rows=rows, forecast=forecast, select=base)}
+        arm: dict[str, Any] = {"pooled": summarise(rows=rows, forecast=forecast, select=base)}
         arm["by_band"] = [
             summarise(rows=rows, forecast=forecast, select=base & (bands == b)) for b in range(4)
         ]
@@ -196,14 +282,11 @@ def held_out() -> None:
             )
             for site in labels
         }
-        actual = rows["actual"].to_numpy()
         arm["high_output_observed"] = summarise(
             rows=rows, forecast=forecast, select=base & (actual >= HIGH_OUTPUT)
         )
         arm["high_output_forecast"] = summarise(
-            rows=rows,
-            forecast=forecast,
-            select=base & (np.nan_to_num(forecast[:, scoring.Q50]) >= HIGH_OUTPUT),
+            rows=rows, forecast=forecast, select=base & (condition >= HIGH_OUTPUT)
         )
         y = np.maximum(actual, 0.0)
         for label, indicator in (
@@ -214,8 +297,8 @@ def held_out() -> None:
                 values=indicator[base].astype(float), blocks=blocks[base]
             )
             arm[f"{label}_interval"] = [point, low, high]
-        report["arms"][name] = arm  # ty: ignore[invalid-assignment]
-    widened = report["arms"]["widened"]  # ty: ignore[invalid-argument-type]
+        report["arms"][name] = arm
+    widened = report["arms"]["widened"]
     pooled = scoring.Misses(
         inside=widened["pooled"]["inside"],
         below_q05=widened["pooled"]["below_q05"],
@@ -226,16 +309,12 @@ def held_out() -> None:
     band_inside = [b["inside"] for b in widened["by_band"]]
     beats = all(
         w["quantile_score"] < c["quantile_score"]
-        for w, c in zip(
-            widened["by_band"],
-            report["arms"]["climatology"]["by_band"],
-            strict=True,  # ty: ignore[invalid-argument-type]
-        )
+        for w, c in zip(widened["by_band"], report["arms"]["climatology"]["by_band"], strict=True)
     )
     gap = (
         widened["pooled"]["quantile_score"]
         - report["arms"]["unwidened"]["pooled"]["quantile_score"]
-    )  # ty: ignore[invalid-argument-type]
+    )
     report["criteria"] = {
         "b_beats_climatology_every_band": beats,
         "c_score_gap_points": gap,
@@ -248,19 +327,29 @@ def held_out() -> None:
         score_gap_within_limit=gap <= scoring.SCORE_LOSS_LIMIT,
         gates_passed=gates_passed,
     )
-    both = ~np.isnan(forecasts["wl_5"]).any(axis=1)
-    contrast = {}
-    for b in [-1, 0, 1, 2, 3]:
-        sel = both & (everything if b < 0 else bands == b)
-        diff = scoring.pinball(
-            actual=rows["actual"].to_numpy()[sel], forecast=forecasts["wl_5"][sel]
-        ) - scoring.pinball(actual=rows["actual"].to_numpy()[sel], forecast=forecasts["ws_5"][sel])
-        contrast["pooled" if b < 0 else f"band_{b}"] = scoring.block_interval(
-            values=diff, blocks=blocks[sel]
-        )
-    report["interpolation_contrast_wl_minus_ws"] = contrast
+    contrast = paired_contrast(
+        rows=rows, first=forecasts["ws_5"], second=forecasts["wl_5"], blocks=blocks
+    )
+    report["interpolation_contrast_ws_minus_wl"] = contrast
+    report["pchip_no_worse_than_linear"] = {
+        "rule": (
+            "the upper end of the 95% week-block interval of the paired quantile-score "
+            f"difference, WS minus WL, is at most +{PCHIP_NO_WORSE_POINTS} points of capacity"
+        ),
+        "verdict": pchip_verdicts(contrast=contrast),
+    }
+    report["widened_minus_previous_on_shared_refits"] = paired_contrast(
+        rows=rows, first=forecasts["widened"], second=forecasts["previous"], blocks=blocks
+    )
     out.write_text(json.dumps(report, indent=2, default=float))
     print(f"verdict: {report['verdict']}", flush=True)
+    for name, text in report["pchip_no_worse_than_linear"]["verdict"].items():
+        point, low, high = contrast[name]
+        print(
+            f"PCHIP versus linear, {name}: WS minus WL {point:+.4f} [{low:+.4f}, {high:+.4f}] "
+            f"points of capacity: PCHIP is {text} than linear",
+            flush=True,
+        )
     scored = paths.DATA_DIR / "scored"
     scored.mkdir(parents=True, exist_ok=True)
     rows.write_parquet(scored / "rows.parquet")

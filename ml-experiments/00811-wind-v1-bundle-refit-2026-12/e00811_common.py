@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, Literal
 
+import e00666_common as common_666  # ty: ignore[import-not-found]
 import e00745_common as base  # ty: ignore[import-not-found]  # folder is on PYTHONPATH
 from contracts.common import DELIVERY_QUANTILES
 from studies.sources import ML_EXPERIMENTS_DATA_DIR
@@ -34,7 +35,6 @@ CODE_DIR: Final[Path] = Path(__file__).resolve().parent
 FAILURE_EXIT_CODE: Final[int] = 3
 """Exit code of a failed script; the budget stop is 8; the GPU launcher refuses with another."""
 BUDGET_EXIT_CODE: Final[int] = 8
-GPU_MEMORY_CAP_GB: Final[float] = 12.0
 
 ARM_INPUTS: Final[dict[ArmType, InputType]] = {"WS": "WS", "WL": "WC"}
 """Arm WS reads the PCHIP wind inputs; arm WL reads production's linear interpolation."""
@@ -85,7 +85,7 @@ BANDS: Final[tuple[tuple[float, float], ...]] = (
     (168.0, 348.0),
 )
 """Lead bands in hours from the run's 00 UTC start; half-open, the last holds 347.5 h."""
-RUN_START_BEFORE_STAMP: Final[timedelta] = timedelta(hours=9)
+RUN_START_BEFORE_STAMP: Final[timedelta] = timedelta(hours=common_666.RUN_TO_PUBLICATION_HOURS)
 """A run's stamp is 09:00 UTC, 9 hours after the weather run's own 00 UTC start."""
 BISECTION_STEPS: Final[int] = 40
 BISECTION_HALF_WIDTH: Final[float] = 2.0

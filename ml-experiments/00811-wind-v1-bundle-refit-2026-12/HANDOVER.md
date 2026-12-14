@@ -1,8 +1,11 @@
 # Experiment 811 handover
 
 - **State (2026-12-14):** the plan is approved (PR 559, head 22a8532aa). The code is written and has
-  passed `ruff`, `ty`, and a synthetic self-check. **No fit, download, or GPU job has run, and no
-  script has read a stored file.** The manager records the three review markers before any run.
+  passed `ruff`, `ty`, and a synthetic self-check. **No fit, download, or GPU job has run.** One CPU-only,
+  read-only data script did run before the code review, on the manager's order: `e00811_extend_inputs.py
+  --check-overlap` wrote `overlap_check.json` at 2026-12-14 14:44:52 UTC (largest difference 0.0 on
+  six arm and farm pairs). That file is unreviewed; re-run the check after the markers. The manager
+  records the three review markers before any other run.
 - **What the self-check proved** (`e00811_selfcheck.py`, CPU, no data): half-open lead bands; the
   new 13-level read-out equals experiment 666's `mixture_quantiles` on the shared levels to 1e-6;
   widening spreads the band; the numpy PCHIP of `e00811_bundle_reference_check.py` equals SciPy's;
@@ -31,8 +34,10 @@ needs the fits and the held-out scores, so it comes after the run.
 
 ## Run order (after the markers)
 
-1. `e00811_smoke.sh` (two epochs, farm W1, development month 2026-03-01; scratch folder only).
-2. `e00811_extend_inputs.py --check-overlap`, then `--build`, then `--merge` (CPU, no download).
+1. `e00811_smoke.sh` (two epochs, every farm, arms WS and WL, development month 2026-03-01: the
+   self-check, both fits, the read-out gate, the scoring path with the PCHIP verdicts, and the export
+   with `reference_check.py`; scratch folder only, cleaned first under a path guard).
+2. `e00811_extend_inputs.py --check-overlap` (re-run: the earlier file is unreviewed), then `--build`, then `--merge` (CPU, no download).
 3. `e00811_fit.py --phase gate`, then `e00811_calibration.py --stage readout-gate`.
 4. `--phase dev` (120 fits), then `--stage choose-k` (writes `k_choice.json` once).
 5. `--phase held-out` (100 fits) and `--phase wl` (25 fits), then `--stage held-out` (scores once).
@@ -45,3 +50,10 @@ Stop line 4.7 GPU-process-hours. Check the printed seconds per fit after the fir
 - `training_cutoff_utc` equals `refit_time_utc` (exclusive; accepted by the manager 2026-12-14).
 - The release stays on PCHIP (arm WS). Arm WL is a reported contrast only.
 - k is fixed on the development block and never raised after a held-out score.
+- The read-out gate reads experiment 784's `.pt` files (tolerance 1e-4 MW, as the refit gate).
+  `state_path` returns 784's seed 100 to 104 networks for every development refit, and the dev
+  phase refuses `--seeds` 100 to 104.
+- The PCHIP rule is WS minus WL, upper 95% week-block bound at most +0.001 points of capacity; the
+  report prints "no worse" or "worse", pooled and by lead band.
+- Farm labels come from experiment 784's seed in `E00784_LABEL_SEED`; set it before the held-out
+  stage and the export.

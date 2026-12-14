@@ -137,6 +137,27 @@ def check_misses() -> None:
     assert abs(clipped.above_q99 - 1 / 3) < 1e-12
 
 
+def check_pchip_rule() -> None:
+    """The WS-minus-WL contrast has the sign of "WS better is negative" and the 0.001 limit."""
+    import e00811_report as report
+    import polars as pl
+
+    rng = np.random.default_rng(0)
+    n = 4000
+    actual = rng.uniform(0.0, 1.0, n)
+    levels = len(paths.LEVELS)
+    better = np.tile(np.linspace(0.0, 1.0, levels), (n, 1))
+    worse = np.clip(better + 0.3, 0.0, 1.0)
+    rows = pl.DataFrame({"band": rng.integers(0, 4, n), "actual": actual})
+    blocks = np.arange(n) // 100
+    contrast = report.paired_contrast(rows=rows, first=better, second=worse, blocks=blocks)
+    assert contrast["pooled"][0] < 0, contrast
+    assert set(report.pchip_verdicts(contrast=contrast).values()) == {"no worse"}
+    reverse = report.paired_contrast(rows=rows, first=worse, second=better, blocks=blocks)
+    assert reverse["pooled"][0] > 0.001, reverse
+    assert set(report.pchip_verdicts(contrast=reverse).values()) == {"worse"}
+
+
 def main() -> None:
     """Run every check."""
     for check in (
@@ -146,6 +167,7 @@ def main() -> None:
         check_pchip,
         check_choose_k_and_verdict,
         check_misses,
+        check_pchip_rule,
     ):
         check()
         print(f"{check.__name__}: ok", flush=True)

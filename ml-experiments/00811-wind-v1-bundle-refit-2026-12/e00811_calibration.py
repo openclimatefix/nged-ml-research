@@ -3,7 +3,7 @@
 
 - `--stage readout-gate`: reads experiment 784's stored arm R network (refit 2026-06-01, seed 100)
   at k = 1 and cap 1.0 and compares the seven delivery levels that the 11 stored levels share with
-  the stored table, to 1e-5 MW. The gate runs before k is chosen.
+  the stored table, to 1e-4 MW. The gate runs before k is chosen.
 - `--stage choose-k`: reads the eight development refits' 20-seed means at every k on the grid and
   writes `k_choice.json` with the smallest k that reaches the plan's targets.
 - `--stage held-out`: reads `k_choice.json` and scores the five held-out refits once: the
@@ -38,7 +38,13 @@ from studies.pv_dataset import wind_sites
 
 paths.require_attributes(required={common: ("QUANTILES", "LEVELS")})
 
-READOUT_TOLERANCE_MW: Final[float] = 1e-5
+READOUT_TOLERANCE_MW: Final[float] = 1e-4
+"""The read-out gate's tolerance, equal to the refit gate's.
+
+Experiment 784's tables were made on the GPU and the read-out runs on the CPU, so a float32 forward
+pass can differ in the last bits. 1e-4 MW is 0.1 kW, far below any forecast error. A difference
+above 1e-4 MW fails the gate, and the worker stops and asks the manager.
+"""
 GATE_SEED: Final[int] = 100
 SHARED_LEVELS: Final[tuple[float, ...]] = tuple(
     level for level in common.LEVELS if level in paths.LEVELS
@@ -49,14 +55,22 @@ SHARED_LEVELS: Final[tuple[float, ...]] = tuple(
 def state_path(*, arm: str, refit: datetime, seed: int, previous: bool = False) -> Path:
     """Return the stored network of an arm, refit, and seed.
 
-    Experiment 784's stored arm R networks (seeds 100 to 104 at the development refits) stand in
-    for arm WS; the gate proves that they equal this experiment's own arm WS fits.
+    Experiment 784's stored arm R networks (seeds 100 to 104 at the development refits) are the
+    development block's arm WS for those seeds, and the path is explicit: this experiment's own gate
+    fit of the same refit and seed never replaces them.
+
+    Raises:
+        FileNotFoundError: If a required stored network is missing.
     """
     if previous:
-        return paths.EXP745_DIR / "models" / "WS20" / f"wind_S_WS20_{refit:%Y-%m-%d}_seed{seed}.pt"
-    own = paths.model_dir(arm=arm) / f"wind_S_{arm}_{refit:%Y-%m-%d}_seed{seed}.pt"
-    stored = paths.EXP784_DIR / "models" / "R" / f"wind_S_R_{refit:%Y-%m-%d}_seed{seed}.pt"
-    return own if own.exists() or arm != "WS" or not stored.exists() else stored
+        path = paths.EXP745_DIR / "models" / "WS20" / f"wind_S_WS20_{refit:%Y-%m-%d}_seed{seed}.pt"
+    elif arm == "WS" and refit in paths.DEV_REFITS and seed in paths.DEV_STORED_SEEDS:
+        path = paths.EXP784_DIR / "models" / "R" / f"wind_S_R_{refit:%Y-%m-%d}_seed{seed}.pt"
+    else:
+        path = paths.model_dir(arm=arm) / f"wind_S_{arm}_{refit:%Y-%m-%d}_seed{seed}.pt"
+    if not path.exists():
+        raise FileNotFoundError(path)
+    return path
 
 
 def refit_rows(
@@ -112,7 +126,7 @@ def forecast_rows(
 
 
 def readout_gate() -> float:
-    """Return the largest MW difference from experiment 784's stored table; raise above 1e-5."""
+    """Return the largest MW difference from experiment 784's stored table; raise above 1e-4."""
     refit = paths.DEV_REFITS[-1]
     sites_frame = wind_sites().sort("site")
     sites = sites_frame["site"].to_list()
@@ -124,10 +138,7 @@ def readout_gate() -> float:
     saved = readout.load_state(path=state_path(arm="WS", refit=refit, seed=GATE_SEED))
     x = readout.design(frame=target, sites=sites)
     offsets = readout.offsets(saved=saved, x=x, levels=SHARED_LEVELS, k=1.0)
-    fractions = readout.clamp_and_sort(
-        quantiles=saved["constant"] + offsets,
-        cap=1.0,  # ty: ignore[invalid-argument-type]
-    )
+    fractions = readout.clamp_and_sort(quantiles=saved["constant"] + offsets, cap=1.0)
     new_mw = (
         target["site"]
         .replace_strict({f: cap[f]["new_mw"] for f in sites}, return_dtype=pl.Float64)
@@ -233,12 +244,15 @@ def choose_k() -> dict[str, object]:
 
 
 def smoke() -> None:
-    """Score one farm of one development month from smoke fits: the scoring path on validation rows.
+    """Score one development month from smoke fits: the whole scoring path on validation rows.
 
-    Reads `E00811_DATA_DIR` smoke fits (arm WS, the seeds found there) of one development refit,
-    reads them at three values of k, and runs the metrics, the climatology, and the bootstrap. It
-    never reads a held-out month, and raises if the refit is one.
+    Reads `E00811_DATA_DIR` smoke fits (arm WS, the seeds found there, and arm WL) of one
+    development refit, reads them at three values of k, and runs the metrics, the climatology, the
+    bootstrap, the verdict map, and the WS-minus-WL contrast with its "no worse" verdicts. It never
+    reads a held-out month, and raises if the refit is one.
     """
+    import e00811_report as report
+
     if "E00811_DATA_DIR" not in os.environ:
         msg = "the smoke stage needs E00811_DATA_DIR set"
         raise RuntimeError(msg)
@@ -246,10 +260,14 @@ def smoke() -> None:
     if refit in paths.HELD_OUT_REFITS:
         msg = "the smoke refit is a held-out month"
         raise AssertionError(msg)
-    sites_frame = wind_sites().sort("site").head(1)
+    sites_frame = wind_sites().sort("site")
     sites = sites_frame["site"].to_list()
     frame = data.load_cases(sites=sites_frame, folder=paths.features_dir(inputs="WS"))
+    frame_wl = data.load_cases(sites=sites_frame, folder=paths.features_dir(inputs="WC"))
     rows, cap = refit_rows(frame=frame, sites=sites_frame, refit=refit, end=paths.DEV_END, dev=True)
+    rows_wl, _ = refit_rows(
+        frame=frame_wl, sites=sites_frame, refit=refit, end=paths.DEV_END, dev=True
+    )
     seeds = tuple(
         sorted(
             int(p.stem.split("seed")[1])
@@ -257,34 +275,66 @@ def smoke() -> None:
         )
     )
     if not seeds:
-        msg = "no smoke fit found; run e00811_fit.py --phase gate with the smoke settings first"
+        msg = "no smoke fit found; run e00811_fit.py --phase dev with the smoke settings first"
         raise FileNotFoundError(msg)
     states = load_states(arm="WS", refit=refit, seeds=seeds)
     actual = rows["power"].to_numpy() / new_mw_of(rows=rows, cap=cap)
-    table = climatology.farm_table(time_series_id=sites_frame["time_series_id"][0], refit=refit)
-    clim = climatology.fractions(frame=rows, table=table, new_mw=cap[sites[0]]["new_mw"])
+    clim = np.full((rows.height, len(paths.LEVELS)), np.nan)
+    for row in sites_frame.iter_rows(named=True):
+        mask = (rows["site"] == row["site"]).to_numpy()
+        table = climatology.farm_table(time_series_id=row["time_series_id"], refit=refit)
+        clim[mask] = climatology.fractions(
+            frame=rows.filter(pl.Series(mask)), table=table, new_mw=cap[row["site"]]["new_mw"]
+        )
     blocks = scoring.week_blocks(
         valid_days=rows["valid_time"].dt.epoch("d").to_numpy().astype(np.int64)
     )
+    scored = rows.select("band").with_columns(actual=pl.Series(actual))
+    forecasts = {}
     for k in (1.0, 1.2, 1.5):
         fcst = forecast_rows(
             rows=rows, cap=cap, states=states, k=k, cap_multiple=paths.CAP, sites=sites
         )
-        m = scoring.misses(actual=actual, forecast=fcst)
-        score = scoring.pinball(actual=actual, forecast=fcst).mean()
+        forecasts[k] = fcst
+        summary = report.summarise(
+            rows=scored, forecast=fcst, select=np.ones(rows.height, dtype=bool)
+        )
         _, low, high = scoring.block_interval(
             values=scoring.pinball(actual=actual, forecast=fcst), blocks=blocks
         )
         print(
-            f"smoke k {k:.2f}: {m.count:,} rows, inside {m.inside:.1%}, "
-            f"above q99 {m.above_q99:.2%}, "
-            f"score {score:.3f} [{low:.3f}, {high:.3f}]; climatology score "
+            f"smoke k {k:.2f}: {summary['rows']:,} rows, inside {summary['inside']:.1%}, "
+            f"above q99 {summary['above_q99']:.2%}, score {summary['quantile_score']:.3f} "
+            f"[{low:.3f}, {high:.3f}]; climatology score "
             f"{scoring.pinball(actual=actual, forecast=clim).mean():.3f}",
             flush=True,
         )
         if not (np.diff(fcst, axis=1) >= 0).all() or not np.isfinite(fcst).all():
             msg = "a smoke forecast is unsorted or not finite"
             raise AssertionError(msg)
+    band_ids = rows["band"].to_numpy()
+    band_inside = [
+        scoring.misses(actual=actual[band_ids == b], forecast=forecasts[1.2][band_ids == b]).inside
+        for b in range(4)
+    ]
+    pooled = scoring.misses(actual=actual, forecast=forecasts[1.2])
+    print(
+        "smoke verdict map:",
+        scoring.verdict(
+            pooled=pooled,
+            band_inside=band_inside,
+            beats_climatology_every_band=True,
+            score_gap_within_limit=True,
+            gates_passed=True,
+        ),
+        flush=True,
+    )
+    wl_states = load_states(arm="WL", refit=refit, seeds=paths.WL_SEEDS[:1])
+    wl = forecast_rows(
+        rows=rows_wl, cap=cap, states=wl_states, k=1.0, cap_multiple=paths.CAP, sites=sites
+    )
+    contrast = report.paired_contrast(rows=scored, first=forecasts[1.0], second=wl, blocks=blocks)
+    print("smoke WS minus WL:", contrast, report.pchip_verdicts(contrast=contrast), flush=True)
     print(f"smoke bands: {np.bincount(rows['band'].to_numpy(), minlength=4).tolist()}", flush=True)
 
 

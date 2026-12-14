@@ -76,7 +76,7 @@ decision_rule: >-
   network; per-farm numbers. Interpolation contrast (reported only). Arm WL (production's linear
   interpolation of the wind components, experiment 745's `wind_features/WC`) against arm WS (PCHIP),
   both unwidened, seeds 100 to 104, on the five held-out refits. The report gives the paired
-  difference of the quantile score, WL minus WS, with a 95% block-bootstrap interval, by lead band,
+  difference of the quantile score, WS minus WL, with a 95% block-bootstrap interval, by lead band,
   plus both arms' coverage. The release stays on arm WS whatever the gap. "PCHIP is no worse than
   linear" means that the pooled paired difference of the quantile score, WS minus WL, has a 95%
   block-bootstrap interval whose upper end is at most +0.001 points of capacity (not at most 0,
@@ -183,8 +183,8 @@ loss. One symmetric k is kept because the production forecaster takes one consta
 expects it to be bound by the q99 limit and to widen the lower tail, where the clamp at 0 limits its
 effect.
 
-**Negative readings.** One farm reports negative power on 3.2% of its development half-hours, down
-to -0.94 MW. Every quantile is clamped at 0, so those readings sit below q05 whatever k is. The
+**Negative readings.** One farm reports negative power on 3.2% of its development half-hours. Every
+quantile is clamped at 0, so those readings sit below q05 whatever k is. The
 verdict reads coverage against the reading clipped at 0, and the page also gives the raw-reading
 coverage.
 
@@ -193,8 +193,11 @@ coverage.
 - **Refit gate:** seed 100 at 2026-06-01 must equal experiment 784's stored quantiles to 1e-4 MW
   under the same stack (torch 2.15.0+cu132).
 - **Read-out gate:** the new read-out of the stored `.pt` files, at k = 1 and cap 1.0, must
-  reproduce experiment 784's stored 11-level tables at the 7 shared levels to 1e-5 MW. The gate
-  runs before k is chosen.
+  reproduce experiment 784's stored 11-level tables at the 7 shared levels to 1e-4 MW, the same
+  limit as the refit gate, because experiment 784's tables came from a GPU and the read-out runs
+  on a CPU, so the last float32 bits can differ. A difference above 1e-4 MW fails the gate and
+  stops the run. The gate reads experiment 784's `.pt` files explicitly, never this experiment's
+  own gate fit, and runs before k is chosen.
 
 **The held-out report.** For the unwidened and widened networks, the climatology, and the previous
 candidate, the report gives coverage of the 5-95% band, the misses below q05 and above q95, the
@@ -203,7 +206,10 @@ four lead bands and for each refit month. Two high-output subsets are scored: ha
 reading is at least 50% of the capacity scale (a diagnostic, because selecting on the outcome
 rewards a forecast biased high, which [Lerch et al.
 (2017)](https://doi.org/10.1214/16-STS588) call the forecaster's dilemma), and half-hours whose
-median forecast is at least 50% of the capacity scale (the decision-relevant view). Pooled and
+median forecast in the widened network is at least 50% of the capacity scale (the
+decision-relevant view, with the same rows for every arm). The report also gives the paired score
+difference, widened network minus the previous candidate, on the four refits that they share
+(2026-07-01 to 2026-10-01), with a week-block interval. Pooled and
 per-farm numbers are both reported, with the farms labelled by the private labels of experiment 784,
 so no wind farm name or dated series is published. Golden fixtures carry real series and stay in
 the private bundle, never in git or on the page.
@@ -227,6 +233,12 @@ tables run to 371.5 h, as in experiment 785, because a stale run needs them beyo
 `python -I`, and the export refuses to run on a dirty checkout.
 
 ## Caveats
+
+**One data script ran before the code review.** On 2026-12-14 at 14:44 UTC, the manager ordered the
+feature-extension overlap check (`e00811_extend_inputs.py --check-overlap`: local data, no
+download, no fit, no GPU) to run before any review marker. It passed, with a largest difference of
+0.0 on all six arm and farm pairs. Its output `overlap_check.json` is treated as unreviewed, and the
+check is run again after the markers.
 
 - **The recipe is not held out.** Experiment 745 chose PCHIP on refits that include 2026-07-01 to
   2026-10-01. The effect on calibration is probably negligible (the PCHIP and linear difference was

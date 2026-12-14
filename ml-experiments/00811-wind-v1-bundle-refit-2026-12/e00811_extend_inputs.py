@@ -211,7 +211,7 @@ def merge() -> None:
                 raise AssertionError(msg)
             merged = pl.concat([stored, extension.select(stored.columns)]).sort(*features.KEYS)
             check_table(arm=arm, farm=farm, table=merged)
-            out = paths.features_dir(inputs=arm) / f"{farm}.parquet"
+            out = paths.EXTENSION_ROOT / "wind_features" / arm / f"{farm}.parquet"
             out.parent.mkdir(parents=True, exist_ok=True)
             if not paths.claim(path=out, stamp=stamp):
                 continue

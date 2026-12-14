@@ -62,7 +62,20 @@ paths.require_attributes(
     required={features: ("KEYS",), old: ("WEATHER", "design"), common: ("MEMBERS",)}
 )
 
-REFIT: Final[datetime] = paths.RELEASE_REFIT
+SMOKE: Final[bool] = "E00811_DATA_DIR" in os.environ
+"""A smoke test redirects the data folder; it exports a development month's smoke fits."""
+REFIT: Final[datetime] = datetime(2026, 3, 1, tzinfo=UTC) if SMOKE else paths.RELEASE_REFIT
+EXPORT_SEEDS: Final[tuple[int, ...]] = (
+    tuple(
+        sorted(
+            int(p.stem.split("seed")[1])
+            for p in paths.model_dir(arm="WS").glob(f"wind_S_WS_{REFIT:%Y-%m-%d}_seed*.pt")
+        )
+    )
+    if SMOKE
+    else paths.SEEDS
+)
+"""The seeds exported: the release's 20, or the seeds of a smoke test's fits."""
 BUNDLE_NAME: Final[str] = "2026-12"
 BUNDLE_DIR: Final[Path] = paths.DATA_DIR / "bundle" / BUNDLE_NAME
 PARTIAL_DIR: Final[Path] = paths.DATA_DIR / "bundle" / f"{BUNDLE_NAME}.partial"
@@ -71,15 +84,24 @@ REFERENCE_SCRIPT: Final[Path] = Path(__file__).with_name("e00811_bundle_referenc
 RUN_ROWS: Final[int] = 672
 MODEL_LAST_LEAD_HOURS: Final[float] = 347.5
 CONTRACT_LAST_LEAD_HOURS: Final[float] = 371.5
-STORED_TOLERANCE: Final[float] = 1e-5
-FIXTURE_RUNS: Final[dict[str, datetime]] = {
-    "clock_change": datetime(2026, 10, 25, tzinfo=UTC),
-    "stale_run": datetime(2026, 12, 5, tzinfo=UTC),
-}
-"""Two fixture runs fixed by date; the windiest and calmest runs of November are picked by rule."""
+STORED_TOLERANCE: Final[float] = 1e-4
+"""As the refit gate: the stored fit tables came from a GPU, and this check runs on the CPU."""
+FIXTURE_RUNS: Final[dict[str, datetime]] = (
+    {
+        "clock_change": datetime(2026, 3, 29, tzinfo=UTC),
+        "stale_run": datetime(2026, 3, 20, tzinfo=UTC),
+    }
+    if SMOKE
+    else {
+        "clock_change": datetime(2026, 10, 25, tzinfo=UTC),
+        "stale_run": datetime(2026, 12, 5, tzinfo=UTC),
+    }
+)
+"""Two fixture runs fixed by date; the windiest and calmest are picked within `PICK_RUNS`."""
 PICK_RUNS: Final[tuple[datetime, datetime]] = (
-    datetime(2026, 11, 1, tzinfo=UTC),
-    datetime(2026, 12, 7, tzinfo=UTC),
+    (datetime(2026, 3, 1, tzinfo=UTC), datetime(2026, 3, 15, tzinfo=UTC))
+    if SMOKE
+    else (datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 12, 7, tzinfo=UTC))
 )
 COMPONENT: Final[str] = "wind_s"
 
@@ -147,7 +169,7 @@ def load_states() -> tuple[dict[int, dict[str, np.ndarray]], np.ndarray, np.ndar
     mean: np.ndarray | None = None
     std: np.ndarray | None = None
     constant: float | None = None
-    for seed in paths.SEEDS:
+    for seed in EXPORT_SEEDS:
         saved = readout.load_state(
             path=paths.model_dir(arm="WS") / f"wind_S_WS_{REFIT:%Y-%m-%d}_seed{seed}.pt"
         )
@@ -167,7 +189,7 @@ def load_states() -> tuple[dict[int, dict[str, np.ndarray]], np.ndarray, np.ndar
             and np.array_equal(std, saved["std"])
             and constant == saved["constant"]
         ):
-            msg = f"seed {seed} has a different standardiser or centre from seed {paths.SEEDS[0]}"
+            msg = f"seed {seed} has a different standardiser or centre from seed {EXPORT_SEEDS[0]}"
             raise AssertionError(msg)
     if mean is None or std is None or constant is None:
         msg = "no seeds were read"
@@ -213,7 +235,7 @@ def seed_outputs(
 
 
 def pick_runs(*, ws: pl.DataFrame) -> dict[str, datetime]:
-    """Return the four fixture runs: the windiest and calmest of November, and the two fixed."""
+    """Return the four fixture runs: the windiest and calmest in `PICK_RUNS`, and the two fixed."""
     window = ws.filter(
         pl.col("power_fcst_init_time").is_between(
             PICK_RUNS[0] + timedelta(hours=9), PICK_RUNS[1] + timedelta(hours=9)
@@ -369,13 +391,15 @@ def check_against_stored_fits(
 ) -> dict[str, object]:
     """Compare the exported networks (k = 1, cap 1.0) with the stored fit tables of every seed.
 
+    Every 20th row of each farm is checked, so each farm is covered.
+
     The release rows are the runs of the refit month. The stored table holds 11 levels, so the
     comparison uses the seven delivery levels among them.
     """
     sites_frame = wind_sites().sort("site")
     frame = data.load_cases(sites=sites_frame, folder=paths.features_dir(inputs="WS"))
     _, target, cap = data.refit_frames(frame=frame, sites=sites_frame, refit=REFIT)
-    sub = target.head(20000)
+    sub = target.filter(pl.int_range(pl.len()).over("site") % 20 == 0)
     x = readout.design(frame=sub, sites=context["sites"])
     std_x = (x - context["mean"]) / context["std"]
     new_mw = (
@@ -445,6 +469,7 @@ def write_static_files(*, context: dict) -> None:
     farms = [
         {
             "time_series_id": farm["time_series_id"],
+            "input_column": f"farm_{farm['site']}",
             "label": context["labels"][farm["site"]],
             "unit": "MW",
             "latitude": float(np.float32(farm["latitude"])),
@@ -466,7 +491,41 @@ def config_content(*, k: float) -> dict:
             "native_origin_utc": "09:00",
             "contract_origin_utc": "12:00",
             "run_hour_utc": 0,
-            "lead_hours": "the half-hour's end label minus the 00Z run, in hours",
+            "contract_lead_hours": "the half-hour's end label minus the 00Z run, in hours",
+            "network_lead_hours": {
+                "definition": (
+                    "the half-hour's end label minus the run's 09:00 UTC stamp, in hours; the "
+                    "stamp is the 00Z run start plus run_to_stamp_hours"
+                ),
+                "run_to_stamp_hours": paths.RUN_START_BEFORE_STAMP.total_seconds() / 3600.0,
+                "first": 12.0 - paths.RUN_START_BEFORE_STAMP.total_seconds() / 3600.0,
+                "last": MODEL_LAST_LEAD_HOURS
+                - paths.RUN_START_BEFORE_STAMP.total_seconds() / 3600.0,
+            },
+            "origin_row": (
+                "the half-hour whose end label equals the contract origin is in the fixtures "
+                "(672 rows per farm) but production drops it, because the PowerForecast "
+                "contract needs a valid time strictly after the origin, and writes 671 rows"
+            ),
+            "ens_stamps_hours": [
+                *range(0, common.THREE_HOURLY_UNTIL_HOURS + 1, 3),
+                *range(150, 361, 6),
+            ],
+            "network_input_columns": {
+                "weather_columns": (
+                    "the 10 summaries: mean and population standard deviation over the 51 members "
+                    "of speed10, speed100, dir_sin, dir_cos, and temp; speed10 and speed100 are "
+                    "the 10 m and 100 m wind speeds, dir_sin and dir_cos are the sine and cosine "
+                    "of the 100 m wind bearing, and temp is the 2 m temperature in degrees Celsius"
+                ),
+                "lead_sin_24h": "sin(2 pi h / 24), h being network_lead_hours",
+                "lead_cos_24h": "cos(2 pi h / 24)",
+                "lead_hours_over_100": "h / 100",
+                "farm_columns": (
+                    "one-hot, 1 for the farm of the row, in the order of farms.json; the column "
+                    "name is farms.json's input_column"
+                ),
+            },
             "end_label_lead_hours": {
                 "first": 12.0,
                 "last": MODEL_LAST_LEAD_HOURS,
@@ -535,6 +594,82 @@ def config_content(*, k: float) -> dict:
     }
 
 
+def answers_to_the_15_questions() -> dict[str, str]:
+    """Return the wind network's answer to each of the 15 questions of the solar answers file."""
+    return {
+        "1_quantile_levels": (
+            "13 levels, contracts.common.DELIVERY_QUANTILES, read directly from the mixture by "
+            "bisection; no calibrator and no interpolation between levels"
+        ),
+        "2_upper_clip": (
+            "1.025 times the farm's capacity_scale_mw, per seed and after the seed mean"
+        ),
+        "3_low_sun_rule": "not applicable: wind has no daylight rule and no night rows",
+        "4_solar_position": "not applicable: the wind network has no sun-position input",
+        "5_float_width": (
+            "inputs standardised in float64, forward pass in float32, read-out in float64"
+        ),
+        "6_layout_manifest_hashes_pins": (
+            "format 2: manifest.json holds a SHA-256 of every file, library_versions, the research "
+            "commit, and the pinned production package commit"
+        ),
+        "7_stale_run_lead": (
+            "a run one day old is served with leads from 36 h; rows beyond its last lead of "
+            "347.5 h take the climatology table, to 371.5 h; the stale_run fixture covers it"
+        ),
+        "8_cloud_cover": "not applicable: the wind network has no cloud input",
+        "9_clip_after_seed_mean": "yes: clamp to 0 to the cap and sort, after the seed mean too",
+        "10_night_zeros_and_fallback": (
+            "no night zeros; the climatology fallback runs beyond the run's last lead and is "
+            "clipped at 0"
+        ),
+        "11_golden_fixtures": (
+            "four origins (windiest, calmest, clock change, stale run) in fixtures/wind_s, checked "
+            "by reference_check.py"
+        ),
+        "12_horizon_observed_filter": (
+            "training rows need a run stamp and a valid time both before training_cutoff_utc, "
+            "which equals refit_time_utc; no later reading is used"
+        ),
+        "13_reanalysis_product": "not applicable: the wind network trains on ENS forecasts only",
+        "14_publication_delays": (
+            "the ENS run stamp is 09:00 UTC, 9 h after the run's 00 UTC start; the run is in hand "
+            "by then, which production's ingest must confirm before serving"
+        ),
+        "15_earliest_build_date": (
+            "the 2026-12 bundle trains on cases before 2026-12-01 and is built once the fixtures' "
+            "runs and the target month's runs exist; built_utc records the build time"
+        ),
+    }
+
+
+def readme_text(*, k: float) -> str:
+    """Return the bundle's `README.md`."""
+    return f"""# Wind bundle 2026-12 (experiment 811)
+
+**This is a format 2 bundle of a pooled wind network trained on raw power with no idle mask.** The
+network is experiment 666's three-Gaussian mixture, refitted at 2026-12-01 00:00 UTC as arm WS of
+experiment 745 (PCHIP interpolation of the wind components), 20 seeds.
+
+**The widening constant k enters the read-out.** k = {k} multiplies each Gaussian's standard
+deviation after `exp(clamp(-6, 1))`. Read the 13 levels of `quantile_levels` by 40 bisection steps
+on the mixture's cumulative distribution (`mixture_readout` in `config.json`), clamp each seed to 0
+to `quantile_cap` times the capacity scale, sort, average the seeds level by level, clamp and sort
+again, and multiply by `capacity_scale_mw` of `farms.json`.
+
+**The network's lead input uses the 09:00 UTC stamp.** `config.json` states each input column's
+formula under `network_input_columns` and `network_lead_hours`. The contract's lead is measured from
+the 00 UTC run, 9 hours earlier.
+
+**`reference_check.py` is the specification of the arithmetic.** It needs only numpy and polars:
+
+    python reference_check.py <this folder>
+
+`fixtures/` carries real series and stays private. `manifest.json` answers the 15 questions of the
+solar answers file under `answers_to_the_15_questions`.
+"""
+
+
 def run_reference_check() -> dict:
     """Run the bundle's `reference_check.py` with an isolated interpreter and return its result."""
     result = subprocess.run(
@@ -595,7 +730,7 @@ def main() -> None:
             "temperature_c",
         ],
         "scales": {f["time_series_id"]: cap[f["site"]]["new_mw"] for f in farms},
-        "labels": report.farm_labels(sites=sites),
+        "labels": report.farm_labels(sites_frame=sites_frame),
         "tables": {
             f["time_series_id"]: climatology.farm_table(
                 time_series_id=f["time_series_id"], refit=REFIT
@@ -620,6 +755,7 @@ def main() -> None:
     origins = [write_origin(name=name, run=run, context=context) for name, run in picked.items()]
     write_json(path=PARTIAL_DIR / "config.json", content=config_content(k=k))
     shutil.copyfile(REFERENCE_SCRIPT, PARTIAL_DIR / "reference_check.py")
+    (PARTIAL_DIR / "README.md").write_text(readme_text(k=k))
     checks["reference_check"] = run_reference_check()
     manifest = {
         "bundle_format_version": "2",
@@ -638,9 +774,10 @@ def main() -> None:
         **git,
         "pinned_production_package_commit": pinned_production_commit(),
         "library_versions": versions,
-        "seeds": list(paths.SEEDS),
+        "seeds": list(EXPORT_SEEDS),
         "widening_constant_k": k,
         "quantile_cap": paths.CAP,
+        "answers_to_the_15_questions": answers_to_the_15_questions(),
         "fixture_origins": origins,
         "export_checks": checks,
         "built_utc": datetime.now(UTC).isoformat(timespec="seconds"),

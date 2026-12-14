@@ -7,8 +7,9 @@ fixture files:
 
 1. the half-hourly members' wind speed, direction sine and cosine, and temperature, from the
    native 10 m and 100 m wind components (PCHIP through each member's stamps, temperature linear);
-2. the 14 case summaries (mean and population standard deviation over the 51 members, and the
-   physics-lite power's) from those half-hourly members;
+2. the 10 case summaries of `weather_columns` (mean and population standard deviation over the 51
+   members) from those half-hourly members, and the lead and farm columns of the network's inputs
+   (`network_input_columns` of `config.json`), from the valid times and the farms;
 3. the standardised inputs, each seed's raw outputs (float32 forward pass, GELU, 9 outputs), the 13
    quantile offsets (40 bisection steps on the mixture), the widening constant k that multiplies
    each standard deviation, the clamp to 0 to `quantile_cap`, the sort, the seed mean, a second
@@ -216,6 +217,44 @@ def check_half_hourly(*, origin: Path, weather: list[str]) -> dict[str, float]:
     return worst
 
 
+def check_design_columns(
+    *, config: dict, bundle: Path, origin: Path, matrix: pl.DataFrame, columns: list[str]
+) -> float:
+    """Recompute the lead terms and the one-hot farm columns and compare them with `raw__*`.
+
+    The lead is the valid time minus the run's 09:00 UTC stamp (the 00 UTC run start plus
+    `run_to_stamp_hours`), which is 9 hours later than the contract's lead.
+    """
+    init = pl.read_parquet(origin / "ens_native.parquet")["init_time"][0]
+    stamp_hours = config["shared"]["network_lead_hours"]["run_to_stamp_hours"]
+    lead = (matrix["valid_time"] - init).dt.total_microseconds().to_numpy() / 3.6e9 - stamp_hours
+    angle = 2 * math.pi * lead / 24.0
+    mine = {
+        "lead_sin_24h": np.sin(angle),
+        "lead_cos_24h": np.cos(angle),
+        "lead_hours_over_100": lead / 100.0,
+    }
+    farms = json.loads((bundle / "farms.json").read_text())["farms"]
+    series = matrix["time_series_id"].to_numpy()
+    for farm in farms:
+        mine[farm["input_column"]] = (series == farm["time_series_id"]).astype(np.float64)
+    worst = 0.0
+    for name, values in mine.items():
+        if name not in columns:
+            msg = f"the design column {name} is not in columns.json"
+            raise AssertionError(msg)
+        worst = max(
+            worst,
+            compare(
+                name=f"design column {name}",
+                mine=values,
+                stored=matrix[f"raw__{name}"].to_numpy(),
+                tolerance=1e-9,
+            ),
+        )
+    return worst
+
+
 def check_origin(*, bundle: Path, origin: Path, config: dict, weights: dict) -> dict[str, float]:
     """Recompute one origin's outputs from its input matrix and compare them with the fixtures."""
     wind = config["components"]["wind_s"]
@@ -232,6 +271,9 @@ def check_origin(*, bundle: Path, origin: Path, config: dict, weights: dict) -> 
     native = pl.read_parquet(origin / "outputs_native.parquet")
     contract = pl.read_parquet(origin / "outputs_contract.parquet")
     worst = check_half_hourly(origin=origin, weather=wind["weather_columns"])
+    worst["design_columns"] = check_design_columns(
+        config=config, bundle=bundle, origin=origin, matrix=matrix, columns=columns
+    )
     raw = matrix.select([f"raw__{c}" for c in columns]).to_numpy().astype(np.float64)
     compare(
         name="standardised inputs",
