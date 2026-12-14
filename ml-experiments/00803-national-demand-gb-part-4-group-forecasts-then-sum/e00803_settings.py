@@ -110,26 +110,25 @@ class Arm:
 ARMS: Final[tuple[Arm, ...]] = (
     Arm(name="h1", label="H1", kind="main", encoders=True),
     Arm(name="h2", label="H2", kind="main", encoders=False),
-    Arm(name="h3a", label="H3a", kind="main", encoders=True, joint=True, group_loss_weight=0.0),
-    Arm(name="h3b", label="H3b", kind="main", encoders=True, joint=True, group_loss_weight=1.0),
+    Arm(name="h3a", label="H3a", kind="control", encoders=True, joint=True, group_loss_weight=0.0),
+    Arm(name="h3b", label="H3b", kind="control", encoders=True, joint=True, group_loss_weight=1.0),
     Arm(name="h1-ins", label="H1-ins", kind="control", encoders=True, stage2_rows="insample"),
     Arm(name="h1-held", label="H1-held", kind="control", encoders=True, stage2_rows="held"),
-    Arm(name="h1-all15", label="H1-all15", kind="control", encoders=True, stage1="all15"),
+    Arm(name="h1-all15", label="H1-all15", kind="main", encoders=True, stage1="all15"),
 )
 """The arms. `H0` and the plain sum are references that the chain computes from `H1`'s inputs."""
 ARM_BY_NAME: Final[dict[str, Arm]] = {arm.name: arm for arm in ARMS}
 SCREEN_ARMS: Final[tuple[str, ...]] = tuple(arm.name for arm in ARMS)
-FULL_ARMS: Final[tuple[str, ...]] = tuple(arm.name for arm in ARMS if arm.kind == "main")
+FULL_ARMS: Final[tuple[str, ...]] = ("h1", "h2", "h1-all15")
+"""The full run's arms; `H3a` and `H3b` kept `H1`'s weights in the screen, so they stay there."""
 
-# The seven planned contrasts: (name, treatment, reference). `k1-ns` is 802's K1-Ns.
+# The five planned contrasts: (name, treatment, reference). `k1-ns` is 802's K1-Ns.
 CONTRASTS: Final[tuple[tuple[str, str, str], ...]] = (
     ("C1", "h1", "k1-ns"),
     ("C2", "h2", "k1-ns"),
-    ("C3", "h3a", "k1-ns"),
-    ("C4", "h3b", "k1-ns"),
-    ("C5", "h3a", "h1"),
-    ("C6", "h3b", "h1"),
-    ("C7", "h1", "h2"),
+    ("C3", "h1-all15", "k1-ns"),
+    ("C4", "h1-all15", "h1"),
+    ("C5", "h1", "h2"),
 )
 DESCRIPTIVE_CONTRASTS: Final[tuple[tuple[str, str, str], ...]] = (
     ("D1", "k1-ns", "k1"),
@@ -139,7 +138,7 @@ DESCRIPTIVE_CONTRASTS: Final[tuple[tuple[str, str, str], ...]] = (
 799's K1. They use the 95% interval."""
 CONTRAST_COUNT: Final[int] = len(CONTRASTS)
 CONTRAST_LEVEL: Final[float] = round(100 * (1 - 0.05 / CONTRAST_COUNT), 2)
-"""99.29%, Bonferroni across 7."""
+"""99%, Bonferroni across 5."""
 CONTROL_LEVEL: Final[float] = 95.0
 C1_FACTOR: Final[float] = 0.98
 

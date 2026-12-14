@@ -2,7 +2,7 @@ r"""Experiment 803: score the pairs with experiment 799's scorer functions, impo
 
 The national forecasts of each arm are scored on the hours experiment 799 scored, against INDO,
 with the per-row losses of `e00799_score.quantile_losses`. K1's losses come from experiment 799's
-stored chains, so the pairs of month and seed share rows. The contrasts, the 99.29% month-block
+stored chains, so the pairs of month and seed share rows. The contrasts, the 99% month-block
 bootstrap, and the t interval over the monthly differences are 799's functions. The group MAE
 table scores stage 1's group forecasts against the SF settlement run, as 799 does for K1.
 
@@ -11,7 +11,7 @@ Modes:
 - `screen`: the 4 screen months; every arm's MAE, the futility gate (`H1`'s 3-seed mean against
   K1's), the descriptive control contrasts (95% interval), the out-of-fold against test-month
   diagnostics, and the group table. Writes `scores/screen.json`.
-- `final`: the 41 development months; the seven contrasts of the plan, the verdict, the references
+- `final`: the 41 development months; the five contrasts of the plan, the verdict, the references
   (the plain sum of the group medians and `H0`), and the group table. Writes `scores/final.json`.
 
 Each pair is read one month and one seed at a time, so peak memory does not grow with the seeds.
@@ -474,7 +474,7 @@ def score_screen(*, root: Path, source: Path) -> dict[str, Any]:
 
 
 def score_final(*, root: Path, source: Path) -> dict[str, Any]:
-    """Score the full run: the seven contrasts, the verdict, the references, and the groups."""
+    """Score the full run: the five contrasts, the verdicts, the references, and the groups."""
     months = list(RUN.country.dev_months)
     bad = bad_pairs(root=root, months=months, seeds=RUN.seeds)
     if bad:
@@ -508,6 +508,15 @@ def score_final(*, root: Path, source: Path) -> dict[str, Any]:
         block="month",
         reference_factor=C1_FACTOR,
     )
+    c3 = contrast(
+        losses=losses,
+        origin=ORIGIN,
+        treatment="h1-all15",
+        reference=REFERENCE_ARM,
+        level=CONTRAST_LEVEL,
+        block="month",
+        reference_factor=C1_FACTOR,
+    )
     descriptive = {
         name: contrast(
             losses=losses,
@@ -521,7 +530,9 @@ def score_final(*, root: Path, source: Path) -> dict[str, Any]:
     }
     result = {
         "verdict": verdict(c1=c1, plain=contrasts["C1"]),
+        "verdict_h1_all15": verdict(c1=c3, plain=contrasts["C3"]),
         "c1_margin": c1,
+        "c3_margin": c3,
         "contrasts": contrasts,
         "descriptive_contrasts": descriptive,
         "zero_threshold_verdicts": {

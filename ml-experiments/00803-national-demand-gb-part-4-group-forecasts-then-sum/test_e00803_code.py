@@ -344,9 +344,15 @@ def test_no_script_names_a_home_path() -> None:
 
 def test_the_contrasts_and_the_levels_match_the_plan() -> None:
     """Check that the contrasts and the levels match the plan."""
-    assert cfg.CONTRAST_COUNT == 7
-    assert pytest.approx(99.29) == cfg.CONTRAST_LEVEL
-    assert [name for name, _, _ in cfg.CONTRASTS] == [f"C{i}" for i in range(1, 8)]
+    assert cfg.CONTRAST_COUNT == 5
+    assert pytest.approx(99.0) == cfg.CONTRAST_LEVEL
+    assert [name for name, _, _ in cfg.CONTRASTS] == [f"C{i}" for i in range(1, 6)]
+    assert cfg.FULL_ARMS == ("h1", "h2", "h1-all15")
+    assert [a.name for a in cfg.ARMS if a.kind == "main"] == list(cfg.FULL_ARMS)
+    assert cfg.arms_of(stage="F") == cfg.FULL_ARMS
+    assert set(cfg.arms_of(stage="S")) >= {"h3a", "h3b", "h1-ins", "h1-held"}
+    used = {arm for _, t, r in cfg.CONTRASTS for arm in (t, r)} - {"k1-ns"}
+    assert used <= set(cfg.FULL_ARMS)
     assert cfg.STAGE2_INPUTS == 42
     assert len(cfg.plan_jobs(stage="S")) == 12
     assert len(cfg.plan_jobs(stage="F")) == 111
