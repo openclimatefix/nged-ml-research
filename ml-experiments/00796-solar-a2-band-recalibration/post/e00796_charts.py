@@ -8,9 +8,9 @@ says which period each panel is drawn from).
 1. **Reliability diagram** over Y: the share of observations below each quantile, four arms.
 2. **Inside90 by lead-day band** in D and in Y10, four arms.
 3. **A2S factors** by lead-day band and origin month.
-4. **Example forecasts**: medians and 5% to 95% band edges of E0, A2, A2W, and A2S at one farm, in
-   the first autumn and the second autumn, and with `--with-k` (after the confirmatory score) in
-   November 2026.
+4. **Example forecasts**: median and 5% to 95% band of E0, A2, and A2S, one arm per panel, over the
+   first 7 days of one run at one farm, in the first autumn and the second autumn, and with
+   `--with-k` (after the confirmatory score) in November 2026.
 
     .venv/bin/python ml-experiments/00796-*/post/e00796_charts.py
 """
@@ -55,13 +55,13 @@ REFERENCE_COLOUR: Final[str] = "#333333"
 SOLID: Final[list[int]] = [1, 0]
 DASHED: Final[list[int]] = [5, 4]
 EXAMPLES: Final[tuple[tuple[str, str], ...]] = (
-    ("2025-10-01", "Panel 1"),
-    ("2026-10-01", "Panel 2"),
-    ("2026-11-01", "Panel 3"),
+    ("2025-10-01", "Period 1"),
+    ("2026-10-01", "Period 2"),
+    ("2026-11-01", "Period 3"),
 )
 WITH_K: Final[bool] = "--with-k" in sys.argv
 """Draw the November 2026 panel and factor rows only after `facts_confirm.json` exists."""
-MIN_DAYLIGHT_ROWS: Final[int] = 100
+MIN_DAYLIGHT_ROWS: Final[int] = 200
 """An example run needs this many daylight half-hours with observed power in every arm."""
 MAX_DRAWS: Final[int] = 200
 
@@ -280,87 +280,109 @@ def example_run(*, month: str, arms_tables: dict[str, pl.DataFrame]) -> pl.DataF
     raise RuntimeError(msg)
 
 
-def series_name(*, kind: str, arm: str | None = None) -> str:
-    """Return the legend name of one drawn series."""
-    if kind == "observed":
-        return "Observed power"
-    if kind == "median":
-        return f"{arm} median" if arm == "E0" else "A2 median (A2W and A2S share it)"
-    return f"{arm} 5% to 95% band edges"
+EXAMPLE_ARMS: Final[tuple[str, ...]] = ("E0", "A2", "A2S")
+"""The arms drawn in the example forecasts; A2W shares A2's median and is left out."""
+EXAMPLE_DAYS: Final[int] = 7
+OBSERVED_COLOUR: Final[str] = "#333333"
+BAND_OPACITY: Final[float] = 0.25
+KEY_NEUTRAL: Final[str] = "#777777"
+PANEL_HEIGHT_PX: Final[int] = 88
 
 
-def example_panel(*, data: pl.DataFrame, title: str) -> alt.Chart:
-    """Draw one period's medians and band edges against observed power."""
-    rows = []
-    for r in data.to_dicts():
-        day = r["lead"] / 24.0
-        group = int(r["lead"] // 24)
-        arm = r["arm"]
-        scale = 100.0 / r["cap_mw"]
-        for kind, value in (("lo", r["q05"]), ("hi", r["q95"])):
-            rows.append(
-                {
-                    "day": day,
-                    "group": f"{arm}-{kind}-{group}",
-                    "value": scale * value,
-                    "series": series_name(kind="edge", arm=arm),
-                }
-            )
-        if arm in ("E0", "A2"):
-            rows.append(
-                {
-                    "day": day,
-                    "group": f"{arm}-m-{group}",
-                    "value": scale * r["q50"],
-                    "series": series_name(kind="median", arm=arm),
-                }
-            )
-        if arm == "A2":
-            rows.append(
-                {
-                    "day": day,
-                    "group": f"obs-{group}",
-                    "value": r["y"],
-                    "series": series_name(kind="observed"),
-                }
-            )
-    domain = [
-        series_name(kind="observed"),
-        series_name(kind="median", arm="E0"),
-        series_name(kind="median", arm="A2"),
-    ] + [series_name(kind="edge", arm=a) for a in SHOWN]
-    colours = ["#333333", ARM_COLOURS["E0"], ARM_COLOURS["A2"]] + [ARM_COLOURS[a] for a in SHOWN]
-    dashes = [SOLID] * 3 + [DASHED] * len(SHOWN)
-    legend = alt.Legend(
-        title="Line", orient="top", titleLimit=500, labelLimit=420, columns=2, symbolStrokeWidth=2
+def example_panel(*, data: pl.DataFrame, arm: str, title: str, last: bool) -> Any:
+    """Draw one arm's median and 5% to 95% band against observed power over the first 7 days."""
+    rows = data.filter((pl.col("arm") == arm) & (pl.col("lead") < EXAMPLE_DAYS * 24.0))
+    frame = pl.DataFrame(
+        {
+            "day": (rows["lead"] / 24.0).to_list(),
+            "group": [int(v // 24) for v in rows["lead"].to_list()],
+            "lo": (rows["q05"] * 100.0 / rows["cap_mw"]).to_list(),
+            "hi": (rows["q95"] * 100.0 / rows["cap_mw"]).to_list(),
+            "median": (rows["q50"] * 100.0 / rows["cap_mw"]).to_list(),
+            "observed": rows["y"].to_list(),
+        }
     )
-    return (
-        alt.Chart(pl.DataFrame(rows))
-        .mark_line(aria=False, strokeWidth=1.3, clip=True)
-        .encode(  # ty: ignore[missing-attribute]
-            x=alt.X(
-                "day:Q",
-                title="Days after the run",
-                scale=alt.Scale(domain=[0.5, 14.5]),
-                axis=alt.Axis(values=[1, 3, 5, 7, 9, 11, 13]),
-            ),
-            y=alt.Y("value:Q", title="Power (% of capacity)"),
-            color=alt.Color(
-                "series:N", scale=alt.Scale(domain=domain, range=colours), legend=legend
-            ),
-            strokeDash=alt.StrokeDash(
-                "series:N", scale=alt.Scale(domain=domain, range=dashes), legend=legend
-            ),
-            detail="group:N",
+    x = alt.X(
+        "day:Q",
+        title="Day after the run (1 = the day of the run)" if last else None,
+        scale=alt.Scale(domain=[0, EXAMPLE_DAYS]),
+        axis=alt.Axis(
+            values=[i + 0.5 for i in range(EXAMPLE_DAYS)],
+            labelExpr="floor(datum.value) + 1",
+            labels=last,
+            ticks=last,
+            grid=False,
+        ),
+    )
+    y_axis = alt.Axis(values=[0, 50, 100])
+    y_scale = alt.Scale(domain=[0, 100])
+    base = alt.Chart(frame)
+    band = base.mark_area(aria=False, opacity=BAND_OPACITY, color=ARM_COLOURS[arm]).encode(  # ty: ignore[missing-attribute]
+        x=x,
+        y=alt.Y("lo:Q", scale=y_scale, axis=y_axis, title="Power (%)"),
+        y2="hi:Q",
+        detail="group:N",
+    )
+    median = base.mark_line(aria=False, strokeWidth=1.5, color=ARM_COLOURS[arm], clip=True).encode(  # ty: ignore[missing-attribute]
+        x=x, y=alt.Y("median:Q", scale=y_scale), detail="group:N"
+    )
+    observed = base.mark_line(aria=False, strokeWidth=1.2, color=OBSERVED_COLOUR, clip=True).encode(  # ty: ignore[missing-attribute]
+        x=x, y=alt.Y("observed:Q", scale=y_scale), detail="group:N"
+    )
+    return alt.layer(band, median, observed).properties(  # ty: ignore[missing-attribute]
+        width=PLOT_WIDTH, height=PANEL_HEIGHT_PX, title=alt.TitleParams(title, fontSize=11)
+    )
+
+
+def key_chart() -> alt.LayerChart:
+    """Draw the key: one glyph and one label for each kind of mark, in the marks' own styles."""
+    entries = [
+        ("line", OBSERVED_COLOUR, 1.2, "Observed power"),
+        ("line", KEY_NEUTRAL, 1.5, "Median forecast (arm's colour)"),
+        ("band", KEY_NEUTRAL, 0.0, "5% to 95% band (arm's colour)"),
+    ]
+    glyph_px, gap_px, char_px = 26, 24, 5.8
+    x = 0.0
+    layers = []
+    for kind, colour, width, label in entries:
+        frame = pl.DataFrame(
+            {"x0": [x], "x1": [x + glyph_px], "label": [label], "xt": [x + glyph_px + 5]}
         )
-        .properties(width=PLOT_WIDTH, height=190, title=title)  # ty: ignore[missing-attribute]
-    )
+        base = alt.Chart(frame)
+        if kind == "line":
+            layers.append(
+                base.mark_rule(aria=False, color=colour, strokeWidth=width).encode(  # ty: ignore[missing-attribute]
+                    x=alt.X("x0:Q", scale=alt.Scale(domain=[0, PLOT_WIDTH]), axis=None),
+                    x2="x1:Q",
+                    y=alt.value(8),
+                )
+            )
+        else:
+            layers.append(
+                base.mark_rect(aria=False, color=colour, opacity=BAND_OPACITY * 2).encode(  # ty: ignore[missing-attribute]
+                    x=alt.X("x0:Q", scale=alt.Scale(domain=[0, PLOT_WIDTH]), axis=None),
+                    x2="x1:Q",
+                    y=alt.value(2),
+                    y2=alt.value(14),
+                )
+            )
+        layers.append(
+            base.mark_text(
+                aria=False, align="left", baseline="middle", fontSize=10, color="#222222"
+            ).encode(  # ty: ignore[missing-attribute]
+                x=alt.X("xt:Q", scale=alt.Scale(domain=[0, PLOT_WIDTH]), axis=None),
+                y=alt.value(8),
+                text="label:N",
+            )
+        )
+        x += glyph_px + 5 + char_px * len(label) + gap_px
+    return alt.layer(*layers).properties(width=PLOT_WIDTH, height=16)  # ty: ignore[invalid-explicit-return]
 
 
 def figure_examples() -> alt.TopLevelMixin:
-    """Draw the example forecasts of E0, A2, A2W, and A2S in three periods."""
+    """Draw the example forecasts of E0, A2, and A2S in each period, one arm per panel."""
     seeds = e795.finished_seeds(families=("E0", "A2"))
-    panels = []
+    panels: list[Any] = [key_chart()]
     shown = EXAMPLES if WITH_K else EXAMPLES[:2]
     for month, name in shown:
         refit = datetime.combine(date.fromisoformat(month), datetime.min.time(), tzinfo=UTC)
@@ -371,15 +393,25 @@ def figure_examples() -> alt.TopLevelMixin:
             "A2S": arms_module.load_arm(arm="A2S", refit=refit),
         }
         data = example_run(month=month, arms_tables=tables)
-        panels.append(example_panel(data=data, title=name))
+        panels.extend(
+            example_panel(
+                data=data,
+                arm=arm,
+                title=f"{name}: {ARM_NAMES[arm]}",
+                last=arm == EXAMPLE_ARMS[-1],
+            )
+            for arm in EXAMPLE_ARMS
+        )
     return (
-        alt.vconcat(*panels)  # ty: ignore[invalid-explicit-return]
+        alt.vconcat(*panels, spacing=4)  # ty: ignore[invalid-explicit-return]
         .properties(
             title=alt.TitleParams(
-                "Example forecasts of four arms against observed power",
+                "Example forecasts against observed power, one arm per panel",
                 subtitle=[
-                    "One random run and farm per panel. Daylight half-hours only; day 1 is the",
-                    "day of the run. Solid: medians and observed power; dashed: 5% and 95%.",
+                    "Power as a percentage of capacity, daylight half-hours only. One random run",
+                    "and farm per period, first 7 days. A forecast is better when its median",
+                    "follows the observed line and the shaded band holds the line about 90% of",
+                    "the time without being wider.",
                 ],
             )
         )
