@@ -15,12 +15,14 @@ date: 2026-12-14
 size: >-
   Anything else, full tier. (1) Stores private Parquet tables (quantile tables per refit, per
   calibrator candidate and seed), calibrator state files, and per-epoch loss histories in the data
-  folder only. (2) Several designs would test the hypothesis (one calibrator that rescales the
-  ranges only, one that also moves the median, and an ablation without the month inputs); all three
-  are fixed here before any score. (3) Spans code from experiments 666, 742, 745, 788, 791, 792,
+  folder only. (2) Several designs would test the hypothesis (two deciding calibrators, C-med and
+  C-all, and four ablations: without the month inputs for each, without the ENS spread inputs, and
+  trained only on mature refits); all are fixed here before any score. (3) Spans code from
+  experiments 666, 742, 745, 788, 791, 792,
   795, and 796, imported without edits. (4) Touches no serving path, no degradation rule, and no
   production package. (5) Changes no contract. About 0.9 GPU-process-hours (100 extra refits of
-  A2) and about 5.5 CPU-process-hours (the calibrators). Reviews: a fresh Opus review of this plan,
+  A2) and about 5.5 CPU-process-hours (the calibrators, 330 fits). Reviews: a fresh Opus review of
+  this plan,
   the manager's review markers for the new fit code (`code_review`, `smoke_review`,
   `fixed_code_review`), a fresh Opus review of the write-up, and a Sonnet prose review.
 hypothesis: >-
@@ -40,8 +42,10 @@ prediction: >-
   89% to 93%; share above q99 about 1.5%; C-med minus A2S over Y -0.05 (-0.15 to +0.05); bias B
   equals A2's to 1e-9; verdict `supported` or `partly supported`. C-all: H over Y -0.05 (-0.25 to
   +0.15); B over D 2.5 (1.7 to 4.0), so the median shift gives back part of A2's bias gain;
-  inside90 89% to 93%. The month ablation (C-med without the month inputs) differs from C-med by
-  under 0.05 points of CRPS over Y. The step check passes for both candidates, and fails for A2S at
+  inside90 89% to 93%. The month ablations differ from their candidates by under 0.05 points of CRPS
+  over Y; C-med-nospread is 0.03 (-0.02 to +0.08) worse than C-med over Y, so the spread inputs help
+  a little; C-med-late differs from C-med by under 0.05 over Y. The step check passes for both
+  candidates, and fails for A2S at
   the 24-hour lead-band edges.
 decision_rule: >-
   Written before any score. Rows, truth, and blocks are experiment 795's. Y: the 14 origin months
@@ -59,7 +63,9 @@ benchmark: >-
   Arm E0 (trained and fed on ENS), arm A2 (trained on CAMS and ERA5, fed ENS), and arm A2S (A2 with
   the trailing 28-day spread scaling of experiment 796, rebuilt by experiment 796's code). E0 and A2
   are experiment 795's stored quantile tables, seeds 310 to 319. Descriptive: arm E0B (E0 with a
-  trailing 28-day bias correction) and the ablation C-med-nm (C-med without the two month inputs).
+  trailing 28-day bias correction) and the ablations C-med-nm and C-all-nm (without the two month
+  inputs), C-med-nospread (without the four ENS spread inputs), and C-med-late (trained only on rows
+  from refits with at least 10 months of history).
 row_set_id: solar_origins_2025-09_to_2026-11_v1
 metric: >-
   Daylight continuous ranked probability score (CRPS, twice the mean pinball loss over 11 quantile
@@ -95,16 +101,20 @@ decides.
 
 | Row | Condition | Verdict for x |
 |---|---|---|
-| a | A leakage check fails (applies to the whole experiment) | `invalid` |
-| b | A control fails (applies to the whole experiment): the A2, E0, and A2S known answers, the training-window check, or a refit of A2 does not finish | `inconclusive` |
+| a | A leakage check, the environment assertion, or the folder check fails (applies to the whole experiment) | `invalid` |
+| b | A control fails (applies to the whole experiment): the A2, E0, and A2S known answers, the training-window check, the C-med median control, the two synthetic controls, or a refit of A2 does not finish | `inconclusive` |
 | c | The lower bound of the 97.5% interval of H_x over Y is above +0.10, or the bias gain B(E0) minus B(x) over D has a 97.5% upper bound below 0 | `refuted` |
 | d | The point estimates of H_x over Y and over D are below +0.10, the upper bound of the 97.5% interval of H_x over Y is below +0.10, inside90 over Y is 85% to 95%, the share above q99 over Y is at most 2.5%, the bias gain over D is at least 1.0 with a 97.5% lower bound above 0, and the step check passes | `supported` |
 | e | The point estimates of H_x over Y and over D are below +0.10, both calibration conditions hold, the bias gain over D is at least 1.0 with a 97.5% lower bound above 0, and the step check passes, but the upper bound of the interval of H_x is not below +0.10 | `partly supported` |
 | f | Row d or row e holds apart from the bias condition | `small gain` if the 97.5% interval of H_x over Y lies wholly below 0, else `not supported` |
 | g | Anything else | `not supported` |
 
-Rows a and b apply to the whole experiment and are read first. Otherwise the experiment's verdict is
-the best of the two candidates' verdicts in the order `supported`,
+Rows a and b apply to the whole experiment and are read first. For each candidate, the order is: the
+first matching row c to g, then the K demotion, then the month cap. The month cap applies when the
+point estimate of H over Y of the candidate's month ablation (C-med-nm or C-all-nm) differs from the
+candidate's by more than 0.10 in either direction, and it caps the verdict at `partly supported`.
+The experiment's verdict is the best of the two candidates' capped verdicts in the order
+`supported`,
 `partly supported`, `small gain`, `not supported`, `refuted`, `inconclusive`, `invalid`. K demotes
 `supported` to `partly supported` when the lower bound of the 95% interval of H_x over K is above
 +0.10, as in experiment 796; otherwise K does not change a verdict. Experiment 796 already scored K
@@ -198,7 +208,7 @@ training history), seeds 310 to 319, and E0 is not refitted.
   `--families A2`. A check asserts that 795's `fits/A2` still holds exactly 480 files afterwards.
 - **No overwriting of earlier experiments.** Every process except the refit worker asserts that
   `E00795_DATA_DIR` and `E00796_DATA_DIR` are unset (a refit worker sets only `E00795_DATA_DIR`).
-  A check hashes the file lists and sizes of experiment 795's and 796's data folders before the
+  A check hashes the contents of every file in experiment 795's and 796's data folders before the
   first phase and after the last, and fails on any difference.
 - **Earlier finding.** The audit of experiment 795 found that A2's share above q99 rises with the
   lead, which is why the lead is an input.
@@ -229,13 +239,15 @@ training history), seeds 310 to 319, and E0 is not refitted.
   C-all: the whole band also moves by 0.15 × `new_mw` × tanh(z_0). The result is sorted (as
   `e00795_score.served` does) and clipped to [0, `new_mw`], as experiments 795 and 796 clip.
 - **Loss, optimiser, and stopping.** Mean pinball loss over the 11 quantile levels on observed power
-  divided by capacity, AdamW with a learning rate of 1e-3, weight decay 1e-4, batch 4,096, at most
+  divided by `new_mw`, AdamW with a learning rate of 1e-3, weight decay 1e-4, batch 4,096, at most
   30
   epochs, stopped on the last 61 days of the fold's training window (the same stopping window as
   experiment 795's networks). The validation rows are chosen by valid time. A run from up to 14 days
   before the window can have its long leads inside the window while its short leads train; the
   training cut keeps every such row before the fold's refit, so the overlap leaks nothing into the
-  test month. Five seeds per fold for each deciding candidate and three for each ablation; the five
+  test month. Five seeds per fold for each deciding candidate and three for each ablation (the
+  ablations' contrasts with a candidate use the candidate's first three seeds only, so that the seed
+  count does not confound them); the five
   quantile tables are averaged quantile by
   quantile and sorted, as experiment 795 does for its ten seeds.
 - **Smoothness.** The calibrator reads the lead as a continuous input, so its factors vary smoothly
@@ -245,8 +257,9 @@ training history), seeds 310 to 319, and E0 is not refitted.
 ### Consequences of the ablations, pre-registered
 
 - **Month inputs.** If H over Y of C-med-nm or C-all-nm differs from its candidate's by more than
-  0.10, the write-up says the result depends on the month inputs, and the candidate's verdict is
-  capped at `partly supported`.
+  0.10 (point estimates, in either direction, on the candidate's first three seeds), the write-up
+  says the result depends on the month inputs, and the candidate's verdict is capped at `partly
+  supported`.
 - **Spread inputs.** If the 95% interval of CRPS(C-med) minus CRPS(C-med-nospread) over Y includes
   0,
   the write-up says the ENS spread does not do the work, and states the claim as "A2's own
@@ -317,7 +330,9 @@ training history), seeds 310 to 319, and E0 is not refitted.
 - **Stop lines.** GPU: warn at 1.0 and stop at 1.5 GPU-process-hours for the extra refits. CPU: the
   calibrators are 15 folds × (2 deciding candidates × 5 seeds + 4 ablations × 3 seeds) = 330 fits,
   at an assumed 60 s each, about 5.5 CPU-process-hours; the smoke test measures the real time, and
-  the warn and stop lines are 5.0 and 7.0 CPU-process-hours. On a stop line the worker
+  the warn and stop lines are 6.0 and 7.0 CPU-process-hours. The build time of the fold tables
+  counts. If the smoke test projects more than 7.0, the worker stops and asks the manager. On a stop
+  line the worker
   asks the
   manager.
 - **Time log and fits starting.** Each job writes its device, start, and end to `time_log.csv`, and
@@ -340,7 +355,11 @@ training history), seeds 310 to 319, and E0 is not refitted.
 - **Data bugs:** the write-up lists every input bug found. The plan reviews found two before any
   fit: cloud-cover spread is NaN before 2025-11-21 (see "The calibrator"), and `new_mw` is 2% to 12%
   above the stored effective capacity at every farm (see "The training rows").
-- **Departures:** none. There is no synthetic data, so no synthetic-world gallery.
+- **Departures:** B over K is descriptive for C-med (its median is A2's, so the value is A2's and
+  known). Experiment 796 already scored K for A2, E0, and A2S, and the design choices of this plan
+  (the lead input, the spread inputs, the margin) were made knowing those K figures, so K is a
+  confirmation only for the calibrator arms' parameters, which no K figure has touched. There is no
+  synthetic data, so no synthetic-world gallery.
 - **Advice from earlier experiments.** This plan follows experiment 795's advice to add a spread
   correction and then retest CRPS over the 14 months (this experiment is that retest), and
   experiment
