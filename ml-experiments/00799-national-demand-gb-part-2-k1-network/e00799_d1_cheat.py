@@ -630,8 +630,8 @@ def cheat_wording(
     return (
         "with ERA5 and CAMS weather in place of the ENS forecast, option B lowers "
         f"{reference}'s error by {gain:.1f} MW ({interval}), which is {comparison}. "
-        "The weather is post-origin by design. This is an approximate ceiling for this network with the weather taken as ERA5 "
-        "and CAMS, an upper bound on what better weather forecasts could give, and ERA5 is "
+        "The weather is post-origin by design. This is an approximate ceiling for this network "
+        "with the weather taken as ERA5 and CAMS, an upper bound on what better weather forecasts could give, and ERA5 is "
         "itself an estimate of the weather."
     )
 
