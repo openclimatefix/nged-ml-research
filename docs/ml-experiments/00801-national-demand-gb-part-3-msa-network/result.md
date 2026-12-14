@@ -176,8 +176,8 @@ justify the extra work. The verdict is **inconclusive**.
   Forecasts. **INDO:** the initial national demand outturn that Elexon publishes. **AGV:** Elexon's
   regional demand for a grid supply point (GSP) group, one of the 14 areas that the electricity
   distribution licences divide Great Britain into. **MAE:** the mean absolute error of the median
-  forecast. **MAPE:** the mean absolute percentage error. **CRPS:** the continuous ranked
-  probability score, here approximated from 11 quantiles.
+  forecast. **MAPE:** the mean absolute percentage error. **Quantile score:** the mean pinball loss
+  over the 11 stored quantiles, in MW.
 - **`M`** is the axial-attention network. **K1** is experiment 799's network. **`Q`** is `M` with 12
   of its 14 history days drawn at random from days 15 to 365 older (the placebo). **`K`** is `M`
   with its attention layers removed, so the forecast is a learned weighted copy of the 14 history
@@ -221,21 +221,22 @@ resamplings (whole months resampled within each season, and moving blocks of 3 m
 verdict. The half-width of the plain difference's interval is 72.6 MW (9.7% of K1's MAE), so a gain
 of 2% of K1's MAE (15 MW) could not have been resolved.
 
-**C2's size may be somewhat too large (post hoc).** The fine-tune step always keeps at least one
+**The fine-tune rule does not explain C2 (post hoc).** The fine-tune step always keeps at least one
 epoch, so its kept state can be worse than the state before the fine-tune. That happened in 42.3% of
 `M` chains (52 of 123), 54.5% of `Q` chains (67 of 123), and 48.8% of `K` chains (60 of 123). The
-rule therefore may hurt `Q` more than `M`, although the kept-worse share measures how often the rule
-applies and not how many MW it costs. The gap is smaller than in experiment 780 (61% of `M` chains
-against 88% of `Q` chains), and C2's upper bound of -17.2 MW sits below zero in every resampling.
-The resamplings measure sampling noise and not the rule's bias, so the page cannot say how large
-that bias is. The `Q` arm also shows the GSP groups older visible demand than `M` does, because the
-groups' newest history rows are usually still hidden (see Visibility under Checks), but only the
-national series is scored, and its rows are almost always visible, so the difference acts on the
-scored forecast only through the training of the pooled groups.
+audit tested whether the rule costs error: within each month, chains that kept a worse state score
+no worse on the test MAE (-38.6 ± 23.8 MW for `M`, +1.7 ± 27.7 MW for `Q`, and -47.3 ± 25.2 MW for
+`K`), and C2 stays negative in every subset of chain pairs. The rule therefore shows no cost in MW.
+The gap is smaller than in experiment 780 (61% of `M` chains against 88% of `Q` chains), and C2's
+upper bound of -17.2 MW sits below zero in every resampling. The `Q` arm also shows the GSP groups
+older visible demand than `M` does, because the groups' newest history rows are usually still hidden
+(see Visibility under Checks), but only the national series is scored, and its rows are almost
+always visible, so the difference acts on the scored forecast only through the training of the
+pooled groups.
 
 **On the three-seed average of the median, `M` is 5.6 MW ahead of K1 (post hoc, no interval).** The
 planned contrasts use the mean of the per-seed MAEs, which is 770.4 MW for `M` and 752.2 MW for K1.
-The MAE of the median of the three seeds' forecasts is 727.6 MW for `M` and 733.2 MW for K1. The
+The MAE of the mean of the three seeds' medians is 727.6 MW for `M` and 733.2 MW for K1. The
 three `M` seeds disagree more than the three K1 seeds, so averaging them recovers more (43 MW
 against 19 MW), and a deployment that averaged seeds would see a smaller gap than the planned
 contrast does. The gap of 5.6 MW is far inside the interval of the plain difference.
@@ -245,7 +246,7 @@ contrast does. The gap of 5.6 MW is far inside the interval of the plain differe
 The table gives the 29,925 hours of the 41 scored months. The mean error is the measured demand
 minus the median forecast, so a negative value means the forecast is above the demand on average.
 
-| System | MAE (MW) | MAPE (%) | Mean error (MW) | Quantile score, CRPS (MW) | q05 and q95 coverage (%) |
+| System | MAE (MW) | MAPE (%) | Mean error (MW) | Quantile score (MW) | q05 and q95 coverage (%) |
 |---|---|---|---|---|---|
 | NESO | 649.6 | 2.5 | -2.2 | not available | not available |
 | NESO debiased | 656.1 | 2.6 | +2.6 | not available | not available |
@@ -290,8 +291,9 @@ deciles (the second and the fourth coldest) and behind it in the other 8, by 58 
 - **C1 predicted `M`'s MAE within 3% of K1's.** The plain difference is +2.4% of K1, inside the
   range, so the prediction holds and C1 is inconclusive as predicted.
 - **C2 predicted -8% to -20% of `Q`'s MAE.** The observed -7.6% is just outside the range, in the
-  direction predicted and 0.4 percentage points short of the smallest predicted effect. The
-  fine-tune rule hurts `Q` less here than on France, which may explain the smaller size (post hoc).
+  direction predicted and 0.4 percentage points short of the smallest predicted effect. The smaller
+  size than on France is not explained by the fine-tune rule (see C2 above), and the experiment did
+  not find another cause.
 - **C3 predicted a difference within 3% of `K`'s MAE.** The observed -3.6% misses the predicted
   range by 0.6 points, and the interval of -78.5 to +42.1 MW contains the predicted range.
 - **`M`'s MAE on the 4 screen months was predicted at most 1.2 times K1's.** The observed ratio is
@@ -412,10 +414,10 @@ after the settlement day.
   forecasts sit above the demand on average, which is a bias that a later correction could remove.
   Only the national series is scored, so there is no table by site.
 - **Error of the median forecast beside every quantile-score contrast:** the planned contrasts are
-  on the MAE of the median, and the CRPS is approximated from 11 quantiles. `M`'s CRPS is 219.1 MW
-  against 214.1 MW for K1 (+5.0 MW), `K`'s is 228.4 MW, and `Q`'s is 240.5 MW. The CRPS contrast of
-  `M` and K1 has the same sign as the MAE contrast (+18.2 MW), and `Q` is worse than `M` on both
-  measures, in line with C2.
+  on the MAE of the median, and the quantile score is the mean pinball loss over 11 quantiles. `M`'s
+  quantile score is 219.1 MW against 214.1 MW for K1 (+5.0 MW), `K`'s is 228.4 MW, and `Q`'s is
+  240.5 MW. The quantile-score contrast of `M` and K1 has the same sign as the MAE contrast (+18.2
+  MW), and `Q` is worse than `M` on both measures, in line with C2.
 - **Look-ahead test:** `e00801_lookahead.py` ran on the full window on 13 December 2026, before any
   fit, and its report is part of the launcher's gate. It found 739,440 ENS target rows over 448
   target days that pass every rule. For the 6,720 samples, `M`'s history holds 2,251,695 tokens, of
@@ -493,7 +495,33 @@ review before any fit.** Each line gives the bug, how it was detected, and how i
 
 ### Audit and triage
 
-AUDIT_PLACEHOLDER
+**The audit re-derived every headline number from the raw stored forecasts by its own code, and
+nothing changed the verdict or the sign of a planned contrast.** The report is the private file
+`data/ml-experiments/briefs/801_audit_2026-12-14.md`. It found the same 29,925 hours for every arm
+and no crossing quantile, and it reproduced the MAEs, the t intervals to 0.01 MW, and the bootstrap
+bounds within about 1 MW. Leaving out any one month flips no contrast's sign. Triage, one line per
+finding:
+
+1. **Trigger 2 (a result contradicts its prediction) fires, in size only:** C2 is -7.6% against a
+    predicted -8% to -20%, and C3 is -3.6% against a prediction within 3%. The page's first
+    explanation, the fine-tune rule, was asserted and not tested. The audit tested it and found no
+    cost in MW, so the page now says the rule does not explain C2 and that no other cause was found.
+2. **The quantile score was labelled CRPS:** it is the mean pinball loss over the 11 quantiles,
+    about half a CRPS approximated from them. The page now says "quantile score". Rankings and signs
+    are unchanged.
+3. **"Median of the three seeds' forecasts" is the mean of the seeds' medians:** the page now says
+    so. The true median gives 731.7 MW for `M` and 737.3 MW for K1, the same gap of 5.6 MW.
+4. **Seed pairing between `M` and K1 is arbitrary,** because the two networks share nothing. The
+    published pairing gives the widest of the 6 possible intervals (half-widths 59 to 72 MW), and all
+    6 contain zero. C2's pairing is real, and C2 excludes zero by the two methods that do not depend
+    on pairing. No change to the verdict.
+5. **Trigger 7 partly fires:** the GB series plan drops `M` as a finalist because the result is
+    inconclusive. That means "not shown better", not "worse", and the seed-averaged median puts `M`
+    5.6 MW ahead of K1 (post hoc, interval -50 to +43 MW). The page says this in the verdict section.
+6. **Triggers 3, 5, and 6 do not fire:** the quantile-score contrasts have the signs of the MAE
+    contrasts (`M` minus K1 +5.0 MW, C2 -21.3 MW, C3 -9.2 MW), `K` does not beat `M` over the 41
+    months, and the plain interval's half-width of 72.6 MW is 0.79 times experiment 780's and 1.16
+    times experiment 799's same-rows pair of networks (62.4 MW).
 
 ### Data sources and licences
 
@@ -606,10 +634,10 @@ lists each source again. This experiment reads these sources:
 - **Rows:** the 29,925 hours of the 41 scored months at the 09:00 UTC origin that experiment 799's
   row set `gb_national_d1_09utc_hourly_2023_01_to_2026_05` holds. Every arm forecasts every row.
 - **Metrics:** the MAE of the median against INDO, the MAPE, the MAE normalised by mean demand, the
-  mean error, the CRPS over 11 quantiles, and the coverage and pinball loss at the 1%, 5%, 95%,
-  and 99% quantiles.
-- **Benchmarks:** K1 (experiment 799's stored chains), `G`, `GK`, NESO, NESO debiased, the same
-  hour last week, and the month-by-hour climatology.
+  mean error, the quantile score over 11 quantiles, and the coverage and pinball loss at the 1%, 5%,
+  95%, and 99% quantiles.
+- **Benchmarks:** K1 (experiment 799's stored chains), `G`, `GK`, NESO, NESO debiased, the same hour
+  last week, and the month-by-hour climatology.
 - **Intervals:** the three planned contrasts and the plain difference at 98.33% (Bonferroni across
   three), from 20,000 resamples of whole calendar months through
   `studies.bootstrap.bootstrap_difference_at_level`, with arms paired on the seed, and a t interval
