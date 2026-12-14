@@ -8,7 +8,7 @@
 set -euo pipefail
 : "${CORES:?set CORES to the assigned cores}"
 : "${DATA_PATH_INTERNAL:?set DATA_PATH_INTERNAL}"
-: "${E00784_LABEL_SEED:?set E00784_LABEL_SEED to experiment 784's private label seed}"
+: "${E00784_LABEL_SEED:?set E00784_LABEL_SEED to the private label seed of experiment 784}"
 SCRATCH="${SCRATCH:-$PWD/.claude/scratch/e00811_smoke}"
 # Remove a leftover scratch folder only when it resolves under .claude/scratch/ of this checkout.
 SCRATCH="$(realpath -m "$SCRATCH")"
