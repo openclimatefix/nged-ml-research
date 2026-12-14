@@ -913,8 +913,8 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
             subtitle=[
                 f"Test month {month}, seed 0. Colour shows the arm. Solid lines are training loss;",
                 "dashed lines are validation loss, the unweighted negative log-likelihood of the",
-                "held-out weeks. The dot marks the stored epoch. The first step starts at epoch 20,",
-                "to show the end of its curve.",
+                "held-out weeks. The dot marks the stored epoch. The first step starts at epoch",
+                "20, to show the end of its curve.",
             ],
             anchor="start",
         )
