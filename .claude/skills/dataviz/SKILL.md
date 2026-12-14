@@ -84,6 +84,14 @@ the range of the plotted data out to human divisions, such as 6 to 18 for a few 
 0 to 24. Give the domain explicitly with `scale=alt.Scale(domain=[6, 18])`, set `clip=True` on the
 mark so nothing is drawn outside it, and say in the subtitle that daylight hours only are drawn.
 
+**Draw no more than 4 lines in one panel, unless the lines are clearly separated.** A panel with
+5 or more overlapping lines cannot be read, and a reader cannot follow which line is which. Where a
+chart needs more series, split them across panels that share an axis, or drop the series that the
+conclusion does not need. Group the lines of each panel by meaning: put the forecasts that answer
+one question together, for example the median forecasts of the arms being compared, and the
+observations with the one forecast they are judged against. For a time series, show about 7 days
+per panel, so that each day's shape is visible.
+
 ## Comparing several systems across slices of the data
 
 **Compare up to about five systems over many slices with staggered dots on striped rows.** A slice
@@ -168,6 +176,15 @@ size.
 
 **Render the chart and check each legend glyph against its mark before the chart is finished.** A
 chart that leaves a mark unexplained is not finished.
+
+**Say in the legend which line is the training loss and which is the validation loss, in every
+plot of a learning curve.** A reader cannot tell a training curve from a validation curve by looking
+at it. Draw the training loss as a solid line and the validation loss as a dashed line, give each
+its own legend entry ("Training loss" and "Validation loss"), and say in the legend entry or the
+subtitle what the validation set is, for example "the held-out weeks". Say too which loss each curve
+is: a weighted or unweighted negative log-likelihood, a mean absolute error, or another. Where one
+colour stands for each arm, the line style alone separates training from validation. Where the plot
+marks the epoch that was stored, give that mark its own legend entry as well.
 
 ## Anonymising an NGED metered generator's time series
 
