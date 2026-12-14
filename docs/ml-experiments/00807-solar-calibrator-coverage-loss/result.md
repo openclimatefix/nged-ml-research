@@ -34,8 +34,7 @@ prediction: >-
   because earlier experiments 792 and 711 found no gain from cloud.
 decision_rule: >-
   Written before any score. See "Verdict mapping". Primary: inside90 of the best candidate over Y
-  between 87% and 93% under both the clamp at the capacity A2's tables are scaled by and the clamp
-  at the stored effective capacity, and CRPS(candidate) minus CRPS(C-med) over Y with a 97.5% interval upper
+  between 87% and 93% with the upper clip at 1.025 times the stored effective capacity (the capacity that A2's tables are scaled by is a sensitivity), and CRPS(candidate) minus CRPS(C-med) over Y with a 97.5% interval upper
   bound of at most +0.05 points of capacity. A cloud-cover gain counts only against the permuted-cloud placebo, on the same rows.
 benchmark: >-
   C-med (experiment 806's calibrator, rebuilt on the same rows), E0, A2, A2S, and the permuted-cloud
@@ -68,6 +67,38 @@ rows is 91% to 94%, that A2's band held only 48% to 65% of observations in the t
 and that daylight readings of exactly zero power pull C-med's 5th percentile to zero on 57% of rows
 over Y. The plan tests that explanation directly, next to the coverage term the maintainer asked for.
 
+## Addendum 3: NGED's delivery levels, the production clip, and low-sun rows
+
+- **13 delivery levels.** Every calibrator arm, the C-med control, and A2 are fitted and scored at
+  0.01, 0.02, 0.05, 0.10, 0.20, 0.35, 0.50, 0.65, 0.80, 0.90, 0.95, 0.98, and 0.99. Experiment 806
+  used 11 levels. The calibrator outputs 12 scale factors (one per level other than the median).
+  CRPS is twice the mean pinball loss over the arm's own levels, in points of stored capacity.
+  Contrasts of a 13-level arm against C-med use 13 levels. Contrasts against E0, A2, and A2S,
+  which exist only at 11 levels, are scored on the levels shared by both tables, and the page
+  says so on each such row.
+- **Getting A2 at 13 levels.** A2's mixture can return any level, but its stored tables hold 11.
+  A prediction-only pass reloads the saved A2 networks (experiment 795's seeds 310 to 319 for the
+  16 monthly refits, and the extra refits that experiment 806 made for 2024-10 to 2025-07) and
+  predicts the 13 levels for every calibration row and scored row, averaging the ten seeds quantile
+  by quantile and sorting, as 795 does. No A2 refit runs. The known-answer check: the same pass,
+  read at the 11 stored levels, equals 795's stored A2 tables to 1e-4. If the saved networks or the
+  extra refits' files are missing for any refit, the worker stops and asks the manager.
+- **13-level control against 806.** The 13-level C-med is scored on the 11 levels it shares with
+  806's stored C-med, over Y, D, and K. The page prints both CRPS and inside90 and their
+  difference, which is expected to be under 0.02 points of CRPS and 1 point of inside90. A larger
+  gap is reported and is not by itself a failed control, because the loss and the input set differ.
+- **Production clip.** Every arm's output is clipped to [0, 1.025 times the stored effective
+  capacity] in training, stopping, and scoring. The calibrator's inputs still divide A2's quantiles
+  by `new_mw`, as in 806, and the clip is converted to the same units. Scoring the same fitted
+  tables with 806's clip at `new_mw` is the sensitivity.
+- **A2 on low-sun rows.** A descriptive table scores A2's uncalibrated 13-level quantiles on the
+  daylight rows with the sun 0 to 5 degrees up (the rows 806 never scored), by elevation band 0 to
+  1, 1 to 2, 2 to 3, and 3 to 5 degrees: the number of rows, the share with exactly zero observed
+  power, the mean observed power and mean median forecast in points of capacity, the pinball loss at
+  q05, q50, and q95, inside90, and the share above q99. The rows follow the same cleaning as the
+  scored rows. The table lets the maintainer choose the rule for those rows from numbers; no arm is
+  scored on them.
+
 ## Step 1: diagnostics with no fit
 
 - Coverage of A2's band and of C-med's band on the training rows and on the scored rows of every fold
@@ -76,8 +107,9 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
   origin month, by farm label (ranked, no ID), and by farm-day share of zeros (at least 80% of the
   day's daylight half-hours), and the rule that finds them. This is a data bug to document under
   "Data bugs found". Scored rows stay unchanged in every arm.
-- Coverage of every arm under two clamps: at the capacity A2's tables are scaled by (806's choice,
-  inside90 95.28% for C-med) and at the stored effective capacity (94.16%).
+- Coverage of every arm under the production upper clip, 1.025 times the stored effective capacity
+  (primary), with 806's clip at the capacity that A2's tables are scaled by (`new_mw`, inside90
+  95.28% for C-med) and a clip at the stored capacity itself (94.16%) as sensitivities.
 - The count of training rows that hold ENS total cloud cover, per fold (see below).
 
 ## Total cloud cover
@@ -109,12 +141,12 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
   fall inside or before the cloud rows and are listed as caveats. A2 and the 806 calibrator hold
   no cloud input, and cloud enters only here, from ENS in training and serving (no CAMS/ERA5 cloud).
 - **Inputs.** ENS member mean and standard deviation of total cloud cover at the valid time, and the
-  presence flag (3 inputs added to C-med's 19).
+  presence flag (3 inputs added to C-med's 19, 2,188 parameters).
 
 ## Arms
 
-- **C-med:** 806's calibrator, 19 inputs. The stored seed tables are reused if a rebuild of two
-  folds with 806's code matches them to 1e-6 with identical row keys; otherwise it is refitted.
+- **C-med:** 806's calibrator, 19 inputs, refitted on the 13 delivery levels (below), so its stored
+  11-level tables are not reused as the control.
 - **V-cov:** C-med plus the coverage term, form chosen by the selection rule below.
 - **V-recent:** C-med with training rows weighted by 0.5 to the power (age in days / 120), where age
   is the days between the row's valid time and the fold's refit. One setting, fixed now. (806's
@@ -133,8 +165,8 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
 
 ## Loss forms compared on the selection block
 
-All forms keep A2's median unchanged and C-med's architecture (2,026 parameters). The pinball loss
-p is the mean over 11 levels as in 806. The inside share s is the batch mean of
+All forms keep A2's median unchanged and C-med's architecture (2,092 parameters with 13 levels, 19 inputs). The pinball loss
+p is the mean over the 13 delivery levels (below). The inside share s is the batch mean of
 sigmoid((y - q05)/tau) x sigmoid((q95 - y)/tau), with tau = 0.01 of capacity.
 
 - **F1a, F1b:** p + lambda (s - 0.90)^2, lambda = 10 and 30.
@@ -167,11 +199,11 @@ V-cov-tcc}. The experiment's verdict is the best candidate's, and the page names
 | Row | Condition | Verdict |
 |---|---|---|
 | a | Leakage check, environment assertion, or folder check fails | `invalid` |
-| b | A control fails (A2, E0, A2S known answers; C-med rebuild match; median equals A2's to 1e-9) | `inconclusive` |
-| c | inside90 over Y outside 85% to 95% under either clamp, or the 97.5% interval of CRPS(x) minus CRPS(C-med) over Y has a lower bound above +0.05 | `refuted` |
-| d | inside90 over Y in 87% to 93% under both clamps, the interval upper bound of CRPS(x) minus CRPS(C-med) at most +0.05, share above q99 at most 2.5%, the step check passes, and inside90 over K2 (or K) in 85% to 95% | `supported` |
+| b | A control fails (A2, E0, A2S known answers; the re-predicted A2 mixture matches stored A2 at the 11 stored levels to 1e-4; the median equals A2's to 1e-9) | `inconclusive` |
+| c | inside90 over Y outside 85% to 95% under the 1.025 clip, or the 97.5% interval of CRPS(x) minus CRPS(C-med) over Y has a lower bound above +0.05 | `refuted` |
+| d | inside90 over Y in 87% to 93% under the 1.025 clip, the interval upper bound of CRPS(x) minus CRPS(C-med) at most +0.05, share above q99 at most 2.5%, the step check passes, and inside90 over K2 (or K) in 85% to 95% | `supported` |
 | e | Row d holds except that confirmatory inside90 is outside 85% to 95%, the confirmatory block is missing, or leaving out one farm puts inside90 over Y outside 85% to 95% | `partly supported` |
-| f | inside90 over Y in 85% to 87% or 93% to 95% under both clamps, the CRPS condition holds, and x is closer to 90% than C-med by at least 1 point | `small gain` |
+| f | inside90 over Y in 85% to 87% or 93% to 95% under the 1.025 clip, the CRPS condition holds, and x is closer to 90% than C-med by at least 1 point | `small gain` |
 | g | Otherwise | `not supported` |
 
 **Cause claim.** If V-recent, V-clean, or V-trail passes row d or e and V-cov does not, the page says
@@ -196,8 +228,12 @@ and the MAE of the median beside every CRPS contrast.
   V-clean, V-tcc, V-tcc-perm, V-cov-tcc, V-cov-tcc-perm = 7 arms x 15 folds = 105 jobs; V-trail is
   free. Total 135 jobs. Experiment 806's time log shows about 12 to 30 seconds per arm-month job
   (1.22 CPU-process-hours for 108 CPU jobs, 0.96 for the 90 arm-by-month jobs the brief cites); at
-  30 s the projection is 1.1 CPU-process-hours. **Stop line:** 1.9 CPU-process-hours (about twice
-  806's 0.96), warn at 1.5. The worker stops and asks the manager at the line, and may drop the two
+  30 s the projection is 1.1 CPU-process-hours, and the 13 levels add about 4% to the calibrator's
+  output layer, so the fits stay near 1.15. The A2 prediction pass is new work: it predicts about 2
+  million rows for each of 10 seeds and 26 refits, and its cost is unmeasured, so the smoke test
+  measures one refit and the plan assumes at most 0.5 CPU-process-hours (to be replaced by the
+  measured figure). **Stop line:** 2.5 CPU-process-hours for the prediction pass plus the fits (806's
+  0.96 for fits alone, doubled, plus the new pass), warn at 2.0. The worker stops and asks the manager at the line, and may drop the two
   perm arms of the coverage form first (V-cov-tcc-perm) to stay inside it, stating so.
 - **Memory:** scoring streams one fold; expected peak under 3 GB per process; the measured peak goes
   in the time log, which also records device, start, and end per job.
