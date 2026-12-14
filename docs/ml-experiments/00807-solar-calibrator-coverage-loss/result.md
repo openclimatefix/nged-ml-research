@@ -327,8 +327,8 @@ four elevation bands (0 to 5, 5 to 15, 15 to 30, and above 30 degrees). The dash
 nominal 90% on the top panel. CRPS is in points of capacity, and smaller is better.*
 
 **Real cloud cover did not beat its permuted placebo on CRPS, and V-tcc's inside90 is 0.41 points
-lower than its placebo's (95% interval -0.77 to -0.13).** Figure 6 shows the difference between each real-cloud arm
-and its placebo over Tc, the six origin months (2026-06 to 2026-11) whose fitting rows hold at least
+lower than its placebo's (95% interval -0.77 to -0.13).** Figure 6 shows the difference between
+each real-cloud arm and its placebo over Tc, the six origin months (2026-06 to 2026-11) whose fitting rows hold at least
 100 run-days with cloud.
 
 ![Real cloud against permuted cloud](cloud-placebo.svg)
