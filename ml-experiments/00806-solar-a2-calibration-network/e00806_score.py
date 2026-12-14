@@ -222,8 +222,20 @@ def step_checks(
     return out
 
 
-def median_checks(*, source: e795.TableSet, months: list[date]) -> dict[str, float]:
-    """Return the largest |q50(x) - q50(A2)| over all rows of each arm that keeps A2's median."""
+def median_checks(
+    *, source: e795.TableSet, months: list[date], scored: pl.DataFrame
+) -> dict[str, float]:
+    """Return the largest |q50(x) - q50(A2)| over all rows of each arm that keeps A2's median.
+
+    Args:
+        source: The tables of every arm, by refit.
+        months: The origin months to check.
+        scored: The scored rows (`month_start` and the row keys). A2's stored table holds every
+            half-hour of every run, so it is restricted to these rows before the comparison.
+
+    Returns:
+        The largest absolute median gap of each arm, in MW.
+    """
     out: dict[str, float] = {}
     for arm in ("Cmed", "CmedNM", "CmedNS", "CmedLate", "Cmed3"):
         worst = 0.0
@@ -234,7 +246,12 @@ def median_checks(*, source: e795.TableSet, months: list[date]) -> dict[str, flo
                 base.select(*KEYS, a="q50"), on=KEYS, how="inner", validate="1:1"
             )
             assert both.height == table.height, f"{arm} {month}: a row has no A2 forecast"
-            assert paths.SMOKE or both.height == base.height, f"{arm} {month}: row count differs"
+            keys_of_month = scored.filter(pl.col("month_start") == month).select(*KEYS)
+            base_scored = base.select(*KEYS).join(keys_of_month, on=KEYS, how="semi")
+            assert base_scored.height == table.height, f"{arm} {month}: row count differs"
+            for left, right in ((base_scored, table), (table, base_scored)):
+                missing = left.select(*KEYS).join(right.select(*KEYS), on=KEYS, how="anti")
+                assert missing.height == 0, f"{arm} {month}: {missing.height} rows are in one only"
             worst = max(worst, float(np.abs((both["q50"] - both["a"]).to_numpy()).max()))
         out[arm] = worst
     return out
@@ -629,7 +646,7 @@ def run_part(*, part: str, sites: list[str], months: list[date], full: bool = Fa
     arms = source.arms
     print(f"rows: {rows.height:,}; arms {arms}", flush=True)
     stats = Contrasts806(rows=rows, arms=arms)
-    medians = median_checks(source=source, months=months)
+    medians = median_checks(source=source, months=months, scored=rows)
     facts: dict[str, Any] = {
         "part": part,
         "head_sha": s796.head_sha(),

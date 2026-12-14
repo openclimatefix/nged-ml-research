@@ -22,7 +22,7 @@ r"""Controls and known-answer checks of experiment 806, recorded in `checks.json
 import argparse
 import json
 import sys
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
 import e00745_common as p745
@@ -167,6 +167,41 @@ def check_median() -> None:
     out, _, _ = cal.predict(fitted=fitted, x=x, base=base)
     gap = float(np.abs(out[:, paths.MEDIAN_INDEX] - base[:, paths.MEDIAN_INDEX]).max())
     record(key="median_control", passed=gap <= paths.EQUALITY_TOLERANCE, detail={"max_gap": gap})
+
+
+def check_median_rows() -> None:
+    """Restrict A2's full table to the scored rows in the median check, and reject any mismatch."""
+    month = date(2025, 9, 1)
+    refit = score.month_refit(month=month)
+    stamp = datetime(2025, 9, 1, tzinfo=UTC)
+    keys = {
+        "time_series_id": [1] * 6,
+        "init_time": [stamp] * 6,
+        "time": [stamp + timedelta(minutes=30 * i) for i in range(6)],
+    }
+    a2 = pl.DataFrame({**keys, "q50": [float(i) for i in range(6)]})
+    scored = pl.DataFrame({**keys, "month_start": [month] * 6}).head(4)
+    good = a2.head(4)
+    short = a2.head(3)
+    foreign = pl.concat([a2.head(3), a2.tail(1).with_columns(pl.col("time") + timedelta(days=9))])
+
+    def run(arm_table: pl.DataFrame) -> bool:
+        tables = {
+            arm: {refit: arm_table} for arm in ("Cmed", "CmedNM", "CmedNS", "CmedLate", "Cmed3")
+        }
+        source = score.e795.TableSet(tables={"A2": {refit: a2}, **tables})
+        try:
+            score.median_checks(source=source, months=[month], scored=scored)
+        except AssertionError:
+            return False
+        return True
+
+    outcome = {"good": run(good), "missing row": run(short), "row not in A2": run(foreign)}
+    record(
+        key="median_rows",
+        passed=outcome == {"good": True, "missing row": False, "row not in A2": False},
+        detail={"accepted": outcome},
+    )
 
 
 def interval(*, point: float, half: float) -> dict[str, Any]:
@@ -499,6 +534,7 @@ def main() -> None:
         check_synthetic()
     if args.part in ("median", "all-cheap"):
         check_median()
+        check_median_rows()
     if args.part in ("verdict", "all-cheap"):
         check_verdict()
     if args.part in ("step", "all-cheap"):
