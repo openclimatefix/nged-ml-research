@@ -986,12 +986,13 @@ equal experiment 633's stored summaries on the overlap.
 
 **Check the row count of every table that a builder from experiment 666 rebuilds, because its sun
 grid ends on 2026-11-17 and its callers filter the grid without raising.** *Applies to:
-experiments.* A rebuild of the solar network's analysis-weather tables that reuses experiment 666's
-`sun_grid` stopped silently at 2026-11-17 05:30, with 781 new rows per farm instead of the 1,440 that
-30 days of half-hours give. Move `SOLAR_GRID_END` past the last wanted stamp, and raise unless the
-number of new rows equals the number of half-hours. The grid of experiment 792's ENS builder ends
-on 2026-12-14 and needs the same care: its last run's half-hours reach 347.5 hours after the run.
-Evidence: [the refresh of the solar network's research inputs, experiment
+experiments.* A rebuild of the solar neural network's analysis-weather tables that reuses experiment
+666's `sun_grid` stopped silently at 2026-11-17 05:30, with 781 new rows per farm instead of the
+1,440 that 30 days of half-hours give. Move `SOLAR_GRID_END` past the last wanted stamp, and raise
+unless the number of new rows equals the number of half-hours. The grid of experiment 792's ENS
+builder ends on 2026-12-14 and needs the same care: the half-hours of each ENS run reach 347.5 hours
+after the run, so a run on 2026-11-30 passes the grid end. Evidence: [the refresh of the solar
+neural network's research inputs, experiment
 808](https://github.com/openclimatefix/nged-ml-research/pull/557).
 
 **Take the mean of the stamps at `t` and `t + 1 h` for an instantaneous ERA5 variable that you join to
