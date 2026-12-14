@@ -116,9 +116,8 @@ Experiment 784 fitted no refit from 2026-07-01 on, so those months are held out 
 
 - **Reused unedited.** The fit code of experiments 666, 742, and 745 (`fit_and_predict` of
   `e00745_wind_fit.py`) and the `climatology()` function of `e00785_climatology.py`, called from
-  a wind wrapper whose cut-off is the refit time (its `main()` hard-codes `pv_sites()` and a one-day cut-off, so
-  `main()` is not reused). A reuse verdict
-  file checks that none of them changed since the commits that 784 and 785 recorded.
+  a wind wrapper whose cut-off is the refit time (its `main()` hard-codes `pv_sites()` and a
+  one-day cut-off, so `main()` is not reused). A reuse verdict file checks that none of them changed since the commits that 784 and 785 recorded.
 - **Built here.**
     1. `e00811_extend_inputs.py`: extends the `wind_features/WS` and `WC` tables from the run of
        2026-10-31 to the run of 2026-12-14, so the release refit has a target and the fixtures have
