@@ -4,7 +4,8 @@
 fitted. Stored rows were never rewritten: each extended table is a new file holding the stored rows
 followed by the new rows, and a SHA-256 comparison of 48 stored files before and after found no
 change. The 48 hashes, with file names relative to the data folder, are in
-`stored_file_hashes.sha256`; check them with `sha256sum -c` from the data folder. Nothing was paid for, and the downloads came to under 1 MB.
+`stored_file_hashes.sha256`; check them with `sha256sum -c` from the data folder.
+Nothing was paid for, and the downloads came to under 1 MB.
 
 ## What was extended
 
