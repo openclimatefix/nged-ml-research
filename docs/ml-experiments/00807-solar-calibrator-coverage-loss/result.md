@@ -117,9 +117,9 @@ over Y. The plan tests that explanation directly, next to the coverage term the 
   origin month, by farm label (ranked, no ID), and by farm-day share of zeros (at least 80% of the
   day's daylight half-hours), and the rule that finds them. This is a data bug to document under
   "Data bugs found". Scored rows stay unchanged in every arm.
-- Coverage of every arm under the production upper clip, 1.025 times the stored effective capacity
-  (primary), with 806's clip at the capacity that A2's tables are scaled by (`new_mw`, inside90
-  95.28% for C-med) and a clip at the stored capacity itself (94.16%) as sensitivities.
+- Coverage of every arm under the production upper clip, 1.025 times `new_mw` (primary), with 806's
+  clip at 1.0 times `new_mw` (inside90 95.28% for C-med; every stored 806 figure used this clip) and a
+  clip at the stored effective capacity (94.16%) as sensitivities.
 - The count of training rows that hold ENS total cloud cover, per fold (see below).
 
 ## Total cloud cover
