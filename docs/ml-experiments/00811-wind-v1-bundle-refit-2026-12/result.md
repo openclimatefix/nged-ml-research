@@ -351,7 +351,10 @@ bundle is unchanged (production's issue 1743).
     - `e00811_calibration.py`, `e00811_report.py`: the read-out gate, the choice of k, and the
       held-out report.
     - `e00811_export_bundle.py`, `e00811_bundle_reference_check.py`: the bundle export and the
-      standalone check that is copied into it as `reference_check.py`.
+      standalone check that is copied into it as `reference_check.py`. The manifest records the
+      fields that production's `verify_bundle.py` and loader read (`components.wind_s.kind`,
+      `libraries_not_applicable`, and `research_git.commit`, the squash commit on `main`), and
+      `--rewrite-manifest COMMIT` rewrites only the manifest of the exported bundle.
     - `e00811_charts.py`, `e00811_selfcheck.py`, `e00811_smoke.sh`, and `HANDOVER.md`: the figures,
       the synthetic checks, the smoke test, and the handover notes.
 - Data: `data/ml-experiments/00811-wind-v1-bundle-refit-2026-12/` (private): fits, networks, scored

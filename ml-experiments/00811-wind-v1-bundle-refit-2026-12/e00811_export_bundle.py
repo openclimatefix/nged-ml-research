@@ -104,6 +104,10 @@ PICK_RUNS: Final[tuple[datetime, datetime]] = (
     else (datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 12, 7, tzinfo=UTC))
 )
 COMPONENT: Final[str] = "wind_s"
+COMPONENT_KIND: Final[str] = "wind_farm_nn_v1"
+"""The kind that production's loader reads from `components.wind_s.kind`."""
+LIBRARIES_NOT_APPLICABLE: Final[list[str]] = ["holidays", "pvlib"]
+"""The pinned libraries that the wind network does not use, as `verify_bundle.py` reads them."""
 
 
 def sha256(*, path: Path) -> str:
@@ -117,7 +121,7 @@ def write_json(*, path: Path, content: dict) -> None:
     path.write_text(json.dumps(content, indent=1) + "\n")
 
 
-def git_state() -> dict[str, str]:
+def git_state() -> dict[str, dict[str, str]]:
     """Return the research checkout's commit, and raise when the code under it has changed."""
     run = ["git", "-C", str(REPO_DIR)]
     dirty = subprocess.run(
@@ -132,7 +136,7 @@ def git_state() -> dict[str, str]:
     commit = subprocess.run(
         [*run, "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
-    return {"research_git": commit}
+    return {"research_git": {"commit": commit}}
 
 
 def pinned_production_commit() -> str:
@@ -673,10 +677,10 @@ solar answers file under `answers_to_the_15_questions`.
 """
 
 
-def run_reference_check() -> dict:
-    """Run the bundle's `reference_check.py` with an isolated interpreter and return its result."""
+def run_reference_check(*, folder: Path) -> dict:
+    """Run a bundle's `reference_check.py` with an isolated interpreter and return its result."""
     result = subprocess.run(
-        [sys.executable, "-I", str(PARTIAL_DIR / "reference_check.py"), str(PARTIAL_DIR)],
+        [sys.executable, "-B", "-I", str(folder / "reference_check.py"), str(folder)],
         capture_output=True,
         text=True,
         check=False,
@@ -689,8 +693,39 @@ def run_reference_check() -> dict:
     return {"passed": True, "largest_differences_by_origin": json.loads(lines[-2])}
 
 
+def write_manifest(*, folder: Path, manifest: dict) -> list[Path]:
+    """Add the SHA-256 of every file but the manifest, write `manifest.json`, return the files."""
+    files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name != "manifest.json")
+    manifest["sha256"] = {str(p.relative_to(folder)): sha256(path=p) for p in files}
+    write_json(path=folder / "manifest.json", content=manifest)
+    return [*files, folder / "manifest.json"]
+
+
+def rewrite_manifest(*, commit: str) -> None:
+    """Rewrite the manifest of the exported bundle with the fields production reads.
+
+    Only the manifest changes. The weights, the fixtures, and every other file stay as exported.
+
+    Args:
+        commit: The research commit to record, the squash commit on `main`.
+    """
+    manifest = json.loads((BUNDLE_DIR / "manifest.json").read_text())
+    manifest["research_git"] = {"commit": commit}
+    manifest["components"] = {COMPONENT: {"kind": COMPONENT_KIND}}
+    manifest["libraries_not_applicable"] = LIBRARIES_NOT_APPLICABLE
+    manifest["export_checks"]["reference_check"] = run_reference_check(folder=BUNDLE_DIR)
+    write_manifest(folder=BUNDLE_DIR, manifest=manifest)
+    print(f"rewrote {BUNDLE_DIR / 'manifest.json'}", flush=True)
+
+
 def main() -> None:
-    """Write the bundle, run every check, write the manifest, and rename the folder."""
+    """Write the bundle, run every check, write the manifest, and rename the folder.
+
+    With `--rewrite-manifest COMMIT`, only rewrite the manifest of the exported bundle.
+    """
+    if sys.argv[1:2] == ["--rewrite-manifest"]:
+        rewrite_manifest(commit=sys.argv[2])
+        return
     if BUNDLE_DIR.exists() and any(BUNDLE_DIR.iterdir()):
         msg = f"{BUNDLE_DIR} is not empty; the export refuses to overwrite it"
         raise FileExistsError(msg)
@@ -759,7 +794,7 @@ def main() -> None:
     write_json(path=PARTIAL_DIR / "config.json", content=config_content(k=k))
     shutil.copyfile(REFERENCE_SCRIPT, PARTIAL_DIR / "reference_check.py")
     (PARTIAL_DIR / "README.md").write_text(readme_text(k=k, refit=REFIT, seeds=EXPORT_SEEDS))
-    checks["reference_check"] = run_reference_check()
+    checks["reference_check"] = run_reference_check(folder=PARTIAL_DIR)
     manifest = {
         "bundle_format_version": "2",
         "forecast_type": "wind",
@@ -775,8 +810,10 @@ def main() -> None:
             "which equals the refit time"
         ),
         **git,
+        "components": {COMPONENT: {"kind": COMPONENT_KIND}},
         "pinned_production_package_commit": pinned_production_commit(),
         "library_versions": versions,
+        "libraries_not_applicable": LIBRARIES_NOT_APPLICABLE,
         "seeds": list(EXPORT_SEEDS),
         "widening_constant_k": k,
         "quantile_cap": paths.CAP,
@@ -785,9 +822,7 @@ def main() -> None:
         "export_checks": checks,
         "built_utc": datetime.now(UTC).isoformat(timespec="seconds"),
     }
-    files = sorted(p for p in PARTIAL_DIR.rglob("*") if p.is_file())
-    manifest["sha256"] = {str(p.relative_to(PARTIAL_DIR)): sha256(path=p) for p in files}
-    write_json(path=PARTIAL_DIR / "manifest.json", content=manifest)
+    files = write_manifest(folder=PARTIAL_DIR, manifest=manifest)
     BUNDLE_DIR.parent.mkdir(parents=True, exist_ok=True)
     if BUNDLE_DIR.exists():
         BUNDLE_DIR.rmdir()
