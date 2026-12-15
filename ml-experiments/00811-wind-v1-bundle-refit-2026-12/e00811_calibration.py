@@ -59,6 +59,15 @@ def state_path(*, arm: str, refit: datetime, seed: int, previous: bool = False) 
     development block's arm WS for those seeds, and the path is explicit: this experiment's own gate
     fit of the same refit and seed never replaces them.
 
+    Args:
+        arm: The arm, `WS` or `WL`.
+        refit: The refit time.
+        seed: The seed.
+        previous: Whether to return experiment 745's network of the previous refit instead.
+
+    Returns:
+        The path of the stored network file.
+
     Raises:
         FileNotFoundError: If a required stored network is missing.
     """

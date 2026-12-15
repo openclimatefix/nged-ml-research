@@ -127,6 +127,9 @@ def choose_k(*, by_k: dict[float, Misses]) -> float | None:
 
     Args:
         by_k: The pooled development `Misses` of every k on the grid.
+
+    Returns:
+        The smallest k that meets both targets, or None if no k does.
     """
     for k in sorted(by_k):
         m = by_k[k]
@@ -151,6 +154,9 @@ def verdict(
         beats_climatology_every_band: Criterion (b).
         score_gap_within_limit: Criterion (c).
         gates_passed: Whether the refit gate, the read-out gate, and the leakage checks passed.
+
+    Returns:
+        One of `invalid`, `supported`, `partly supported`, `not supported`, or `inconclusive`.
     """
     if not gates_passed:
         return "invalid"
