@@ -10,9 +10,11 @@
   unwidened and widened networks, the climatology, the previous candidate (experiment 745's arm
   WS20 at k = 1, refits 2026-07-01 to 2026-10-01), arm WL, and cap 1.0 as a diagnostic.
 
-    PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00745-<slug>:ml-experiments/00785-<slug> \
-        OMP_NUM_THREADS=1 .venv/bin/python ml-experiments/00811-*/e00811_calibration.py \
-        --stage choose-k
+```bash
+PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00745-<slug>:ml-experiments/00785-<slug> \
+    OMP_NUM_THREADS=1 .venv/bin/python ml-experiments/00811-*/e00811_calibration.py \
+    --stage choose-k
+```
 """
 
 import argparse

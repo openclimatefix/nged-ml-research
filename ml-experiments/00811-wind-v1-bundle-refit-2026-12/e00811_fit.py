@@ -18,10 +18,12 @@ Phases (the manager runs one at a time; each skips fits whose stamp matches):
 - `--phase wl`: arm WL seeds 100 to 119 at the five held-out refits.
 - `--phase release`: arm WS seeds 100 to 119 at 2026-12-01.
 
-    PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00745-<slug> \
-        OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 \
-        taskset -c CORES .venv/bin/python ml-experiments/00811-*/e00811_fit.py --phase PHASE \
-        [--epochs 2 --smoke-farm W1 --refits 2026-03-01] [--budget-seconds 4000]
+```bash
+PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00745-<slug> \
+    OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 \
+    taskset -c CORES .venv/bin/python ml-experiments/00811-*/e00811_fit.py --phase PHASE \
+    [--epochs 2 --smoke-farm W1 --refits 2026-03-01] [--budget-seconds 4000]
+```
 """
 
 import argparse

@@ -16,7 +16,9 @@ fixture files:
    clamp and sort, and the megawatts (times `capacity_scale_mw`);
 4. a half-hour beyond the run's last lead, which takes the climatology table, clipped at 0.
 
-    python reference_check.py <bundle folder>
+```bash
+python reference_check.py <bundle folder>
+```
 
 The exit code is 0 when every comparison is within its tolerance.
 """
