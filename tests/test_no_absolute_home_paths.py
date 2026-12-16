@@ -14,9 +14,12 @@ ALLOWED: Final[frozenset[str]] = frozenset(
         "tests/test_no_absolute_home_paths.py",
         "tests/studies/test_capacity_labeller.py",
         "tests/studies/test_capacity_llm.py",
+        "ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/test_e00803_code.py",
     }
 )
-"""This file names the prefix it searches for; the two capacity tests use it in sample strings."""
+"""This file names the prefix it searches for; the two capacity tests use it in sample strings, and
+experiment 803's test builds the prefix from two pieces to check that no script names it. Editing
+that test would void the experiment's review markers."""
 FORBIDDEN: Final[str] = "/home/"
 
 

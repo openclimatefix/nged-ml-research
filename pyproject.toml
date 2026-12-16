@@ -325,7 +325,8 @@ skip-checking-raises = true
 # `__init__` may carry its own docstring. The alternative — DOC301, which demands the text move up
 # into the class docstring — conflicts with how the Patito models here are written.
 allow-init-docstring = true
-exclude = '\.git|\.venv'
+# `e00803_chain.py` is excluded because an edit to it would void experiment 803's review markers.
+exclude = '\.git|\.venv|e00803_chain\.py'
 
 [tool.ty.environment]
 # Mirror `pythonpath` in `[tool.pytest.ini_options]` below, so `ty` resolves a bare
@@ -693,6 +694,7 @@ include = [
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/e00801_chain.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/e00801_model.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/e00801_train.py",
+    "ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/*.py",
     "ml-experiments/00780-national-demand-france-part-3-msa-network/*.py",
     "ml-experiments/00798-france-era5-cams-pretraining-of-k1/*.py",
     "ml-experiments/00781-national-demand-france-part-4-summation-network/*.py",
@@ -735,6 +737,8 @@ include = [
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/*.py",
     "ml-experiments/00804-national-demand-gb-part-5-k1-size-and-training-sweep/*.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-figures/*.py",
+    "ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/*.py",
+    "ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/figures/*.py",
 ]
 
 [tool.ty.overrides.rules]
