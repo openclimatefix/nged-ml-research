@@ -223,7 +223,7 @@ that is safe for missing members.
 - **Smoke check.** Two epochs, one farm, one refit, both arms, on the real tables in a scratch
   folder, then the scenario scoring path on that fit.
 - **Compute.** Arms A and B, 5 held-out refits, seeds 100 to 119: 200 fits (20 seeds per arm) at
-about
+  about
   2 minutes, which is about 6.7 GPU-process-hours. The winner's release fits (20) add about 0.7.
   The member-subset scoring adds at most 1 GPU-process-hour, so the plan projects 8.4; the
   member-subset work is dropped if the running total would pass 9 hours. The stop line is 10
