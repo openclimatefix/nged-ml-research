@@ -116,5 +116,18 @@ docs).
 - **PV_Live's `pv_live_gsp` file for both grid supply points misses 4 half-hours in the 730 days
   before 2026-05 and 7 in the 730 days before 2026-06, and has none missing for earlier folds.**
   The check lists counts, not times (exp 756; 2 supply points, 8 folds; provisional).
+- **The PV_Live download of experiment 802 covers Great Britain and its 14 licence areas, every
+  half-hour from 2020-10-01 to 2026-05-31, with no gap.** The download's `updated_at` spans only one
+  minute of 2026-11-23, and the median over half-hours of the 14 areas' sum divided by the national
+  series is 1.025 (exp 802; 15 series; provisional).
+- **Given the actual PV_Live generation, K1's national MAE falls 12.0% (752 to 662 MW), nearly all in
+  the daylight hours; K1 given NESO's own solar forecast gains 2.0%, which is not resolved** (exp
+  802; 41 monthly folds; oracle, so not a forecast).
+- **PV_Live is itself an estimate of solar output, not a measurement, so the oracle of experiment
+  802 may not be a true upper bound.** K1 given PV_Live's value for the target hour has the
+  estimate's own error in its input. Read the 12.0% fall as how much a good estimate of the day's
+  solar generation lowers the error, not as the most that a perfect solar input could give
+  ([experiment 802](../00802-national-demand-gb-part-2b-pvlive-oracle/result.md); 41 monthly folds;
+  provisional).
 
-Last checked against experiment 757.
+Last checked against experiment 802.

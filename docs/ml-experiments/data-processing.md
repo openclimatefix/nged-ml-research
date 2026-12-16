@@ -172,6 +172,18 @@ cause is known, do not compare a score over the rows present before and after la
 score the generators on the rows present, and also on a version that fills solar night half-hours
 with 0.
 
+**Drop a solar farm's exact-zero daytime readings from a calibrator's training and stopping rows
+(medium confidence, provisional).** Over the 14 origin months 2025-09 to 2026-10, 2.84% of the
+scored rows with the sun at least 5 degrees up read exactly 0 (19,336 of 680,326), concentrated in
+two of the six farms (11.98% and 3.19%), and none falls in an origin month from 2026-04 on. A
+calibrator that trained on them held 93.73% of observations inside its 5% to 95% band over Y, and
+the same calibrator trained without them held 89.74%, at an unchanged CRPS (5.331 against 5.332
+points of capacity). Cleaning also raised the share of observations below the 5th percentile from
+3.01% to 7.08%, and whether the zeros are faults or real events is not settled. Applies to
+experiments, and to production if the zeros are faults. Evidence: [experiment
+807](00807-solar-calibrator-coverage-loss/result.md), 6 farms, 2025-09 to 2026-11. The rule is
+`drop_zero_rows` in `e00807_rows.py`: `actual == 0.0` and sun elevation at least 5 degrees.
+
 **Do not clip a solar farm's forecast or reading at 100% of capacity (medium confidence,
 provisional).** In the stored solar forecasts of experiment 430, 11.3% of the daylight rows (those
 whose stored median is above zero) have a stored q95 above 100% of capacity, and 2.3% of the
@@ -757,6 +769,16 @@ list them. The data run to 2026-10-14 23:30 UTC. Evidence: [experiment
 756](00756-gsp-msa-level-following-arms-part-1/result.md), the two GSPs. The confidence is
 medium, and the entry is provisional until the experiment has had its reviews.
 
+**Expect PV_Live's national and 14 licence-area series to be complete from 2020-10 to 2026-05, to
+carry an `updated_at` that cannot date their revisions, and not to add up to the national series (provisional).**
+*Applies to: experiments.* The download of [experiment
+802](00802-national-demand-gb-part-2b-pvlive-oracle/result.md) has all 99,312 half-hours of each of
+the 15 series, with no duplicate key and no negative or night-time (22:00 to 02:59 UTC) value. Every
+`updated_at` lies in one minute of 2026-11-23, so the column does not date each value's revision.
+The sum of the 14 licence areas has a median of 1.025 times the national series, and ranges from
+0.38 to 1.57, so use each area's own series and do not rescale the national value. The confidence is
+medium, and the entry is provisional until the experiment has had its reviews.
+
 ## Weather products
 
 **Find a grid supply point's (GSP's) region in NESO's boundary map or Sheffield Solar's PV_Live by
@@ -973,6 +995,27 @@ named them `init_time=...%2000%3A00...`. Every script that builds a folder name 
 experiments that rebuild ENS summaries. Evidence: [experiment
 751](00751-gsp-ens-only-against-era5-cams-pretraining/result.md), whose rebuilt D1 and D6 summaries
 equal experiment 633's stored summaries on the overlap.
+
+**Check the row count of every table that a builder from experiment 666 rebuilds, because its sun
+grid ends on 2026-11-17 and its callers filter the grid without raising.** *Applies to:
+experiments.* A rebuild of the solar neural network's analysis-weather tables that reuses experiment
+666's `sun_grid` stopped silently at 2026-11-17 05:30, with 781 new rows per farm instead of the
+1,440 that 30 days of half-hours give. Move `SOLAR_GRID_END` past the last wanted stamp, and raise
+unless the number of new rows equals the number of half-hours. The grid of experiment 792's ENS
+builder ends on 2026-12-14 and needs the same care: the half-hours of each ENS run reach 347.5 hours
+after the run, so a run on 2026-11-30 passes the grid end. Evidence: [the refresh of the solar
+neural network's research inputs, experiment
+808](https://github.com/openclimatefix/nged-ml-research/pull/557).
+
+**Take the mean of the stamps at `t` and `t + 1 h` for an instantaneous ERA5 variable that you join to
+an ECMWF ensemble (ENS) hourly row labelled `t` (provisional; moderate confidence).** *Applies to:
+experiments.* An ENS hourly row labelled `t` is the mean of half-hour values centred on `t + 30
+min`. Against the national ENS 08:00 UTC values for France from 2020-10-15 to 2024-06-30, the mean
+absolute difference of the 2 m temperature was 0.685 K for the ERA5 stamp alone, 0.627 K with the
+label moved back one hour, and 0.581 K for the mean of the two stamps. Keep the stamp minus one hour
+for ERA5 accumulations (long-wave radiation and precipitation) and for the hourly mean of CAMS 15-minute
+irradiance ([the France pre-training write-up, experiment
+798](00798-france-era5-cams-pretraining-of-k1/result.md)).
 
 ## Wind farms
 
@@ -1599,6 +1642,24 @@ quantile is 3.3% to 3.5% for Metered solar farms research default 1, and the sha
 it is 1.2% to 1.4%, so the "at or below" figure overstates the lower-tail miss by the zeros
 ([experiment 321](00321-metered-farm-lower-tail-recalibration-and-tail-head/result.md)). Applies to
 experiments, for the 12 to 252 hour lead range. Confidence: provisional, six farms, one scored year.
+
+**Compare a stored fixture with a recomputed Gaussian-mixture quantile by a hard bound plus a
+share-within-tolerance rule, never by excluding ill-conditioned rows.** *Applies to: experiments and
+production (a golden test).* At one fixture origin, three implementations (the stored fixture, a
+numpy reference, and a torch recomputation) differed pairwise by about 3e-5 of `power_scale_mw` at 3
+of 2,839 daylight rows, all at the 1% level. The smallest mixture weight (0.00999) sat on the 0.01
+level. A weight change of about 1e-7 therefore moved the quantile by about 3e-5. A rule that
+excluded such rows failed its own 0.5% cap (141 of 2,839 rows at a relative perturbation of 1e-5).
+The rule that held was a bound of 5e-4 of `power_scale_mw` on every row and a gap of at most 2e-5 of
+`power_scale_mw` on at least 95% of rows ([experiment 812, the Solar farm neural net v1
+bundle](00812-solar-farm-nn-v1-bundle-2026-12/result.md)). The scope is the six metered solar farms
+and four fixture origins. Confidence: provisional.
+
+**Pin the weather run that a stale-run fixture names in the serving side's golden test.**
+*Applies to: production.* A fixture built from a run that the serving weather table has since
+superseded cannot be reproduced unless the test pins that run ([experiment 812, the Solar farm
+neural net v1 bundle](00812-solar-farm-nn-v1-bundle-2026-12/result.md)). The scope is one stale-run
+origin. Confidence: provisional.
 
 ## Privacy and anonymisation
 

@@ -5,7 +5,7 @@ The report reads only what `e00799_score.py` and the chains wrote under
 `scores/*.parquet`, the chains' `losses.json`, and `logs/`. It imports nothing from the other 799
 scripts, so it never reaches the review gate. It prints the headline table, the planned contrasts,
 the controls, the monthly differences, the slices, the temperature deciles, the GSP groups, the
-training length, and the GPU time. It draws six SVG files into `--figures-dir`:
+training length, and the GPU time. It draws seven SVG files into `--figures-dir`:
 
 - `contrast_months.svg`: the monthly difference of each planned contrast;
 - `error_by_hour.svg`: the MAE by local hour of K1, the GAM with the Kalman filter, and NESO;
@@ -13,7 +13,8 @@ training length, and the GPU time. It draws six SVG files into `--figures-dir`:
   INDO and NESO's forecast;
 - `losses.svg`: training and held-out loss against epoch, one fold and seed per arm;
 - `error_by_temperature.svg`: the mean error by decile of the day's national temperature;
-- `mae_by_slice.svg`: the MAE of K1, the GAM, and NESO on each slice.
+- `mae_by_slice.svg`: the MAE of K1, the GAM, and NESO on each slice;
+- `mae_by_gsp_group.svg`: the MAE of K1 and K1-12 on each of the 14 GSP groups.
 
 Run every SVG through `npx svgo@4 --multipass --precision=1 --final-newline` before committing it.
 """
@@ -114,6 +115,26 @@ SLICE_NAMES: Final[dict[str, str]] = {
     "evening_peak": "Evening peak (17:00 local)",
     "sunniest_tenth_of_summer_middays": "Sunniest tenth of summer middays",
 }
+GSP_GROUPS: Final[dict[str, str]] = {
+    "_A": "Eastern England",
+    "_B": "East Midlands",
+    "_C": "London",
+    "_D": "Merseyside and North Wales",
+    "_E": "West Midlands",
+    "_F": "North East England",
+    "_G": "North West England",
+    "_H": "Southern England",
+    "_J": "South East England",
+    "_K": "South Wales",
+    "_L": "South West England",
+    "_M": "Yorkshire",
+    "_N": "South and Central Scotland",
+    "_P": "North Scotland",
+}
+"""The 14 GSP groups by Elexon's letter, in the order the page's table lists them (a copy of
+`GB_REGIONS` in `e00799_settings.py`, because the report imports nothing from the other scripts)."""
+REGIONAL_SYSTEMS: Final[dict[str, str]] = {"k1": "K1", "k1-12": "K1-12"}
+"""The systems that `regional.parquet` scores: no other system forecasts the GSP groups."""
 EPOCH_CAPS: Final[dict[str, int]] = {"ens": 100, "finetune": 40}
 """The cap on epochs of each step (`e00799_settings.py`)."""
 WINTER_MONTHS: Final[tuple[int, ...]] = (12, 1, 2)
@@ -352,6 +373,29 @@ def print_slices(*, slices: pl.DataFrame, deciles: pl.DataFrame) -> None:
         )
 
 
+def regional_table(*, regional: pl.DataFrame) -> pl.DataFrame:
+    """Return one row per GSP group, in the page's order, with each system's MAE and mean error."""
+    return (
+        regional.filter(pl.col("system").is_in(list(REGIONAL_SYSTEMS)))
+        .pivot(on="system", index="series_id", values=["mae_mw", "mean_error_mw"])
+        .rename(
+            {
+                "mae_mw_k1": "mae_k1",
+                "mae_mw_k1-12": "mae_k1-12",
+                "mean_error_mw_k1": "mean_error_k1",
+                "mean_error_mw_k1-12": "mean_error_k1-12",
+            }
+        )
+        .with_columns(
+            group=pl.col("series_id").replace_strict(GSP_GROUPS),
+            order=pl.col("series_id").replace_strict(
+                {letter: i for i, letter in enumerate(GSP_GROUPS)}
+            ),
+        )
+        .sort("order")
+    )
+
+
 def print_regional(*, regional: pl.DataFrame) -> None:
     """Print the GSP groups' metrics and their range."""
     section(title="GSP groups (regional.parquet), settlement final run")
@@ -369,6 +413,37 @@ def print_regional(*, regional: pl.DataFrame) -> None:
         f" highest {high['series_id']} {high['mae_mw']:.1f}"
     )
     print(f"sum of the 14 groups' MAEs: {k1['mae_mw'].sum():.1f} MW")
+    print(
+        f"K1 mean error range: {k1['mean_error_mw'].min():+.1f} to {k1['mean_error_mw'].max():+.1f}"
+        f" MW; North Scotland MAE as a share of mean demand: "
+        f"{k1.filter(pl.col('series_id') == '_P')['nmae_pct'].item():.1f}%"
+    )
+    wide = regional_table(regional=regional)
+    section(title="GSP group table, as markdown (rounded to whole MW)")
+    print(
+        "| GSP group | K1 MAE (MW) | K1 mean error (MW) | K1-12 MAE (MW) | K1-12 mean error (MW) |"
+    )
+    print("|---|---|---|---|---|")
+    for row in wide.iter_rows(named=True):
+        print(
+            f"| {row['group']} | {row['mae_k1']:.0f} | {row['mean_error_k1']:+.0f} |"
+            f" {row['mae_k1-12']:.0f} | {row['mean_error_k1-12']:+.0f} |".replace(
+                "+0 ", "0 "
+            ).replace("-0 ", "0 ")
+        )
+    for system in REGIONAL_SYSTEMS:
+        part = regional.filter(pl.col("system") == system)
+        print(
+            f"{system}: MAE {part['mae_mw'].min():.0f} to {part['mae_mw'].max():.0f} MW,"
+            f" mean error {part['mean_error_mw'].min():+.0f}"
+            f" to {part['mean_error_mw'].max():+.0f} MW,"
+            f" hours scored per group {part['hours'].unique().to_list()}"
+        )
+    both = wide.with_columns(gap=pl.col("mae_k1-12") - pl.col("mae_k1"))
+    print(
+        f"K1-12 minus K1 MAE: {both['gap'].min():+.1f} to {both['gap'].max():+.1f} MW;"
+        f" K1-12 is lower in {both.filter(pl.col('gap') < 0).height} of 14 groups"
+    )
 
 
 def print_months(*, rows: pl.DataFrame, final: dict[str, Any]) -> pl.DataFrame:
@@ -452,11 +527,23 @@ def print_seeds(*, rows: pl.DataFrame) -> None:
     )
 
 
+def stage_a_b_log(*, root: Path) -> pl.DataFrame:
+    """Read the time log without the `cheat-` and D1 phases, which are not stages A or B."""
+    log = pl.read_ndjson(root / "logs" / "time_log.jsonl")
+    return log.filter(
+        ~pl.col("phase").str.starts_with("cheat-"), ~pl.col("phase").str.starts_with("D1")
+    )
+
+
 def print_training(*, root: Path) -> None:
     """Print the training length of every chain, the chain counts, and the GPU time."""
+    log = stage_a_b_log(root=root)
+    stage_arms = set(log["arm"].unique())
     records = []
     for path in sorted(root.glob("chains/*/*/s*/losses.json")):
         arm, month, seed = path.parts[-4:-1]
+        if arm not in stage_arms:
+            continue
         for step, entry in read_json(path=path).items():
             records.append(
                 {
@@ -485,10 +572,12 @@ def print_training(*, root: Path) -> None:
     done = {
         arm_dir.name: len(list(arm_dir.glob("*/s*/done.json")))
         for arm_dir in sorted((root / "chains").iterdir())
+        if arm_dir.name in stage_arms
     }
-    failed = len(list((root / "chains").glob("*/*/s*/failure.json")))
+    failed = sum(
+        len(list((root / "chains" / arm).glob("*/s*/failure.json"))) for arm in sorted(stage_arms)
+    )
     print(f"finished chains by arm: {done}; total {sum(done.values())}; failure files {failed}")
-    log = pl.read_ndjson(root / "logs" / "time_log.jsonl")
     print(
         log.group_by("phase")
         .agg(
@@ -513,6 +602,43 @@ def print_training(*, root: Path) -> None:
         log.sort("start").select(pl.col("start") < pl.col("end").shift(1)).to_series().sum()
     )
     print(f"chains that start before the previous chain ended: {starts_before_previous_end}")
+
+
+def print_d1_e200(*, root: Path) -> None:
+    """Print the numbers of stage D1c (K1-E200) that the page quotes."""
+    section(title="Stage D1c: K1-E200 against K1 (exploratory, contrast D-C4)")
+    scores = read_json(path=root / "scores" / "d1_e200.json")
+    contrast = scores["D-C4"]
+    print(
+        f"origin {contrast['origin']}, {contrast['treatment']} minus {contrast['reference']}, "
+        f"{contrast['blocks']} {contrast['block']} blocks, level {contrast['level_pct']}%"
+    )
+    print(
+        f"MAE {contrast['treatment']} {contrast['treatment_mean']:.2f} MW, "
+        f"{contrast['reference']} {contrast['reference_mean']:.2f} MW"
+    )
+    print(
+        f"difference {contrast['estimate']:+.1f} MW; bootstrap {contrast['bootstrap_lower']:+.1f} "
+        f"to {contrast['bootstrap_upper']:+.1f} MW; t {contrast['t_lower']:+.1f} to "
+        f"{contrast['t_upper']:+.1f} MW; wider interval {contrast['wider_lower']:+.1f} to "
+        f"{contrast['wider_upper']:+.1f} MW"
+    )
+    print(f"lower bound on more training: {contrast['lower_bound_on_more_training']}")
+    limit = scores["epoch_limit"]
+    print(
+        f"first steps at the 200-epoch cap: {limit['capped']} of {limit['chains']} chains "
+        f"(share {limit['share']:.2f}); exploratory {scores['exploratory']}"
+    )
+    log = pl.read_ndjson(root / "logs" / "time_log.jsonl").filter(pl.col("phase") == "D1c")
+    print(
+        f"D1c chains in the time log: {log.height}; arms {log['arm'].unique().to_list()}; "
+        f"non-zero exits {(log['exit_code'] != 0).sum()}; GPU-process-hours "
+        f"{log['seconds'].sum() / 3600:.2f}; first start {log['start'].min()}; "
+        f"last end {log['end'].max()}"
+    )
+    failures = len(list((root / "chains" / "k1-e200").glob("*/s*/failure.json")))
+    done = len(list((root / "chains" / "k1-e200").glob("*/s*/done.json")))
+    print(f"K1-E200 finished chains {done}, failure files {failures}")
 
 
 def print_audit_checks(*, root: Path, rows: pl.DataFrame) -> None:
@@ -920,6 +1046,47 @@ def slice_chart(*, slices: pl.DataFrame) -> alt.Chart:
     )
 
 
+def gsp_chart(*, regional: pl.DataFrame) -> alt.Chart:
+    """Return the MAE of K1 and K1-12 on each GSP group, the groups sorted by K1's MAE."""
+    frame = regional.filter(pl.col("system").is_in(list(REGIONAL_SYSTEMS))).with_columns(
+        group=pl.col("series_id").replace_strict(GSP_GROUPS),
+        name=pl.col("system").replace_strict(REGIONAL_SYSTEMS),
+    )
+    order = (
+        frame.filter(pl.col("system") == "k1").sort("mae_mw", descending=True)["group"].to_list()
+    )
+    return (
+        alt.Chart(frame, mark=alt.MarkDef(type="point", filled=True, size=80))
+        .encode(
+            x=alt.X("mae_mw:Q", title="MAE (MW; smaller is better)", scale=alt.Scale(zero=True)),
+            y=alt.Y("group:N", title=None, sort=order, axis=alt.Axis(labelLimit=0)),
+            yOffset=alt.YOffset("name:N", sort=list(REGIONAL_SYSTEMS.values())),
+            color=alt.Color(
+                "name:N",
+                scale=alt.Scale(
+                    domain=list(REGIONAL_SYSTEMS.values()),
+                    range=[ARM_COLOURS[system] for system in REGIONAL_SYSTEMS],
+                ),
+                legend=top_legend(symbolType="circle"),
+            ),
+        )
+        .properties(
+            width=CONTENT_WIDTH_PX - 250,
+            height=32 * len(GSP_GROUPS),
+            title=alt.TitleParams(
+                text="Mean absolute error of K1 on each of the 14 GSP groups",
+                subtitle=[
+                    "Each GSP group's hourly demand against Elexon's final settlement run,",
+                    "29,925 hours, 1 January 2023 to 31 May 2026; 3 seeds averaged;",
+                    "K1 issued at 09:00 UTC, K1-12 at 12:00 UTC. Contains BMRS data © Elexon",
+                    "Limited copyright and database right 2026.",
+                ],
+                anchor="start",
+            ),
+        )
+    )
+
+
 def main() -> None:
     """Print the numbers and draw the figures."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -946,6 +1113,7 @@ def main() -> None:
     contrasts = print_months(rows=rows, final=final)
     print_seeds(rows=rows)
     print_training(root=root)
+    print_d1_e200(root=root)
     print_audit_checks(root=root, rows=rows)
     winter, winter_mae, winter_season = pick_week(rows=rows, months=WINTER_MONTHS)
     summer, summer_mae, summer_season = pick_week(rows=rows, months=SUMMER_MONTHS)
@@ -960,6 +1128,7 @@ def main() -> None:
         "losses.svg": losses_chart(root=root),
         "error_by_temperature.svg": temperature_chart(deciles=deciles),
         "mae_by_slice.svg": slice_chart(slices=slices),
+        "mae_by_gsp_group.svg": gsp_chart(regional=regional),
     }
     for name, chart in charts.items():
         chart.save(str(args.figures_dir / name))

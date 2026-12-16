@@ -60,6 +60,11 @@ treated differently, and the last section says how.
 - **The capacity estimator built from clear, bright days is uncalibrated.** Only 1 of 6 farms
   saturates at the frozen threshold, and the level interval covered planted truth on 74.2% of
   update days against a bar of 85% to 95% (exp 777; 6 farms; inconclusive; provisional).
+- **A solar farm's exact-zero readings with the sun at least 5 degrees up are 2.84% of the scored
+  rows and stop after March 2026.** One of the six farms holds 12,891 of the 19,336 zero rows over the
+  14 origin months 2025-09 to 2026-10, and a calibrator trained without them holds 89.74% of
+  observations in its 5% to 95% band against 93.73% with them (exp 807; 6 farms; supported;
+  provisional). See [data processing](../data-processing.md).
 - **A near-zero reading at a wind farm is not always low wind.** Of the half-hours above 1.5 times
   cut-in wind speed, 1.6%, 13%, and 30% sit in the idle band at W1, W2, and W3, and ERA5 wind speed
   finds only part of them (exp 210; 3 wind farms; provisional).
@@ -119,4 +124,4 @@ page](https://openclimatefix.github.io/nged-substation-forecast/background/netwo
 - **The public-data studies are the [solar BMU census](../../studies/solar-bmu-census.md) and the
   [solar BMU disaggregation](../../studies/solar-bmu-disaggregation.md).** (docs)
 
-Last checked against experiment 777.
+Last checked against experiment 807.
