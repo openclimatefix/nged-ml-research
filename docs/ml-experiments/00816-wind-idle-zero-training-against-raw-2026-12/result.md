@@ -72,7 +72,8 @@ decision_rule: >-
   (95.1% of clipped readings inside the band, 93.3% of raw readings, 0.61% above q99, quantile
   score 2.811) and at k = 1.00 (91.4% of clipped readings, 90.5% of raw readings, 1.09% above q99,
   quantile score 2.808), to 1e-4. (G5) Leakage: every training case and every mask
-  flag is before its refit. Any gate failing gives `invalid`. Deciding contrast. Each arm is widened by its own k, found on the eight development refits
+  flag is before its refit. Any gate failing gives `invalid`. Deciding contrast. Each arm is
+  widened by its own k, found on the eight development refits
   (valid times before 2026-07-01, 20 seeds, cap 1.025) by straight-line interpolation of the
   development table on experiment 811's grid (1.00 to 1.50 in steps of 0.05): the larger of the k
   that gives exactly 91.5% of clipped readings inside the band and the k that gives exactly 0.8%
@@ -140,7 +141,8 @@ experiment finishes.
   Arm Z, seeds 100 to 104 at the development refits: experiment 784's stored networks, reused only
   after the refit gate reproduces seed 100 at 2026-06-01.
 - **Compute.** 2 gate fits (the refit gate and the empty-mask control), 120 development fits, 100
-  held-out fits: 222 fits at about 58 seconds is 3.6 GPU-process-hours. One held-out fit (seed 100 at 2026-11-01, the
+  held-out fits: 222 fits at about 58 seconds is 3.6 GPU-process-hours. One held-out fit (seed
+  100 at 2026-11-01, the
   largest training set) is timed right after the gates, and the estimate is redone if it takes
   over 90 seconds. Stop line 6.5, warn 5.5. Cores 26
   to 31, one thread per process, at most two GPU processes while the GPU is light. `MemoryMax=16G`.
