@@ -1,8 +1,15 @@
 # ruff: noqa: D103, E501, PERF401
 """Experiment 815: draw the result page's three figures from the report tables and stored forecasts.
 
-Usage: `PYTHONPATH=<742 folder>:<668 folder>:<87 folder>:<this folder> python e00815_charts.py REPORT_DIR ARMS_DIR OUT_DIR`.
-Colours come from `plotting.ocf_theme` (main data colours); arm C is today's fallback, A masks the weather, B masks it and fills a climatology.
+Usage:
+
+```bash
+PYTHONPATH=<742 folder>:<668 folder>:<87 folder>:<this folder> \
+    python e00815_charts.py REPORT_DIR ARMS_DIR OUT_DIR
+```
+
+Colours come from `plotting.ocf_theme` (main data colours). Arm C is today's fallback, A masks the
+weather, and B masks it and fills a climatology.
 """
 
 import csv

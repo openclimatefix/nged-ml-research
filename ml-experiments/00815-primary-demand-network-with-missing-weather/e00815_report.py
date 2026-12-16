@@ -1,7 +1,15 @@
 # ruff: noqa: D103, E501, PLR0915, PLR0912
 """Experiment 815: the pre-registered cells, tests, and verdict from the scored rows.
 
-Usage: `python e00815_report.py SCORE_DIR OUT_DIR [GATES.json]` (mandatory: G1 to G6 as booleans; any false, or a missing gate, gives `invalid` or an error) or `--selftest`, where SCORE_DIR holds `rows.parquet` and
+Usage:
+
+```bash
+python e00815_report.py SCORE_DIR OUT_DIR GATES.json
+python e00815_report.py --selftest
+```
+
+The gates file is mandatory: G1 to G6 as booleans, where any false or missing gate gives `invalid` or
+an error. SCORE_DIR holds `rows.parquet` and
 `rows_seed.parquet` of `e00815_score.py`. Writes `cells.csv` (score cells), `calibration.csv`,
 `widening.csv`, `lead_day.csv`, `bias.csv`, and `summary.json` (tests, gates, audit triggers, and the
 verdict map of the plan page). Scoring rows are those scored in every arm and pattern of the month.

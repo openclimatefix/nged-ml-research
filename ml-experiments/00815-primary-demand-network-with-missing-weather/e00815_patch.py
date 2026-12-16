@@ -32,7 +32,10 @@ STATE: dict = {}
 
 
 def mixture_quantiles_at(*, levels, log_w, mean, std) -> torch.Tensor:
-    """Return the quantiles of the mixture at `levels` by bisection (a copy of experiment 397's with the levels given)."""
+    """Return the quantiles of the mixture at `levels` by bisection.
+
+    This is a copy of experiment 397's function with the levels given as an argument.
+    """
     lv = torch.tensor(levels, dtype=mean.dtype, device=mean.device)
     w = log_w.exp()
     lo = torch.full((len(w), len(levels)), -base.Z_LIMIT, dtype=mean.dtype, device=mean.device)

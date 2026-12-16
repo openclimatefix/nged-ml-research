@@ -1,8 +1,9 @@
 # ruff: noqa: ANN001, ANN003, ANN201, ANN202, D103, E402, E501, I001, PT018
 """Experiment 815: copy of experiment 786's script, itself a copy of experiment 677's `e00677_k1.py`.
 
-It also accepts the months 2026-11 and 2026-12. With `E00815_ARM` set to A or B it trains with weather masks
-(see `e00815_mask.py`) and scores every masking pattern (`e00815_patch.py`); arm C is experiment 786's recipe unchanged.
+It also accepts the months 2026-11 and 2026-12. With `E00815_ARM` set to A or B it trains with
+weather masks (see `e00815_mask.py`) and scores every masking pattern (`e00815_patch.py`). Arm C is
+experiment 786's recipe unchanged.
 
 Original docstring: Experiment 620: pre-train, step-2, and fit K1 (class 1) on the final-test fold
 2026-07 (GPU).
