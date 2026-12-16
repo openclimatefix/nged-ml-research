@@ -31,23 +31,30 @@ hypothesis: >-
   climatology of the farm's grid cell (mean and spread, by day of year and half-hour) and adds the
   same indicators. The maintainer's hunch favours arm B, and arm A is preferred if it matches arm B.
 prediction: >-
-  Written before any fit. On rows with the whole run missing, both arms beat the power climatology
-  by 5% to 20% of its CRPS at lead days 1 to 3, and tie it (within 1%) at lead days 10 to 14, where
-  weather skill is small. Arm B beats arm A on the whole-run pattern by under 3% of CRPS, because a
-  network that sees the indicator can learn the same climatology of weather by itself from the farm
-  and the day of year. On full-weather rows, both arms are within 0.5% of the control's CRPS. The
-  band's mean width on masked rows exceeds its width on full-weather rows at the same leads by 5% to
-  40%, and grows with the share missing.
+  Written before any fit. The network has no lead input, so for a whole missing run its forecast
+  is the same at every lead and depends only on the sun's position, and on arm B's climatological
+  spread. On the whole-run pattern both arms therefore tie the power climatology F (within 3% of
+  F's CRPS) at every lead day, and beat F by under 10% at lead days 1 to 3, where the power
+  climatology conditioned on the sun's position is sharper than one conditioned on month and
+  half-hour only. Arm B beats arm A on the whole-run pattern by under 3% of CRPS, because a network
+  that sees the indicator can learn the climatology of the weather from the sun's position. On
+  full-weather rows, arms A and B are within 0.5% of control C (the same network, no masking). The
+  band of a masked row is wider than the band of the same row with full weather.
 decision_rule: >-
-  Fixed before any fit. See "Pre-registered judge" below. In one line: an arm is `supported` if it
-  passes lines J1 to J4 (CRPS and calibration against today's fallback on masked rows, no loss on
-  full-weather rows, widening); `partly supported` if it passes J3 and J4 and fails J1 or J2 only at
-  lead days 11 to 14; `not supported` otherwise. If both arms are `supported`, arm A wins unless arm
-  B's CRPS is lower by more than 1% on the whole-run pattern (interval excluding 0.01 of the CRPS).
+  Fixed before any fit. See "Pre-registered judge" below. Stage 1 selects an arm that passes lines
+  J1 to J4 (CRPS and calibration against today's fallback on masked rows, no loss on full-weather
+  rows, widening) on the uncalibrated network. Stage 2 reruns J1 to J4 and the coverage lines on the
+  calibrated forecast of the selected arm, and the verdict follows stage 2: `supported` if every line
+  passes at every lead day; `partly supported` if J3 and J4 pass and J1, J2, or a coverage line fails
+  only at lead days 11 to 14; `not supported` otherwise. If both arms are selected, arm A wins unless
+  arm B's whole-run CRPS is lower by more than 1% (interval excluding 0.01 of the CRPS).
 benchmark: >-
-  Control C0 (the current A2 on full weather, experiment 795's stored tables of seeds 300 to 304)
-  for full-weather rows, and the fallback F (experiment 785's `climatology()`, the month by
-  half-hour quantiles of each farm's cleaned power up to each refit's cut-off) for masked rows.
+  Control C (the unmasked network of experiment 795, refitted by this experiment's loader on the
+  same refits and the same 5 seeds as the arms, and gated against experiment 795's stored tables
+  at the 2026-11-01 refit, seed 310) for full-weather rows. The fallback F (experiment 785's
+  `climatology()`, the month by half-hour quantiles of each farm's cleaned power up to each
+  refit's cut-off) and the previous day's run (serving's rule of 2026-12-02: use the latest
+  available run) for masked rows.
 row_set_id: >-
   The 15 monthly refits 2025-09 to 2026-11 of experiment 795 (daylight half-hours with a lead below
   348 hours, six farms), each scored on its own month, as in experiment 795 and experiment 807's
@@ -82,13 +89,13 @@ clock. The network is a mixture of three Gaussians whose centre is `pl_mean`.
 farm-run pairs missing".** The A2 tables hold one nearest cell per farm and the mean over 51 members
 only. Losing a cell therefore means losing the farm's weather for that run, which is the same
 row-level mask as a missing run, applied to an independent share of farm-run pairs instead of every
-farm. The experiment reports this as the cells pattern and checks that its masked rows score the same
-as the whole-run rows of the same pairs. A farm that read several cells could degrade partially;
-this network cannot.
+farm. The experiment reports this as the cells pattern and checks that its masked rows score the
+same as the whole-run rows of the same pairs. A farm that read several cells could degrade
+partially; this network cannot.
 
-**Five masking patterns are implemented, each a deterministic function of the run, the farm, and
-the lead.** A masked weather value is replaced by the arm's fill (below). The mask is drawn from a
-hash of the seed, run, and farm, so every arm sees the same masked rows.
+**Five masking patterns are implemented, each a deterministic function of the run, the farm, and the
+lead.** A masked weather value is replaced by the arm's fill (below). The mask is drawn from a hash
+of the seed, run, and farm, so every arm sees the same masked rows.
 
 - **Whole run missing:** all 8 weather columns of every lead of one run are missing.
 - **Leads past a cut-off:** the 8 weather columns are missing at leads of `c` hours or more, with
@@ -99,63 +106,83 @@ hash of the seed, run, and farm, so every arm sees the same masked rows.
   0.75.
 - **Share of members:** `k` of the 51 members survive, with `k` in 25, 10, and 2. The tables hold
   member means and standard deviations only, so the mean over `k` members is simulated as the stored
-  mean plus a Gaussian draw whose variance is the stored standard deviation squared times
-  `(1/k - 1/51) * 51/50` (the sampling variance of a mean of `k` of 51 members drawn without
-  replacement). This applies to the 7 columns that have a stored standard deviation (`ghi`, `temp`,
-  `wind`, `pl`, `cell`, `rh`, `precip`). `pressure_surface` has none and is left unchanged. The
-  simulation is an approximation and the page says so.
+  mean plus a Gaussian draw whose variance is the stored standard deviation squared times `(1/k -
+  1/51) * 51/50` (the sampling variance of a mean of `k` of 51 members drawn without replacement).
+  The columns `ghi_mean`, `pl_mean`, and `cell_mean` are strongly correlated across members, so they
+  share one draw (cell temperature takes the same sign as the irradiance); every other column takes
+  its own draw; `pressure_surface` has no stored standard deviation and is left unchanged. In
+  training the draw perturbs analysis values, which have no members, so it is a stand-in for the
+  noise that ensemble means carry. **The members pattern is therefore approximate and is reported,
+  not decisive: no pass line depends on it.** The draws depend only on the row's run day, farm,
+  lead, and `k`, never on the seed or the arm.
 
-**Two arms differ in what replaces missing weather.** Both arms add the same extra inputs: `w_missing`
-(1 where the 8 weather columns are missing, else 0) and `member_share` (the share of members missing,
-0 where all are present).
+**Three arms are fitted.** Control C is experiment 795's unedited `train_and_forecast`, run through
+this experiment's loader on the same refits and seeds, with no masking and 11 inputs. Arms A and B
+differ in what replaces missing weather. Both arms add the same extra inputs: `w_missing` (1 where
+the 8 weather columns are missing, else 0) and `member_share` (the share of members missing, 0 where
+all are present).
 
 - **Arm A, input masking.** A missing column takes the mean of that column over the training rows
   with full weather, so it standardises to zero. A missing `pl_mean` also takes that mean, so the
   mixture centre is a constant. The network has 13 inputs.
 - **Arm B, weather climatology as a stand-in.** A missing column takes the farm's climatological
   mean of that column for the row's day of year and half-hour, and 8 extra inputs carry the
-  climatological standard deviation of the same columns (0 where the weather is present). The network
-  has 21 inputs. The climatology is built from the analysis weather of the refit's training rows only,
-  by day of year (a 31-day circular window, centred on the day) and half-hour, per farm.
+  climatological standard deviation of the same columns (0 where the weather is present). The
+  network has 21 inputs. The climatology is built from the analysis weather of the refit's training
+  rows only, by day of year (a 31-day circular window, centred on the day) and half-hour, per farm.
+  Each training row's own value is removed from its climatology before the fill (leave-one-out), so
+  the fill never contains the value it replaces. The page prints the smallest number of values
+  behind any day-of-year and half-hour cell for every refit. The analysis weather starts on
+  2024-03-31, so the cells of the earliest refits rest on 1 to 2 years and the page says so.
 
 **Training adds a masked copy of every training row.** The training and stopping rows are the
 original rows (full weather, indicators 0) plus one masked copy, in which each run draws one pattern
-and one parameter: 25% full weather (copy equals the original), 20% whole run, 15% cut-off, 10% short
-run, 15% cells, and 15% members, with the parameters drawn uniformly from the values above. The mask
-is fixed once per fit, not redrawn per epoch. Early stopping uses the stopping window's original and
-masked copies together. The input standardisation (mean and standard deviation) uses the original
-rows only, so full-weather rows standardise exactly as in the control.
+and one parameter: 25% full weather (copy equals the original), 20% whole run, 15% cut-off, 10%
+short run, 15% cells, and 15% members, with the parameters drawn uniformly from the values above.
+The mask is fixed once per fit, not redrawn per epoch. Early stopping uses the stopping window's
+original and masked copies together. The input standardisation (mean and standard deviation) uses
+the original rows only, so full-weather rows standardise exactly as in the control.
 
 **The weather at every masked or unmasked row comes from the row's own run, so no weather looks
 ahead of the forecast origin.** A masked row can only lose information. The climatology of arm B
-uses only analysis weather at half-hours before the refit's cut-off (the refit minus one day); a test
-asserts this. The fallback F uses power up to the same cut-off.
+uses only analysis weather at half-hours before the refit's cut-off (the refit minus one day); a
+test asserts this. The fallback F uses power up to the same cut-off.
 
-**The stop line is 10 GPU-process-hours and the warn line is 8.** The estimate is 150 fits for the
-main contrast (2 arms x 15 refits x 5 seeds, seeds 300 to 304) at about 70 seconds each on the
-GPU, so about 3 GPU-process-hours, plus about 3 for the calibrator stage below, so about 6 in all.
-The experiment uses cores 8 to 13, one BLAS thread per process, one GPU process at a time, a 12 GB
-memory cap per fit, and `taskset` on those cores only.
+**The stop line is 10 GPU-process-hours and the warn line is 8.** The arithmetic, at about 70
+seconds per masked fit and 35 seconds per control fit: stage 1 is 2 arms x 15 refits x 5 seeds = 150
+fits (2.9 h) plus control C, 15 x 5 = 75 fits (0.7 h), so 3.6 h. Stage 2 for the winning arm adds
+the 11 refits of 2024-10 to 2025-08 that stage 1 did not fit, 11 x 5 = 55 fits (1.1 h), because
+experiment 807's calibrators train on 26 monthly refits (130 fits in all, 75 of them already fitted
+at stage 1), and the December refit at 2026-12-01 with 10 seeds (0.2 h) plus a December control C
+(0.1 h), so 1.4 h. The calibrator fits are CPU work (experiment 807's calibrator is 2,156
+parameters). The total is about 5 GPU-process-hours. The experiment uses cores 8 to 13, one BLAS
+thread per process, one GPU process at a time, a 12 GB memory cap per fit, and `taskset` on those
+cores only.
 
 ## Pre-registered scoring
 
 **Rows and truth.** The rows are the daylight half-hours with a lead below 348 hours of experiment
 795's tables (the `daylight` flag and the lead filter that A2 trains on), scored on each refit's own
-month. The truth is the cleaned power over the refit's capacity scale. The control C0 is experiment
-795's stored A2 tables of seeds 300 to 304. Every arm forecast is the five-seed mean of the sorted
+month. The truth is the cleaned power over the refit's capacity scale. Control C is the unmasked
+network refitted at seeds 310 to 314. Every arm forecast is the five-seed mean of the sorted
 quantiles, capped at 1.025 times the capacity scale. The lead day of a row is the lead in hours
 divided by 24, rounded down, plus 1 (so lead day 1 covers leads of 12 to 24 hours, and lead day 14
 covers leads of 324 to 347.5 hours).
 
 **The fallback F is the month-by-half-hour quantiles of the farm's cleaned power (experiment 785's
-`climatology()`) up to the refit's cut-off.** F is scored on the same masked rows as each arm.
+`climatology()`) up to the refit's cut-off.** F is scored on the same masked rows as each arm. The
+scorer asserts that arms A, B, C, and F cover identical row keys and identical row counts in every
+configuration. No mask or noise draw depends on the seed or the arm, so every arm and F see the same
+masked rows.
 
 **Scored configurations.** Each masking pattern and parameter above is one configuration. In the
 whole-run, cut-off, short-run, and cells configurations, the scored rows are the masked rows. In the
 members configurations, every row is scored. The full-weather configuration (no mask) scores arms A
-and B and the control on every row. A secondary control (not pre-registered as a pass line) scores
-the control network C0 on the whole-run configuration with the previous day's run as its weather
-(serving's "latest available run" rule), because the fallback in use may become that rule.
+and B and the control on every row. Control C also scores the whole-run rows with the previous day's
+run as its weather (serving's "latest available run" rule of 2026-12-02), and the page reports that
+comparison per lead day beside F and arms A and B. It is a reported comparison and not a pass line.
+It covers only valid times that the previous run still reaches (a valid time past the previous run's
+last lead has no stale forecast), and the page prints the share of rows it covers per lead day.
 
 **Intervals are 95% block bootstrap intervals with one day of valid time per block,** paired across
 arms on the same rows, with 20,000 resamples, pooled over the 15 refit months and six farms. There
@@ -164,73 +191,94 @@ as the deciding level and the 95% level beside it.
 
 ### Pre-registered judge
 
-- **J1, CRPS against the fallback.** For each masking pattern and lead day 1 to 14, arm X passes if
-  the upper end of the interval of (CRPS of X minus CRPS of F) is at most 1% of F's CRPS (a
-  non-inferiority margin). Arm X passes J1 if it passes at every lead day of the whole-run pattern
-  and at every lead day that has rows of every other masked pattern.
-- **J2, calibration of the 13 quantiles.** For each masked configuration and each of three lead
-  bands (days 1 to 3, days 4 to 7, days 8 to 14), the calibration error is the mean over the 13
-  levels of the absolute gap between the share of readings below the quantile and its level. Arm X
-  passes J2 if its error is at most F's error plus 0.01 in every lead band of the whole-run pattern
-  and the cut-off patterns.
+**Stage 1 only picks the arm.** Production ships A2 followed by the V-clean calibrator, and the
+uncalibrated A2 band is overconfident on full-weather rows (experiment 812 measured the calibrated
+band as too wide and its predecessor as too narrow). Coverage and widening at stage 1 are therefore
+diagnostics of the uncalibrated network. Lines J1 to J4 are pass lines at stage 1 for choosing
+between arms A and B, and **stage 2 reruns J1 to J4 and the coverage lines on the calibrated
+forecast, which is the only result that supports a production claim.**
+
+- **J1, CRPS against the fallback.** For each lead day 1 to 14 and each masked pattern (whole run,
+  cut-off at 96, 168, and 240 hours, short run of 24 and 48 hours, and cells), arm X passes at that
+  lead day if the upper end of the interval of (CRPS of X minus CRPS of F) is at most 1% of F's CRPS
+  (a non-inferiority margin). Arm X passes J1 if it passes at every lead day of the whole-run
+  pattern and at every lead day that has rows of each other masked pattern.
+- **J2, calibration of the 13 quantiles, per lead day.** On the same rows, the calibration error of
+  a lead day is the mean over the 13 levels of the absolute gap between the share of readings below
+  the quantile and its level. Arm X passes J2 if its error is at most F's error plus 0.015 at every
+  lead day of the whole-run pattern and of each cut-off and short-run pattern that has rows at the
+  lead day.
 - **J3, no loss on full weather.** Arm X passes J3 if the upper end of the interval of (CRPS of X
-  minus CRPS of C0) on full-weather rows is at most 0.5% of C0's CRPS at the pooled level and at most
-  1% of it in each lead band of days 1 to 3, 4 to 7, and 8 to 14.
-- **J4, the band widens.** The mean band width (q95 minus q05, in points of the capacity scale) of
-  arm X on a masked configuration is divided by the width of arm X on full-weather rows at the same
-  lead days, per lead band and per pattern (whole run, cut-off, cells, members). Arm X passes J4 if
-  the ratio exceeds 1 for every lead band and every pattern, and if the width never falls by more than
-  2% between a configuration and the next one with a larger missing share (cut-offs 240, 168, 96;
-  short runs 48 and 24; members 25, 10, and 2). The page plots band width against the missing share
-  and coverage against the missing share for every arm, with the share defined as the share of
-  weather values missing (0 to 1) of the scored rows.
-- **Coverage lines (reported at stage 1, tested at stage 2).** The shipped forecast is A2 followed by
-  the V-clean calibrator, and the calibrator is trained on A2's full-weather residuals. The
-  coverage lines of experiment 812 (85% to 95% of readings inside the 5% to 95% band, and at most
-  1.5% below q01 and at most 1.5% above q99 at every lead day) are therefore tested on the calibrated
-  forecast of the winning arm at stage 2. Stage 1 reports the same shares for the uncalibrated
-  forecasts of arms A and B and the control, and tests only that arm X's inside-band share on masked
-  rows is within 3 points of its own inside-band share on full-weather rows.
+  minus CRPS of C) on full-weather rows is at most 0.5% of C's CRPS pooled over lead days, and at
+  most 1% of it in each of the bands of lead days 1 to 3, 4 to 7, and 8 to 14.
+- **J4, the band widens, on rows that stay fixed.** The band width is q95 minus q05, in points of
+  the capacity scale. A masked row's input does not depend on the rest of its run, so the whole-run
+  forecast of a row is the same whatever cut-off made it masked. The ratio of arm X's band width on
+  the whole-run forecast to its band width on the full-weather forecast is therefore taken on the
+  same rows, paired, for each lead band (days 1 to 3, 4 to 7, 8 to 14) and each pattern's masked
+  rows. Arm X passes J4 if the lower end of the 95% interval of that ratio exceeds 1.00 in every
+  lead band of every pattern, and if the band width on the one fixed row set of all rows rises, with
+  a tolerance of 2% of the band width, in the order full weather, 25 members, 10 members, 2 members,
+  whole run missing. The page plots band width and coverage against the share of members missing (0,
+  0.51, 0.80, 0.96, and 1 for a whole run missing) on that fixed row set, for every arm.
+- **Coverage lines (diagnostic at stage 1, tested at stage 2).** The lines are 85% to 95% of
+  readings inside the 5% to 95% band at every lead day, and at most 1.5% below q01 and at most 1.5%
+  above q99 on masked rows. Stage 1 reports them for the uncalibrated forecasts of arms A, B, and C
+  and tests only that arm X's inside-band share on masked rows is at least that of F's (F is the
+  reference for what today's fallback achieves).
 
-**Verdict map.** `invalid` if a gate fails (the control reproduction gate, the leakage test, or the
-mask determinism test). `supported` for an arm that passes J1 to J4 and the stage 1 coverage line.
-`partly supported` if it passes J3 and J4 and fails J1 or J2 only at lead days 11 to 14. `not
-supported` otherwise. If both arms are `supported`, arm A wins unless arm B's whole-run CRPS is lower
-than arm A's by more than 1% of A's CRPS with an interval that excludes that margin. A winning arm's
-number is a candidate for production, and the page states what the bundle must carry: for arm A, the
-fill rule (the training-mean of each weather column and the `w_missing` and `member_share` inputs,
-13 inputs in all); for arm B, those inputs plus a climatology table of 8 means and 8 standard
-deviations per farm for 366 days and 48 half-hours (about 270,000 values per farm, so about 1.6
-million values for six farms). The page also says how serving would set `w_missing` and
-`member_share`.
+**Verdict map.** `invalid` if a gate fails (the control reproduction gate at 2026-11-01 seed 310,
+the scorer's reproduction of experiment 812's December numbers, the leakage test, or the mask
+determinism test). At stage 1 an arm is `selected` if it passes J1 to J4. If both are selected, arm
+A wins unless arm B's whole-run CRPS is lower than arm A's by more than 1% of A's CRPS with an
+interval that excludes that margin. The final verdict follows stage 2 on the calibrated forecast of
+the selected arm: `supported` if it passes J1 to J4 and the coverage lines at every lead day;
+`partly supported` if it passes J3 and J4 and fails J1, J2, or a coverage line only at lead days 11
+to 14; `not supported` otherwise; and `inconclusive` if stage 1 selects no arm or the December floor
+fails and the 14-origin-month stage 2 is `partly supported`. A winning arm is a candidate for
+production, and the page states what the bundle must carry: for arm A, the fill rule (the
+training-mean of each weather column and the `w_missing` and `member_share` inputs, 13 inputs in
+all); for arm B, those inputs plus a climatology table of 8 means and 8 standard deviations per farm
+for 366 days and 48 half-hours (about 270,000 values per farm, so about 1.6 million values for six
+farms). The page also says how serving would set `w_missing` and `member_share`.
 
-### Stage 2, calibrator, December check (conditional)
+### Stage 2, calibrated forecast (required for any production claim)
 
-**If an arm is `supported` or `partly supported`, the calibrator and the December check follow.**
-Stage 2 refits the V-clean calibrator (experiment 807, 5 seeds) on the winning arm's A2 forecasts of
-the 26 monthly refits from 2024-10 to 2026-11, with full-weather and masked rows in the calibrator's
-training rows in the same proportions as the A2 training, and adds `w_missing` and `member_share` to
-the calibrator's 21 inputs. It then refits the winning A2 at 2026-12-01 (10 seeds), forecasts the runs
-of 2026-12 with the December inputs of experiment 812 under each masking pattern, and applies the
-coverage lines of experiment 812. The evidence floor is defined on rows that can exist: at least 10
-distinct valid days, and at least 4 farms with observed power on at least 50% of that farm's daylight
-half-hours (the half-hours in the December rows whose `daylight` flag is true) from 2026-12-01 to the
-last valid time with observed power. If either floor fails, the December result is `inconclusive`.
-Stage 2 fits about 130 A2 networks and 5 calibrator networks, about 3 GPU-process-hours. A stage 2
-that would push the total above the stop line waits for the manager.
+**Stage 2 follows experiment 807's cross-fitting and then checks December.** For each of the 15
+origin months, the calibrator trains only on the selected arm's A2 forecasts of earlier months
+(valid time before the fold's refit minus one day, the 807 fold rule), and the calibrator's own
+weather inputs are masked in step with the A2 inputs: the four member standard deviations (`ghi_sd`,
+`temp_sd`, `wind_sd`, `pl_sd`) take their training-mean value when the whole run is missing, and
+`w_missing` and `member_share` join its 21 inputs. The calibrator's training rows contain
+full-weather and masked rows in the proportions of the A2 training. It needs the arm's A2 forecasts
+of the 26 monthly refits from 2024-10 to 2026-11 (130 fits at 5 seeds; stage 1 fitted 75, so 55
+more). J1 to J4 and the coverage lines are then scored on the calibrated forecast over the 15 origin
+months, with F as the benchmark. The December check follows: the selected arm is refitted at
+2026-12-01 (10 seeds), the runs of 2026-12 are forecast with the December inputs of experiment 812
+under each masking pattern, and the coverage lines of experiment 812 are applied. Before any masked
+December score, the scorer reproduces experiment 812's published December numbers (96.449% of
+readings inside the 5% to 95% band and 1.888% below q01, over 9,801 rows and 14 valid days) from
+812's stored forecasts to 3 decimals, and a December control C refitted by this experiment lands
+within 0.5 points of those shares. The evidence floor is defined on rows that can exist: at least 10
+distinct valid days, and at least 4 farms with observed power on at least 50% of the daylight
+half-hours that the scored rows cover, from 2026-12-01 to the last valid time with observed power at
+any farm (one pooled date). If either floor fails, the December result is `inconclusive`.
 
 ## Checks and smoke test
 
-**Pre-registered checks.** (i) The control reproduction gate: arm A2 of experiment 795 refitted by
-this experiment's data loader at one refit (2026-11-01, seed 300, full weather, no mask) matches
-experiment 795's stored table to 1e-4 of the capacity scale. (ii) Mask determinism: the same seed,
-run, and farm give the same mask in the training and scoring code. (iii) Leakage: no weather column
-of a row comes from another run, and the climatology of arm B uses no half-hour at or after the
-refit's cut-off. (iv) A synthetic check: with `w_missing` = 1 and a constant fill, a network's
-quantiles do not change when the masked columns' original values are changed. (v) The synthetic
-world gallery is not needed (no simulated power), but the page plots, for each pattern, the fill
-values of arms A and B against the true weather for one farm and week, and day-ahead and 14-day
-forecasts with and without masked weather.
+**Pre-registered checks.** (i) The control reproduction gate: control C (experiment 795's unedited
+`train_and_forecast`) refitted through this experiment's loader at 2026-11-01, seed 310, matches
+experiment 795's stored 11-level table to 1e-4 of the capacity scale, and the 13-level read-out of
+the stored network matches experiment 666's 11-level function at the 11 stored levels. (ii) Mask
+determinism: the same seed, run, and farm give the same mask in the training and scoring code. (iii)
+Leakage: no weather column of a row comes from another run, and the climatology of arm B uses no
+half-hour at or after the refit's cut-off. (iv) A synthetic check: with `w_missing` = 1 and a
+constant fill, a network's quantiles do not change when the masked columns' original values are
+changed. (v) The synthetic world gallery is not needed (no simulated power). The page plots, for
+each pattern, the fill values of arms A and B against the true weather, and day-ahead and 14-day
+forecasts with and without masked weather. Every figure that shows a farm's power uses ranked farm
+labels in a private order and times relative to the run origin (hours after the run), never a
+calendar date.
 
 **Smoke test, after the code review and before the first fit that produces a quoted number.** One
 epoch of each arm on one farm and one refit, on the real device and files, with output under
