@@ -25,19 +25,24 @@ hypothesis: >-
   half-hours (2.1% pooled) and which sit below q05 for any widening constant, because every
   quantile is clamped at 0. H1: the same network trained with the flagged idle half-hours set to
   zero (arm Z, the experiment 784 mask rebuilt at each refit with no look-ahead) holds a share of
-  raw readings inside its band that is closer to the nominal 90% than arm R's share, with both arms
-  at the same widening constant k = 1.00 (the unwidened networks, whose nominal level is 90%). H2:
-  arm Z puts more raw readings above q99 than arm R at the same k, as in experiment 784 (2.1%
+  raw readings inside its band that is closer to the nominal 90% than arm R's share, with each arm
+  widened by its own constant k, set on the development months so that the band meets experiment
+  811's two targets exactly (at least 91.5% of clipped readings inside, at most 0.8% above q99).
+  H2: arm Z puts more raw readings above q99 than arm R at the same k, as in experiment 784 (2.1%
   against 1.5%).
 prediction: >-
-  Written before any score. Arm R holds 90.5% of raw readings and 91.4% of clipped readings inside
-  its unwidened band (experiment 811, held-out block). H1 is predicted to fail or to be small: the
-  difference between the two arms' distances from 90% at k = 1.00 is within 0.5 points either way,
-  because experiment 784 found arm Z and arm R equal in skill (-0.0128 [-0.0331, +0.0060] points of
+  Written before any score. From experiment 811's stored held-out report (`held_out_report.json`,
+  read on 2026-12-16): arm R holds 90.5% of raw readings and 91.4% of clipped readings inside its
+  unwidened band (quantile score 2.808), and 93.3% and 95.1% at k = 1.20 (quantile score 2.811).
+  Arm R's interpolated k is about 1.20, so arm R lands about 3.3 points above 90% on raw readings,
+  and that is the headroom the deciding contrast can use. H1 is predicted to fail or be small: the
+  difference between the two arms' distances from 90% is within 0.5 points either way, because
+  experiment 784 found arm Z and arm R equal in skill (-0.0128 [-0.0331, +0.0060] points of
   capacity on the cleaned-zero rows). H2 is predicted to hold: arm Z's share of raw readings above
-  q99 at k = 1.00 is 0.2 to 0.8 points above arm R's 1.09%. On the cleaned-zero target, arm Z is
-  predicted to hold 1 to 3 points more readings inside its band than arm R, by construction, since
-  arm Z trains to that target. The prediction can fail in either direction.
+  q99 at k = 1.00 is 0.2 to 0.8 points above arm R's 1.09%, so arm Z's interpolated k is above arm
+  R's. On the cleaned-zero target, arm Z is predicted to hold 1 to 3 points more readings inside
+  its band than arm R, by construction, since arm Z trains to that target. The prediction can fail
+  in either direction.
 decision_rule: >-
   Fixed before any score is read. Targets (three readings of the same half-hours): RAW is the
   stored reading divided by the refit's `new_mw`, unclipped; CLIPPED is RAW clipped at 0, which is
@@ -63,40 +68,44 @@ decision_rule: >-
   which shows that arm Z differs from arm R only by the mask. (G3) The read-out gate: experiment
   784's stored arm Z network, read at k = 1 and cap 1.0, reproduces its stored table to 1e-4 MW.
   (G4) The arm R reproduction gate: this experiment's read-out of arm R on the held-out rows
-  reproduces experiment 811's stored pooled numbers at k = 1.20 (95.1% of clipped readings inside
-  the band, 93.3% of raw readings, 0.61% above q99, quantile score 2.811) and at k = 1.00 (91.4%,
-  1.09% above q99), to the printed precision. (G5) Leakage: every training case and every mask
-  flag is before its refit. Any gate failing gives `invalid`. Contrasts. The deciding contrast is
-  matched: both arms at k = 1.00 (unwidened), on the five held-out refits (2026-07-01 to
-  2026-11-01, valid times to 2026-12-14 08:00 UTC), the distance of the share of RAW readings inside
-  the 5-95% band from 90%, arm Z minus arm R, with a 95% interval from resampling whole weeks of
-  valid time (2,000 resamples, both arms resampled together). It is matched because the widening
-  constant moves the share by about 0.9 points per 0.05 step of k (experiment 811), which is more
-  than the 0.5-point pass line, so a comparison at each arm's own k would mostly measure where each
-  arm lands on the grid. Reported and deciding nothing: the same contrast at k = 1.20, and the
-  shipping comparison, arm Z at its own k (the smallest k on the grid giving at least 91.5% of
-  CLIPPED readings inside the band and at most 0.8% above q99 on the eight development refits, as in
-  experiment 811) against arm R at k = 1.20. Power check. Before the held-out block opens, the
-  report computes the same matched contrast on the development refits (valid times before
-  2026-07-01, 20 seeds) and prints its 95% interval. If the half-width of that interval exceeds 0.5
-  points, a difference of 0.5 points is not resolvable, and the verdict can be `supported` or
-  `refuted` only if the held-out interval lies wholly beyond 0.5 points on the corresponding side
-  of zero; otherwise it is `inconclusive`. Guards, all read for arm Z at its own k against arm R at
-  k = 1.20 on the held-out block: (a) at most 1.0% of CLIPPED readings above q99, (b) at least 88%
-  of CLIPPED readings inside the band in every lead band, (c) the quantile score on the RAW target
-  (13 levels, points of capacity, as experiment 811 defines it) exceeds arm R's by at most 0.05
-  points, and (d) experiment 784's harm guard: the one-sided 95% upper bound of the harm of arm Z
-  to the pooled q99 pinball loss on RAW readings is at most 0.05 points. Verdict map, in this
-  order. `invalid` if a gate fails. `refuted` if the matched contrast is at least +0.5 points with
-  an interval wholly above zero (subject to the power check). `not supported` if a guard fails,
-  even where the matched contrast passes, because a guard is a harm limit. `supported` if the
-  matched contrast is at most -0.5 points with an interval wholly below zero (subject to the power
-  check) and every guard holds. `small gain` if the interval is wholly below zero with a point
-  estimate between -0.5 and 0 and every guard holds. `inconclusive` otherwise. The threshold is 0.5
+  reproduces experiment 811's stored pooled numbers (from `held_out_report.json`) at k = 1.20
+  (95.1% of clipped readings inside the band, 93.3% of raw readings, 0.61% above q99, quantile
+  score 2.811) and at k = 1.00 (91.4% of clipped readings, 90.5% of raw readings, 1.09% above q99,
+  quantile score 2.808), to 1e-4. (G5) Leakage: every training case and every mask
+  flag is before its refit. Any gate failing gives `invalid`. Deciding contrast. Each arm is widened by its own k, found on the eight development refits
+  (valid times before 2026-07-01, 20 seeds, cap 1.025) by straight-line interpolation of the
+  development table on experiment 811's grid (1.00 to 1.50 in steps of 0.05): the larger of the k
+  that gives exactly 91.5% of clipped readings inside the band and the k that gives exactly 0.8%
+  above q99. Interpolation removes the grid step, which at about 0.9 points of coverage per 0.05 of
+  k is larger than the 0.5-point pass line. On the five held-out refits (2026-07-01 to 2026-11-01,
+  valid times to 2026-12-14 08:00 UTC), the statistic is the distance of the share of RAW readings
+  inside the 5-95% band from 90%, arm Z at its own k minus arm R at its own k, with a 95% interval
+  from resampling whole weeks of valid time (2,000 resamples, both arms resampled together). A
+  negative value means arm Z is closer to 90%. Reported and deciding nothing: the same statistic at
+  matched k = 1.00 and at matched k = 1.20. Headroom rule. If arm R's own distance from 90% at the
+  deciding setting is under 0.5 points, no arm can show a 0.5-point gain, and the verdict is
+  `inconclusive` ("no headroom"). Power check. Before the held-out block opens, the report computes
+  the deciding contrast on the development refits and prints its 95% interval. If the half-width
+  of that interval exceeds 0.5 points, a difference of 0.5 points is not resolvable, and the verdict
+  can be `supported` or `refuted` only if the held-out interval lies wholly beyond 0.5 points on
+  the corresponding side of zero; otherwise it is `inconclusive`. Guards, all read for arm Z at its
+  own k against arm R at its own k on the held-out block: (a) at most 1.0% of CLIPPED readings above
+  q99, (b) at least 88% of CLIPPED readings inside the band in every lead band, (c) the quantile
+  score on the RAW target (13 levels, points of capacity, as experiment 811 defines it) exceeds
+  arm R's by at most 0.05 points, and (d) experiment 784's harm guard: the one-sided 95% upper
+  bound of the harm of arm Z to the pooled q99 pinball loss on RAW readings is at most 0.05 points.
+  Verdict map, in this order. `invalid` if a gate fails. `inconclusive` if the headroom rule
+  applies. `refuted` if the deciding contrast is at least +0.5 points with an interval wholly
+  above zero (subject to the power check). `not supported` if a guard fails, even where the
+  contrast passes, because a guard is a harm limit; or if the interval is wholly above zero with a
+  point estimate between 0 and +0.5 (arm Z is slightly further from 90%). `supported` if the
+  contrast is at most -0.5 points with an interval wholly below zero (subject to the power check)
+  and every guard holds. `small gain` if the interval is wholly below zero with a point estimate
+  between -0.5 and 0 and every guard holds. `inconclusive` otherwise. The threshold is 0.5
   points because arm Z needs a new mask build and a monthly ERA5 download in production, and a
   smaller change does not pay for them. Also reported, deciding nothing: the shares inside, below
   q05, above q95, and above q99, the quantile score, and the median's absolute error, for each
-  target and each arm at k = 1.00, 1.20, and arm Z's own k; pooled, by lead band, per farm, by
+  target and each arm at k = 1.00, k = 1.20, and its own k; pooled, by lead band, per farm, by
   month, and on the flagged and unflagged half-hours of M_final. The write-up says which of the
   three targets production should treat as the truth, with the reasons; that recommendation is
   advice and does not change the verdict. The held-out block is scored once.
@@ -131,8 +140,9 @@ experiment finishes.
   Arm Z, seeds 100 to 104 at the development refits: experiment 784's stored networks, reused only
   after the refit gate reproduces seed 100 at 2026-06-01.
 - **Compute.** 2 gate fits (the refit gate and the empty-mask control), 120 development fits, 100
-  held-out fits: 222 fits at about 58 seconds is 3.6 GPU-process-hours. The gate fit is timed first,
-  and the estimate is redone if one fit takes over 90 seconds. Stop line 6.5, warn 5.5. Cores 26
+  held-out fits: 222 fits at about 58 seconds is 3.6 GPU-process-hours. One held-out fit (seed 100 at 2026-11-01, the
+  largest training set) is timed right after the gates, and the estimate is redone if it takes
+  over 90 seconds. Stop line 6.5, warn 5.5. Cores 26
   to 31, one thread per process, at most two GPU processes while the GPU is light. `MemoryMax=16G`.
 - **Standing practices followed.** Monthly refits; cleaned data from `scan_power`; networks saved
   to the data folder; stored forecasts reused; tails reported; example forecasts plotted;
