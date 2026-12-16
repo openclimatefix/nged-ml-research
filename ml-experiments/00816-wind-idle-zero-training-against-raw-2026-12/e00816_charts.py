@@ -92,7 +92,7 @@ def example_chart() -> alt.TopLevelMixin:
         title=alt.TitleParams(
             [
                 f"A 7-day forecast of farm {labels[site]} from one run in a held-out month",
-                "Output is a share of the farm's capacity scale; each arm at its own widening constant.",
+                "Output is a share of the farm's capacity scale; each arm has its own k.",
             ],
             anchor="start",
             fontSize=14,
