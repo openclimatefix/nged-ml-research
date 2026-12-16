@@ -250,7 +250,6 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
     s1 = np.zeros_like(total)
     s2 = np.zeros_like(squares)
     chosen = np.zeros((366, 48), dtype=np.int64)
-    true_count = np.zeros((366, 48))
     unset = np.ones((366, 48), dtype=bool)
     for days in paths.CLIM_WINDOWS_DAYS:
         n_w, s1_w, s2_w = (
@@ -258,7 +257,7 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
             window(total, days // 2),
             window(squares, days // 2),
         )
-        true_count = n_w
+        widest = n_w
         take = unset & (n_w >= paths.CLIM_MIN_COUNT)
         n[take], s1[take], s2[take] = n_w[take], s1_w[take], s2_w[take]
         chosen[take] = days
@@ -266,6 +265,7 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
     # A cell with too few values in the widest window (a night half-hour) has no daylight rows to
     # look up; give it the farm's overall mean so that an index into it is defined.
     fallback = unset.copy()
+    true_count = np.where(fallback, widest, n)
     if unset.any():
         overall = total.sum(axis=(0, 1)) / count.sum()
         overall_sq = squares.sum(axis=(0, 1)) / count.sum()

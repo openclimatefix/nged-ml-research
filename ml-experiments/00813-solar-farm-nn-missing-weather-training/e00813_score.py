@@ -312,7 +312,6 @@ def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912, PLR0915
                     ),
                 }
     result["j1_j2"] = j1
-    result["lead_days_under_minimum_rows"] = sorted(set(low_rows))
 
     # J3: full weather against control C, pooled and by band.
     j3: dict[str, dict] = {}
@@ -355,6 +354,7 @@ def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912, PLR0915
                     "pass": bool(deciding[0] > 1.0),
                 }
     result["j4_ratio"] = j4
+    result["lead_days_under_minimum_rows"] = sorted(set(low_rows))
     mono: dict[str, dict] = {}
     for arm in ("A", "B"):
         widths = [float(losses[f"{arm}_{c}"]["width"].mean()) for c in MEMBER_ORDER]
