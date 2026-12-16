@@ -286,7 +286,9 @@ def check_design_columns(
     """Recompute the lead terms and the one-hot farm columns and compare them with `raw__*`.
 
     The lead is the valid time minus the run's 09:00 UTC stamp (the 00 UTC run start plus
-    `run_to_stamp_hours`), which is 9 hours later than the contract's lead.
+    `run_to_stamp_hours`), the same as the contract's `lead_hours`. A row more than 347.5 h after
+    the run's start is shifted back by 24 h times the whole days between the run's date and the
+    contract origin's date.
     """
     init = pl.read_parquet(origin / "ens_native.parquet")["init_time"][0]
     stamp_hours = config["shared"]["network_lead_hours"]["run_to_stamp_hours"]
@@ -294,6 +296,14 @@ def check_design_columns(
     shift_days = (origin_date(origin=origin) - init.date()).days
     lead = lead_run - stamp_hours - np.where(lead_run > LAST_LEAD_RUN_HOURS, 24.0 * shift_days, 0.0)
     angle = 2 * math.pi * lead / 24.0
+    worst = 0.0
+    for name, stored, mine_lead in (
+        ("network_lead_hours", matrix["network_lead_hours"].to_numpy(), lead),
+        ("lead_hours", matrix["lead_hours"].to_numpy(), lead_run - stamp_hours),
+    ):
+        worst = max(
+            worst, compare(name=f"matrix {name}", mine=mine_lead, stored=stored, tolerance=1e-9)
+        )
     mine = {
         "lead_sin_24h": np.sin(angle),
         "lead_cos_24h": np.cos(angle),
@@ -303,7 +313,6 @@ def check_design_columns(
     series = matrix["time_series_id"].to_numpy()
     for farm in farms:
         mine[farm["input_column"]] = (series == farm["time_series_id"]).astype(np.float64)
-    worst = 0.0
     for name, values in mine.items():
         if name not in columns:
             msg = f"the design column {name} is not in columns.json"
@@ -336,6 +345,15 @@ def check_origin(*, bundle: Path, origin: Path, config: dict, weights: dict) -> 
     matrix = pl.read_parquet(origin / "input_matrix.parquet")
     native = pl.read_parquet(origin / "outputs_native.parquet")
     contract = pl.read_parquet(origin / "outputs_contract.parquet")
+    run_start = pl.read_parquet(origin / "ens_native.parquet")["init_time"][0]
+    stamp = config["shared"]["network_lead_hours"]["run_to_stamp_hours"]
+    compare(
+        name="contract lead_hours",
+        mine=(contract["valid_time"] - run_start).dt.total_microseconds().to_numpy() / 3.6e9
+        - stamp,
+        stored=contract["lead_hours"].to_numpy(),
+        tolerance=1e-9,
+    )
     worst = check_half_hourly(origin=origin, weather=wind["weather_columns"])
     worst["masked_inputs"] = check_masked_inputs(
         origin=origin,

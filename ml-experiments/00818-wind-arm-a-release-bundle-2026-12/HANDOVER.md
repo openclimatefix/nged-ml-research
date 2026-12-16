@@ -22,6 +22,6 @@
 - **2026-12-16 later:** `choose_k` found no k under the pre-registered rule; the plan's Amendment
   adopts a one-sided rule (k = 1.175, post hoc), run by the phase `amend_k` into
   `k_choice_amended.json`, which the scorer and exporter read. The power-climatology table is
-  dropped: half-hours beyond 347.5 h are masked rows with lead terms from the next day's run. The
+  dropped: half-hours beyond 347.5 h are masked rows with lead terms from the 00 UTC run of the contract origin's day. The
   smoke test must be rerun after the markers are re-recorded, then `amend_k`, `forecast`, `report`,
   `export` follow the release fits.

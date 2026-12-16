@@ -674,7 +674,9 @@ def config_content(*, k_masked: float) -> dict:
             "network_lead_hours": {
                 "definition": (
                     "the half-hour's end label minus the run's 09:00 UTC stamp, in hours; the "
-                    "stamp is the 00Z run start plus run_to_stamp_hours"
+                    "stamp is the 00Z run start plus run_to_stamp_hours; for a half-hour more "
+                    "than 347.5 h after the run's 00 UTC start, the stamp of the 00 UTC run of "
+                    "the contract origin's day (smaller by the run's age in whole days)"
                 ),
                 "run_to_stamp_hours": paths.RUN_START_BEFORE_STAMP.total_seconds() / 3600.0,
                 "first": 12.0 - paths.RUN_START_BEFORE_STAMP.total_seconds() / 3600.0,
@@ -811,7 +813,7 @@ def answers_to_the_15_questions() -> dict[str, str]:
         "7_stale_run_lead": (
             "a run one day old is served with leads from 36 h; rows beyond its last lead of "
             "347.5 h, to 371.5 h, are masked rows served by the network with lead terms from the "
-            "next day's run; the stale_run fixture covers it"
+            "00 UTC run of the contract origin's day; the stale_run fixture covers it"
         ),
         "8_cloud_cover": "not applicable: the wind network has no cloud input",
         "9_clip_after_seed_mean": "yes: clamp to 0 to the cap and sort, after the seed mean too",
@@ -877,9 +879,10 @@ beyond 347.5 hours from a run. In `outputs_contract.parquet`, `lead_hours` is al
 minus the run's 09:00 UTC stamp (339.0 to 362.5 hours for these rows), and `input_matrix.parquet`
 adds `network_lead_hours`, which the network reads.
 
-**The network's lead input uses the 09:00 UTC stamp.** `config.json` states each input column's
-formula under `network_input_columns` and `network_lead_hours`. The contract's lead is measured from
-the 00 UTC run, 9 hours earlier.
+**The network's lead input and the contract's `lead_hours` both use the 09:00 UTC stamp.**
+`config.json` states each input column's formula under `network_input_columns` and
+`network_lead_hours`. The two leads differ only on rows more than 347.5 hours after the run's
+start, where `network_lead_hours` is smaller by the run's age in whole days.
 
 **`reference_check.py` is the specification of the arithmetic.** It needs only numpy and polars:
 
