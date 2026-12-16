@@ -5,7 +5,8 @@
 #   ml-experiments/00818-*/e00818_phases.sh [phase ...]
 #
 # Phases, in order: seed_shift, dev_fit, choose_k, amend_k, release, forecast, report, export.
-# `dev_fit` and `release` use the GPU and run two processes at once. `release` runs experiment 814's own fit driver
+# `dev_fit` and `release` use the GPU and run two processes at once. `release` runs experiment
+# 814's own fit driver
 # (`--phase release --arm A`) with its data folder redirected to this experiment's `release/`.
 #
 # Review markers are JSON files <data folder>/review/<marker>.json written by

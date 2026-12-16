@@ -574,8 +574,8 @@ FILL_RULE: Final[dict[str, str]] = {
         "a half-hour more than 347.5 h after the 00 UTC start of the run in use (the run is a day "
         "old, and the half-hours reach 371.5 h) is a masked row served by the network, with its "
         "lead terms measured from the 09:00 UTC stamp of the 00 UTC run of the contract origin's "
-        "day, so the shift equals the run's age in whole days and the lead terms stay between 3.5 "
-        "and 338.5 h (315.0 to 338.5 h for a run one day old); those rows are untested for "
+        "day, so the shift is 24 h times the run's age in whole days and the lead terms stay "
+        "between 3.5 and 338.5 h (315.0 to 338.5 h for a run one day old); those rows are untested for "
         "calibration, runs more than one day old are untested, and the bundle holds no power "
         "climatology"
     ),
@@ -668,15 +668,15 @@ def config_content(*, k_masked: float) -> dict:
             "contract_lead_hours": (
                 "the half-hour's end label minus the run's 09:00 UTC stamp, in hours (the "
                 "`lead_hours` column of outputs_contract.parquet); network_lead_hours is the "
-                "same for a row within 347.5 h of the run's start, and smaller by the run's age "
-                "in whole days for a later row"
+                "same for a row within 347.5 h of the run's start, and smaller by 24 h times the "
+                "run's age in whole days for a later row"
             ),
             "network_lead_hours": {
                 "definition": (
                     "the half-hour's end label minus the run's 09:00 UTC stamp, in hours; the "
                     "stamp is the 00Z run start plus run_to_stamp_hours; for a half-hour more "
                     "than 347.5 h after the run's 00 UTC start, the stamp of the 00 UTC run of "
-                    "the contract origin's day (smaller by the run's age in whole days)"
+                    "the contract origin's day (smaller by 24 h times the run's age in whole days)"
                 ),
                 "run_to_stamp_hours": paths.RUN_START_BEFORE_STAMP.total_seconds() / 3600.0,
                 "first": 12.0 - paths.RUN_START_BEFORE_STAMP.total_seconds() / 3600.0,
@@ -764,9 +764,9 @@ def config_content(*, k_masked: float) -> dict:
                 "rows_beyond_the_run": (
                     "a half-hour more than 347.5 h after the run's 00 UTC start, up to 371.5 h "
                     "when the run is a day old, is a masked row; its lead terms are measured "
-                    "from the 09:00 UTC stamp of the 00 UTC run of the contract origin's day, "
-                    "so they stay within 3.5 to 338.5 h (315.0 to 338.5 h for a run one day "
-                    "old); the network is unscored there, and runs older than one day are "
+                    "from the 09:00 UTC stamp of the 00 UTC run of the contract origin's day "
+                    "(a shift of 24 h times the run's age in whole days), so they stay within "
+                    "3.5 to 338.5 h (315.0 to 338.5 h for a run one day old); the network is unscored there, and runs older than one day are "
                     "untested"
                 ),
                 "training_provenance": {
@@ -872,9 +872,9 @@ again, and multiply by `capacity_scale_mw` of `farms.json`.
 **The bundle holds no power climatology.** A half-hour more than 347.5 hours after the 00 UTC start
 of the run in use (up to 371.5 hours, when the run is a day old) is a masked row served by the
 network. Its lead terms are measured from the 09:00 UTC stamp of the 00 UTC run of the contract
-origin's day, so the shift equals the run's age in whole days and the lead terms stay between 3.5
-and 338.5 hours (315.0 to 338.5 hours for the run one day old of the `stale_run` fixture). These
-rows are untested, and so are runs more than one day old: no experiment has scored the network
+origin's day, so the shift is 24 hours times the run's age in whole days and the lead terms stay
+between 3.5 and 338.5 hours (315.0 to 338.5 hours for the run one day old of the `stale_run`
+fixture). These rows are untested, and so are runs more than one day old: no experiment has scored the network
 beyond 347.5 hours from a run. In `outputs_contract.parquet`, `lead_hours` is always the valid time
 minus the run's 09:00 UTC stamp (339.0 to 362.5 hours for these rows), and `input_matrix.parquet`
 adds `network_lead_hours`, which the network reads.
@@ -882,7 +882,7 @@ adds `network_lead_hours`, which the network reads.
 **The network's lead input and the contract's `lead_hours` both use the 09:00 UTC stamp.**
 `config.json` states each input column's formula under `network_input_columns` and
 `network_lead_hours`. The two leads differ only on rows more than 347.5 hours after the run's
-start, where `network_lead_hours` is smaller by the run's age in whole days.
+start, where `network_lead_hours` is smaller by 24 hours times the run's age in whole days.
 
 **`reference_check.py` is the specification of the arithmetic.** It needs only numpy and polars:
 

@@ -17,7 +17,7 @@ fixture files:
    a masked row, `k_full_weather` on any other), the clamp to 0 to `quantile_cap`, the sort, the
    seed mean, a second clamp and sort, and the megawatts (times `capacity_scale_mw`);
 5. a half-hour more than 347.5 hours after the run's 00 UTC start, which is a masked row whose lead
-   terms are measured from the 00 UTC run of the contract origin's day.
+   terms are measured from the 09:00 UTC stamp of the 00 UTC run of the contract origin's day.
 
 Differences in quantiles are in fractions of `capacity_scale_mw` unless a name says megawatts.
 
@@ -347,7 +347,7 @@ def check_origin(*, bundle: Path, origin: Path, config: dict, weights: dict) -> 
     contract = pl.read_parquet(origin / "outputs_contract.parquet")
     run_start = pl.read_parquet(origin / "ens_native.parquet")["init_time"][0]
     stamp = config["shared"]["network_lead_hours"]["run_to_stamp_hours"]
-    compare(
+    contract_lead = compare(
         name="contract lead_hours",
         mine=(contract["valid_time"] - run_start).dt.total_microseconds().to_numpy() / 3.6e9
         - stamp,
@@ -355,6 +355,7 @@ def check_origin(*, bundle: Path, origin: Path, config: dict, weights: dict) -> 
         tolerance=1e-9,
     )
     worst = check_half_hourly(origin=origin, weather=wind["weather_columns"])
+    worst["contract_lead_hours"] = contract_lead
     worst["masked_inputs"] = check_masked_inputs(
         origin=origin,
         matrix=matrix,
