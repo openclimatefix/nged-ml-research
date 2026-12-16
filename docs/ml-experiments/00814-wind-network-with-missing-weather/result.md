@@ -12,7 +12,7 @@ status: planned
 kind: other
 date: 2026-12-16
 size: >-
-  Anything else, full tier. (1) Stores about 100 held-out fits and 20 release fits, their scored
+  Anything else, full tier. (1) Stores about 200 held-out fits and 20 release fits, their scored
   quantile tables, and the climatology of the weather summaries, all private under the data
   folder. (2) Two designs are defensible (arm A, input masking with a fill value; arm B, weather
   climatology as the stand-in), and the experiment compares them. (3) Callers: this folder's
@@ -20,7 +20,7 @@ size: >-
   degradation rule. (5) Changes no contract. Reviews: an Opus plan review, an Opus code review, a
   write-up review, and a prose review; the manager records the markers.
 hypothesis: >-
-  H1: a wind network trained with some runs masked (arm A, a fill value and an indicator column)
+  H1 (at every lead day from day 1 to day 14): a wind network trained with some runs masked (arm A, a fill value and an indicator column)
   or replaced by the weather climatology (arm B, the climatology's mean and spread and an
   indicator column) forecasts masked rows at least as well as today's fallback, the per-farm power
   climatology by month and half-hour, at every lead day. H2: on full-weather rows the same
@@ -32,22 +32,23 @@ prediction: >-
   by 0.3 to 1.0 points of capacity and ties it past day 7, because the weather climatology holds
   no information the power climatology lacks and the network can only re-learn the power
   climatology from it. Arm A is within 0.05 points of arm B pooled over masked rows. Both arms
-  lose at most 0.03 points on full-weather rows. The band on whole-run masked rows is 1.3 to 2.0
+  lose at most 0.01 points on full-weather rows. The band on whole-run masked rows is 1.3 to 2.0
   times as wide as on full-weather rows at the same leads. Arm B's coverage on masked rows is
-  within 85% to 95%; arm A's is at the top of that range or above, because arm A cannot tell a
-  masked row from a calm one except through the indicator.
+  within 85% to 95%. Arm A's coverage is expected at 95% or above, which fails P2's upper limit
+  by construction (arm A cannot tell a masked row from a calm one except through the indicator);
+  the plan keeps the limit and reports the miss plainly.
 decision_rule: >-
   Fixed before any fit. See the Design section: the scenarios, the pass lines P1 to P4, the winner
   rule, and the verdict map are the decision rule.
 benchmark: >-
   Today's fallback: the per-farm month-by-half-hour climatology of cleaned power (experiment 785's
   `climatology()`, wrapped by experiment 811's `e00811_climatology.py`), scored on the masked rows.
-  Experiment 811's stored arm WS networks (seeds 100 to 109, held-out refits 2026-07-01 to
-  2026-11-01) at k = 1.20, scored on full-weather rows.
+  Experiment 811's stored "widened" forecast (the quantile mean of arm WS seeds 100 to 119 at
+  k = 1.20, `scored/widened.npy`), scored on full-weather rows.
 row_set_id: >-
-  The half-hours of the 3 metered wind farms with valid times from 2026-07-01 to 2026-12-14 08:00
-  UTC at the 5 held-out refits of experiment 811, leads 12 to 347.5 h. Not comparable with the
-  leaderboard.
+  Exactly the 289,569 rows of experiment 811's `scored/rows.parquet` (the 3 metered wind farms, the
+  5 held-out refits of 2026-07-01 to 2026-11-01, valid times to 2026-12-14 08:00 UTC, leads 12 to
+  347.5 h). Not comparable with the leaderboard.
 metric: >-
   Quantile score at the 13 delivery levels (points of capacity, as experiment 811 defines it),
   share inside the 5-95% band, share below q01 and above q99, and the mean width q95 - q05, each
@@ -83,15 +84,24 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
 
 - **Control F (today's fallback).** The per-farm power climatology by month and half-hour, built
   before each refit, scored on the masked rows. No fit.
-- **Control 811.** Experiment 811's stored arm WS networks, seeds 100 to 109, scored on full-weather
-  rows at k = 1.20 (experiment 811's release constant).
+- **Control 811.** Experiment 811's stored "widened" forecast (`scored/widened.npy`: the quantile
+  mean of arm WS seeds 100 to 119, widened by k = 1.20, clamped, sorted, and clamped as in
+  experiment 811's decision rule), scored on full-weather rows. Its pooled quantile score is 2.8111
+  points of capacity and 95.1% of readings fall inside the band.
 - **Arm A (input masking).** Masked rows carry the training mean of each summary (which is 0 after
   standardising) and a masked-row indicator column set to 1.
 - **Arm B (weather climatology as the stand-in).** Masked rows carry the climatological mean of
-  each summary for the farm, the day of year (a window of plus or minus 7 days), and the half-hour;
-  a second block of ten columns carries the climatology's standard deviation (0 on unmasked rows);
-  and the same indicator column is set to 1. The climatology is built from the training cases only
-  (run stamp and valid time before the refit).
+  each summary for the farm, the day of year (a window of plus or minus 7 days), the half-hour,
+  and the lead band (the four bands below, because the spread summaries grow with lead); a second
+  block of ten columns carries the climatology's standard deviation, which is the standard
+  deviation of that summary across the training cases in the same farm, day-of-year window,
+  half-hour, and lead band (0 on unmasked rows); and the same indicator column is set to 1. The
+  climatology is built from the training cases only (run stamp and valid time before the refit).
+  For a training copy, the climatology is leave-one-year-out: it excludes the copy's own
+  calendar year, so the filled-in values are not the case's own weather averaged back in. At
+  scoring time the climatology uses all training cases of the refit.
+- **Every arm is fitted on 20 seeds, 100 to 119, as experiment 811 did,** so the ensemble mean of
+  a masked arm is comparable with Control 811's.
 - **Everything else is experiment 811's recipe:** arm WS inputs (PCHIP wind), raw power over
   `new_mw`, 40 epochs, the 62-day stopping window, one pooled network per refit and seed, the
   13-level read-out, and the cap of 1.025 times `new_mw`. k is fixed at 1.20 on every row.
@@ -112,42 +122,67 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
 - **S1, whole run missing.** Every row masked.
 - **S2, cut-off at 24 h, 72 h, and 144 h.** Rows past the cut-off are masked. This is also the
   short-run pattern.
-- **S3, a share of runs missing: 25%, 50%, 75%.** Whole runs masked at random by valid day, one
-  draw per refit (fixed seed 8140). Together with S0 and S1 this gives the x axis for
+- **S3, a share of runs missing: 25%, 50%, 75%.** The draws are by whole run (the 00 UTC
+  run's day, all farms), one draw per refit and nested: one fixed uniform number per run (seed
+  8140) is masked when it is below the share, so the 50% draw contains the 25% draw. Together with S0 and S1 this gives the x axis for
   band-width and coverage against missing share (0%, 25%, 50%, 75%, 100% of runs).
+- **S0 is a near-no-change check against Control 811.** Arms A and B on full-weather rows differ
+  from Control 811 only through the extra input columns and the masked training copies.
+- **Every arm and both controls score exactly the 289,569 rows of experiment 811's `rows.parquet`,**
+  asserted before any score is printed.
 - **Masked rows are the rows where the scenario masks weather.** Full-weather rows are S0's rows.
   Rows of the same lead are compared across scenarios.
 
 ### Pass lines (P1 to P4), pre-registered
 
-- **P1, masked rows score at least as well as the fallback.** For each arm and each of S1, S2, and
-  S3, the quantile score of the arm minus the quantile score of Control F is at most 0 in each of
-  the four lead bands ([12, 36), [36, 84), [84, 168), [168, 348) h) and on at least 12 of the 14
-  lead days. All 14 days are printed.
-- **P2, masked rows are calibrated.** For each arm and scenario, in each lead band, the share
-  inside the 5-95% band is from 85% to 95%, and the shares below q01 and above q99 are each at most
-  1.5%.
+- **Lead days.** A lead is the valid time minus the run's 00 UTC start. Day 1 is leads from 12 h
+  (the first scored lead) up to 24 h, so it holds 12 hours; day *d* from 2 to 14 is leads from
+  24(*d* - 1) h up to 24*d* h; day 14 also holds leads to 347.5 h.
+- **P1, masked rows score at least as well as the fallback at every lead day.** For each arm and
+  each of S1, S2, and S3, on each of the 14 lead days, the 95% upper bound of the paired
+  week-block bootstrap interval of (arm minus Control F) quantile score is at most +0.02 points of
+  capacity. The 0.02 margin is the day-level noise allowance. A point estimate above 0 on any day
+  is printed.
+- **P2, masked rows are calibrated at every lead day.** For each arm and scenario, on each lead day,
+  the share inside the 5-95% band is from 85% to 95%, and the shares below q01 and above q99 are
+  each at most 1.5%. The lead bands are reported beside the days.
 - **P3, the band widens.** For each arm, in S1, S2, and S3, the mean q95 - q05 on masked rows
   exceeds its mean on S0 rows at the same leads in every lead band, and along the missing-share
   axis (0%, 25%, 50%, 75%, 100% of runs) the mean width never falls and rises by at least 10%
   from 0% to 100%.
-- **P4, full-weather rows lose no skill.** For each arm, the pooled S0 quantile score minus Control
-  811's (seeds 100 to 109) is at most +0.05 points of capacity, and the shares inside the band and
-  above q99 differ by at most 2 points and 0.5 points.
+- **P4, full-weather rows lose no skill.** For each arm, the 95% upper bound of the paired
+  week-block bootstrap interval of (S0 quantile score minus Control 811's) is at most +0.01
+  points of capacity, and the shares inside the band and above q99 differ by at most 2 points and
+  0.5 points.
 - **Intervals.** Every pooled difference prints a 95% block-bootstrap interval with weeks of valid
-  time as blocks. The pass lines read point estimates.
+  time as blocks.
 
 ### Winner rule and verdict map
 
-- **Arm A wins if it passes P1 to P4 and its masked-row quantile score, pooled over S1 to S3, is
-  within 0.05 points of arm B's.** Otherwise arm B wins if it passes P1 to P4.
-- **`supported`:** a winner exists. **`partly supported`:** an arm passes P4 and P2 but fails P1 at
-  some leads, or fails only P3. **`not supported`:** both arms fail P2 or P4. **`invalid`:** a gate
-  fails. **`inconclusive`:** every other outcome.
+An arm "passes" if it passes P1 to P4. D is the masked-row quantile score of arm A minus that of
+arm B, pooled over S1 to S3; D at most +0.05 points of capacity means arm A matches arm B.
+
+1. `invalid` if a gate fails.
+2. Both arms pass: arm A wins if D is at most +0.05, otherwise arm B wins. `supported`.
+3. Only arm A passes: arm A wins. `supported`.
+4. Only arm B passes: arm B wins. `supported`.
+5. Neither arm passes, and at least one arm passes both P4 and P2: `partly supported`. The page
+   names the arm with the better pooled masked-row score and lists the failed lines.
+6. Neither arm passes, and no arm passes both P4 and P2: `not supported`.
+
+Every outcome matches exactly one line, so `inconclusive` is not reachable by omission.
+
+**An untested member pattern limits `supported`.** The member-subset pattern is scored only at
+test time, on the arms trained with whole-run masking (approved by the manager, capped at 2
+CPU-hours and 1 GPU-process-hour; otherwise reported as not tested). The verdict reads S1 to S3
+only. The page says "supported for whole-run, cut-off, and share-of-runs missing; the
+member-subset pattern is scored but not trained for" (or "not tested"), and never claims a bundle
+that is safe for missing members.
+
 - **The release.** If a winner exists, the winner is refitted at 2026-12-01 (20 seeds, 100 to 119)
   and the page states what the bundle must hold: for arm A, the fill values, the standardisation
   statistics, and the indicator rule; for arm B, the climatology table of the ten means and ten
-  spreads per farm, day of year, and half-hour, with the same indicator rule.
+  spreads per farm, day of year, half-hour, and lead band, with the same indicator rule.
 - **Whether masked rows need their own k** is a diagnostic. The page reports, for each arm, the
   smallest k on the experiment 811 grid (1.00 to 1.50) that gives masked rows at least 91.5% inside
   the band and at most 0.8% above q99. It is computed on the held-out block, so it is labelled post
@@ -155,21 +190,37 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
 
 ### Gates, checks, and budget
 
+- **Reproduction gate against experiment 811.** Before any new fit is scored, the scoring code
+  reproduces experiment 811's stored pooled and per-band figures for "widened" (2.8111 points of
+  capacity, 95.1% inside the 5-95% band, 0.61% above q99) and for "climatology" over all 289,569
+  rows. The fallback on masked rows is also checked against 811's stored climatology arm
+  (`scored/climatology.npy`) to 1e-6.
 - **No-mask gate.** The new driver with masking and extra columns switched off reproduces
   experiment 811's stored table of one refit and seed to 1e-4 MW.
 - **Leakage checks.** The climatology of arm B is built from cases with a run stamp and valid time
   before the refit; a script asserts this. Masks use only the run and the lead, never the target.
 - **Smoke check.** Two epochs, one farm, one refit, both arms, on the real tables in a scratch
   folder, then the scenario scoring path on that fit.
-- **Compute.** Arms A and B, 5 held-out refits, seeds 100 to 109: 100 fits at about 2 minutes, which
-  is about 3.5 GPU-process-hours. The winner's release fits (20) add about 0.7. The plan projects
-  4.2 and the stop line is 10 GPU-process-hours (warn at 8). Cores 14 to 19, one thread per BLAS,
+- **Compute.** Arms A and B, 5 held-out refits, seeds 100 to 119: 200 fits (20 seeds per arm) at about
+  2 minutes, which is about 6.7 GPU-process-hours. The winner's release fits (20) add about 0.7.
+  The plan projects 7.4 and the stop line is 10 GPU-process-hours (warn at 8; the manager
+  approved both lines on 2026-12-16 and neither is raised). Cores 14 to 19, one thread per BLAS,
   the GPU guard at 3 compute processes.
 - **Anonymisation.** Farms carry the anonymous labels of experiment 784's private order; no name,
   identifier, size, or dated series of a farm's output reaches a page.
 
-## Questions for the manager
+### Audit triggers and charts
 
-- **Member masking.** Rebuilding member summaries on a random subset of members needs the raw
-  member files and a rerun of experiment 745's build on a subset. Should it be built (about
-  an extra 1 to 2 CPU-hours), or reported as not tested?
+- **Audit.** The write-up reports the `ml-experiment` skill's seven triggers and its "Checks"
+  bullets: median minus mean forecast per farm, and the mean-forecast error beside each quantile
+  score contrast.
+- **Charts.** For every arm and Control F: band width against missing share, and coverage against
+  missing share; coverage and the score difference by lead day; and forecast time series of one
+  anonymised farm over a few days with no dates on the axis, full weather against whole run
+  missing, for each arm.
+
+## Member-subset scoring (approved by the manager, 2026-12-16)
+
+Member summaries are rebuilt from the raw ENS for the scoring folds only, on random subsets of 5
+and 25 of the 51 members, and scored on the arms trained with whole-run masking. The work stops and
+the pattern is reported as not tested if it costs more than 2 CPU-hours or 1 GPU-process-hour.
