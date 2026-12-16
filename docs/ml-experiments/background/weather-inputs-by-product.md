@@ -70,6 +70,21 @@ issues](https://openclimatefix.github.io/nged-substation-forecast/architecture/e
   because of the short cache (untested by refit) ([experiment
   760](../00760-gsp-extended-folds-arm-r-family/result.md)) (exp 760; 2 GSPs, 8 months;
   provisional).
+- **ENS total cloud cover is missing from the runs of 2024-04-01 to 2025-11-20 in the ENS tables of
+  the solar experiments, and present from 2025-11-21.** A neural network that takes cloud cover as
+  an input therefore needs a presence flag and can learn from cloud cover on only the later part of
+  the history ([experiment 792](../00792-solar-network-extra-ens-weather-inputs/result.md); 6 solar
+  farms; provisional).
+- **Neither of the two experiments that tested ENS cloud cover for solar farms (792 and 711) shows
+  it improving CRPS or coverage.** In experiment 792, the neural network given real cloud cover and
+  the neural network given a permuted-cloud placebo lowered the autumn median error (MAE) by about
+  the same amount, so the gain is not from cloud. In experiment 711, the six solar farms' CRPS for
+  real minus placebo cloud was +0.022 points of effective capacity (99.44% interval -0.056 to
+  +0.103), a verdict of `inconclusive`. That interval is too wide to rule out a gain, and only 7
+  months of cloud cover were available ([experiment
+  792](../00792-solar-network-extra-ens-weather-inputs/result.md), [experiment
+  711](../00711-ens-total-cloud-cover-for-primary-demand-and-solar-farms/result.md); 6 solar farms;
+  provisional).
 - **Instantaneous and period-ending variables differ.** See the [NWP variable
   conventions](https://openclimatefix.github.io/nged-substation-forecast/architecture/nwp-variable-conventions/)
   (code).
@@ -197,4 +212,4 @@ page](https://openclimatefix.github.io/nged-substation-forecast/roadmap/data-sou
   2026-06 the share is 4.9% at Bicker Fen and 0.06% at Walpole (exp 756; 2 supply points, 8 folds;
   provisional).
 
-Last checked against experiment 760.
+Last checked against experiment 792.
