@@ -164,11 +164,13 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
 
 ## Method
 
-- **Quantile levels and widening.** Every arm, the control included, is scored on the 11 stored
-  quantile levels (0.01, 0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99) after the 1.15
-  widening about the median that experiment 470's `widen_arm` applies, with `row_metrics`' atom
-  masses. The 13 delivery levels of the production bundle are read out of the same mixture, so they
-  are not scored separately; this departs from the issue's wording and is stated on the result page.
+- **Quantile levels and widening.** Every arm, the control included, gets the 1.15 widening about
+  the median that experiment 470's `widen_arm` applies. The CRPS uses the 11 stored levels (0.01,
+  0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99) with `row_metrics`' atom masses. The
+  calibration tests (coverage of the 5% to 95% band, the shares above q99 and below q01, and the
+  band width) use the 13 delivery levels of `contracts.common.DELIVERY_QUANTILES`, which
+  `e00815_patch.py` reads out of the same mixture by bisection (a copy of experiment 397's
+  function that takes the levels as an argument). The shared network is not changed.
 - **Score.** The score is the pooled CRPS of the 3-seed ensemble, which is the mean of the three
   seeds' quantiles, paired by row with C's. The page also prints each seed alone, so the reader can
   see the seed noise (experiment 704 saw pooled CRPS move by up to 0.09 points between seeds).
