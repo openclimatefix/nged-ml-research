@@ -20,8 +20,10 @@ stored tables and run after the code review:
 - `reproduction` (written by the scorer): experiment 795's E0 and E0B numbers (B, MAE, CRPS in D
   and Y) are reproduced to 0.001 points from the tables of this experiment's scorer.
 
-    PYTHONPATH=<folders of experiments 666, 742, 744, 745, 782, 788, 791, 792, 795, 796, and 805> \
-        .venv/bin/python ml-experiments/00805-*/e00805_checks.py --check NAME [NAME ...]
+```bash
+PYTHONPATH=$FOLDERS_OF_E00805_PHASES \
+    .venv/bin/python ml-experiments/00805-*/e00805_checks.py --check NAME [NAME ...]
+```
 """
 
 import argparse

@@ -12,8 +12,10 @@ favours L, for CRPS and for the bias statistic B alike.
   `trailing_ratios`); L, Lbias, Lnocal, and Llate are this experiment's tables in `arms/`; E0R is
   experiment 796's stored table (a reference row that decides nothing).
 
-    PYTHONPATH=<folders of experiments 666, 742, 744, 745, 782, 788, 791, 792, 795, 796, and 805> \
-        .venv/bin/python ml-experiments/00805-*/e00805_score.py --part dev|confirm
+```bash
+PYTHONPATH=$FOLDERS_OF_E00805_PHASES \
+    .venv/bin/python ml-experiments/00805-*/e00805_score.py --part dev|confirm
+```
 """
 
 import argparse

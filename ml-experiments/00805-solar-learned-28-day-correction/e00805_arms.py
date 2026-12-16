@@ -12,8 +12,10 @@
   month sine and cosine), and `Llate` (trained on runs from 2025-09-01 on, for folds from 2026-03;
   earlier folds repeat `L`). A row whose 28-day window is too short is served as E0 unchanged.
 
-    PYTHONPATH=<folders of experiments 666, 742, 744, 745, 782, 788, 791, 792, 795, and 805> \
-        .venv/bin/python ml-experiments/00805-*/e00805_arms.py --part features|arms
+```bash
+PYTHONPATH=$FOLDERS_OF_E00805_PHASES \
+    .venv/bin/python ml-experiments/00805-*/e00805_arms.py --part features|arms
+```
 """
 
 import argparse
