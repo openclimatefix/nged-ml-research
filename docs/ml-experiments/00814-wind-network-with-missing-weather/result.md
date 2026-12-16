@@ -20,7 +20,8 @@ size: >-
   degradation rule. (5) Changes no contract. Reviews: an Opus plan review, an Opus code review, a
   write-up review, and a prose review; the manager records the markers.
 hypothesis: >-
-  H1 (at every lead day from day 1 to day 14): a wind network trained with some runs masked (arm A, a fill value and an indicator column)
+  H1 (at every lead day from day 1 to day 14): a wind network trained
+  with some runs masked (arm A, a fill value and an indicator column)
   or replaced by the weather climatology (arm B, the climatology's mean and spread and an
   indicator column) forecasts masked rows at least as well as today's fallback, the per-farm power
   climatology by month and half-hour, at every lead day. H2: on full-weather rows the same
@@ -124,7 +125,8 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
   short-run pattern.
 - **S3, a share of runs missing: 25%, 50%, 75%.** The draws are by whole run (the 00 UTC
   run's day, all farms), one draw per refit and nested: one fixed uniform number per run (seed
-  8140) is masked when it is below the share, so the 50% draw contains the 25% draw. Together with S0 and S1 this gives the x axis for
+  8140) is masked when it is below the share, so the 50% draw contains the 25% draw. Together
+  with S0 and S1 this gives the x axis for
   band-width and coverage against missing share (0%, 25%, 50%, 75%, 100% of runs).
 - **S0 is a near-no-change check against Control 811.** Arms A and B on full-weather rows differ
   from Control 811 only through the extra input columns and the masked training copies.
