@@ -101,7 +101,8 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
   leaving out the copy's year takes a window of plus or minus 21 days, and a cell still short pools
   the half-hours of the same farm and lead band over that window; a cell still empty stops the fit,
   because the only remaining source would include the copy's own year); and the same indicator
-  column is set to 1. The climatology is built from the training cases only (run stamp and valid time before the refit).
+  column is set to 1. The climatology is built from the training cases only (run stamp and valid
+  time before the refit).
   For a training copy, the climatology is leave-one-year-out: it excludes the copy's own
   calendar year, so the filled-in values are not the case's own weather averaged back in. At
   scoring time the climatology uses all training cases of the refit.
