@@ -1,11 +1,16 @@
 """Draw experiment 816's example-forecast chart from the held-out scored files.
 
+The month and the farm of the example come from `example_choice.json` in the private data folder
+(keys `month` as `YYYY-MM` and `farm_index` as a position in the sorted site list), so that no
+calendar date sits beside a farm label in this public script.
+
 The chart shows one run's 7-day forecast of one farm in one held-out month, for arm R and arm Z at
 their own k, with the median, the 5-95% band, and the reading. Output is normalised power (a share
 of the farm's capacity scale), the axis is the day of the forecast with no calendar dates, and the
 farm carries experiment 784's anonymised label.
 """
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -21,7 +26,6 @@ import polars as pl
 from studies.pv_dataset import wind_sites
 
 OUT_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "docs/ml-experiments" / paths.SLUG
-EXAMPLE_MONTH: Final[str] = "2026-10"
 WIDTH_PX: Final[int] = 700
 
 
@@ -31,10 +35,11 @@ def example_chart() -> alt.TopLevelMixin:
     rows = pl.read_parquet(scored / "rows.parquet")
     sites = wind_sites().sort("site")
     labels = report_811.farm_labels(sites_frame=sites)
-    site = sites["site"][1]
+    choice = json.loads((paths.DATA_DIR / "example_choice.json").read_text())
+    site = sites["site"][int(choice["farm_index"])]
     frame = rows.with_row_index("i").filter(
         (pl.col("site") == site)
-        & (pl.col("month") == EXAMPLE_MONTH)
+        & (pl.col("month") == choice["month"])
         & (pl.col("lead_run_hours") <= 12 + 7 * 24)
     )
     run = (pl.col("valid_time") - pl.duration(hours=pl.col("lead_run_hours"))).alias("run")
@@ -71,7 +76,16 @@ def example_chart() -> alt.TopLevelMixin:
         band = (
             alt.Chart(data.with_columns(kind=pl.lit("5-95% band")))
             .mark_area(opacity=0.6, aria=False)
-            .encode(x=x, y=alt.Y("q05:Q", title="Output (% of capacity)"), y2="q95:Q", fill=fill)  # ty: ignore[missing-attribute]
+            .encode(  # ty: ignore[missing-attribute]
+                x=x,
+                y=alt.Y(
+                    "q05:Q",
+                    title="Output (% of capacity)",
+                    scale=alt.Scale(domain=[0, 105], nice=False),
+                ),
+                y2="q95:Q",
+                fill=fill,
+            )
         )
         median = (
             alt.Chart(data.with_columns(kind=pl.lit("Median forecast")))
