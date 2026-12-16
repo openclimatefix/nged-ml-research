@@ -379,4 +379,5 @@ The report script requires a gates file with G1 to G6 as booleans, and refuses t
 - `ml-experiments/00815-primary-demand-network-with-missing-weather/e00815_charts.py`: draws the
   two figures.
 - `data/ml-experiments/00815-primary-demand-network-with-missing-weather/`: fits, forecasts, and
-  tables, private; `score/` and `report/` hold the scored rows and the report tables (`cells.csv`, `calibration.csv`, `widening.csv`, `lead_day.csv`, `bias.csv`, `summary.json`).
+  tables, private; `score/` and `report/` hold the scored rows and the report tables
+  (`cells.csv`, `calibration.csv`, `widening.csv`, `lead_day.csv`, `bias.csv`, `summary.json`).
