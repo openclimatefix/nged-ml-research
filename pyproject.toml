@@ -325,7 +325,8 @@ skip-checking-raises = true
 # `__init__` may carry its own docstring. The alternative — DOC301, which demands the text move up
 # into the class docstring — conflicts with how the Patito models here are written.
 allow-init-docstring = true
-exclude = '\.git|\.venv'
+# `e00803_chain.py` is excluded because an edit to it would void experiment 803's review markers.
+exclude = '\.git|\.venv|e00803_chain\.py'
 
 [tool.ty.environment]
 # Mirror `pythonpath` in `[tool.pytest.ini_options]` below, so `ty` resolves a bare
