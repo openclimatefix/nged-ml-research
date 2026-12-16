@@ -115,6 +115,47 @@ The verdict stays "not supported" under the plan's verdict map, which gives that
 J3 fails. The scores are of the uncalibrated network. Any production claim waits for stage 2 on the
 calibrated forecast.
 
+## Stage 2 result (exploratory)
+
+**A calibrator trained on arm A makes the forecast worse on rows whose weather is missing, so
+serving would do best to keep the uncalibrated arm A for those rows.** This section is not part of
+the pre-registered verdict, which stays "not supported". The manager added it after stage 1 to test
+a serving design: use control C (the current network) when weather is present, and arm A only when
+weather is missing, so the full-weather loss of stage 1 never applies. The calibrator is experiment
+807's V-clean calibrator, which adds `w_missing` and `member_share` to its 21 inputs and trains on
+arm A's forecasts of earlier months (26 monthly refits from 2024-10, five calibrator seeds).
+
+- **The calibrated forecast still beats the fallback on CRPS.** On rows with the whole weather run
+  missing, its CRPS is 0.125 points below the fallback's at lead day 1 and 0.084 below at lead day
+  14 (the upper ends of the 98.75% intervals are 0.052 and 0.011 below zero). J1 passes at every
+  lead day, J2 passes everywhere, and one of 107 pattern-by-lead-day cells fails J1 (cells pattern
+  at 25%, lead day 7).
+- **The calibrated bands are too narrow on those rows, and the coverage lines fail at every lead
+  day.** The share of readings inside the 5% to 95% band is 85.9% at lead day 1 and 84.2% at lead
+  day 14 (target 85% to 95%). The share below q01 is 3.4% to 3.5% and the share above q99 is 2.0%
+  to 2.9%, against a limit of 1.5%.
+- **The band does not widen enough when weather is missing.** The paired ratio of the whole-run
+  band width to the full-weather band width is 1.16 at lead days 1 to 3, 0.99 at 4 to 7, and 0.93
+  at 8 to 14. J4 therefore fails from lead day 4.
+- **The calibrator is the cause.** Uncalibrated arm A (stage 1) was 0.16 to 0.18 points below the
+  fallback, with 91% inside the band and tails within the limits. Calibration worsens arm A's
+  whole-run CRPS by 0.066 (95% interval 0.012 to 0.122). On full-weather rows it improves CRPS by
+  0.268 (98.75% interval 0.196 to 0.340), as in experiment 807.
+- **The confirmatory month 2026-11 (41 valid days) fails J1 and J2.** About 81% of readings are
+  inside the band.
+- **The December check passes the like-for-like comparison.** On the 9,801 rows and 14 valid days
+  that experiment 812 scored, control C through the same calibrator gives 96.27% inside and 1.95%
+  below q01, within 0.5 points of experiment 812's calibrated 96.449% and 1.888% (gaps 0.18 and
+  0.06). The December floor is met (15 days with power; 5 of 6 farms with power on at least half the
+  daylight half-hours). Calibrated whole-run rows give 94.4% inside, 1.94% below q01 (over the 1.5%
+  limit), and 0.84% above q99. The fallback gives 93.5% inside. A later day (1,229 rows) is scored
+  separately.
+
+**What follows for serving.** The results fit a design that keeps control C, with its calibrator,
+when weather is present, and uses uncalibrated arm A when the weather run is missing. Stage 1
+supports the second half of that design on the decisive months, and the confirmatory month does
+not repeat it.
+
 ## Pre-registered design
 
 **The forecaster is arm A2 of experiment 795, refitted monthly on the same rows as experiments 795
