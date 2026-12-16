@@ -15,6 +15,8 @@ import e00814_scoring as scoring
 import numpy as np
 import polars as pl
 
+REFIT = datetime(2027, 1, 1, tzinfo=UTC)
+
 
 def synthetic_frame(*, days: int = 800) -> pl.DataFrame:
     """Return cases for two farms: a run a day, leads to 339 h, with random weather columns."""
@@ -60,8 +62,8 @@ def main() -> None:  # noqa: PLR0915 - a list of checks
     assert 0.2 < share < 0.8, share
     # climatology leaves out a year, and the cells are finite
     train = frame
-    full = masking.build_climatology(train=train, sites=sites, leave_out_year=None)
-    loyo = masking.build_climatology(train=train, sites=sites, leave_out_year=2025)
+    full = masking.build_climatology(train=train, sites=sites, leave_out_year=None, refit=REFIT)
+    loyo = masking.build_climatology(train=train, sites=sites, leave_out_year=2025, refit=REFIT)
     assert np.isfinite(full.mean).all()
     assert np.isfinite(loyo.std).all()
     assert not np.allclose(full.mean, loyo.mean)
@@ -79,11 +81,31 @@ def main() -> None:  # noqa: PLR0915 - a list of checks
     assert np.allclose(xb[~mask, : base_x.shape[1]], base_x[~mask])
     assert np.allclose(xb[~mask, base_x.shape[1] + 1 :], 0.0)
     assert (xb[mask, base_x.shape[1] + 1 :] > 0).all()
-    years = dict.fromkeys((2024, 2025, 2026), loyo)
+    tables = {
+        y: masking.Climatology(
+            mean=np.full_like(full.mean, float(y)),
+            std=np.full_like(full.std, 1.0),
+            widened_window_cells=0,
+            pooled_half_hour_cells=0,
+            cells=0,
+        )
+        for y in (2024, 2025, 2026)
+    }
     xl = masking.design(
-        frame=frame, sites=sites, arm="B", masked=mask, fill=fill, clim=None, year_clims=years
+        frame=frame, sites=sites, arm="B", masked=mask, fill=fill, clim=None, year_clims=tables
     )
-    assert np.allclose(xl[mask, : masking.COLUMNS], xl[mask, : masking.COLUMNS])
+    row_year = frame["valid_time"].dt.year().to_numpy()
+    assert np.allclose(xl[mask, : masking.COLUMNS], row_year[mask, None])
+    # the climatology refuses a case at or after the refit
+    try:
+        masking.build_climatology(
+            train=train, sites=sites, leave_out_year=None, refit=datetime(2025, 1, 1, tzinfo=UTC)
+        )
+    except AssertionError:
+        pass
+    else:
+        msg = "a late training case was accepted"
+        raise AssertionError(msg)
     # scenarios: nested share draws, cut-off masks, lead days
     leads = np.array([12.0, 23.5, 24.0, 100.0, 347.5])
     uni = np.array([0.1, 0.3, 0.6, 0.8, 0.2])

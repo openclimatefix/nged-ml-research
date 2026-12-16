@@ -12,7 +12,7 @@ Phases (each skips fits whose stamp matches):
 
 - `--phase gate`: refits experiment 811's stored arm WS seed 100 at 2026-07-01 with masking and the
   extra columns switched off, and compares the 11-level quantiles with experiment 811's stored
-  table to 1e-4 MW.
+  table to 1e-4 MW. The output goes to `fits/gate`, outside the GPU-hour ledger.
 - `--phase held-out --arm A|B`: seeds 100 to 119 at the five held-out refits.
 - `--phase release --arm A|B`: seeds 100 to 119 at 2026-12-01.
 
@@ -104,7 +104,7 @@ def fit_masked(
     if arm == "B" and copies:
         years = sorted(train["valid_time"].dt.year().unique().to_list())
         year_clims = {
-            y_: masking.build_climatology(train=train, sites=sites, leave_out_year=y_)
+            y_: masking.build_climatology(train=train, sites=sites, leave_out_year=y_, refit=refit)
             for y_ in years
         }
     none = np.zeros(train.height, dtype=bool)
@@ -163,6 +163,14 @@ def fit_masked(
         },
     )
     history["rows"] = len(y_all)
+    if year_clims:
+        history["climatology_cells"] = sum(c.cells for c in year_clims.values())
+        history["climatology_widened_window_cells"] = sum(
+            c.widened_window_cells for c in year_clims.values()
+        )
+        history["climatology_pooled_half_hour_cells"] = sum(
+            c.pooled_half_hour_cells for c in year_clims.values()
+        )
     return history, state_tmp, (model, constant, mean, std)
 
 
@@ -201,7 +209,6 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
     parser.add_argument("--arm", choices=("A", "B"))
     parser.add_argument("--epochs", type=int, default=old.EPOCHS)
     parser.add_argument("--budget-seconds", type=float, default=float("inf"))
-    parser.add_argument("--smoke-farm")
     parser.add_argument("--refits", nargs="+")
     parser.add_argument("--seeds", type=int, nargs="+")
     args = parser.parse_args()
@@ -221,18 +228,16 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
     if not torch.__version__.startswith(TORCH_VERSION):
         msg = f"torch {torch.__version__} is installed; the fits need {TORCH_VERSION}"
         raise RuntimeError(msg)
-    smoke = args.smoke_farm is not None or args.epochs != old.EPOCHS
-    if (smoke or args.phase == "gate") and "E00814_DATA_DIR" not in os.environ:
-        parser.error("a smoke test or the gate needs E00814_DATA_DIR set")
+    smoke = args.epochs != old.EPOCHS or args.refits is not None or args.seeds is not None
+    if smoke and "E00814_DATA_DIR" not in os.environ:
+        parser.error("a smoke test (--epochs, --refits, or --seeds) needs E00814_DATA_DIR set")
     sites_frame = wind_sites().sort("site")
-    if args.smoke_farm:
-        sites_frame = sites_frame.filter(pl.col("site") == args.smoke_farm)
     sites = sites_frame["site"].to_list()
     folder = base.features_dir(inputs="WS")
     frame = data.load_cases(sites=sites_frame, folder=folder)
     stamp = paths.code_stamp(
         scripts=SCRIPTS,
-        options=f"arm={arm} epochs={args.epochs} farm={args.smoke_farm} phase={args.phase}"
+        options=f"arm={arm} epochs={args.epochs} phase={args.phase}"
         + fitting.files_digest(files=[folder / f"{f}.parquet" for f in sites]),
     )
     print(
@@ -247,14 +252,15 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
             frame=frame, sites=sites_frame, refit=refit, max_valid=max_valid
         )
         for seed in seeds:
-            path = paths.fit_dir(arm=arm) / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
+            folder_arm = "gate" if args.phase == "gate" else arm
+            path = paths.fit_dir(arm=folder_arm) / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
             if not paths.claim(path=path, stamp=stamp):
                 continue
             if fit_seconds >= args.budget_seconds:
                 print(f"GPU budget: the fits took {fit_seconds:.0f} s; stopping", flush=True)
                 sys.exit(base.BUDGET_EXIT_CODE)
             started = time.time()
-            state_path = paths.state_path(arm=arm, refit=refit, seed=seed)
+            state_path = paths.state_path(arm=folder_arm, refit=refit, seed=seed)
             gate = args.phase == "gate"
             history, state_tmp, fitted = fit_masked(
                 arm=arm,

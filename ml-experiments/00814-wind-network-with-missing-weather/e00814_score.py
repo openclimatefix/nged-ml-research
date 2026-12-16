@@ -36,21 +36,36 @@ import e00814_masking as masking
 import e00814_scoring as scoring
 import numpy as np
 import polars as pl
+import torch  # ty: ignore[import-not-found]
 from studies.pv_dataset import wind_sites
 
 CONTROL_811: dict[str, float] = {"score": 2.8111, "inside": 0.951, "above_q99": 0.0061}
 """Experiment 811's stored pooled figures for "widened" (two decimals of rounding allowed)."""
 
 
-def held_out_rows() -> tuple[pl.DataFrame, dict[Any, dict], pl.DataFrame, list[str], pl.DataFrame]:
-    """Return the scored rows, capacities, the case frame, the farm names, and the farms table."""
+SMOKE_REFIT: datetime = datetime(2026, 3, 1, tzinfo=UTC)
+"""The development refit that the smoke test scores; no held-out month is read."""
+
+
+def held_out_rows(
+    *, smoke: bool = False
+) -> tuple[pl.DataFrame, dict[Any, dict], pl.DataFrame, list[str], pl.DataFrame]:
+    """Return the scored rows, capacities, the case frame, the farm names, and the farms table.
+
+    In a smoke test the rows are the development refit `SMOKE_REFIT`'s rows with valid times before
+    the development end, and nothing is compared with experiment 811's stored rows.
+    """
     sites_frame = wind_sites().sort("site")
     sites = sites_frame["site"].to_list()
     frame = data.load_cases(sites=sites_frame, folder=base.features_dir(inputs="WS"))
     pieces, caps = [], {}
-    for refit in paths.HELD_OUT_REFITS:
+    for refit in (SMOKE_REFIT,) if smoke else paths.HELD_OUT_REFITS:
         rows, cap = calibration.refit_rows(
-            frame=frame, sites=sites_frame, refit=refit, end=base.HELD_OUT_END, dev=False
+            frame=frame,
+            sites=sites_frame,
+            refit=refit,
+            end=base.DEV_END if smoke else base.HELD_OUT_END,
+            dev=smoke,
         )
         new_mw = calibration.new_mw_of(rows=rows, cap=cap)
         pieces.append(
@@ -62,6 +77,8 @@ def held_out_rows() -> tuple[pl.DataFrame, dict[Any, dict], pl.DataFrame, list[s
         )
         caps[refit] = cap
     rows = pl.concat(pieces)
+    if smoke:
+        return rows, caps, frame, sites, sites_frame
     stored = pl.read_parquet(paths.EXP811_DIR / "scored" / "rows.parquet")
     if rows.height != paths.EXPECTED_ROWS or stored.height != paths.EXPECTED_ROWS:
         msg = f"{rows.height} rows scored; experiment 811 stored {stored.height}"
@@ -69,6 +86,9 @@ def held_out_rows() -> tuple[pl.DataFrame, dict[Any, dict], pl.DataFrame, list[s
     same = (
         (rows["site"] == stored["site"]).all()
         and (rows["valid_time"] == stored["valid_time"]).all()
+        and (rows["refit"] == stored["refit"]).all()
+        and (rows["band"] == stored["band"]).all()
+        and np.allclose(rows["lead_run_hours"].to_numpy(), stored["lead_run_hours"].to_numpy())
         and np.allclose(rows["actual"].to_numpy(), stored["actual"].to_numpy(), atol=1e-12)
     )
     if not same:
@@ -78,10 +98,14 @@ def held_out_rows() -> tuple[pl.DataFrame, dict[Any, dict], pl.DataFrame, list[s
 
 
 def forecast_stage(
-    *, seeds: tuple[int, ...], refits: tuple[datetime, ...], arms: tuple[paths.ArmType, ...]
+    *,
+    seeds: tuple[int, ...],
+    refits: tuple[datetime, ...],
+    arms: tuple[paths.ArmType, ...],
+    smoke: bool,
 ) -> None:
-    """Write each arm's `F0` and `F1` for the refits; a smoke test passes fewer."""
-    rows, _, frame, sites, sites_frame = held_out_rows()
+    """Write each arm's `F0` and `F1` for the refits; a smoke test scores `SMOKE_REFIT` only."""
+    rows, _, frame, sites, sites_frame = held_out_rows(smoke=smoke)
     out = paths.DATA_DIR / "scored"
     out.mkdir(parents=True, exist_ok=True)
     for arm in arms:
@@ -92,7 +116,9 @@ def forecast_stage(
             train, _, _ = data.refit_frames(frame=frame, sites=sites_frame, refit=refit)
             fill_fit = _fit_fill(train=train, refit=refit)
             clim = (
-                masking.build_climatology(train=train, sites=sites, leave_out_year=None)
+                masking.build_climatology(
+                    train=train, sites=sites, leave_out_year=None, refit=refit
+                )
                 if arm == "B"
                 else None
             )
@@ -100,6 +126,17 @@ def forecast_stage(
                 readout.load_state(path=paths.state_path(arm=arm, refit=refit, seed=s))
                 for s in seeds
             ]
+            if arm == "A":
+                stored_fill = np.array(
+                    torch.load(
+                        paths.state_path(arm=arm, refit=refit, seed=seeds[0]),
+                        weights_only=True,
+                        map_location="cpu",
+                    )["fill"]
+                )
+                if not np.allclose(stored_fill, fill_fit):
+                    msg = f"refit {refit:%Y-%m-%d}: the stored fill differs from the recomputed one"
+                    raise AssertionError(msg)
             for masked_flag, bucket in ((False, f0), (True, f1)):
                 masked = np.full(part.height, masked_flag)
                 x = masking.design(
@@ -111,8 +148,12 @@ def forecast_stage(
                     )
                 )
             print(f"arm {arm} refit {refit:%Y-%m-%d}: {part.height:,} rows forecast", flush=True)
-        np.save(out / f"F0_{arm}.npy", np.concatenate(f0))
-        np.save(out / f"F1_{arm}.npy", np.concatenate(f1))
+        for name, parts in (("F0", f0), ("F1", f1)):
+            joined = np.concatenate(parts)
+            if joined.shape != (rows.height, len(base.LEVELS)) or not np.isfinite(joined).all():
+                msg = f"{name}_{arm} has shape {joined.shape} or a non-finite value"
+                raise AssertionError(msg)
+            np.save(out / f"{name}_{arm}.npy", joined)
 
 
 def _fit_fill(*, train: pl.DataFrame, refit: datetime) -> np.ndarray:
@@ -125,7 +166,7 @@ def _fit_fill(*, train: pl.DataFrame, refit: datetime) -> np.ndarray:
 def fallback_forecast(*, rows: pl.DataFrame, sites_frame: pl.DataFrame) -> np.ndarray:
     """Return Control F: each farm's month-by-half-hour power climatology, as fractions."""
     out = np.full((rows.height, len(base.LEVELS)), np.nan)
-    for refit in paths.HELD_OUT_REFITS:
+    for refit in rows["refit"].unique().to_list():
         for farm in sites_frame.iter_rows(named=True):
             mask = ((rows["refit"] == refit) & (rows["site"] == farm["site"])).to_numpy()
             table = climatology.farm_table(time_series_id=farm["time_series_id"], refit=refit)
@@ -136,10 +177,13 @@ def fallback_forecast(*, rows: pl.DataFrame, sites_frame: pl.DataFrame) -> np.nd
 
 
 def reproduction_gate(*, rows: pl.DataFrame, fallback: np.ndarray) -> dict[str, Any]:
-    """Check the scoring code against experiment 811's stored forecasts; raise on a mismatch."""
+    """Check the scoring code against experiment 811's stored figures; raise on a mismatch."""
     stored = paths.EXP811_DIR / "scored"
     widened = np.load(stored / "widened.npy")
     clim811 = np.load(stored / "climatology.npy")
+    if not np.isfinite(fallback).all():
+        msg = "the fallback has a missing or non-finite row"
+        raise AssertionError(msg)
     actual = rows["actual"].to_numpy()
     st = scoring.stats(actual=actual, forecast=widened)
     if abs(st.score - CONTROL_811["score"]) > 5e-4 or abs(st.inside - CONTROL_811["inside"]) > 5e-4:
@@ -148,23 +192,57 @@ def reproduction_gate(*, rows: pl.DataFrame, fallback: np.ndarray) -> dict[str, 
     if abs(st.above_q99 - CONTROL_811["above_q99"]) > 5e-4:
         msg = f"the share above q99 is {st.above_q99:.4f}, not experiment 811's 0.0061"
         raise AssertionError(msg)
-    worst = float(np.nanmax(np.abs(fallback - clim811)))
+    report = json.loads((paths.EXP811_DIR / "held_out_report.json").read_text())
+    band = rows["band"].to_numpy()
+    for name, forecast in (("widened", widened), ("climatology", clim811)):
+        for b, stored_band in enumerate(report["arms"][name]["by_band"]):
+            band_stats = scoring.stats(actual=actual[band == b], forecast=forecast[band == b])
+            if (
+                abs(band_stats.score - stored_band["quantile_score"]) > 1e-6
+                or abs(band_stats.inside - stored_band["inside"]) > 1e-9
+                or abs(band_stats.above_q99 - stored_band["above_q99"]) > 1e-9
+            ):
+                msg = f"{name} band {b}: {band_stats} differs from experiment 811's stored figures"
+                raise AssertionError(msg)
+    worst = float(np.abs(fallback - clim811).max())
     if worst > 1e-6:
         msg = f"the fallback differs from experiment 811's climatology arm by {worst:.2e}"
         raise AssertionError(msg)
     return {"widened": st.__dict__, "fallback_largest_difference": worst}
 
 
-def report_stage() -> None:  # noqa: PLR0915 - one linear driver
-    """Score every scenario once and write `report.json`."""
-    out_path = paths.DATA_DIR / "report.json"
+def read_no_mask_gate() -> float:
+    """Return the no-mask gate's largest difference in MW from its fit history; raise if absent."""
+    path = (
+        paths.fit_dir(arm="gate") / f"refit={paths.GATE_REFIT:%Y-%m-%d}_seed={paths.GATE_SEED}.json"
+    )
+    value = float(json.loads(path.read_text())["gate_largest_difference_mw"])
+    if value > 1e-4:
+        msg = f"the no-mask gate's difference is {value:.2e} MW"
+        raise AssertionError(msg)
+    return value
+
+
+def report_stage(*, smoke: bool) -> None:  # noqa: PLR0912, PLR0915 - one linear driver
+    """Score every scenario once and write `report.json` (a smoke test: a development refit)."""
+    out_path = paths.DATA_DIR / ("report_smoke.json" if smoke else "report.json")
     if out_path.exists():
         msg = f"{out_path} exists; the held-out block is scored once"
         raise FileExistsError(msg)
-    rows, _, _, _, sites_frame = held_out_rows()
+    rows, _, _, _, sites_frame = held_out_rows(smoke=smoke)
     fallback = fallback_forecast(rows=rows, sites_frame=sites_frame)
-    gate = reproduction_gate(rows=rows, fallback=fallback)
-    widened = np.load(paths.EXP811_DIR / "scored" / "widened.npy")
+    if not np.isfinite(fallback).all():
+        msg = "the fallback has a missing or non-finite row"
+        raise AssertionError(msg)
+    if smoke:
+        gate: dict[str, Any] = {"smoke": True}
+        gate_mw = float("nan")
+        widened = np.load(paths.DATA_DIR / "scored" / "F0_A.npy")
+    else:
+        gate = reproduction_gate(rows=rows, fallback=fallback)
+        gate_mw = read_no_mask_gate()
+        widened = np.load(paths.EXP811_DIR / "scored" / "widened.npy")
+    gate["no_mask_gate_largest_difference_mw"] = gate_mw
     actual = rows["actual"].to_numpy()
     lead = rows["lead_run_hours"].to_numpy()
     day = scoring.lead_day(lead_hours=lead)
@@ -182,6 +260,10 @@ def report_stage() -> None:  # noqa: PLR0915 - one linear driver
     for arm in ("A", "B"):
         f0 = np.load(paths.DATA_DIR / "scored" / f"F0_{arm}.npy")
         f1 = np.load(paths.DATA_DIR / "scored" / f"F1_{arm}.npy")
+        for name, array in (("F0", f0), ("F1", f1)):
+            if array.shape != (rows.height, len(base.LEVELS)) or not np.isfinite(array).all():
+                msg = f"{name}_{arm} has shape {array.shape} or a non-finite value"
+                raise AssertionError(msg)
         forecasts[arm] = (f0, f1)
     passes: dict[str, bool] = {}
     p2_ok: dict[str, bool] = {}
@@ -278,7 +360,11 @@ def report_stage() -> None:  # noqa: PLR0915 - one linear driver
         report["arms"][arm] = arm_report
     difference = pooled_masked["A"] - pooled_masked["B"]
     word, winner = scoring.verdict(
-        gates_ok=True, passes=passes, p2_ok=p2_ok, p4_ok=p4_ok, difference_a_minus_b=difference
+        gates_ok=True,  # every gate above raises on failure
+        passes=passes,
+        p2_ok=p2_ok,
+        p4_ok=p4_ok,
+        difference_a_minus_b=difference,
     )
     report.update(
         {
@@ -297,20 +383,24 @@ def main() -> None:
     """Run one stage."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage", choices=("forecast", "report"), required=True)
+    parser.add_argument("--smoke", action="store_true", help="Score a development refit.")
     parser.add_argument("--seeds", type=int, nargs="+", help="A smoke test's seeds.")
     parser.add_argument("--refits", nargs="+", help="A smoke test's refits.")
     parser.add_argument("--arms", nargs="+", choices=("A", "B"), default=["A", "B"])
     args = parser.parse_args()
+    smoke = args.smoke or args.seeds is not None or args.refits is not None
+    if smoke and "E00814_DATA_DIR" not in os.environ:
+        parser.error("a smoke test (--smoke, --seeds, or --refits) needs E00814_DATA_DIR set")
     if args.stage == "report":
-        report_stage()
+        report_stage(smoke=smoke)
         return
     seeds = tuple(args.seeds) if args.seeds else paths.SEEDS
     refits = (
         tuple(datetime.fromisoformat(r).replace(tzinfo=UTC) for r in args.refits)
         if args.refits
-        else paths.HELD_OUT_REFITS
+        else ((SMOKE_REFIT,) if args.smoke else paths.HELD_OUT_REFITS)
     )
-    forecast_stage(seeds=seeds, refits=refits, arms=tuple(args.arms))  # ty: ignore[invalid-argument-type]
+    forecast_stage(seeds=seeds, refits=refits, arms=tuple(args.arms), smoke=smoke)  # ty: ignore[invalid-argument-type]
 
 
 if __name__ == "__main__":

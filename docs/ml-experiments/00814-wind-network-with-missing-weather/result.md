@@ -90,18 +90,18 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
   mean of arm WS seeds 100 to 119, widened by k = 1.20, clamped, sorted, and clamped as in
   experiment 811's decision rule), scored on full-weather rows. Its pooled quantile score is 2.8111
   points of capacity and 95.1% of readings fall inside the band.
-- **Arm A (input masking).** Masked rows carry the training mean of each summary (which is 0 after
-  standardising) and a masked-row indicator column set to 1.
+- **Arm A (input masking).** Masked rows carry the training mean of each summary (which is
+  approximately 0 after standardising) and a masked-row indicator column set to 1.
 - **Arm B (weather climatology as the stand-in).** Masked rows carry the climatological mean of
   each summary for the farm, the day of year (a window of plus or minus 7 days), the half-hour,
   and the lead band (the four bands below, because the spread summaries grow with lead); a second
   block of ten columns carries the climatology's standard deviation, which is the standard
   deviation of that summary across the training cases in the same farm, day-of-year window,
   half-hour, and lead band (0 on unmasked rows; a cell with fewer than 30 training cases after
-  leaving out the copy's year takes the cell's mean and spread from the whole farm, lead band, and
-  day-of-year window widened to plus or minus 21 days); and the same indicator column is set to 1.
-  The
-  climatology is built from the training cases only (run stamp and valid time before the refit).
+  leaving out the copy's year takes a window of plus or minus 21 days, and a cell still short pools
+  the half-hours of the same farm and lead band over that window; a cell still empty stops the fit,
+  because the only remaining source would include the copy's own year); and the same indicator
+  column is set to 1. The climatology is built from the training cases only (run stamp and valid time before the refit).
   For a training copy, the climatology is leave-one-year-out: it excludes the copy's own
   calendar year, so the filled-in values are not the case's own weather averaged back in. At
   scoring time the climatology uses all training cases of the refit.
@@ -163,10 +163,6 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
   margin: the per-day 95% interval half-width of the fallback's share inside the band is 1.8 to
   2.1 points on experiment 811's rows. The shares below q01 and above q99 are each at most 1.5%.
   The lead bands are reported beside the days.
-- **Secondary diagnostic, which decides nothing.** The page reports each arm's masked-row coverage
-  against the 85% to 95% window, with a masked-row k fitted on a development block (the eight
-  development refits of experiment 811, with the same masks), and says whether the shipped
-  k = 1.20 needs a masked-row k.
 - **P3, the band widens (the maintainer's widening requirement).** For each arm, in S1, S2, and
   S3, the mean q95 - q05 on masked rows exceeds its mean on S0 rows at the same leads in every lead
   band, and along the missing-share
@@ -195,21 +191,19 @@ arm B, pooled over S1 to S3; D at most +0.05 points of capacity means arm A matc
 
 Every outcome matches exactly one line, so `inconclusive` is not reachable by omission.
 
-**An untested member pattern limits `supported`.** The member-subset pattern is scored only at
-test time, on the arms trained with whole-run masking (approved by the manager, capped at 2
-CPU-hours and 1 GPU-process-hour; otherwise reported as not tested). The verdict reads S1 to S3
-only. The page says "supported for whole-run, cut-off, and share-of-runs missing; the
-member-subset pattern is scored but not trained for" (or "not tested"), and never claims a bundle
+**An untested member pattern limits `supported`.** The member-subset pattern is not built,
+so the verdict reads S1 to S3 only. The page says "supported for whole-run, cut-off, and
+share-of-runs missing; the member-subset pattern is not tested", and never claims a bundle
 that is safe for missing members.
 
 - **The release.** If a winner exists, the winner is refitted at 2026-12-01 (20 seeds, 100 to 119)
   and the page states what the bundle must hold: for arm A, the fill values, the standardisation
   statistics, and the indicator rule; for arm B, the climatology table of the ten means and ten
   spreads per farm, day of year, half-hour, and lead band, with the same indicator rule.
-- **Whether masked rows need their own k** is a diagnostic. The page reports, for each arm, the
-  smallest k on the experiment 811 grid (1.00 to 1.50) that gives masked rows at least 91.5% inside
-  the band and at most 0.8% above q99. It is computed on the held-out block, so it is labelled post
-  hoc and ships nothing.
+- **Dropped: the masked-row k diagnostic.** The plan first listed a masked-row k fitted on a
+  development block. It would need fits of both arms at the development refits, which the budget
+  does not hold, so it is dropped. The judge lines stay at k = 1.20 and cap 1.025, and the
+  write-up reports the observed coverage of masked rows at k = 1.20 without a refit of k.
 
 ### Gates, checks, and budget
 
@@ -222,15 +216,22 @@ that is safe for missing members.
   experiment 811's stored table of one refit and seed to 1e-4 MW.
 - **Leakage checks.** The climatology of arm B is built from cases with a run stamp and valid time
   before the refit; a script asserts this. Masks use only the run and the lead, never the target.
-- **Smoke check.** Two epochs, one farm, one refit, both arms, on the real tables in a scratch
-  folder, then the scenario scoring path on that fit.
+- **Smoke check.** `e00814_smoke.sh`: the self-check, then two epochs, every farm, one development
+  refit (2026-03-01), both arms, in a scratch folder, then the forecast and report stages on those
+  fits, which score the development refit's rows and read no held-out month.
+- **Ledger and guards.** `e00814_phases.sh` sums the seconds of every fit in `fits/A` and `fits/B`
+  (the no-mask gate in `fits/gate` is excluded), warns at 8 GPU-process-hours, exits with 8 at 10,
+  exits with 75 at 3 or more GPU compute processes, runs at most two processes of this experiment,
+  pins cores 14 to 19, and refuses to start without the `code_review`, `fixed_code_review`, and
+  `smoke_review` markers.
+- **Shared scenario draws.** Both arms and the fallback see the same masks: the S3 draws use one
+  uniform number per run, shared by the arms.
+- **Member-subset scoring.** No code was written for it; the write-up reports it as not tested.
 - **Compute.** Arms A and B, 5 held-out refits, seeds 100 to 119: 200 fits (20 seeds per arm) at
   about 110 s, which is about 6.1 GPU-process-hours. The winner's release fits (20) add about 0.7.
-  The member-subset scoring adds at most 1 GPU-process-hour, so the plan projects 7.8; the
-  member-subset work is dropped if the running total would pass 9 hours. The stop line is 10
+  The plan projects 6.8, and the member-subset work is not built. The stop line is 10
   GPU-process-hours (warn at 8; the manager approved both lines on 2026-12-16 and neither is
-  raised). Cores 14 to 19, one thread per BLAS,
-  the GPU guard at 3 compute processes.
+  raised). Cores 14 to 19, one thread per BLAS, the GPU guard at 3 compute processes.
 - **Anonymisation.** Farms carry the anonymous labels of experiment 784's private order; no name,
   identifier, size, or dated series of a farm's output reaches a page.
 
@@ -244,8 +245,9 @@ that is safe for missing members.
   anonymised farm over a few days with no dates on the axis, full weather against whole run
   missing, for each arm.
 
-## Member-subset scoring (approved by the manager, 2026-12-16)
+## Member-subset scoring (approved by the manager, 2026-12-16; not built)
 
-Member summaries are rebuilt from the raw ENS for the scoring folds only, on random subsets of 5
-and 25 of the 51 members, and scored on the arms trained with whole-run masking. The work stops and
-the pattern is reported as not tested if it costs more than 2 CPU-hours or 1 GPU-process-hour.
+The manager approved a test-time-only member-subset scoring (random subsets of 5 and 25 of the 51
+members, rebuilt from the raw ENS), to be dropped if it cost more than 2 CPU-hours or 1
+GPU-process-hour. The plan's compute total has no room for the rebuild, and no code exists for it,
+so the member pattern is reported as not tested.

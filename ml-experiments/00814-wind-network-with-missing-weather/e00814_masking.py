@@ -7,12 +7,18 @@ standard deviation. Both arms add one indicator column (1 on a masked row). The 
 the farm one-hot are never masked.
 
 The climatology of a training copy leaves out the copy's own calendar year, so the filled-in value
-is not the case's own weather averaged back in. A cell with too few cases takes a wider window; a
-cell still empty falls back to the table that leaves nothing out. The count of such cells is
-returned so the write-up can report it.
+is not the case's own weather averaged back in. A cell with too few cases takes a wider window of
+plus or minus 21 days, and a cell still short pools the half-hours of the same farm and lead band
+over that window. A cell still empty raises an error, because the only remaining source would
+include the copy's own year. The counts of cells at each stage are returned so the write-up can
+report them.
+
+Arm A's fill is the training mean of each column, which is approximately 0 after standardising
+(the standardiser also averages the masked copies).
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Final
 
 import e00666_wind_fit as old  # ty: ignore[import-not-found]  # folder is on PYTHONPATH
@@ -34,7 +40,8 @@ class Climatology:
 
     mean: np.ndarray
     std: np.ndarray
-    filled_by_fallback: int
+    widened_window_cells: int
+    pooled_half_hour_cells: int
     cells: int
 
 
@@ -95,7 +102,11 @@ def _stats(
 
 
 def build_climatology(
-    *, train: pl.DataFrame, sites: list[str], leave_out_year: int | None
+    *,
+    train: pl.DataFrame,
+    sites: list[str],
+    leave_out_year: int | None,
+    refit: datetime,
 ) -> Climatology:
     """Return the climatology of `train`'s ten summaries, leaving out one calendar year if asked.
 
@@ -103,47 +114,53 @@ def build_climatology(
         train: The training cases, whose run stamp and valid time are before the refit.
         sites: The farms, in the order of the first index.
         leave_out_year: The calendar year (of the valid time) to leave out, or None.
+        refit: The refit time; the function asserts that no case is at or after it.
 
     Returns:
-        The table, and how many (farm, band, half-hour, day) cells needed the whole-table fallback.
+        The table, and how many cells needed the wider window and the pooled half-hours.
     """
+    last_valid = train.select(pl.col("valid_time").max()).item()
+    last_stamp = train.select(pl.col("power_fcst_init_time").max()).item()
+    if not (last_valid < refit and last_stamp < refit):
+        msg = f"a climatology case is valid at {last_valid} or stamped {last_stamp}; refit {refit}"
+        raise AssertionError(msg)
     full = _moments(frame=train, sites=sites)
     if leave_out_year is None:
         use = full
-        fallback_use = None
     else:
         year = train.filter(pl.col("valid_time").dt.year() == leave_out_year)
-        mine = _moments(frame=year, sites=sites) if year.height else None
-        use = full if mine is None else tuple(f - m for f, m in zip(full, mine, strict=True))
-        fallback_use = full
+        use = (
+            full
+            if year.height == 0
+            else tuple(f - m for f, m in zip(full, _moments(frame=year, sites=sites), strict=True))
+        )
     n7, mean7, std7 = _stats(count=use[0], s1=use[1], s2=use[2], half=paths.CLIM_WINDOW_DAYS)
     n21, mean21, std21 = _stats(
         count=use[0], s1=use[1], s2=use[2], half=paths.CLIM_WIDE_WINDOW_DAYS
     )
+    pooled = tuple(a.sum(axis=2, keepdims=True) for a in use)
+    n_p, mean_p, std_p = _stats(
+        count=pooled[0], s1=pooled[1], s2=pooled[2], half=paths.CLIM_WIDE_WINDOW_DAYS
+    )
     enough7 = (n7 >= paths.CLIM_MIN_CASES)[..., None]
     enough21 = (n21 >= paths.CLIM_MIN_CASES)[..., None]
-    mean = np.where(enough7, mean7, np.where(enough21, mean21, np.nan))
-    std = np.where(enough7, std7, np.where(enough21, std21, np.nan))
-    missing = np.isnan(mean[..., 0])
-    fallback = int(missing.sum())
-    if fallback:
-        source = fallback_use if fallback_use is not None else full
-        n_f7, mean_f7, std_f7 = _stats(
-            count=source[0], s1=source[1], s2=source[2], half=paths.CLIM_WINDOW_DAYS
-        )
-        n_f21, mean_f21, std_f21 = _stats(
-            count=source[0], s1=source[1], s2=source[2], half=paths.CLIM_WIDE_WINDOW_DAYS
-        )
-        ok7 = (n_f7 >= 1)[..., None]
-        ok21 = (n_f21 >= 1)[..., None]
-        fill_mean = np.where(ok7, mean_f7, np.where(ok21, mean_f21, np.nan))
-        fill_std = np.where(ok7, std_f7, np.where(ok21, std_f21, np.nan))
-        mean = np.where(missing[..., None], fill_mean, mean)
-        std = np.where(missing[..., None], fill_std, std)
+    enough_p = np.broadcast_to((n_p >= paths.CLIM_MIN_CASES)[..., None], mean7.shape)
+    mean_pooled = np.broadcast_to(mean_p, mean7.shape)
+    std_pooled = np.broadcast_to(std_p, mean7.shape)
+    mean = np.where(
+        enough7, mean7, np.where(enough21, mean21, np.where(enough_p, mean_pooled, np.nan))
+    )
+    std = np.where(enough7, std7, np.where(enough21, std21, np.where(enough_p, std_pooled, np.nan)))
     if np.isnan(mean).any():
-        msg = "a climatology cell is empty even with every training case"
+        msg = "a climatology cell has too few training cases outside the left-out year"
         raise ValueError(msg)
-    return Climatology(mean=mean, std=std, filled_by_fallback=fallback, cells=int(missing.size))
+    return Climatology(
+        mean=mean,
+        std=std,
+        widened_window_cells=int((~enough7[..., 0] & enough21[..., 0]).sum()),
+        pooled_half_hour_cells=int((~enough7[..., 0] & ~enough21[..., 0]).sum()),
+        cells=int(enough7[..., 0].size),
+    )
 
 
 def draw_masks(*, frame: pl.DataFrame, seed: int) -> np.ndarray:
