@@ -242,7 +242,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
                     for i, q in enumerate(common.QUANTILES)
                 },
             )
-            if args.phase in ("gate", "empty-mask"):
+            if args.phase in ("gate", "empty-mask") and not smoke:
                 stored_path = (
                     paths.EXP784_DIR / "fits" / "Z"
                     if args.phase == "gate"
