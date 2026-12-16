@@ -1,7 +1,7 @@
 # Experiment 818 handover
 
-- **State (2026-12-16):** arm A (fixed fill plus indicator), per the maintainer's decision, not arm B. The plan is
-  in PR 568 and under the manager's Opus review. Code is written, passes `ruff` and `ty`, and the
+- **State (2026-12-16):** arm A (fixed fill plus indicator), per the maintainer's decision, not
+  arm B. The plan is in PR 568 and under the manager's Opus review. Code is written, passes `ruff` and `ty`, and the
   CPU self-check passes. **No fit, GPU job, or held-out read has run.**
 - **Order:** manager's markers (`code_review`, `fixed_code_review`, `smoke_review`) in the data
   folder's `review/`, then `e00818_smoke.sh`, then `e00818_phases.sh seed_shift dev_fit choose_k`,
