@@ -1,7 +1,7 @@
 # ruff: noqa: D103, E501, PLR0915, PLR0912
 """Experiment 815: the pre-registered cells, tests, and verdict from the scored rows.
 
-Usage: `python e00815_report.py SCORE_DIR OUT_DIR`, where SCORE_DIR holds `rows.parquet` and
+Usage: `python e00815_report.py SCORE_DIR OUT_DIR [GATES.json]` (gates: name to bool; any false gives `invalid`) or `--selftest`, where SCORE_DIR holds `rows.parquet` and
 `rows_seed.parquet` of `e00815_score.py`. Writes `cells.csv` (score cells), `calibration.csv`,
 `widening.csv`, `lead_day.csv`, `bias.csv`, and `summary.json` (tests, gates, audit triggers, and the
 verdict map of the plan page). Scoring rows are those scored in every arm and pattern of the month.
@@ -66,6 +66,57 @@ def boot_ratio(*, num: np.ndarray, den: np.ndarray, seed: int = 815) -> tuple[fl
         float(num.sum() / den.sum()),
         float(np.quantile(draws, 0.025)),
         float(np.quantile(draws, 0.975)),
+    )
+
+
+def verdict_of(*, tests: dict, gates: dict) -> tuple[str, list[str]]:
+    """Return the plan's verdict map, in order, and the arms that pass all four tests.
+
+    `invalid` if any gate is false; `refuted` if every arm has two or more failing masked cells;
+    `supported` if an arm passes the four tests; `partly supported` if an arm passes the masked-row
+    and full-weather tests; `inconclusive` otherwise.
+    """
+    cands = [
+        a for a, t in tests.items()
+        if all(t[k] for k in ("masked_pass", "full_pass", "calibration_pass", "widening_pass"))
+    ]  # fmt: skip
+    if gates and not all(gates.values()):
+        return "invalid", cands
+    if all(t["masked_fail_cells"] >= 2 for t in tests.values()):
+        return "refuted", cands
+    if cands:
+        return "supported", cands
+    if any(t["masked_pass"] and t["full_pass"] for t in tests.values()):
+        return "partly supported", cands
+    return "inconclusive", cands
+
+
+def selftest() -> None:
+    """Exercise every branch of the verdict map."""
+    ok = {
+        "masked_pass": True,
+        "full_pass": True,
+        "calibration_pass": True,
+        "widening_pass": True,
+        "masked_fail_cells": 0,
+        "masked_unresolved": 0,
+    }
+    bad = {**ok, "masked_pass": False, "masked_fail_cells": 3}
+    unres = {**ok, "masked_pass": False, "masked_unresolved": 2}
+    cal = {**ok, "calibration_pass": False}
+    cases = [
+        ({"A": ok, "B": bad}, {"G1": True}, "supported"),
+        ({"A": bad, "B": bad}, {"G1": True}, "refuted"),
+        ({"A": cal, "B": unres}, {"G1": True}, "partly supported"),
+        ({"A": unres, "B": unres}, {"G1": True}, "inconclusive"),
+        ({"A": ok, "B": ok}, {"G1": True, "G3": False}, "invalid"),
+        ({"A": bad, "B": unres}, {}, "inconclusive"),
+    ]
+    for tests, gates, want in cases:
+        got, _ = verdict_of(tests=tests, gates=gates)
+        assert got == want, (tests, gates, want, got)
+    print(
+        "verdict map self-test passed: supported, refuted, partly supported, inconclusive, invalid"
     )
 
 
@@ -243,19 +294,10 @@ def main(score_dir: Path, out_dir: Path) -> None:
             "widening_pass": bool(widening_ok[arm]),
         }
     summary = {"tests": tests}
-    verdict = "inconclusive"
-    cands = [
-        a
-        for a, t in tests.items()
-        if all(t[k] for k in ("masked_pass", "full_pass", "calibration_pass", "widening_pass"))
-    ]
-    if all(t["masked_fail_cells"] >= 2 for t in tests.values()):
-        verdict = "refuted"
-    elif cands:
-        verdict = "supported"
-    elif any(t["masked_pass"] and t["full_pass"] for t in tests.values()):
-        verdict = "partly supported"
-    summary["verdict_before_gates"] = verdict
+    gates = json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv) > 3 else {}
+    verdict, cands = verdict_of(tests=tests, gates=gates)
+    summary["gates"] = gates
+    summary["verdict"] = verdict
     summary["best_arm"] = cands
     summary["audit"] = {
         "seed_sign_disagree_cells": int(cdf["seed_sign_disagree"].sum()),
@@ -289,4 +331,7 @@ def main(score_dir: Path, out_dir: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    if sys.argv[1] == "--selftest":
+        selftest()
+    else:
+        main(Path(sys.argv[1]), Path(sys.argv[2]))
