@@ -40,7 +40,7 @@ HALF_HOUR_TOLERANCE: Final[float] = 2e-4
 """Largest difference allowed in a half-hourly member value (Float32 rounding and PCHIP)."""
 SUMMARY_TOLERANCE: Final[float] = 2e-5
 RAW_TOLERANCE: Final[float] = 1e-4
-QUANTILE_TOLERANCE: Final[float] = 2e-5
+QUANTILE_TOLERANCE: Final[float] = 1e-5
 CONTRACT_TOLERANCE_MW: Final[float] = 1e-3
 SQRT2: Final[float] = math.sqrt(2.0)
 ERF = np.frompyfunc(math.erf, 1, 1)

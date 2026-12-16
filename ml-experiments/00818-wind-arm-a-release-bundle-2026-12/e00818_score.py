@@ -165,6 +165,9 @@ def report_stage(*, k_masked: float, smoke: bool) -> None:  # noqa: PLR0915 - on
         "gate": gate,
         "k_masked": k_masked,
         "k_full_weather": paths.K_FULL_WEATHER,
+        "k_choice_at_grid_edge": bool(
+            json.loads((paths.DATA_DIR / "k_choice.json").read_text()).get("at_grid_edge", False)
+        ),
         "scenarios": {},
     }
     for name, mask in masks.items():

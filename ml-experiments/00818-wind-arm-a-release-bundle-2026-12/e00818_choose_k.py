@@ -130,7 +130,7 @@ def pick_k(*, table: dict[float, dict[str, Any]], shift: float) -> dict[str, Any
         shift: Seeds 20 minus seeds 10 share inside the band, from `seed_shift.json`.
 
     Returns:
-        `k`, `status`, `target`, and `floor`.
+        `k`, `status`, `at_grid_edge`, `target`, and `floor`.
     """
     target = paths.TARGET - shift
     floor = paths.FLOOR - shift
@@ -150,7 +150,9 @@ def pick_k(*, table: dict[float, dict[str, Any]], shift: float) -> dict[str, Any
     if not allowed:
         return {**out, "k": None, "status": "no k meets the development rule"}
     best = min(allowed, key=lambda k: (abs(allowed[k]["S1"]["inside"] - target), k))
-    return {**out, "k": best, "status": "chosen"}
+    edge = best in (min(paths.K_GRID), max(paths.K_GRID))
+    status = "chosen at the edge of the grid; widen the grid" if edge else "chosen"
+    return {**out, "k": best, "status": status, "at_grid_edge": edge}
 
 
 def choose_stage(*, refits: tuple[datetime, ...], seeds: tuple[int, ...], smoke: bool) -> None:

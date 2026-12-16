@@ -63,6 +63,7 @@ import e00811_extend_inputs as extend  # ty: ignore[import-not-found]
 import e00811_readout as readout  # ty: ignore[import-not-found]
 import e00811_report as report  # ty: ignore[import-not-found]
 import e00814_masking as masking  # ty: ignore[import-not-found]
+import e00818_bundle_reference_check as ref
 import e00818_common as p818
 import numpy as np
 import polars as pl
@@ -338,7 +339,11 @@ def write_origin(  # noqa: PLR0915 - one linear writer
     folder.mkdir(parents=True)
     write_json(
         path=folder / "scenario.json",
-        content={"scenario": scenario, "cutoff_hours": CUTOFF_HOURS, "from_run": f"{run}"},
+        content={
+            "scenario": scenario,
+            **({"cutoff_hours": CUTOFF_HOURS} if scenario == "cutoff_72h" else {}),
+            "from_run": f"{run}",
+        },
     )
     builder: extend.RunBuilder = context["builder"]
     rows_linear, native, smooth = builder.run(init=run)
@@ -829,12 +834,13 @@ def answers_to_the_15_questions() -> dict[str, str]:
 
 def readme_text(*, k_masked: float, refit: datetime, seeds: tuple[int, ...]) -> str:
     """Return the bundle's `README.md`."""
+    seed_text = f"{len(seeds)} seed" + ("" if len(seeds) == 1 else "s")
     rules = "\n".join(f"- **{name}.** {text}" for name, text in FILL_RULE.items())
     return f"""# Wind bundle 2026-12-missing-weather (experiment 818)
 
 **This is a format 2 bundle of a pooled wind network trained with some weather masked.** The network
 is experiment 666's three-Gaussian mixture, refitted at {refit:%Y-%m-%d %H:%M} UTC as arm A of
-experiment 814 (PCHIP interpolation of the wind components), {len(seeds)} seeds. Its component kind
+experiment 814 (PCHIP interpolation of the wind components), {seed_text}. Its component kind
 is `wind_farm_nn_v2`, because the inputs differ from experiment 811's `wind_farm_nn_v1`.
 
 **A row with missing weather is filled with fixed values and flagged.** A row is masked unless all
@@ -871,7 +877,11 @@ the 00 UTC run, 9 hours earlier.
     python reference_check.py <this folder>
 
 `fixtures/` carries real series and stays private. It holds four runs with full weather, and two
-more scenarios of the windiest run (`-cutoff-72h` and `-whole-run-missing`). `manifest.json`
+more scenarios of the windiest run (`-cutoff-72h` and `-whole-run-missing`). The
+`-whole-run-missing` folder still ships the full ensemble files, because it is the windiest run
+with every row masked: a fixture test must take `scenario.json` as the mask and must not feed those
+files to ingest as a present run. `scenario.json` has `cutoff_hours` only in the `-cutoff-72h`
+folder. `manifest.json`
 answers the 15 questions of the solar answers file under `answers_to_the_15_questions`.
 """
 
@@ -910,7 +920,17 @@ def run_reference_check(*, folder: Path) -> dict:
         msg = f"reference_check.py failed:\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}"
         raise AssertionError(msg)
     lines = result.stdout.strip().splitlines()
-    return {"passed": True, "largest_differences_by_origin": json.loads(lines[-2])}
+    return {
+        "passed": True,
+        "tolerances": {
+            "quantiles_in_fractions_of_capacity_scale": ref.QUANTILE_TOLERANCE,
+            "contract_megawatts": ref.CONTRACT_TOLERANCE_MW,
+            "half_hourly_summaries": ref.HALF_HOUR_TOLERANCE,
+            "summaries": ref.SUMMARY_TOLERANCE,
+            "raw_inputs": ref.RAW_TOLERANCE,
+        },
+        "largest_differences_by_origin": json.loads(lines[-2]),
+    }
 
 
 def write_manifest(*, folder: Path, manifest: dict) -> list[Path]:
@@ -1054,6 +1074,7 @@ def main() -> None:
             "which equals the refit time"
         ),
         **git,
+        "shared_files": {"config": "config.json", "farms": "farms.json"},
         "components": components_entry(k_masked=k_masked),
         "pinned_production_package_commit": pinned_production_commit(),
         "library_versions": versions,
