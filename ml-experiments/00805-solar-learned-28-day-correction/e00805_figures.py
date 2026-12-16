@@ -2,8 +2,8 @@
 
 Run: `.venv/bin/python ml-experiments/00805-solar-learned-28-day-correction/e00805_figures.py`.
 Reads `scores/facts_dev.json`, `scores/facts_confirm.json`, and `combiner/L/fold=2026-10.json`,
-which hold no per-farm series, and writes two SVG files beside the write-up. The loss figure draws the
-last blocked-validation fit of the lambda the fold chose, not the fold's final fit.
+which hold no per-farm series, and writes two SVG files beside the write-up. The loss figure draws
+the last blocked-validation fit of the lambda the fold chose, not the fold's final fit.
 """
 
 import json
@@ -138,7 +138,7 @@ def loss_chart() -> alt.LayerChart:
             height=200,
             title=alt.TitleParams(
                 [
-                    f"Loss of L, fold of {LOSS_FOLD}, last validation fit, lambda = {chosen_lambda:g}",
+                    f"Loss of L, fold of {LOSS_FOLD}: last validation fit, lambda {chosen_lambda:g}",
                     f"Rows before {chosen['block']}; solid: training, dashed: {chosen['block']}",
                 ],
                 anchor="start",
