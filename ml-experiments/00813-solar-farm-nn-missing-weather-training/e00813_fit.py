@@ -131,8 +131,9 @@ def climatology_rows(
 
     Returns:
         The (rows, 8) mean and standard deviation, and statistics of the cells that the rows look
-        up: the smallest number of values behind a cell, and the share of rows whose cell needed a
-        window wider than 31 days.
+        up: the smallest true number of values behind a cell, the share of rows whose cell needed a
+        window wider than 31 days, and the share of rows on a fallback cell (fewer than 5 values in
+        the widest window, which holds the farm's overall mean and spread).
 
     Raises:
         AssertionError: If a training time is not before the refit's cut-off.
@@ -149,15 +150,18 @@ def climatology_rows(
     unique = train.unique(subset=["series", "time"], maintain_order=True)
     smallest = 10**9
     widened = 0
+    on_fallback = 0
     for i, name in enumerate(names):
         rows_i = unique.filter(pl.col("series") == name)
         if rows_i.height == 0:
-            continue
+            msg = f"farm {name} has no training rows for the climatology"
+            raise ValueError(msg)
         weather, _ = weather_sun(frame=rows_i, source="analysis")
         clim = masks.build_climatology(time=rows_i["time"].to_numpy(), weather=weather)
         sel = code == i
         doy, hh = masks.cell_index(time=frame["time"].to_numpy()[sel])
-        smallest = min(smallest, int(clim.count[doy, hh].min()))
+        smallest = min(smallest, int(clim.true_count[doy, hh].min()))
+        on_fallback += int(clim.fallback[doy, hh].sum())
         widened += int((clim.window_days[doy, hh] > paths.CLIM_WINDOWS_DAYS[0]).sum())
         own = (
             weather_sun(frame=frame.filter(pl.Series(sel)), source="analysis")[0]
@@ -165,7 +169,12 @@ def climatology_rows(
             else None
         )
         mean[sel], sd[sel] = clim.lookup(doy=doy, hh=hh, own=own)
-    return mean, sd, {"min_count": smallest, "share_widened": widened / max(frame.height, 1)}
+    stats = {
+        "min_count": smallest,
+        "share_widened": widened / max(frame.height, 1),
+        "share_on_fallback": on_fallback / max(frame.height, 1),
+    }
+    return mean, sd, stats
 
 
 def row_keys(*, frame: pl.DataFrame, names: list[str]) -> np.ndarray:
@@ -190,11 +199,11 @@ def fill_mean_of(*, train: pl.DataFrame, refit: datetime) -> np.ndarray:
 
 def training_matrices(
     *, train: pl.DataFrame, names: list[str], arm: str, seed: int, refit: datetime
-) -> tuple[np.ndarray, ...]:
+) -> tuple[Any, ...]:
     """Return the original and masked training rows stacked.
 
-    The tuple holds x, mu, y, is_fit, is_stop, mean, std, and a one-element array that holds the
-    number of null member standard deviations replaced by zero.
+    The tuple holds x, mu, y, is_fit, is_stop, mean, std, and a dictionary with the number of null
+    member standard deviations replaced by zero and arm B's climatology statistics.
 
     Args:
         train: The training rows from `split_rows` (with `scaled`).
@@ -216,8 +225,9 @@ def training_matrices(
     is_fit = ~is_stop
     fill_mean = fill_mean_of(train=train, refit=refit)
     clim_mean = clim_sd = None
+    train_clim_stats: dict[str, float] = {}
     if arm == "B":
-        clim_mean, clim_sd, _ = climatology_rows(
+        clim_mean, clim_sd, train_clim_stats = climatology_rows(
             train=train, frame=train, names=names, refit=refit, leave_out=True
         )
     x_original, mu_original = masks.design(
@@ -262,7 +272,7 @@ def training_matrices(
         np.concatenate([is_stop, is_stop]),
         mean,
         std,
-        np.array([sd_nulls]),
+        {"sd_nulls": sd_nulls, "climatology_training": train_clim_stats},
     )
 
 
@@ -405,7 +415,7 @@ def run_fit(
     if path.exists():
         return
     start = job_start
-    x, mu, y, is_fit, is_stop, mean, std, sd_nulls = training_matrices(
+    x, mu, y, is_fit, is_stop, mean, std, extra = training_matrices(
         train=train, names=names, arm=arm, seed=seed, refit=refit
     )
     model, state, history = e742.fit_network_with_history(
@@ -424,15 +434,12 @@ def run_fit(
     fill_mean = fill_mean_of(train=train, refit=refit)
     clim = None
     clim_stats: dict[str, float] = {}
-    train_clim_stats: dict[str, float] = {}
     if arm == "B":
         clim_mean_t, clim_sd_t, clim_stats = climatology_rows(
             train=train, frame=target, names=names, refit=refit, leave_out=False
         )
         clim = (clim_mean_t, clim_sd_t)
-        _, _, train_clim_stats = climatology_rows(
-            train=train, frame=train, names=names, refit=refit, leave_out=True
-        )
+    _, target_sd_nulls = masks.sd_matrix(columns={c: target[c].to_numpy() for c in paths.SD_EXTRA})
     inputs = target_configs(target=target, names=names, arm=arm, fill_mean=fill_mean, clim=clim)
     model = model.to("cpu")
     quantiles = read_out(model=model, inputs=inputs, mean=mean, std=std)
@@ -453,8 +460,8 @@ def run_fit(
         "gpu_peak_gb": peak,
         "n_inputs": int(x.shape[1]),
         "climatology_target": clim_stats,
-        "climatology_training": train_clim_stats,
-        "sd_nulls_training": int(sd_nulls[0]),
+        **extra,
+        "sd_nulls_target": target_sd_nulls,
     }
     path.with_suffix(".json").write_text(json.dumps(history, default=float))
     paths.log_time(
@@ -545,7 +552,10 @@ def run_c(
     }
     path.with_suffix(".json").write_text(json.dumps(history, default=float))
     paths.log_time(
-        job=f"fit C {refit:%Y-%m-%d} seed {seed}", device="GPU", start=start, end=time.time()
+        job=f"fit C {refit:%Y-%m-%d} seed {seed}",
+        device=device_name(),
+        start=start,
+        end=time.time(),
     )
     print(f"arm C refit {refit:%Y-%m-%d} seed {seed}: {time.time() - start:.0f} s", flush=True)
 

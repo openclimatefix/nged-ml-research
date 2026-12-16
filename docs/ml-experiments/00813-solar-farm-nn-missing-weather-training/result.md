@@ -161,9 +161,11 @@ and the 2026-11 confirmatory month) x 5 seeds = 150 fits (2.9 h) plus control C,
 did not fit, 11 x 5 = 55 fits (1.1 h), because experiment 807's calibrators train on 26 monthly
 refits (130 fits in all, 75 of them already fitted at stage 1), and the December refit at 2026-12-01
 with 10 seeds (0.2 h) plus a December control C (0.1 h), so 1.4 h. The calibrator fits are CPU work
-(experiment 807's calibrator is 2,156 parameters). The total is about 5 GPU-process-hours. The
-experiment uses cores 8 to 13, one BLAS thread per process, one GPU process at a time, a 12 GB
-memory cap per fit, and `taskset` on those cores only.
+(experiment 807's calibrator is 2,156 parameters). The total is about 5 GPU-process-hours. The stop
+line reads the GPU time log before each job, so it can undercount (the data loading and any crashed
+job are not logged) and can overshoot by one job per worker; the page states the logged total and
+the wall time beside it. The experiment uses cores 8 to 13, one BLAS thread per process, one GPU
+process at a time, a 12 GB memory cap per fit, and `taskset` on those cores only.
 
 ## Pre-registered scoring
 
@@ -174,7 +176,7 @@ network refitted at seeds 310 to 314. Every arm forecast is the five-seed mean o
 quantiles, capped at 1.025 times the capacity scale. The lead day of a row is the lead in hours
 minus 12, divided by 24, rounded down, plus 1, so lead day 1 covers leads of 12 to 35.5 hours and
 lead day 14 covers leads of 324 to 347.5 hours. The scorer asserts that every scored row has a lead
-day from 1 to 14.5 hours).
+day from 1 to 14.
 
 **The fallback F is the month-by-half-hour quantiles of the farm's cleaned power (experiment 785's
 `climatology()`) up to the refit's cut-off.** F is scored on the same masked rows as each arm. The

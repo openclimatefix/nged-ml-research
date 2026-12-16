@@ -175,6 +175,8 @@ class Climatology(NamedTuple):
     total: np.ndarray
     squares: np.ndarray
     window_days: np.ndarray
+    true_count: np.ndarray
+    fallback: np.ndarray
 
     def lookup(
         self, *, doy: np.ndarray, hh: np.ndarray, own: np.ndarray | None = None
@@ -192,7 +194,13 @@ class Climatology(NamedTuple):
             raise ValueError(msg)
         mean = (self.total[doy, hh] - own) / (n - 1.0)
         variance = np.maximum((self.squares[doy, hh] - own**2) / (n - 1.0) - mean**2, 0.0)
-        return mean, np.sqrt(variance)
+        # A fallback cell holds the farm's overall mean and spread (made-up sums): no own value is
+        # subtracted there.
+        fallback = self.fallback[doy, hh][:, None]
+        return (
+            np.where(fallback, self.mean[doy, hh], mean),
+            np.where(fallback, self.sd[doy, hh], np.sqrt(variance)),
+        )
 
 
 def cell_index(*, time: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -242,6 +250,7 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
     s1 = np.zeros_like(total)
     s2 = np.zeros_like(squares)
     chosen = np.zeros((366, 48), dtype=np.int64)
+    true_count = np.zeros((366, 48))
     unset = np.ones((366, 48), dtype=bool)
     for days in paths.CLIM_WINDOWS_DAYS:
         n_w, s1_w, s2_w = (
@@ -249,12 +258,14 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
             window(total, days // 2),
             window(squares, days // 2),
         )
+        true_count = n_w
         take = unset & (n_w >= paths.CLIM_MIN_COUNT)
         n[take], s1[take], s2[take] = n_w[take], s1_w[take], s2_w[take]
         chosen[take] = days
         unset &= ~take
     # A cell with too few values in the widest window (a night half-hour) has no daylight rows to
     # look up; give it the farm's overall mean so that an index into it is defined.
+    fallback = unset.copy()
     if unset.any():
         overall = total.sum(axis=(0, 1)) / count.sum()
         overall_sq = squares.sum(axis=(0, 1)) / count.sum()
@@ -264,7 +275,14 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
     mean = s1 / n[..., None]
     variance = np.maximum(s2 / n[..., None] - mean**2, 0.0)
     return Climatology(
-        mean=mean, sd=np.sqrt(variance), count=n, total=s1, squares=s2, window_days=chosen
+        mean=mean,
+        sd=np.sqrt(variance),
+        count=n,
+        total=s1,
+        squares=s2,
+        window_days=chosen,
+        true_count=true_count,
+        fallback=fallback,
     )
 
 

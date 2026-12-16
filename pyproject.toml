@@ -698,6 +698,7 @@ include = [
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_cap_scores.py",
     "ml-experiments/00785-solar-release-refit-2026-12/e00785_export_bundle.py",
     "ml-experiments/00812-solar-farm-nn-v1-bundle-2026-12/*.py",
+    "ml-experiments/00813-solar-farm-nn-missing-weather-training/*.py",
 ]
 
 [tool.ty.overrides.rules]

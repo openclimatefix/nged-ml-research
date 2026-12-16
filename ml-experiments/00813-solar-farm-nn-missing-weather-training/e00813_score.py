@@ -248,13 +248,12 @@ def calibration_error(*, below: np.ndarray) -> float:
 def stage1_decision(*, passes: dict[str, dict[str, bool]], b_wins: bool) -> dict[str, object]:
     """Return the stage 1 outcome from each arm's pass flags and the tie rule.
 
-    An arm is selected if it passes every line. With both selected, arm B wins only if `b_wins`.
-    With none selected, the verdict is `not supported` if every arm fails J1 or J3 (evidence against
-    the hypothesis); otherwise stage 2 runs for the arm with fewer failed lines among J2, J4, and
-    the
-    coverage line (arm A on a tie).
+    An arm is selected if it passes J1 to J4 (the coverage flag is reported and decides nothing).
+    With both selected, arm B wins only if `b_wins`. With none selected, the verdict is
+    `not supported` if every arm fails J1 or J3 (evidence against the hypothesis); otherwise stage 2
+    runs for the arm with fewer failed lines among J2 and J4 (arm A on a tie).
     """
-    selected = [a for a in ("A", "B") if all(passes[a].values())]
+    selected = [a for a in ("A", "B") if all(passes[a][k] for k in ("J1", "J2", "J3", "J4"))]
     if len(selected) == 2:
         return {"outcome": "selected", "arm": "B" if b_wins else "A"}
     if len(selected) == 1:
@@ -262,7 +261,7 @@ def stage1_decision(*, passes: dict[str, dict[str, bool]], b_wins: bool) -> dict
     if all(not (passes[a]["J1"] and passes[a]["J3"]) for a in ("A", "B")):
         return {"outcome": "not supported", "arm": None}
     candidates = [a for a in ("A", "B") if passes[a]["J1"] and passes[a]["J3"]]
-    failures = {a: sum(not passes[a][k] for k in ("J2", "J4", "COVERAGE")) for a in candidates}
+    failures = {a: sum(not passes[a][k] for k in ("J2", "J4")) for a in candidates}
     best = min(candidates, key=lambda a: (failures[a], a))
     return {"outcome": "stage 2 with failed lines", "arm": best, "failures": failures}
 
@@ -342,6 +341,7 @@ def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912, PLR0915
             for band, (lo, hi) in BANDS.items():
                 sel = rows & (lead_day >= lo) & (lead_day <= hi)
                 if sel.sum() < MIN_ROWS:
+                    low_rows.append(f"J4|{pattern}|{band}")
                     continue
                 point, deciding, report = block_bootstrap(
                     blocks=blocks[sel],
@@ -441,8 +441,9 @@ def main() -> None:
         months.append(month)
     decisive = [m for m in months if m.refit < CONFIRMATORY]
     confirm = [m for m in months if m.refit >= CONFIRMATORY]
-    if not paths.SMOKE and len(decisive) != DECISIVE_MONTHS:
-        msg = f"{len(decisive)} decisive months present; the plan scores exactly {DECISIVE_MONTHS}"
+    expected = {datetime(2025 + (8 + k) // 12, (8 + k) % 12 + 1, 1, tzinfo=UTC) for k in range(14)}
+    if not paths.SMOKE and {m.refit for m in decisive} != expected:
+        msg = "the decisive months are not exactly 2025-09 to 2026-10"
         raise AssertionError(msg)
     args.out.mkdir(parents=True, exist_ok=True)
     for name, group in (("stage1_judge", decisive), ("stage1_confirmatory_2026-11", confirm)):
