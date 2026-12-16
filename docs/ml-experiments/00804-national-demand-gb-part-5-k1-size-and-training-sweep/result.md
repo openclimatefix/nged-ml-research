@@ -32,7 +32,8 @@ prediction: >-
   belongs to its contrast of K1-L against K1, not to two refitted networks); seed noise alone
   suggests about 20 MW, so a gain of 25 MW could clear zero. Both outcomes are plausible, and the
   plan makes no prediction of
-  which. Experiment 447 found the Primary demand network insensitive to the same settings,
+  which. Experiment 447 (a sweep of the S1 demand neural network for Primary substations, the
+  substations that feed the 11 kV network) found that network insensitive to the same settings,
   so the probability that any arm is supported is about 25%.
 decision_rule: >-
   Screen advance rule (set before any fit): an arm advances when its MAE over the 4 screen months
@@ -81,19 +82,21 @@ headline: >-
   weight decay, batch size, mixer depth, and mixer width moved the screen MAE by 14.2 MW or less.
 lessons: >-
   The screen's gain was most likely selection from noise rather than a property of wider layers,
-  although we did not test this. The screen scored 13
-  arms on 4 months, and the best of 13 arms with no true effect sits about 17 MW below the
-  reference by chance, against the 30 MW seen. Seed-to-seed differences of the same arm ranged from
-  -50 to +29 MW. The 4 screen months were also easier than the rest: K1-Ns scored 661.4 MW there
+  although we did not test this. The screen scored 13 arms on 4 months, and the best of 13 noisy
+  scores is biased low. Per-seed differences from K1-Ns on the screen ranged from -57.5 MW (`emb16`)
+  to +123.0 MW (`drop20`), and those of the two confirmed arms on the confirmation months from -9.6
+  to +29.0 MW. The 4 screen months were also easier than the rest: K1-Ns scored 661.4 MW there
   and 745.2 MW on the other 37 months. Dropout was the one setting with a clear effect, and the
   effect was harmful in both directions (dropout 0 gave +26.7 MW and dropout 0.2 gave +100.7 MW on
   the screen), so, of the three dropout values tried, 0.1 had the lowest screen MAE. The sweep found
   no sign that K1-Ns is too small
   or badly trained for national demand, but it could not rule out a gain of up to about 50 MW.
 take_home_message: >-
-  Making the demand neural network wider or deeper, or training it with other learning rates,
-  weight decay, or batch sizes, did not lower its error in forecasting Great Britain's next-day
-  national demand. An arm that looked 30 MW better on 4 test months was 15 MW worse on the other 37,
+  Making the demand neural network wider, or wider and deeper, did not lower its error in
+  forecasting Great Britain's next-day national demand: an arm that looked 30 MW better on 4 test
+  months was 15 MW worse on the other 37, and the combined arm did no better. Other learning rates,
+  weight decays, and batch sizes were tried only on the 4 screen months and moved the error by 4 MW
+  or less, so they were not worth confirming.
   with an interval wide enough to hide a gain or a loss of about 50 MW. So the sweep found no sign
   that the network's size or settings limit its error, but it could not rule out a gain of up to
   about 50 MW. The earlier finding that a better solar input removes most of the network's gap to
@@ -102,8 +105,9 @@ production_status: not-for-production
 adopted_in: none
 advice:
   - >-
-    Treat tuning K1-Ns's widths, depth, learning rate, weight decay, or batch size as unlikely to
-    give a gain above 50 MW for national demand: on the screen, 9 of the 13 one-change arms were
+    Expect tuning K1-Ns's widths, depth, learning rate, weight decay, or batch size to give no gain
+    that this sweep could detect (about 50 MW or more) for national demand, and note that only two
+    arms were confirmed: on the screen, 9 of the 13 one-change arms were
     within 17 MW of K1-Ns, and the two arms confirmed on 37 other months scored 14 to 15 MW above
     K1-Ns, with intervals that include zero (table under "Verdict: inconclusive").
   - >-
@@ -163,7 +167,7 @@ size start from other initial weights than K1-Ns, so a per-seed difference mixes
 change with a different starting point. We report the per-seed differences without a verdict.
 
 **The stored K1 of experiment 799 scored within 1 MW of both confirmed arms.** K1-Ns scored 14.6 MW
-below that K1 on the same 37 months, That agrees with experiment 802's contrast of 15.3 MW, whose
+below that K1 on the same 37 months. That agrees with experiment 802's contrast of 15.3 MW, whose
 interval was -57.1 to +15.0 MW. Neither difference has a verdict.
 
 ![Each confirmed arm's difference from K1-Ns on the screen and on the 37 confirmation months](screen_vs_confirmation.svg)
@@ -201,18 +205,18 @@ best of 13 arms.
 **Learning rate, weight decay, and batch size (the six arms `lr-up` to `batch4k`) did not move the
 screen MAE by more than 4 MW.**
 Halving the learning rates (`lr-down`) took the step 1 cap to 200 epochs and still gave +0.8 MW, so
-the 100-epoch cap did not limit K1-Ns. The step 2 (fine-tuning) cap was never reached. The two
+the 100-epoch cap did not limit K1-Ns. The step 2 (fine-tuning) cap was reached in 1 of 12 chains of
+`mix3` and in no chain of any other arm. The two
 weight-decay arms stopped at the cap in 3 of 12 chains each.
 
 **Both a lower dropout (0) and a higher dropout (0.2) raised the screen MAE, so K1's 0.1 is the best
 of the three values tried.** With no dropout the screen MAE rose by 26.7 MW, and with dropout 0.2 it
 rose by 100.7 MW, and the January 2025 error alone rose from 775 MW to 1,100 MW with dropout 0.2.
 
-**The screen advanced three arms, and the best one's gain is partly or wholly selection.** With 13
-arms, 3 seeds, and 4
-months, the best of 13 arms with no true effect would sit about 17 MW below the reference by chance
-(see "Limits"). The observed best was 30.4 MW below. The confirmation, not the screen, is the test,
-and the confirmation did not repeat the gain.
+**The screen advanced three arms, and selection from noise may explain the best one's gain.** The
+best of 13 noisy scores is biased low, and the page does not estimate how much of the 30.4 MW is
+selection. The confirmation, not the screen, is the test, and the confirmation did not repeat the
+gain.
 
 ## Screen against confirmation
 
@@ -226,8 +230,11 @@ the evidence, not a tested one.
 
 ## Training curves
 
-**At 2025-07, seed 0, the loss on months not used for fitting was still falling at the saved epoch
-in most arms, and no arm overfitted sharply.** The chart shows one fold and one seed per arm. In
+**At one fold (2025-07) and one seed (0), the held-out loss flattened near the saved epoch in most
+arms, and none of the arms showed a sharp rise.** The saved epoch is the held-out minimum by
+construction, and each run stopped a few epochs after it. We did not check other folds or seeds. In
+the chart, solid lines are the training loss and dashed lines are the held-out loss (the validation
+weeks). In
 step 2 (fine-tuning) the saved epoch was one of the first few in nearly every arm.
 
 ![Training and held-out loss of every arm at 2025-07, seed 0](loss_curves.svg)
@@ -286,9 +293,8 @@ check passed.
   `mix128` (14.2 MW below K1-Ns and below it in all 4 months, short of the 20 MW margin), were not
   tested further, and `enc2` alone was not confirmed. A real
   gain under the screen's 20 MW margin would have been missed.
-- **The advance rule let an arm pass on 4 months of evidence.** About 17 MW of the screen gain of
-  the
-  best arm is expected by chance from picking the best of 13.
+- **The advance rule let an arm pass on 4 months of evidence.** The best arm's screen gain is biased
+  low by picking the best of 13, and we did not estimate the size of that bias.
 - **The scores cover one target and one issue time.** They are for Great Britain's national demand,
   forecast at 09:00 UTC for the next calendar day, from 2023 to 2026-05. The 14 grid supply point
   (GSP) group series were pooled only in training. The scores say nothing about substations or other
@@ -317,7 +323,7 @@ learning rate 2e-4; AdamW weight decay 1e-3; batch 16,384; 3 mixture components 
 |---|---|---|
 | `enc128` | width | the three encoders have 128 hidden units |
 | `mix128` | width | the mixer has 128 hidden units |
-| `all256` | width | every hidden layer has 256 units (the hint of 447) |
+| `all256` | width | every hidden layer has 256 units (the width that experiment 447's sweep of the Primary substation demand network hinted at) |
 | `mix3` | depth | the mixer has 3 hidden layers |
 | `enc2` | depth | each of the weather and date-time encoders has 2 hidden layers |
 | `emb16` | embedding | the series embedding is 16 wide |
@@ -347,7 +353,7 @@ and a check compares its layout with the layout stored in a K1-Ns chain's `summa
   Every arm trains on one `base_arm()`, so input columns, rows, and look-ahead rules are K1-Ns's
   (NESO's forecast is the one known at the origin, which 799's look-ahead test asserts for the
   column). A test compares the layout of `base_arm()` with K1-Ns's at each step.
-- **Training regime:** experiment 710's two-step recipe as 799 runs it, at 09:00 UTC, seeds 0, 1,
+- **Training regime:** experiment 710's two-step recipe as 799 runs it (step 1 trains on all ensemble-forecast rows and step 2 fine-tunes; experiment 710 asked whether the demand network can train on ECMWF ensemble forecasts alone), at 09:00 UTC, seeds 0, 1,
   and 2. The learning rates come from `dataclasses.replace` on 799's steps.
   `e00804_model.patched_training` sets `e00799_train.WEIGHT_DECAY` and `e00799_train.BATCH` (the
   trainer reads them as module constants) inside the chain's process, one arm per process, and the
@@ -355,7 +361,8 @@ and a check compares its layout with the layout stored in a K1-Ns chain's `summa
   arm which keeps K1-Ns's layer sizes has the initial weights and outputs of `GbK1` for the same
   seed, and that `Gb804K1` loads a `GbK1` state dict. Resized arms start from other weights.
 - **Measurement:** the MAE of the median against INDO at 09:00 UTC over the hours that experiment
-  793 scores, the 11-quantile score, and coverage and pinball loss at the 1%, 5%, 95%, and 99%
+  793 (GB part 1: data, benchmarks, and an additive model of national demand) scores, the
+  11-quantile score, and coverage and pinball loss at the 1%, 5%, 95%, and 99%
   quantiles. Every arm mean is the mean over all hours and the 3 seeds. The intervals are a
   bootstrap over whole calendar months (20,000 resamples, `studies.bootstrap`) and a t interval
   over the 37 monthly differences, both at 97.5% (Bonferroni across 2 contrasts).

@@ -22,7 +22,7 @@ from e00804_gate import chain_dir, experiment_dir
 from e00804_settings import ADVANCE_MARGIN_MW, ARM_NAMES, REPRO_MONTH, REPRO_SEED
 from plotting.ocf_theme import BLACK_2, BRAND_ORANGE, DATA_BLUE, GREY_3
 
-TRAIN, HELD, KEPT = "training loss", "held-out loss", "kept epoch"
+TRAIN, HELD, KEPT = "training loss (solid)", "held-out loss (dashed)", "kept epoch"
 
 
 def loss_curves(*, root: Path, month: str, seed: int) -> alt.Chart:
@@ -55,6 +55,11 @@ def loss_curves(*, root: Path, month: str, seed: int) -> alt.Chart:
             color=alt.Color(
                 "kind:N",
                 scale=alt.Scale(domain=[TRAIN, HELD], range=[DATA_BLUE, BRAND_ORANGE]),
+                title=None,
+            ),
+            strokeDash=alt.StrokeDash(
+                "kind:N",
+                scale=alt.Scale(domain=[TRAIN, HELD], range=[[1, 0], [5, 4]]),
                 title=None,
             ),
         )
