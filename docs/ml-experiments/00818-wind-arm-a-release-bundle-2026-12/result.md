@@ -172,12 +172,12 @@ pins, and `libraries_not_applicable: ["holidays", "pvlib"]`), and the result is 
 `.pt` states (experiment 811's `readout.forecast`) as the reference, because experiment 814's driver
 stores no quantiles of its fits. The bundle's numpy-only `reference_check.py` rebuilds every input
 from the fixtures and must reproduce the same 13 quantiles to 1e-5, in fractions of the capacity
-scale (the contract megawatt column, which multiplies by the capacity scale, is checked to a
-looser 1e-3 MW, and the manifest records both tolerances), on three kinds of fixture run: full weather, every lead past 72 hours masked (rows on both
-sides of the cut-off, so both widening constants appear in one run), and the whole run masked. The
-per-row split of k is implemented separately in the numpy reference and in the torch reference. Each
-fixture holds the first and last stamps of its run, so the one-sided PCHIP slopes are checked. The
-write-up does not describe the fixture runs.
+scale (the contract megawatt column, which multiplies by the capacity scale, is checked to a looser
+1e-3 MW, and the manifest records both tolerances), on three kinds of fixture run: full weather,
+every lead past 72 hours masked (rows on both sides of the cut-off, so both widening constants
+appear in one run), and the whole run masked. The per-row split of k is implemented separately in
+the numpy reference and in the torch reference. Each fixture holds the first and last stamps of its
+run, so the one-sided PCHIP slopes are checked. The write-up does not describe the fixture runs.
 
 **Step 5: scoring.** The 100 stored held-out arm A fits of experiment 814 are re-read by an
 experiment 818 scorer with a per-row k (`k_masked` where the indicator is set, 1.20 elsewhere). The
