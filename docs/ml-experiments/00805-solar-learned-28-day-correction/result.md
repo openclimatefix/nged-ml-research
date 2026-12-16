@@ -102,13 +102,13 @@ headline: >-
 lessons: >-
   The ridge penalty shrinks the learned correction so far that the combiner keeps about a quarter of
   the fixed multiplier's November 2026 bias reduction (1.78 points against 6.98). Validation chose
-  the strongest penalty in the grid for 10 of 15 folds, and the validation loss was still falling
-  at that end of the grid, so a wider grid might move the result. The calendar inputs help in
+  the strongest penalty in the grid for 10 of 15 folds, and in all 10 the validation loss was
+  lowest at that end of the grid, so a wider grid might move the result. The calendar inputs help in
   November 2026 and not over the 14 months.
 take_home_message: >-
-  Correcting the solar forecast with a learned model of its own recent errors gives better-behaved
+  Correcting the solar forecast with a learned regression model of its own recent errors gives better-behaved
   forecast ranges than the fixed 28-day correction, but leaves most of the autumn under-forecast in
-  place, and it is no more accurate than the uncorrected network over the 14 months. The fixed
+  place, and it is no more accurate than the uncorrected neural network over the 14 months. The fixed
   28-day correction removes more of the bias and costs more in CRPS. A learned correction with a
   weaker ridge penalty is the next idea to test, and is not worth porting as it stands.
 production_status: not-for-production
@@ -117,29 +117,30 @@ advice:
   - >-
     Do not port the learned 28-day combiner of experiment 805 as it stands: over the 14 months its
     CRPS equals the ENS-trained network's, and in November 2026 it leaves 5.2 points more bias than
-    the fixed 28-day multiplier (contrasts C1 and C4).
+    the fixed 28-day multiplier (C1, and the K bias contrast against E0B).
   - >-
     Before testing a learned correction of recent forecast errors again, extend the ridge grid
     upward and downward, because the strongest penalty won in 10 of 15 folds and validation loss
-    was still falling there (the lambda table).
+    was lowest there in all 10 (the lambda table).
   - >-
     Compare a correction that targets autumn bias against the fixed 28-day multiplier on a month
-    whose bias persisted, because the fixed multiplier is the best arm there (November 2026, C4).
+    whose bias persisted, because the fixed multiplier is the best arm there (the November 2026 bias
+    contrast against E0B).
   - >-
     Keep the calendar inputs out of a recent-error combiner unless a test month needs them: they
     moved CRPS by 0.003 over the 14 months and by 0.125 in November 2026 (the calendar control).
 ---
 
-**We asked whether a small model, fitted to the last 28 days of a solar forecast's own errors, can
-correct that forecast better than a fixed rule can.** The forecast is a neural network that predicts
-the power of six metered solar farms from the ENS weather forecast, as 11 quantiles from the 1st to
-the 99th percentile. The fixed rule multiplies every quantile by the ratio of the farms' observed
-power to the network's median over the last 28 days. We fitted a combiner on 25 summaries of the
-recent errors and of the forecast itself. It outputs one multiplier for the level and two widening
-factors for the lower and upper quantiles. We scored it on 15 forecast months, 2025-09 to 2026-11.
-The combiner cut the autumn under-forecast by about a fifth and matched the network's accuracy over
-the 14 months, but the fixed rule removed far more of the November 2026 under-forecast. The verdict
-is `partly supported`.
+**We asked whether a small regression model, fitted to the last 28 days of a solar forecast's own
+errors, can correct that forecast better than a fixed rule can.** The forecast is a neural network
+that predicts the power of six metered solar farms from the ENS weather forecast, as 11 quantiles
+from the 1st to the 99th percentile. The fixed rule multiplies every quantile by the ratio of the
+farms' observed power to the neural network's median over the last 28 days. We fitted a combiner on
+25 summaries of the recent errors and of the forecast itself. The combiner outputs one multiplier for
+the level and two widening factors for the lower and upper quantiles. We scored it on 15 forecast
+months, 2025-09 to 2026-11. The combiner cut the autumn under-forecast by about a fifth and matched
+the neural network's accuracy over the 14 months, but the fixed rule removed far more of the November
+2026 under-forecast. The verdict is `partly supported`.
 
 ## Arms and measures
 
@@ -166,6 +167,26 @@ The conditions that failed are: CRPS gain against E0 over Y (the point is +0.01,
 better, not a tie), and the confirmation block (the K bias contrast against E0B is a loss for L).
 The Y and D facts were committed in the pull request before K was scored.
 
+**The CRPS gain against E0 comes from November 2026 alone.** Over the 14 development months L
+equals E0 (+0.010, interval -0.041 to +0.054), and that is why the condition `crps_gain_vs_E0`
+failed. In K the gain is +0.361 (0.10 to 0.52), one month in which E0's bias was 8.6 points.
+
+The registered conditions of the three upper branches, each also needing every control to pass:
+
+- **(d) `supported`:** CRPS of E0 minus L and of E0B minus L both gain over Y, the first by at least
+  +0.15; B of E0 minus L gains over D by at least +1.0; B of E0B minus L has a point of at least 0
+  and is not a loss; in K the points of the two CRPS contrasts and of B against E0 are positive and
+  B against E0B is not a loss; both calibration conditions hold; and the calendar control does not
+  cap.
+- **(e) `small gain`:** as (d), except that the CRPS gain against E0 over Y has an interval above
+  zero and a point below +0.15.
+- **(f) `partly supported`:** L is non-inferior to E0 on CRPS over Y (lower bound of E0 minus L above
+  -0.10), B of E0 minus L gains over D or CRPS of E0 minus L gains over Y, and CRPS of E0B minus L is
+  not a loss over Y, but (d) and (e) fail.
+
+L meets (f). It fails (d) and (e) on the CRPS gain against E0 (C1 below) and on the autumn bias
+against E0B (C4 below).
+
 | Block | Measure | E0 | E0B | L |
 |---|---|---|---|---|
 | Y | CRPS | 7.088 | 7.374 | 7.078 |
@@ -185,13 +206,14 @@ minus L over D: +1.171 (+0.822 to +1.507). C4 is B of E0B minus L over D: -0.856
 **Confirmation in K, comparison minus L, at 97.5%.** CRPS E0 minus L is +0.361 (+0.101 to +0.516).
 CRPS E0B minus L is +0.422 (-0.239 to +1.192). B of E0 minus L is +1.780 (+1.548 to +1.986). B of
 E0B minus L is -5.202 (-6.905 to -0.315). In K the mean error of the median is -8.63 for E0, -1.65
-for E0B, and -6.85 for L, so all three arms forecast too low.
+for E0B, and -6.85 for L, so all three arms forecast too low. **These K results come from one month,
+so they may not repeat.**
 
 ![Monthly mean error of the median for E0, E0B, and L](monthly-error.svg)
 
-**E0B follows the monthly error most closely only when the bias persists.** In 2026-04 E0B
-over-corrects to -8 points while E0 is near 0, because the March error did not carry over. L's
-monthly error stays close to E0's, because the ridge penalty keeps the weights small.
+**E0B corrects the persistent autumn error and overshoots when the error reverses.** In 2026-03
+the median is too high by 8.4 points for E0, 8.1 for L, and 4.5 for E0B. In 2026-04 E0B's mean error
+is -8.0, while E0's is +0.1 and L's is -2.3.
 
 ## Calibration, controls, and variants
 
@@ -221,8 +243,9 @@ L-late has the lowest CRPS of the combiners (6.264, against 6.286 for L).
   directions on the two measures.
 - **Leave-one-farm-out (trigger 4).** Dropping each of the six farms in turn changed the class of
   no CRPS contrast on K or Y. The K CRPS contrast against E0 stayed between +0.232 and +0.435, and
-  the K bias contrast against E0B stayed between -5.44 and -4.68. The Y CRPS contrast against E0
-  stayed at -0.021 to +0.031 and changed sign in 2 of 6 drops.
+  the K bias contrast against E0B stayed between -5.44 and -4.68, but its interval reaches zero
+  when the first farm is dropped (upper bound +0.083) and when the fourth is dropped (+0.276). The
+  Y CRPS contrast against E0 stayed at -0.021 to +0.031 and changed sign in 2 of 6 drops.
 - **Triggers.** Trigger 4 did not fire. Trigger 5 fires on K only: the L-nocal control moves CRPS by
   0.125, above its 95% half-width of about 0.10, and the Y gap is zero. Triggers 1, 2, 3, and 7 did
   not fire, and trigger 6 was not evaluated, because K is one month and its interval is wider by
@@ -236,19 +259,27 @@ L-late has the lowest CRPS of the combiners (6.264, against 6.286 for L).
   2026-10. The last-50-step change exceeded 1e-3 in 2 of 15 L fits, 0 of 15 L-bias fits, 3 of 15
   L-nocal fits, and 5 of 9 L-late fits (10 in all). The unconverged fits are in the stored fold
   files and are not dropped.
-- **Missing figures.** The page has no day-ahead or 14-day example forecast plot, because the
-  private farm series and the plotting code were not rebuilt for this experiment. A reader who
-  needs one should ask for it as a follow-up.
+- **No example forecast plot is shown.** The page has no day-ahead or 14-day forecast plot against
+  observed power, so a reader cannot see here how the bands widen with lead time.
 
 ![Training and validation loss of one L fit](loss.svg)
 
-**Lambda was the top of the grid for most folds.** L chose lambda = 10 in 10 of 15 folds (0.1 in 3,
-1 in 2); L-bias chose 10 in 14 folds, L-nocal 10 in 7, and L-late 10 in 6 of 9. In every fold that
-chose lambda = 10, no weight exceeded 0.05. The largest absolute weight of any chosen L fit was
-0.144. These two facts point at a combiner that the penalty holds close to E0 (L is nearly E0 plus a
-small level correction), and a wider upward grid is a follow-up for the maintainer, not part of this
-experiment.
-The grid stayed as registered.
+**Lambda was the top of the grid for most folds.** The table counts the folds that chose each
+lambda, and gives L's validation loss (mean pinball loss, points of capacity) averaged over its 15
+folds.
+
+| lambda | L | L-bias | L-nocal | L-late | L mean validation loss |
+|---|---|---|---|---|---|
+| 0.01 | 0 | 1 | 2 | 0 | 3.567 |
+| 0.1 | 3 | 0 | 4 | 2 | 3.564 |
+| 1 | 2 | 0 | 2 | 1 | 3.543 |
+| 10 | 10 | 14 | 7 | 6 | 3.500 |
+
+In all 10 folds where L chose lambda = 10, its validation loss at 10 was lower than at 1. In every
+fold that chose lambda = 10, no weight exceeded 0.05, and the largest absolute weight of any chosen
+L fit was 0.144. These facts point at a combiner that the penalty holds close to E0 (L is nearly E0
+plus a small level correction). A wider grid is a follow-up for the maintainer; the grid stayed as
+registered.
 
 ## Production port
 
@@ -260,37 +291,34 @@ window has fewer than 50 daylight half-hours or is more than 7 days stale.
 
 ## Data bugs found and how they were corrected
 
-- **Float32 accumulation in experiment 795's E0B ratio.** `trailing_ratios` sums float32 observed
-  power with a float32 cumulative sum, so its log ratio carries an error of at most 4.3e-5. The
-  known-answer check found it. This experiment scores 795's published E0B unchanged and sets the
-  tolerance of that check to 1e-4. With the sum cast to float64 the difference is 5.6e-17.
-- **Float32 observed power in the brute-force check.** The check first failed at 2.5e-7 against a
-  tolerance of 1e-8 because `obs_mw` is float32. The tolerance is now 1e-5, and a window shifted by
-  one half-hour differs by up to 0.029, so the check still detects a wrong window.
-- **A farm with a 49-day gap in observed power around the start of the scored period.** Its
-  28-day window fails the 50-half-hour floor, so 1,959 rows (0.29% of Y and 1.08% of D, all in D) are
-  served as E0. No row is dropped.
-- **Farm-months with under 80% of the median monthly count of observed half-hours.** There are 32
-  across the six farms: five or six farms in each month from 2024-10 to 2025-02, and a single farm in
-  each of 2024-06, 2025-03, and 2025-08. They enter the early training windows. The combiner reads
-  fewer half-hours there, and the 50-half-hour floor protects the features.
-- **Windows that differ from experiment 795's E0B window.** Because the extra refits feed windows
-  that 795 built from its own refits only, 2.4% of Y rows (8.9% of D rows) have a 28-day window that
-  differs from E0B's. None of K does.
-- **One extra refit above the flag line.** The extra refit of 2025-03 has CRPS 10.84, above the
-  10.4 flag line and below the 13.9 drop line, so it was kept and is listed here. No refit was
-  dropped.
-- **An empty 28-day window crashed the brute-force check.** The check took a mean of an empty
-  window for the farm with the gap. The check now guards the empty case, and a unit test covers it.
-  The fix was reviewed before any score ran.
+- **Float32 sum in experiment 795's E0B ratio.** `trailing_ratios` sums float32 observed power with a
+  float32 cumulative sum, so the log ratio of its E0B carries an error of at most 4.3e-5. The
+  known-answer check detects it. This experiment scores experiment 795's published E0B unchanged,
+  and the check's tolerance is 1e-4. With the sum cast to float64 the difference is 5.6e-17.
+- **Float32 observed power in the brute-force check.** `obs_mw` is float32, so the rebuild of the
+  features differs from the stored features by up to 2.2e-7. The check's tolerance is 1e-5. A window
+  shifted by one half-hour differs by up to 0.029, so the check still detects a wrong window.
+- **A farm with a 49-day gap in observed power at the start of the scored period.** Its 28-day window
+  fails the 50-half-hour floor, so 1,959 rows (0.29% of Y and 1.08% of D, all in D) are served as E0.
+  No row is dropped.
+- **32 farm-months with under 80% of the median monthly count of observed half-hours.** Five or six
+  farms fall below the line in each month from 2024-10 to 2025-02, and one farm in each of 2024-06,
+  2025-03, and 2025-08. The 50-half-hour floor stops a sparse window from producing a feature.
+- **Windows that differ from experiment 795's E0B window.** The extra refits feed windows that
+  experiment 795 built from its own refits only, so 2.4% of Y rows (8.9% of D rows) have a 28-day
+  window that differs from E0B's. No K row does.
+- **One extra refit above the flag line.** The extra refit of 2025-03 has CRPS 10.84, above the 10.4
+  flag line and below the 13.9 drop line. It is kept, and no refit is dropped.
+- **An empty 28-day window.** The brute-force check takes a mean over a window that is empty for the
+  farm with the gap. The check guards the empty case, and a unit test covers it.
 
 ## Review findings answered or accepted
 
-Three Opus plan and code reviews of experiment 805 found 3 blockers and 19 should-fix items. All
-were fixed except 11 nits, each listed with its reason in the plan's earlier version and accepted
-because a `.py` edit would void the review markers and none could produce a wrong number. The
-plan, with the verdict mapping and the prediction, was committed with status `planned` before any
-fit.
+Fresh Opus agents reviewed the plan and the code before any score. They found 3 blockers and 19
+should-fix items, and every one is fixed. Eleven minor items are accepted without a fix, because none
+can produce a wrong number: for example, a docstring that overstates what a check recomputes, and a
+`timeout` command without a kill-after option. The plan, with the verdict mapping and the
+prediction, was committed with status `planned` before any fit.
 
 ## Method
 

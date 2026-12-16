@@ -1,8 +1,9 @@
 """Draw the two figures of experiment 805's write-up from the stored facts and fold files.
 
 Run: `.venv/bin/python ml-experiments/00805-solar-learned-28-day-correction/e00805_figures.py`.
-Reads `scores/facts_dev.json`, `scores/facts_confirm.json`, and `combiner/L/fold=2026-10.json`, all
-aggregates, and writes two SVG files beside the write-up.
+Reads `scores/facts_dev.json`, `scores/facts_confirm.json`, and `combiner/L/fold=2026-10.json`,
+which hold no per-farm series, and writes two SVG files beside the write-up. The loss figure draws the
+last blocked-validation fit of the lambda the fold chose, not the fold's final fit.
 """
 
 import json
@@ -35,16 +36,27 @@ ARM_ORDER: Final[list[str]] = list(ARM_LABELS.values())
 
 
 def month_rows() -> list[dict[str, object]]:
-    """Return one row per arm and scored month with the signed mean error of the median."""
-    rows: list[dict[str, object]] = []
+    """Return one row per arm and scored month with the signed mean error of the median.
+
+    The confirm facts repeat the months of the dev facts, so each (arm, month) is kept once, and the
+    two copies must agree.
+
+    Returns:
+        The rows of the chart's data.
+    """
+    errors: dict[tuple[str, str], float] = {}
     for name in ("facts_dev.json", "facts_confirm.json"):
         facts = json.loads((DATA_DIR / "scores" / name).read_text())
         for arm, by_month in facts["per_month"].items():
+            if arm not in ARM_LABELS:
+                continue
             for month, entry in by_month.items():
-                if arm not in ARM_LABELS:
-                    break
-                rows.append({"arm": ARM_LABELS[arm], "month": month, "error": entry["E"]})
-    return rows
+                previous = errors.setdefault((arm, month), entry["E"])
+                assert abs(previous - entry["E"]) < 1e-9, (arm, month)
+    return [
+        {"arm": ARM_LABELS[arm], "month": month, "error": error}
+        for (arm, month), error in sorted(errors.items())
+    ]
 
 
 def error_chart() -> alt.LayerChart:
@@ -60,7 +72,7 @@ def error_chart() -> alt.LayerChart:
     )
     lines = (
         alt.Chart(data)  # ty: ignore[missing-attribute]
-        .mark_line(point=True, strokeWidth=2)
+        .mark_line(strokeWidth=2)
         .encode(
             x=alt.X(
                 "month:O", title="Origin month (2025-09 to 2026-11)", axis=alt.Axis(labelAngle=-60)
@@ -91,7 +103,8 @@ def error_chart() -> alt.LayerChart:
 def loss_chart() -> alt.LayerChart:
     """Return the loss figure of the final L fit of one fold: training solid, validation dashed."""
     fold = json.loads((DATA_DIR / "combiner" / "L" / f"fold={LOSS_FOLD}.json").read_text())
-    chosen = fold["validation_loss_by_lambda"][str(fold["lambda"])]["loss_history_last_block"]
+    chosen_lambda = fold["lambda"]
+    chosen = fold["validation_loss_by_lambda"][str(chosen_lambda)]["loss_history_last_block"]
     every = chosen["step_every"]
     rows = []
     for kind, key in (("Training", "train"), ("Validation", "validation")):
@@ -125,7 +138,7 @@ def loss_chart() -> alt.LayerChart:
             height=200,
             title=alt.TitleParams(
                 [
-                    f"Loss of the fit that chose lambda for L, fold of {LOSS_FOLD} (lambda = 1)",
+                    f"Loss of L, fold of {LOSS_FOLD}, last validation fit, lambda = {chosen_lambda:g}",
                     f"Rows before {chosen['block']}; solid: training, dashed: {chosen['block']}",
                 ],
                 anchor="start",
