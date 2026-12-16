@@ -804,7 +804,8 @@ again, and multiply by `capacity_scale_mw` of `farms.json`.
 `components/wind_s/climatology/<time_series_id>.parquet` is experiment 811's per-farm
 month-by-half-hour table. It serves only the half-hours beyond the
 last lead of a run that is a day old (leads of 347.5 to 371.5 hours), and it is not a fallback for
-missing weather.
+missing weather. No experiment has scored the network beyond 347.5 hours, so those leads are
+served by the table and are untested for the network, and the lead input is not clamped.
 
 **The network's lead input uses the 09:00 UTC stamp.** `config.json` states each input column's
 formula under `network_input_columns` and `network_lead_hours`. The contract's lead is measured from
