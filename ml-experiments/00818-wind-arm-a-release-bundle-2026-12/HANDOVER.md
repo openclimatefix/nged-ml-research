@@ -1,0 +1,14 @@
+# Experiment 818 handover
+
+- **State (2026-12-16):** arm A (fixed fill plus indicator), per the maintainer's decision, not arm B. The plan is
+  in PR 568 and under the manager's Opus review. Code is written, passes `ruff` and `ty`, and the
+  CPU self-check passes. **No fit, GPU job, or held-out read has run.**
+- **Order:** manager's markers (`code_review`, `fixed_code_review`, `smoke_review`) in the data
+  folder's `review/`, then `e00818_smoke.sh`, then `e00818_phases.sh seed_shift dev_fit choose_k`,
+  then `release`, `forecast`, `report`, `export`. The phases script refuses without markers.
+- **Reuse:** the release fits run experiment 814's `e00814_fit.py` unedited. The manager's read-only
+  reuse verdict covers experiment 814's and 811's files; markers hash only this folder.
+- **Still to write:** charts (loss curves of one refit and seed; coverage and width against the share
+  missing; the k curve), the write-up, and the theme plan row update at the finished commit.
+- **Message the manager** with the smoke bundle's path and manifest format before the release fits end.
+  The wind production session has the format (kind `wind_farm_nn_v2`).
