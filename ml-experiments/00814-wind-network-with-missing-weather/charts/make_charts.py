@@ -29,14 +29,20 @@ import polars as pl
 OUT_DIR: Final[Path] = Path(__file__).resolve().parents[3] / "docs" / "ml-experiments" / paths.SLUG
 WIDTH_PX: Final[int] = 560
 NAMES: Final[tuple[str, str, str]] = (
-    "Arm A: fill value (input masking)",
+    "Arm A: fill value",
     "Arm B: weather climatology",
     "Fallback: power climatology",
 )
+SHARE_NAMES_ALL: Final[tuple[str, str, str]] = (
+    NAMES[0],
+    NAMES[1],
+    "Fallback: 811 network on full weather, power climatology if missing",
+)
 COLOURS: Final[tuple[str, str, str]] = (ocf.DATA_BLUE, ocf.BRAND_ORANGE, ocf.BLACK_1)
 DASHES: Final[tuple[list[int], ...]] = ([1, 0], [1, 0], [5, 4])
+GAP_TITLE: Final[str] = "Network minus fallback score (points; below 0 is better)"
 GAP_SCALE: Final = alt.Scale(domain=[-0.3, 0.6], nice=False)
-SHARE_NAMES: Final[tuple[tuple[str, int], ...]] = (
+SHARE_POINTS: Final[tuple[tuple[str, int], ...]] = (
     ("S0", 0),
     ("S3_25", 25),
     ("S3_50", 50),
@@ -80,8 +86,8 @@ def share_frame(*, d: dict[str, np.ndarray]) -> pl.DataFrame:
     """Return band width and coverage against the share of runs with missing weather."""
     masks = scoring.scenario_masks(lead_hours=d["lead"], run_uniform=d["uniform"])
     records = []
-    for scenario, share in SHARE_NAMES:
-        for name, fc in zip(NAMES, systems(d=d, mask=masks[scenario]), strict=True):
+    for scenario, share in SHARE_POINTS:
+        for name, fc in zip(SHARE_NAMES_ALL, systems(d=d, mask=masks[scenario]), strict=True):
             stats = scoring.stats(actual=d["actual"], forecast=fc)
             records.append(
                 {
@@ -122,30 +128,43 @@ def day_frame(*, d: dict[str, np.ndarray]) -> pl.DataFrame:
     return pl.DataFrame(records)
 
 
-def encodings() -> tuple[alt.Color, alt.StrokeDash]:
+def encodings(
+    *, names: tuple[str, ...] = NAMES, show_legend: bool = True
+) -> tuple[alt.Color, alt.StrokeDash]:
     """Return the shared colour and dash encodings, so the legend glyphs match the lines."""
-    legend = alt.Legend(
-        title=None,
-        orient="top",
-        direction="vertical",
-        symbolType="stroke",
-        symbolStrokeWidth=3,
-        labelLimit=420,
+    legend = (
+        alt.Legend(
+            title=None,
+            orient="top",
+            direction="vertical",
+            symbolType="stroke",
+            symbolStrokeWidth=3,
+            labelLimit=520,
+        )
+        if show_legend
+        else None
     )
     colour = alt.Color(
-        "system:N", scale=alt.Scale(domain=list(NAMES), range=list(COLOURS)), legend=legend
+        "system:N", scale=alt.Scale(domain=list(names), range=list(COLOURS)), legend=legend
     )
     dash = alt.StrokeDash(
-        "system:N", scale=alt.Scale(domain=list(NAMES), range=list(DASHES)), legend=legend
+        "system:N", scale=alt.Scale(domain=list(names), range=list(DASHES)), legend=legend
     )
     return colour, dash
 
 
 def lines(
-    *, frame: pl.DataFrame, x: alt.X, y: alt.Y, title: str, height: int = 170
+    *,
+    frame: pl.DataFrame,
+    x: alt.X,
+    y: alt.Y,
+    title: str,
+    height: int = 170,
+    names: tuple[str, ...] = NAMES,
+    show_legend: bool = True,
 ) -> alt.LayerChart:
     """Return lines with points for each system."""
-    colour, dash = encodings()
+    colour, dash = encodings(names=names, show_legend=show_legend)
     base = alt.Chart(frame).encode(x=x, y=y, color=colour, strokeDash=dash)
     return alt.layer(  # ty: ignore[invalid-explicit-return]
         base.mark_line(strokeWidth=2, aria=False),  # ty: ignore[invalid-argument-type]
@@ -188,6 +207,7 @@ def share_chart(*, frame: pl.DataFrame) -> alt.VConcatChart:
         x=x,
         y=alt.Y("width:Q", title=width_title, scale=alt.Scale(zero=False)),
         title="Band width, 5% to 95% band (wider means less certain)",
+        names=SHARE_NAMES_ALL,
     )
     bottom = alt.layer(
         lines(
@@ -195,6 +215,8 @@ def share_chart(*, frame: pl.DataFrame) -> alt.VConcatChart:
             x=x,
             y=alt.Y("coverage:Q", title=cov_title, scale=alt.Scale(domain=[88, 100])),
             title="Share of readings inside the band (target 90%)",
+            names=SHARE_NAMES_ALL,
+            show_legend=False,
         ),
         rule_layer(value=90, label="Target 90%", y_title=cov_title, domain=[88, 100]),
     ).resolve_scale(y="shared")
@@ -210,6 +232,14 @@ def share_chart(*, frame: pl.DataFrame) -> alt.VConcatChart:
     )
 
 
+GAP_LEGEND_NAMES: Final[tuple[str, str]] = (
+    "Zero: fallback's score",
+    "Pass limit: +0.50",
+)
+GAP_LEGEND_COLOURS: Final[tuple[str, str]] = (ocf.BLACK_1, ocf.BLACK_2)
+GAP_LEGEND_DASHES: Final[tuple[list[int], list[int]]] = ([1, 0], [2, 3])
+
+
 def day_chart(*, frame: pl.DataFrame) -> alt.VConcatChart:
     """Draw, per lead day with the whole run missing, the score gap to the fallback and coverage."""
     x = alt.X(
@@ -218,51 +248,83 @@ def day_chart(*, frame: pl.DataFrame) -> alt.VConcatChart:
         axis=alt.Axis(values=[1, 3, 5, 7, 9, 11, 13, 14]),
         scale=alt.Scale(domain=[0.5, 14.5], nice=False),
     )
-    colour, _ = encodings()
+    arm_names = list(NAMES[:2])
+    arm_legend = alt.Legend(
+        title=None,
+        orient="top",
+        direction="vertical",
+        symbolType="circle",
+        symbolSize=80,
+        labelLimit=520,
+    )
+    colour = alt.Color(
+        "system:N",
+        scale=alt.Scale(domain=arm_names, range=list(COLOURS[:2])),
+        legend=arm_legend,
+    )
+    bar_colour = alt.Color(
+        "system:N",
+        scale=alt.Scale(domain=arm_names, range=list(COLOURS[:2])),
+        legend=None,
+    )
+    offset = alt.XOffset("system:N", scale=alt.Scale(domain=arm_names, range=[-6, 6]))
     gaps = frame.filter(pl.col("gap").is_not_null())
+    gap_y = alt.Y(
+        "gap:Q",
+        title=GAP_TITLE,
+        scale=GAP_SCALE,
+    )
     bars = (
         alt.Chart(gaps)  # ty: ignore[missing-attribute]
         .mark_rule(strokeWidth=2, aria=False)
         .encode(
             x=x,
-            y=alt.Y(
-                "low:Q",
-                title="Network minus fallback score (points; below 0 is better)",
-                scale=GAP_SCALE,
-            ),
+            xOffset=offset,
+            y=alt.Y("low:Q", scale=GAP_SCALE, title=GAP_TITLE),
             y2="high:Q",
-            color=colour,
+            color=bar_colour,
         )
     )
     dots = (
         alt.Chart(gaps)  # ty: ignore[missing-attribute]
         .mark_point(filled=True, size=45, aria=False)
-        .encode(x=x, y=alt.Y("gap:Q", scale=GAP_SCALE), color=colour)
+        .encode(x=x, xOffset=offset, y=gap_y, color=colour)
     )
-    margin = pl.DataFrame({"y": [paths.P1_MARGIN]})
-    margin_rule = (
-        alt.Chart(margin)  # ty: ignore[missing-attribute]
-        .mark_rule(strokeDash=[5, 4], color=ocf.BLACK_2, aria=False)
-        .encode(y=alt.Y("y:Q", scale=GAP_SCALE))
+    rule_legend = alt.Legend(
+        title=None, orient="top", symbolType="stroke", symbolStrokeWidth=2, labelLimit=520
     )
-    zero_rule = (
-        alt.Chart(pl.DataFrame({"y": [0.0]}))  # ty: ignore[missing-attribute]
-        .mark_rule(color=ocf.BLACK_1, aria=False)
-        .encode(y=alt.Y("y:Q", scale=GAP_SCALE))
+    rule_frame = pl.DataFrame({"rule": list(GAP_LEGEND_NAMES), "y": [0.0, paths.P1_MARGIN]})
+    rules = (
+        alt.Chart(rule_frame)  # ty: ignore[missing-attribute]
+        .mark_rule(strokeWidth=1.5, aria=False)
+        .encode(
+            y=alt.Y("y:Q", scale=GAP_SCALE),
+            stroke=alt.Stroke(
+                "rule:N",
+                scale=alt.Scale(domain=list(GAP_LEGEND_NAMES), range=list(GAP_LEGEND_COLOURS)),
+                legend=rule_legend,
+            ),
+            strokeDash=alt.StrokeDash(
+                "rule:N",
+                scale=alt.Scale(domain=list(GAP_LEGEND_NAMES), range=list(GAP_LEGEND_DASHES)),
+                legend=rule_legend,
+            ),
+        )
     )
-    top = alt.layer(zero_rule, margin_rule, bars, dots).properties(
-        width=WIDTH_PX - 90,
-        height=170,
-        title=alt.TitleParams(
-            [
-                "Score gap to the fallback: 0 is the fallback's score; dashed line is the +0.50",
-                "pass limit; each bar is a 95% interval",
-            ],
-            anchor="start",
-            fontWeight="bold",
-            fontSize=13,
-            offset=4,
-        ),
+    top = (
+        alt.layer(rules, bars, dots)
+        .resolve_scale(color="independent", stroke="independent", strokeDash="independent")
+        .properties(  # ty: ignore[missing-attribute, invalid-argument-type]
+            width=WIDTH_PX - 90,
+            height=170,
+            title=alt.TitleParams(
+                "Score gap to the fallback, each dot with its 95% interval",
+                anchor="start",
+                fontWeight="bold",
+                fontSize=13,
+                offset=4,
+            ),
+        )
     )
     cov_title = "Readings inside the band (%)"
     bottom = alt.layer(
@@ -270,7 +332,11 @@ def day_chart(*, frame: pl.DataFrame) -> alt.VConcatChart:
             frame=frame,
             x=x,
             y=alt.Y("coverage:Q", title=cov_title, scale=alt.Scale(domain=[85, 100])),
-            title="Share of readings inside the 5% to 95% band (target 90%)",
+            title=(
+                "Share of readings inside the 5% to 95% band "
+                "(target 90%; dashed black is the fallback)"
+            ),
+            show_legend=False,
         ),
         rule_layer(value=90, label="Target 90%", y_title=cov_title, domain=[85, 100]),
     ).resolve_scale(y="shared")
