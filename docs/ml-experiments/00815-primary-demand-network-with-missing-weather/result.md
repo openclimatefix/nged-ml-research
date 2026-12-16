@@ -40,21 +40,25 @@ decision_rule: >-
   to 24, 24 to 72, 72 to 168, 168 to 336 hours). For a score cell the statistic is the paired
   difference (arm minus C) of the pooled CRPS of the 3-seed ensemble, as a share of C's score,
   with a 95% interval from a week-block bootstrap over the pooled folds. The margin m of a cell is
-  the larger of 1% and the largest absolute seed-paired difference observed in that cell (the
-  three differences A_s minus C_s of seeds 0 to 2), which measures the seed noise. A cell passes
-  if the interval's upper end is at most +m, fails if its lower end exceeds +m, and is unresolved
-  otherwise. An arm passes the masked-row test if every masked cell passes, and passes the full-
-  weather test if every full-weather cell passes. An arm passes the calibration test if, on masked
-  rows at every lead band and for every pattern family, the 5% to 95% band holds 85% to 95% of
-  readings and the shares above q99 and below q01 are each at most 2%. An arm passes the widening
-  test under Method, widening statistic. Verdict map, in order. `invalid` if a gate fails;
-  `refuted` if, for both A and B, two or more masked cells fail; `supported` if A or B passes all
-  four tests; `partly supported` if an arm passes the masked-row and full-weather tests and fails
-  calibration or widening; `inconclusive` otherwise, which includes any case with an unresolved
-  cell. A is preferred to B whenever A passes all four tests and the paired difference of A minus
-  B on masked rows has an upper end of at most +1% of B's score, because serving A needs no
-  climatology table in the bundle. The 1% margin is the smallest difference worth carrying the
-  table, since the table adds one file and a lookup to the bundle and nothing else.
+  the larger of 1% and the largest scatter of the seed-paired differences about their mean, max
+  over seeds s of |d_s minus mean of d|, where d_s is arm minus C for seed s (seeds 0 to 2) as a
+  share of C's score in that cell; the scatter measures the seed noise and does not grow with the
+  effect itself. A cell of a cut-off pattern scores only the rows at or after the cut-off (the
+  rows the pattern masks), the short run is the cut-off at 120 hours, and the full-weather rows of
+  each lead band form their own cell. A cell passes if the interval's upper end is at most +m,
+  fails if its lower end exceeds +m, and is unresolved otherwise. An arm passes the masked-row
+  test if every masked cell passes, and passes the full- weather test if every full-weather cell
+  passes. An arm passes the calibration test if, on masked rows at every lead band and for every
+  pattern family, the 5% to 95% band holds 85% to 95% of readings and the shares above q99 and
+  below q01 are each at most 2%. An arm passes the widening test under Method, widening statistic.
+  Verdict map, in order. `invalid` if a gate fails; `refuted` if, for both A and B, two or more
+  masked cells fail; `supported` if A or B passes all four tests; `partly supported` if an arm
+  passes the masked-row and full-weather tests and fails calibration or widening; `inconclusive`
+  otherwise, which includes any case with an unresolved cell. A is preferred to B whenever A
+  passes all four tests and the paired difference of A minus B on masked rows has an upper end of
+  at most +1% of B's score, because serving A needs no climatology table in the bundle. The 1%
+  margin is the smallest difference worth carrying the table, since the table adds one file and a
+  lookup to the bundle and nothing else.
 benchmark: >-
   Control C: experiment 786's recipe, trained on full weather, scored with today's fallback on
   masked rows (every weather input set to 0, the standardised training mean) and unchanged on
@@ -79,7 +83,8 @@ adopted_in: none
 missing weather, so that the production service needs no special case for a failed ensemble
 download.** The question comes from production's issue 1776. Today the service handles a missing
 weather run by setting every weather input to 0, which is the training mean after standardisation.
-The network never saw that input in training, and its band was not made wider. This page is the plan,
+The network never saw that input in training, and its band was not made wider. This page is the
+plan,
 fixed before any fit. The results sections stay empty until the fits finish.
 
 ## What the production fallback does
@@ -127,7 +132,8 @@ training stages and at scoring time, so the scaler never touches a mask or an in
   climatological spread of the ensemble, not the spread of the mean over years.
 
 **The mask draw.** A mask belongs to one run, which is one Primary at one forecast origin, so every
-half-hour of the run shares its mask. The draw is a hash of (seed, epoch, Primary, origin day), so
+half-hour of the run shares its mask. The draw is a hash of (seed, epoch, Primary, origin
+half-hour index; the recipe has one origin per Primary per day, at 09:00), so
 every epoch redraws it. Half of the runs are masked. Of the masked runs, 40% are whole-run masks
 and 60% are leads-past-a-cut-off masks, with the cut-off drawn uniformly from 1 to 339 hours (the
 rows run to 338.5 hours, and a cut-off under 1 hour would be a whole run, so it is excluded). The
@@ -153,7 +159,8 @@ under 2 CPU-hours in total and needs under about 150 lines of new code. Otherwis
 and scores the other patterns.
 
 **Folds are single-cutoff final-test folds in the machinery of experiment 620.** In priority order
-they are 2026-01 (the coldest month, so the control is not flattered by low heating demand), 2026-10,
+they are 2026-01 (the coldest month, so the control is not flattered by low heating demand),
+2026-10,
 2026-08, 2026-11, 2026-09, and 2026-07. Each fold trains on data before its first day, with the
 held-out power hidden in the training phase, so no held-out month is in any training window.
 Folds are added in that order while the projected total stays under 8.5 GPU-process-hours. The
@@ -187,10 +194,16 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
   width under full weather, with a week-block interval for the ratio whose lower end exceeds 1, and
   (b) across the five masked patterns ordered by missing share (cut-off 240, 168, 72, 24, whole
   run), the mean width never falls from one pattern to the next, for each of A and B. The same
-  check is run at lead band 72 to 168 hours with the patterns that mask it.
+  check is run at lead band 72 to 168 hours with the patterns that mask the whole band (cut-off
+24, cut-off 72, and whole run).
 - **Calibration and bias.** Coverage of the 5% to 95% band and the shares above q99 and below q01
   are reported per arm, pattern, and lead band. The result page reports the mean forecast error
   beside each contrast, and the median minus the mean forecast per Primary.
+- **Smoke numbers.** The smoke check scored held-out rows of fold 2026-10 after one epoch of
+  training. Nobody reads or reports those numbers, and the score outputs were deleted.
+- **Margin definition.** The margin m was changed from the largest absolute seed-paired difference
+  to the scatter of the differences about their mean, before any fold was scored, because the
+  first definition grew with the effect and made `refuted` unreachable.
 - **Calendar and lagged power stay live under every pattern.** A check asserts that columns 14 to
   45 are bitwise equal before and after the mask, and a plot shows the median forecast at leads
   under 24 hours with the weather missing against the control's.
@@ -208,12 +221,17 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
   so neither is a bitwise anchor. The gate reports the mean absolute difference of the median in
   points of capacity. If the anchor is within 0.1 points the gate passes; if it is not, the page
   says no exact anchor exists and the manager is told before the scored numbers are used.
-- **G2, input columns.** C's tensors are bitwise equal to the unmodified chain's.
+- **G2, arm C is unmodified.** The code asserts that `e.train` and `e.apply_dropout` are
+  experiment 786's own functions when arm C runs, so C's training tensors are the recipe's by
+  construction, and that the full-weather pattern leaves every scoring matrix bitwise unchanged.
 - **G3, leakage.** The origin weather run is not after the origin, as `build_test` asserts, for
   each pattern; the climatology uses only rows before the fold's first day.
 - **G4, live columns.** Columns 14 to 45 are unchanged by the mask.
-- **G5, mask draw.** The share of masked runs is 50% within 1 point, and the pattern shares are
-  within 2 points of 40% and 60%.
+- **G5, mask draw.** At epoch 0 of every stage and seed, over the unique (Primary, origin) runs of
+  the training rows, the share of masked runs is 50% within 1.5 points and the whole-run share of
+  the masked runs is 40% within 4 points; the code logs both and asserts them.
+- **G6, valid index.** In training and in scoring, the valid half-hour index derived from the
+  origin index and the lead column equals the stored target index of every row.
 - **Audit triggers.** An audit runs if any cell's seed-paired differences disagree in sign, if the
   coverage of any arm on full-weather rows falls outside 80% to 98%, or if a result contradicts an
   earlier page.

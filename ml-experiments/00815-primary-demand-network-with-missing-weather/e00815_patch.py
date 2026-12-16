@@ -1,4 +1,4 @@
-# ruff: noqa: ANN001, ANN202, D103, E501, N812, PLR0912, PLR0915
+# ruff: noqa: ANN001, ANN202, D103, E501, N812, PLR0912, PLR0915, PT018
 """Experiment 815: patch experiment 574's module with masked training and pattern scoring.
 
 `install(e=..., arm=..., fold=...)` is called by `e00815_k1.py` after the recipe is set up.
@@ -49,6 +49,8 @@ def mixture_quantiles_at(*, levels, log_w, mean, std) -> torch.Tensor:
 def install(*, e, arm: str, fold) -> None:
     assert arm in {"C", "A", "B"}
     c, f = e.c, e.f
+    original_train, original_apply = e.train, e.apply_dropout
+    assert c.prep422.STEP_US == 1_800_000_000, "the grid step must be 30 minutes"
     month = fold.FINAL_MONTH
     grid_start_us = c.prep422.GRID_START_US
     step_us = c.prep422.STEP_US
@@ -81,6 +83,20 @@ def install(*, e, arm: str, fold) -> None:
 
     # --- training ------------------------------------------------------------------------------
     if arm in {"A", "B"}:
+        _refit_tensors = e.LagGpuMonth.refit_tensors
+
+        def refit_tensors(self, *, refit, shift_z=None):
+            STATE["target"] = torch.as_tensor(np.asarray(self.mr.target_idx[refit.index]))
+            return _refit_tensors(self, refit=refit, shift_z=shift_z)
+
+        e.LagGpuMonth.refit_tensors = refit_tensors
+        _pretrain_b1 = e.pretrain_b1_columns
+
+        def pretrain_b1_columns(*, month, pre):
+            STATE["target"] = torch.as_tensor(np.asarray(pre.target_idx))
+            return _pretrain_b1(month=month, pre=pre)
+
+        e.pretrain_b1_columns = pretrain_b1_columns
         _apply_dropout = e.apply_dropout
 
         def apply_dropout(*, x, origin_idx, seed):
@@ -134,6 +150,22 @@ def install(*, e, arm: str, fold) -> None:
             max_epochs = min(max_epochs, int(os.environ.get("E00815_SMOKE_EPOCHS", max_epochs)))
             origin = STATE["origin"]
             assert len(origin) == len(x), "origin index not aligned with the training rows"
+            target = STATE["target"].to(device).long()
+            assert len(target) == len(x), "target index not aligned with the training rows"
+            assert bool((valid_of(origin=origin, x=x) == target).all()), (
+                "the valid index from the lead column differs from the row's target index"
+            )
+            key = p.long() * 1_000_003 + origin
+            runs = torch.unique(key)
+            dr = M.draw(primary=runs // 1_000_003, origin=runs % 1_000_003, seed=seed, epoch=0)
+            masked_share = float((dr.mode > 0).float().mean())
+            whole_share = float((dr.mode == 1).float().sum() / max(1, int((dr.mode > 0).sum())))
+            print(
+                f"mask draw (gate G5): {len(runs):,} runs, masked share {masked_share:.4f}, whole-run share of masked {whole_share:.4f}",
+                flush=True,
+            )
+            assert abs(masked_share - M.P_MASKED) < 0.015, "masked share of runs is not 50%"
+            assert abs(whole_share - M.P_WHOLE) < 0.04, "whole-run share of masked runs is not 40%"
             if arm == "B":
                 is_ft = model.stage == "ft"
                 n_pri = int(model.embedding.num_embeddings)
@@ -322,6 +354,10 @@ def install(*, e, arm: str, fold) -> None:
         e.CTX["extra"] = extra
         return frame
 
+    if arm == "C":
+        assert e.train is original_train and e.apply_dropout is original_apply, (
+            "arm C must be experiment 786's recipe unchanged (gate G2)"
+        )
     f.window_frame = window_frame
     e.window_frame = window_frame
     print(

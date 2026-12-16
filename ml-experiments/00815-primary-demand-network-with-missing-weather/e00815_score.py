@@ -73,6 +73,7 @@ def main(arms_dir: Path, out_dir: Path, months: list[str]) -> None:
     )  # fmt: skip
     grid = lib.cleaned_grid(ids=ids)
     rows, rows_seed = [], []
+    reference: dict[str, pl.DataFrame] = {}
     for month in months:
         for arm in ARMS:
             for pattern in PATTERNS:
@@ -81,6 +82,12 @@ def main(arms_dir: Path, out_dir: Path, months: list[str]) -> None:
                 f11 = seed_frames(arms_dir=arms_dir, arm=arm, tag=tag11, month=month, cols=L11)
                 f13 = seed_frames(arms_dir=arms_dir, arm=arm, tag=tag13, month=month, cols=L13)
                 keys = f11[0].select(KEYS)
+                assert f13[0].select(KEYS).equals(keys), (
+                    "the 13-level rows differ from the 11-level rows"
+                )
+                assert keys.equals(reference.setdefault(month, keys)), (
+                    "key sets differ across arms or patterns"
+                )
                 row = (
                     keys["time_series_id"]
                     .replace_strict({t: i for i, t in enumerate(ids)})
@@ -105,7 +112,7 @@ def main(arms_dir: Path, out_dir: Path, months: list[str]) -> None:
                 ens13 = widen(np.mean([np.sort(a, axis=1) for a in q13], axis=0), 6)
                 ok = np.isfinite(y) & np.isfinite(ens11).all(axis=1)
                 base = {
-                    "month": month, "arm": arm, "pattern": pattern, "series": row.astype(np.int8),
+                    "month": month, "row": np.arange(len(y), dtype=np.int32), "arm": arm, "pattern": pattern, "series": row.astype(np.int8),
                     "origin_idx": oidx.astype(np.int32), "lead_h": lead_h.astype(np.float32),
                 }  # fmt: skip
                 rows.append(

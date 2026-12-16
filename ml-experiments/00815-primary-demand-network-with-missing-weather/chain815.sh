@@ -23,7 +23,7 @@ A="--months $M --seeds ${SEEDS:-0 1 2}"
 PY=$D/../../.venv/bin/python
 set -e
 mkdir -p $R/logs $CHAIN677 $R/checks
-run() { "$D"/gpu815.sh ../$(basename "$D")/e00815_run.py "$@"; }
+run() { "$D"/gpu815.sh ../$(basename "$D")/e00815_run.py "$@"; }  # gpu815.sh holds the GPU guard, marker check, ledger, and cores
 keep_checks() {  # STEP: copy checks_fit.json of this month, refusing a file that holds another month
   local src=$R/arms/k1_5w_sp1/checks_fit.json
   [ -f "$src" ] && [ "$(stat -c %Y "$src")" -ge "$2" ] || { echo "no fresh $src"; exit 1; }
@@ -38,10 +38,7 @@ PYEOF
   cp "$src" "$R/checks/${M}_$1.json"
 }
 touch $R/logs/.start_${M}_$$
-checks() {  # the checks of e00704_checks.py; any failure ends the chain
-  (cd "$D/../.." && source ml-experiments/00524*/env.sh && "$PY" "$D/e00704_checks.py" "$@")
-}
-stats_check() { :; }  # no stored reference exists for the 2026-12 refit (experiment 677 stops at 2026-10)
+stats_check() { :; }  # no stored reference exists for a final-fold pre-training
 case " $STEPS " in
   " pretrain "*) ;;
   *) stats_check ;;  # the chain starts after pretrain: the stored standardiser must already be right
