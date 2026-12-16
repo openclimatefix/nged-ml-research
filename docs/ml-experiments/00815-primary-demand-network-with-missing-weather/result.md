@@ -38,28 +38,28 @@ decision_rule: >-
   Fixed before any fit; definitions are under Method. Each test is a set of cells. A cell is one
   pattern family (whole run, leads past a cut-off, short run) or full weather, in one lead band (0
   to 24, 24 to 72, 72 to 168, 168 to 339 hours; the longest lead is 338.5 hours). For a score cell
-the statistic is the paired
-  difference (arm minus C) of the pooled CRPS of the 3-seed ensemble, as a share of C's score,
-  with a 95% interval from a week-block bootstrap over the pooled folds. The margin m of a cell is
-  the larger of 1% and the largest scatter of the seed-paired differences about their mean, max
-  over seeds s of |d_s minus mean of d|, where d_s is arm minus C for seed s (seeds 0 to 2) as a
-  share of C's score in that cell; the scatter measures the seed noise and does not grow with the
-  effect itself. A cell of a cut-off pattern scores only the rows after the cut-off (the rows with
-  a lead above the cut-off, which the pattern masks), the short run is the cut-off at 120 hours,
-  and the full-weather rows of each lead band form their own cell. A cell passes if the interval's upper end is at most +m,
-  fails if its lower end exceeds +m, and is unresolved otherwise. An arm passes the masked-row
-  test if every masked cell passes, and passes the full-weather test if every full-weather cell
-  passes. An arm passes the calibration test if, on masked rows at every lead band and for every
-  pattern family, the 5% to 95% band holds 85% to 95% of readings and the shares above q99 and
-  below q01 are each at most 2%. An arm passes the widening test under Method, widening statistic.
-  Verdict map, in order. `invalid` if a gate fails; `refuted` if, for both A and B, two or more
-  masked cells fail; `supported` if A or B passes all four tests; `partly supported` if an arm
-  passes the masked-row and full-weather tests and fails calibration or widening; `inconclusive`
-  otherwise, which includes any case with an unresolved cell. A is preferred to B whenever A
-  passes all four tests and the paired difference of A minus B on masked rows has an upper end of
-  at most +1% of B's score, because serving A needs no climatology table in the bundle. The 1%
-  margin is the smallest difference worth carrying the table, since the table adds one file and a
-  lookup to the bundle and nothing else.
+  the statistic is the paired difference (arm minus C) of the pooled CRPS of the 3-seed ensemble,
+  as a share of C's score, with a 95% interval from a week-block bootstrap over the pooled folds.
+  The margin m of a cell is the larger of 1% and the largest scatter of the seed-paired
+  differences about their mean, max over seeds s of |d_s minus mean of d|, where d_s is arm minus
+  C for seed s (seeds 0 to 2) as a share of C's score in that cell; the scatter measures the seed
+  noise and does not grow with the effect itself. A cell of a cut-off pattern scores only the rows
+  after the cut-off (the rows with a lead above the cut-off, which the pattern masks), the short
+  run is the cut-off at 120 hours, and the full-weather rows of each lead band form their own
+  cell. A cell passes if the interval's upper end is at most +m, fails if its lower end exceeds
+  +m, and is unresolved otherwise. An arm passes the masked-row test if every masked cell passes,
+  and passes the full-weather test if every full-weather cell passes. An arm passes the
+  calibration test if, on masked rows at every lead band and for every pattern family, the 5% to
+  95% band holds 85% to 95% of readings and the shares above q99 and below q01 are each at most
+  2%. An arm passes the widening test under Method, widening statistic. Verdict map, in order.
+  `invalid` if a gate fails; `refuted` if, for both A and B, two or more masked cells fail;
+  `supported` if A or B passes all four tests; `partly supported` if an arm passes the masked-row
+  and full-weather tests and fails calibration or widening; `inconclusive` otherwise, which
+  includes any case with an unresolved cell. A is preferred to B whenever A passes all four tests
+  and the paired difference of A minus B on masked rows has an upper end of at most +1% of B's
+  score, because serving A needs no climatology table in the bundle. The 1% margin is the smallest
+  difference worth carrying the table, since the table adds one file and a lookup to the bundle
+  and nothing else.
 benchmark: >-
   Control C: experiment 786's recipe, trained on full weather, scored with today's fallback on
   masked rows (every weather input set to 0, the standardised training mean) and unchanged on
@@ -119,7 +119,7 @@ training stages and at scoring time, so the scaler never touches a mask or an in
 - **A, input masking.** A random half of the training runs are masked (see the mask draw below):
   the 7 mean columns, the 7 spread columns, and the 12 trailing-weather columns other than the two
   CAMS columns are set to 0. The two CAMS columns carry the indicator, written into the
-  standardised tensor: the first holds the share of the run's 336 hours with missing weather (1.0
+  standardised tensor: the first holds the share of the run's 339 hours with missing weather (1.0
   for a whole run), and the second holds 1.0 for a whole run and 0.0 otherwise. Reusing the two
   columns leaves the architecture unchanged. A bundle would need the scaler's standard deviation
   for these two columns set to 1.0, not 1e-6, so that serving passes the indicator through.
@@ -178,40 +178,38 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
   calibration tests (coverage of the 5% to 95% band, the shares above q99 and below q01, and the
   band width) use the 13 delivery levels of `contracts.common.DELIVERY_QUANTILES`, which
   `e00815_patch.py` reads out of the same mixture by bisection (a copy of experiment 397's
-  function that takes the levels as an argument). The shared network is not changed.
-- **Score.** The score is the pooled CRPS of the 3-seed ensemble, which is the mean of the three
-  seeds' quantiles, paired by row with C's. The page also prints each seed alone, so the reader can
-  see the seed noise (experiment 704 saw pooled CRPS move by up to 0.09 points between seeds).
-- **Intervals.** A bootstrap resamples whole weeks of forecast-origin time, pooling the folds, the
-  16
-  Primaries, and the seeds' ensemble; about 4 to 6 folds give 17 to 26 week blocks.
-- **Lead bands and lead days.** The tests use the four lead bands above. The page also prints and
-  plots every statistic for each lead day from 1 to 14, because the issue asks for every day, and
-  flags any lead day where an arm's pooled CRPS is more than 3% worse than C's on masked rows as a
-  descriptive finding that does not enter the verdict.
-- **Widening statistic.** At a fixed lead band, the mean band width (q95 minus q05, in points of
-  capacity) is compared across patterns, so lead is held fixed and the width differences come from
-  the missing weather. Take the rows with lead above 240 hours, which every pattern masks. The
-  widening test passes if (a) on those rows the mean width under the whole run exceeds the mean
-  width under full weather, with a week-block interval for the ratio whose lower end exceeds 1, and
-  (b) across the five masked patterns ordered by missing share (cut-off 240, 168, 72, 24, whole
-  run), the mean width never falls from one pattern to the next, for each of A and B. The same
-  check is run at lead band 72 to 168 hours with the patterns that mask the whole band (cut-off
-24, cut-off 72, and whole run).
-- **Calibration and bias.** Coverage of the 5% to 95% band and the shares above q99 and below q01
+  function that takes the levels as an argument). The shared network is not changed. - **Score.**
+  The score is the pooled CRPS of the 3-seed ensemble, which is the mean of the three seeds'
+  quantiles, paired by row with C's. The page also prints each seed alone, so the reader can see
+  the seed noise (experiment 704 saw pooled CRPS move by up to 0.09 points between seeds). -
+  **Intervals.** A bootstrap resamples whole weeks of forecast-origin time, pooling the folds, the
+  16 Primaries, and the seeds' ensemble; about 4 to 6 folds give 17 to 26 week blocks. - **Lead
+  bands and lead days.** The tests use the four lead bands above. The page also prints and plots
+  every statistic for each lead day from 1 to 14, because the issue asks for every day, and flags
+  any lead day where an arm's pooled CRPS is more than 3% worse than C's on masked rows as a
+  descriptive finding that does not enter the verdict. - **Widening statistic.** At a fixed lead
+  band, the mean band width (q95 minus q05, in points of capacity) is compared across patterns, so
+  lead is held fixed and the width differences come from the missing weather. Take the rows with
+  lead above 240 hours, which every pattern masks. The widening test passes if (a) on those rows
+  the mean width under the whole run exceeds the mean width under full weather, with a week-block
+  interval for the ratio whose lower end exceeds 1, and (b) across the five masked patterns
+  ordered by missing share (cut-off 240, 168, 72, 24, whole run), the mean width never falls from
+  one pattern to the next, for each of A and B. The same check is run at lead band 72 to 168 hours
+  with the patterns that mask the whole band (cut-off 24, cut-off 72, and whole run). -
+  **Calibration and bias.** Coverage of the 5% to 95% band and the shares above q99 and below q01
   are reported per arm, pattern, and lead band. The result page reports the mean forecast error
-  beside each contrast, and the median minus the mean forecast per Primary.
-- **Smoke numbers.** The smoke check scored held-out rows of fold 2026-10 after one epoch of
-  training. Nobody reads or reports those numbers, and the score outputs were deleted.
-- **Margin definition.** The margin m was changed from the largest absolute seed-paired difference
-  to the scatter of the differences about their mean, before any fold was scored, because the
-  first definition grew with the effect and made `refuted` unreachable.
-- **Calendar and lagged power stay live under every pattern.** A check asserts that columns 14 to
-  45 are bitwise equal before and after the mask, and a plot shows the median forecast at leads
-  under 24 hours with the weather missing against the control's.
-- **Plots.** For every arm: band width against missing share, coverage against missing share, CRPS
-  against lead for each pattern, and example forecasts with their 50% and 90% bands for a full run,
-  a cut-off run, and a whole-run-missing day, at a Primary named on the page.
+  beside each contrast, and the median minus the mean forecast per Primary. - **Smoke numbers.**
+  The smoke check scored held-out rows of fold 2026-10 after one epoch of training. Nobody reads
+  or reports those numbers, and the score outputs were deleted. - **Margin definition.** The
+  margin m was changed from the largest absolute seed-paired difference to the scatter of the
+  differences about their mean, before any fold was scored, because the first definition grew with
+  the effect and made `refuted` unreachable. - **Calendar and lagged power stay live under every
+  pattern.** A check asserts that columns 14 to 45 are bitwise equal before and after the mask,
+  and a plot shows the median forecast at leads under 24 hours with the weather missing against
+  the control's. - **Plots.** For every arm: band width against missing share, coverage against
+  missing share, CRPS against lead for each pattern, and example forecasts with their 50% and 90%
+  bands for a full run, a cut-off run, and a whole-run-missing day, at a Primary named on the
+  page.
 
 ## Gates (a failed gate makes the verdict `invalid`)
 
@@ -242,28 +240,24 @@ The report script requires a gates file with G1 to G6 as booleans, and refuses t
 
 ## Compute and process
 
-- **Stop line:** 10 GPU-process-hours (warn at 8); the plan keeps the total, with scoring, under 9.
-- **Estimate.** Experiment 786 records its whole chain (pre-training 5.2 minutes, step 2 1.9, and
-  the fine-tune 2.0 minutes, all three seeds) as 9.2 minutes, about 0.15 GPU-process-hours. Three
-  arms on six folds is 18 chains, about 2.8 GPU-process-hours. Scoring (6 patterns, 3 arms, 3 seeds,
-  6 folds, about 0.3 million test rows per fold) adds about 0.5, and the smoke check and step 0 add
-  about 0.3, so the total is near 3.6. If a real chain is slower than the 9.2 minutes, the fold
-list is
-  cut to the first four folds in the order above. The smoke run of arm C (a full chain of all
-  three seeds, with its prediction pass, on fold 2026-10) took 9.6 minutes, so the figure is per
-  chain of three seeds.
-- **Scoring** runs per month, under a `systemd-run` memory cap, on the same cores.
-- **Cores:** 20 to 25, one BLAS thread, `taskset` on those cores, `systemd-run` memory cap, torch
-  2.15.0, `.venv/bin/python`.
-- **Smoke check:** one epoch of arms A and B (and a full chain of arm C) on the real input files,
-  written to a scratch folder.
-- **Order:** the plan review, the code review, the smoke check, the fits, the scoring, the
-  write-up.
-- **Bundle contract.** A production bundle for arm A or B would rename the two CAMS columns to
-  `missing_weather_run` and `missing_weather_leads` in `columns.json`, and set the scaler's
-  standard deviation for them to 1.0. The weights need no retrain for the rename, but the change
-  alters the input contract, and the owner of that change is the production repository. Arm B also
-  adds the climatology table to the bundle; arm A does not.
+- **Stop line:** 10 GPU-process-hours (warn at 8); the plan keeps the total, with scoring, under
+  9. - **Estimate.** Experiment 786 records its whole chain (pre-training 5.2 minutes, step 2 1.9,
+  and the fine-tune 2.0 minutes, all three seeds) as 9.2 minutes, about 0.15 GPU-process-hours.
+  Three arms on six folds is 18 chains, about 2.8 GPU-process-hours. Scoring (6 patterns, 3 arms,
+  3 seeds, 6 folds, about 0.3 million test rows per fold) adds about 0.5, and the smoke check and
+  step 0 add about 0.3, so the total is near 3.6. If a real chain is slower than the 9.2 minutes,
+  the fold list is cut to the first four folds in the order above. The smoke run of arm C (a full
+  chain of all three seeds, with its prediction pass, on fold 2026-10) took 9.6 minutes, so the
+  figure is per chain of three seeds. - **Scoring** runs per month, under a `systemd-run` memory
+  cap, on the same cores. - **Cores:** 20 to 25, one BLAS thread, `taskset` on those cores,
+  `systemd-run` memory cap, torch 2.15.0, `.venv/bin/python`. - **Smoke check:** one epoch of arms
+  A and B (and a full chain of arm C) on the real input files, written to a scratch folder. -
+  **Order:** the plan review, the code review, the smoke check, the fits, the scoring, the
+  write-up. - **Bundle contract.** A production bundle for arm A or B would rename the two CAMS
+  columns to `missing_weather_run` and `missing_weather_leads` in `columns.json`, and set the
+  scaler's standard deviation for them to 1.0. The weights need no retrain for the rename, but the
+  change alters the input contract, and the owner of that change is the production repository. Arm
+  B also adds the climatology table to the bundle; arm A does not.
 
 ## Files
 
