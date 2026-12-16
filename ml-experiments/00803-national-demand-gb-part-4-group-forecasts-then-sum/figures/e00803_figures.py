@@ -133,14 +133,21 @@ def forecast_frame(*, root: Path, first_day: str, month: str) -> pl.DataFrame:
 def forecast_panel(*, frame: pl.DataFrame, title: str, show_legend: bool) -> alt.Chart:
     """Draw one 4-day panel: the 5% to 95% band, the median, and INDO."""
     kinds = ["INDO (what happened)", "H1 median forecast", "H1 5% to 95% band"]
+    band_kind = kinds[2]
     x = alt.X(
         "hour:Q",
         title="Hours since 00:00 of the first day",
         axis=alt.Axis(values=HOUR_TICKS),
         scale=alt.Scale(domain=[0, 96]),
     )
-    scale = alt.Scale(domain=kinds, range=[INDO_COLOUR, H1_COLOUR, H1_COLOUR])
+    scale = alt.Scale(domain=kinds[:2], range=[INDO_COLOUR, H1_COLOUR])
+    band_scale = alt.Scale(domain=[band_kind], range=[H1_COLOUR])
     legend = alt.Legend(title=None, orient="top", symbolType="stroke") if show_legend else None
+    band_legend = (
+        alt.Legend(title=None, orient="top", symbolType="square", symbolOpacity=0.25)
+        if show_legend
+        else None
+    )
     band = (
         alt.Chart(frame.with_columns(kind=pl.lit(kinds[2])))  # ty: ignore[missing-attribute]
         .mark_area(opacity=0.25)
@@ -148,7 +155,7 @@ def forecast_panel(*, frame: pl.DataFrame, title: str, show_legend: bool) -> alt
             x=x,
             y=alt.Y("low:Q", title="National demand (GW)", scale=alt.Scale(zero=False)),
             y2="high:Q",
-            color=alt.Color("kind:N", scale=scale, legend=legend),
+            fill=alt.Fill("kind:N", scale=band_scale, legend=band_legend),
         )
     )
     median = (

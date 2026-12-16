@@ -81,17 +81,17 @@ headline: >-
   MW, interval -63.9 to +21.0 MW, post hoc). The 11-quantile score of `H1` is 5.4 MW worse than
   `K1-Ns`'s and its tails are too narrow.
 lessons: >-
-  The 41-month paired interval is about +/-60 MW (8% of the MAE), so the 2% threshold for adopting
-  two networks cannot be resolved and a verdict needs a gain of about 10%. Stage 1's group
-  MAE is 0.3% to 3.1% worse than `K1-Ns`'s in 13 of 14 groups, so no gain comes from better group
-  forecasts. The national weather and calendar columns in stage 2 lowered the MAE by 9.0 MW (C5,
-  interval -31.0 to +12.0 MW, unresolved). The monthly differences of `H1` from `K1-Ns` run from
-  -125 to +498 MW, and the three worst months are in 2023. A joint
-  fine-tune of both stages (`H3`) kept `H1`'s weights in 12 of 12 screen pairs, and the cause is not
-  known, so that idea is untested.
+  The 41-month paired interval is about +/-60 MW (8% of the MAE), so the 2% threshold for
+  adopting two networks cannot be resolved and a verdict needs a gain of about 10%. Stage 1's
+  group MAE is 0.3% to 3.1% worse than `K1-Ns`'s in 13 of 14 groups, so better group forecasts
+  do not explain the national difference (no interval was computed). The national weather and
+  calendar columns in stage 2 lowered the MAE by 9.0 MW (C5, interval -31.0 to +12.0 MW,
+  unresolved). The monthly differences of `H1` from `K1-Ns` run from -125 to +498 MW, and the
+  three worst months are in 2023. A joint fine-tune of both stages (`H3`) kept `H1`'s weights in
+  12 of 12 screen pairs, and the cause is not known, so that idea is untested.
 take_home_message: >-
   Forecasting each of Great Britain's 14 regions first and then summing the 14 forecasts with a
-  small neural network gives about the same next-day national forecast as a neural network trained
+  small neural network gave about the same next-day national forecast as a neural network trained
   on the national series directly (average error 734 MW against 737 MW), and 41 months cannot show
   that either route is better. Training the regional networks on the national series as well did
   best (714 MW) but not by a resolved margin, so the choice between the routes should rest on what
@@ -106,9 +106,10 @@ advice:
     networks, and set no adoption threshold finer than about 10% (C1, `H1` minus `K1-Ns`, and C3,
     `H1-all15` minus `K1-Ns`).
   - >-
-    Train stage 1 on the national series as well as the 14 group series if a summation network is
-    used, because that arm was 23 MW lower than `K1-Ns` and 20 MW lower than `H1` (C3, `H1-all15` minus
-    `K1-Ns`, and C4, `H1-all15` minus `H1`; unresolved, post hoc).
+    Test training stage 1 on the national series as well as the 14 group series if a summation
+    network is used, because that arm may be better: it was 23 MW lower than `K1-Ns` and 20 MW lower
+    than `H1`, with intervals spanning zero (C3, `H1-all15` minus `K1-Ns`, and C4, `H1-all15` minus
+    `H1`; post hoc).
   - >-
     Widen the tails of a summation network's output before using its intervals: `H1` covers 92.5%
     and 96.9% at the 95% and 99% quantiles, against 94.5% and 98.7% for `K1-Ns` (Checks).
@@ -135,9 +136,9 @@ Energy System Operator.
 
 ## Take-home message
 
-**Summing 14 regional forecasts was no worse than forecasting the national total directly in this
-experiment (within about 60 MW), and no better by an amount that 41 months of one national series
-can resolve.** The two routes give nearly the same national error, so a choice between them should
+**Summing 14 regional forecasts and forecasting the national total directly gave no resolved
+difference in national error, and 41 months of one national series cannot show a difference smaller
+than about 60 MW.** The two routes give nearly the same national error, so a choice between them should
 rest on what else the regional forecasts are for, such as the GSP forecasts that NESO has asked to
 see, not on national accuracy. Training the regional networks on the national series as well
 helped most (-23 MW, not resolved), which may point to the training rows rather than the route as
@@ -180,16 +181,18 @@ on this data needs a gain of about 10%, so smaller gains stay unproven.
   inconclusive.
 - **Absolute scores.** MAE in MW, with the share of the national demand in brackets: `H1` 734
   (2.79%), `H2` 743 (2.83%), `H1-all15` 714 (2.72%), `K1-Ns` 737 (2.80%), K1 752 (2.86%), NESO's own
-  day-ahead forecast 650, experiment 793's additive model with a Kalman filter 870, and a
+  day-ahead forecast 650, experiment 793's additive model with a Kalman filter (`GK`) 870, and a
   month-by-half-hour climatology 2,934. The plain sum of the 14 group medians scores 1,946 MW,
   because the group series are netted settlement demand and INDO is a different quantity; a
-  ridge regression on the 14 means and the lags (`H0`) scores 726 MW, so a linear sum is as
-  accurate as the summation neural network. NESO's own forecast is about 11% better than every
-  arm.
+  ridge regression on the 14 means and the lags (`H0`) scores 726 MW, so the linear sum
+  scores about the same as the summation neural network (no interval was computed for that
+  difference). NESO's day-ahead forecast, issued at 09:00 UTC as the arms are, has an MAE 9.0%
+  below `H1-all15`'s, 11.5% below `H1`'s, 11.8% below `K1-Ns`'s, 12.6% below `H2`'s, and 13.6% below
+  K1's.
 - **Individual months differ far more than the averages.** `H1` is below `K1-Ns` in 22 of 41
   months and `H1-all15` in 25 of 41. The largest gaps in `H1`'s favour and against it are
   a few months each: `H1` is 498 MW above `K1-Ns` in June 2023, its worst month, and 125 MW
-  below in June 2024, its best. Its three worst months are all in 2023.
+  below in June 2024, its best. `H1`'s three worst months are all in 2023.
 
 ![Each test month's MAE of H1 and H1-all15 minus K1-Ns's, 41 months](fig_monthly_differences.svg)
 
@@ -198,29 +201,34 @@ on this data needs a gain of about 10%, so smaller gains stay unproven.
 
 ![H1's national forecast and INDO for four winter days and four summer days](fig_forecast_examples.svg)
 
-*Figure 2. `H1`'s median forecast (line) and its 5% to 95% band (shaded) against INDO, seed 0, for
-four winter days and four summer days. The band is drawn as a blue line in the key, because the key
-cannot draw a shaded swatch beside two lines in one row.*
+*Figure 2. `H1`'s median forecast (line) and its 5% to 95% band (shaded) against INDO, seed 0. The
+two 4-day windows (12 to 15 January 2026 and 14 to 17 July 2025) were chosen by calendar, not by
+score or by how typical the days are.*
 
 ![Stage 2 loss by epoch for H1, H2, and H1-all15, fold of January 2025](fig_stage2_losses.svg)
 
 *Figure 3. The summation network's loss by epoch for one fold and one seed. The held-out loss of
-`H1` and `H1-all15` stops improving after about 10 to 20 epochs, which is where training ends;
-`H2` trains longer and ends with a higher held-out loss.*
+`H1` and `H1-all15` stops improving after about 10 to 20 epochs. Over all 123 pairs the median
+kept epoch is 17 for `H1`, 16 for `H1-all15`, and 36 for `H2`, and training stops 10 epochs after
+the kept epoch (patience 10). `H2` ends with a higher held-out loss.*
 
 ![Ridge coefficients of each group's forecast mean, mean over folds and seeds](fig_ridge_coefficients.svg)
 
 *Figure 4. The ridge offset that `H1` adds to the summation network, per group. The largest
-coefficients sit on groups E, A, C, L, and B. The coefficients sum to 1.10 on average, so the offset
-moves national demand by about one standardised unit per standardised unit of the group forecasts.
-Only the ridge offset is plotted, not the summation network's full response.*
+coefficients sit on groups E, A, C, L, and J. Groups are labelled by Elexon group ID (A Eastern, B
+East Midlands, C London, D Merseyside and North Wales, E West Midlands, F North East, G North
+West, H Southern, J South East, K South Wales, L South West, M Yorkshire, N South Scotland, P
+North Scotland). The coefficients sum to 1.10 on average, so the offset moves national demand by
+about one standardised unit per standardised unit of the group forecasts. Only the ridge offset is
+plotted, not the summation network's full response.*
 
 ## Checks
 
 - **The group forecasters are as accurate as the direct network's group forecasts.** Across the 14
   groups the mean MAE is 84.9 MW for stage 1, 83.7 MW for `K1-Ns`, and 83.9 MW for K1 (table
-  below). Stage 1 is worse than `K1-Ns` in 13 of 14 groups, by 0.3% to 3.1%, so the 2.6 MW national
-  gain is not from better group forecasts.
+  below). Stage 1 is worse than `K1-Ns` in 13 of 14 groups, by 0.3% to 3.1%, so the -2.6 MW national
+  difference does not come from better group forecasts (no interval was computed for the group
+  differences).
 - **Tails and cost.** `H1` is too narrow in the tails. Against a nominal 1%, 5%, 95%, and 99%, its
   q01, q05, q95, and q99 coverage is 4.1%, 9.0%, 92.5%, and 96.9%; `K1-Ns`'s is 2.8%, 7.5%, 94.5%,
   and 98.7%. Pinball loss at q01, q05, q95, and q99 is 49.5, 124.0, 106.8, and 33.8 MW for `H1`,
@@ -228,15 +236,19 @@ Only the ridge offset is plotted, not the summation network's full response.*
   207.4 for `H1-all15`, 209.0 for `K1-Ns`, and 214.1 for K1. Cold winter nights and the
   avoidable-curtailment cost were not scored, because the plan did not ask for them.
 - **Mean error of the median.** `H1` -53.8 MW, `H1-all15` -85.9 MW, `K1-Ns` -33.3 MW, K1 -24.4
-  MW: all four forecast low on average. The median minus the mean forecast was not computed, because
+  MW: all four forecasts are too high on average (the error is actual minus forecast, so a negative
+  value means the forecast is too high). The median minus the mean forecast was not computed, because
   the stored forecasts keep quantiles and not the mixture's mean.
 - **Which audit triggers fired.** Trigger 3 fires on C1's point estimate: `H1` has a lower MAE
   than `K1-Ns` (-2.6 MW) and a worse 11-quantile score (+5.4 MW). The MAE interval contains zero,
   and no interval was computed for the 11-quantile score. No audit was run. No nested arm beat the
-  arm that contains it (`H1` beat `H2` by 9.0 MW, C5). On the screen months (interim), the two
-  controls missed their predictions: `H1-ins` (stage 2 trained on in-sample forecasts) scored 632.7
-  MW, 0.3% above `H1`'s 630.6 MW against a predicted 2% to 10%, and `H1-held` (stage 2 trained on
-  held-out weeks only) scored 794.7 MW, 26% above against a predicted 0% to 8%.
+  arm that contains it (`H1` beat `H2` by 9.0 MW, C5). The plan's predictions missed twice on the
+  full run. The plain sum of the 14 group medians was predicted to be 8% to 20% above K1's MAE and
+  scored 1,946 MW against K1's 752 MW, 159% above. `K1-Ns` was predicted at 700 to 735 MW and
+  scored 736.9 MW. On the screen months (interim), the two controls missed their predictions:
+  `H1-ins` (stage 2 trained on in-sample forecasts) scored 632.7 MW, 0.3% above `H1`'s 630.6 MW
+  against a predicted 2% to 10%, and `H1-held` (stage 2 trained on held-out weeks only) scored
+  794.7 MW, 26% above against a predicted 0% to 8%.
 - **Look-ahead.** Block checks on every input class (205 checks, 0 violations) and a canary that
   replaces the test month's targets with random values (0 MW change in every stored forecast)
   both passed, stamped with the code fingerprint that the review markers carry.
@@ -253,24 +265,25 @@ Only the ridge offset is plotted, not the summation network's full response.*
   ridge coefficients instead. (4) January 2023 used 5 out-of-fold groups instead of 4 (3 pairs),
   because 4 left an out-of-fold network under 10,000 hours.
 
-| Group | Stage 1 MAE (MW) | `K1-Ns` MAE (MW) | K1 MAE (MW) | Stage 1 mean error (MW) | `K1-Ns` mean error (MW) |
+| Group (Elexon group ID and region) | Stage 1 MAE (MW) | `K1-Ns` MAE (MW) | K1 MAE (MW) | Stage 1 mean error (MW) | `K1-Ns` mean error (MW) |
 |---|---|---|---|---|---|
-| A | 128.8 | 126.3 | 127.3 | +2.6 | -2.7 |
-| B | 115.1 | 114.0 | 115.3 | -11.4 | -15.5 |
-| C | 59.6 | 57.8 | 57.1 | +3.8 | +0.1 |
-| D | 68.2 | 67.6 | 67.0 | -0.6 | -1.7 |
-| E | 72.4 | 70.3 | 71.8 | -4.1 | -6.4 |
-| F | 64.6 | 63.5 | 62.9 | +2.3 | +1.7 |
-| G | 85.9 | 83.9 | 83.8 | -3.3 | -7.1 |
-| H | 116.5 | 114.9 | 116.5 | +13.7 | +8.8 |
-| J | 68.3 | 66.9 | 67.4 | -0.5 | -3.2 |
-| K | 63.6 | 63.4 | 63.3 | -2.1 | -3.2 |
-| L | 68.9 | 68.0 | 68.2 | +1.8 | -3.6 |
-| M | 88.8 | 87.7 | 86.6 | -4.4 | -7.3 |
-| N | 96.5 | 96.0 | 95.2 | -6.0 | -7.7 |
-| P | 91.8 | 92.2 | 91.9 | +2.0 | +0.8 |
+| A (Eastern) | 128.8 | 126.3 | 127.3 | +2.6 | -2.7 |
+| B (East Midlands) | 115.1 | 114.0 | 115.3 | -11.4 | -15.5 |
+| C (London) | 59.6 | 57.8 | 57.1 | +3.8 | +0.1 |
+| D (Merseyside and North Wales) | 68.2 | 67.6 | 67.0 | -0.6 | -1.7 |
+| E (West Midlands) | 72.4 | 70.3 | 71.8 | -4.1 | -6.4 |
+| F (North East) | 64.6 | 63.5 | 62.9 | +2.3 | +1.7 |
+| G (North West) | 85.9 | 83.9 | 83.8 | -3.3 | -7.1 |
+| H (Southern) | 116.5 | 114.9 | 116.5 | +13.7 | +8.8 |
+| J (South East) | 68.3 | 66.9 | 67.4 | -0.5 | -3.2 |
+| K (South Wales) | 63.6 | 63.4 | 63.3 | -2.1 | -3.2 |
+| L (South West) | 68.9 | 68.0 | 68.2 | +1.8 | -3.6 |
+| M (Yorkshire) | 88.8 | 87.7 | 86.6 | -4.4 | -7.3 |
+| N (South Scotland) | 96.5 | 96.0 | 95.2 | -6.0 | -7.7 |
+| P (North Scotland) | 91.8 | 92.2 | 91.9 | +2.0 | +0.8 |
 
-*Group scores against each group's settled demand over the 41 months. Group demand: Elexon,
+*Group scores against each group's settled demand over the 41 months. The mean error is actual
+minus forecast, so a negative value means the forecast is too high. Group demand: Elexon,
 settlement data for the 14 GSP groups (the GSP group take of each settlement run), from [Elexon's
 open settlement data](https://elexon.co.uk/data/open-settlement-data). The page states no licence.
 With the maintainer's agreement of 2026-12-14, this page publishes only performance statistics
@@ -281,7 +294,8 @@ series. We thank Elexon for publishing the data.*
 
 **The national error does not separate the routes, so a next experiment could score the group
 forecasts themselves, which NESO has asked to see.** A second question is whether a pre-trained
-stage 1 (experiment 799's `K1-P`) lowers `H1-all15`'s error, since the national rows helped most.
+stage 1 (experiment 799's pre-trained variant of K1, `K1-P`) lowers `H1-all15`'s error, since the
+national rows helped most.
 
 ## Method
 
@@ -304,7 +318,8 @@ stage 1 (experiment 799's `K1-P`) lowers `H1-all15`'s error, since the national 
 ### Training regime
 
 - **Data:** experiment 799's cleaned tables, training window from 29 October 2020, the 14 group
-  series from Elexon's settlement runs, INDO from NESO, ECMWF ENS weather, NESO's embedded forecasts.
+  series from Elexon's settlement runs, INDO from NESO, ensemble weather forecasts from the
+  European Centre for Medium-Range Weather Forecasts (ECMWF ENS), NESO's embedded forecasts.
 - **Stage 2's training forecasts are out of fold:** the training weeks split into 4 groups of
   28-day blocks with a 3-day embargo; 4 stage 1 networks each forecast their held-out group, and one
   network trained on every row forecasts the test month. A ladder of 4, 5, 6, 7, or 8 groups is
@@ -337,7 +352,7 @@ stage 1 (experiment 799's `K1-P`) lowers `H1-all15`'s error, since the national 
 - NESO's INDO and day-ahead forecast and embedded forecasts under the [NESO Open Data Licence
   v1.0](https://www.neso.energy/data-portal/neso-open-licence), attributed "Supported by National
   Energy System Operator Open Data".
-- The BMRS national demand outturn under [Elexon's BMRS
+- The Balancing Mechanism Reporting Service (BMRS) national demand outturn under [Elexon's BMRS
   licence](https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/).
 - [ECMWF ENS forecasts](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/)
   processed by dynamical.org under CC BY 4.0 and [ECMWF's terms of
