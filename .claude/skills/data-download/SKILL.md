@@ -125,6 +125,29 @@ fetch begins. Keep the transient whole-domain bytes separate from the small crop
 survives. The whole-domain bytes are often not worth worrying about if internet transfer is
 unmetered, but the cropped file is what matters for disk.
 
+## For ERA5, try Google's ARCO copy for a short period or a large area, and CDS for a small box over many years
+
+**ARCO ERA5 stores one whole-globe hour per chunk, so the cost of a read scales with the number of
+hours, not with the size of the box.** The public Zarr is
+`gs://gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3`, opened with `xarray.open_zarr`
+and `storage_options={"token": "anon"}`. Its values matched the CDS files for one week over a GB box
+(2005-06-06 to 2005-06-12): instantaneous variables differed by at most 0.001 K or 0.0005 m/s, and
+`ssrd`, `strd`, and `tp` by 0.004% or less, with the same hour-ending accumulation convention. Its
+last real hour was 6 days before the check, although the time axis is allocated to 2050.
+
+**Measured on one process (2026-12-14), reading a week of hourly data over the GB box.** A
+single-level variable took 17 to 28 s per week, and a pressure-level variable took 641 s per week
+because each chunk holds all 37 levels. For 2001 to 2026 that is about 66 h serially for 8 single-level
+variables and about 240 h for one pressure level, with parallel throughput not yet measured. The CDS
+queue, which crops server-side, needed about 4 days for 212 half-year requests at 2 concurrent. ARCO
+was therefore not clearly faster for a small box over 26 years, and it moves terabytes to produce a
+file of gigabytes.
+
+**How to apply:** try ARCO first for a few days to a few months, for a whole-continent or global
+field, or to cross-check a CDS file. Use CDS for a small box over many years, or for a
+pressure-level variable. Measure one week of the exact variables and box before choosing, because
+the answer depends on the box, the variables, and the CDS queue's length that day.
+
 ## Look up the provider's real parameter names before submitting a request
 
 **Guessing a variable or dataset name and submitting a request to find out it was wrong wastes a
