@@ -56,7 +56,7 @@ print(int(total))
 PYEOF
 }
 gpu_guard() {  # refuse at the stop line, or when one more process would make more than 3 busy
-    local sofar busy
+    local sofar busy smi
     sofar=$(gpu_seconds)
     [[ "$sofar" -lt $STOP_SECONDS ]] || { echo "GPU stop line reached ($sofar s)" >&2; exit 8; }
     smi=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader) || {

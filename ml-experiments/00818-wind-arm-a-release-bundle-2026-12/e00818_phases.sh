@@ -75,8 +75,8 @@ print(int(total))
 PYEOF
 }
 
-gpu_guard_or_exit() {  # exit 8 at the stop line, 75 at 3 or more GPU compute processes
-    local busy sofar
+gpu_guard_or_exit() {  # exit 8 at the stop line, 75 when busy plus the processes started would exceed 3
+    local busy sofar smi
     if [[ $DRY == 1 ]]; then return 0; fi
     sofar=$(gpu_seconds_so_far)
     if [[ "$sofar" -ge $WARN_SECONDS ]]; then
