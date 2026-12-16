@@ -221,6 +221,11 @@ The write-up shows no per-farm time series, because the generator rule allows ag
 - **Experiment 814's training masks used two-sided PCHIP slopes at the cut-off,** while serving
   uses one-sided slopes. The truncated-run fixture (`-cutoff-72h`) tests the serving side only.
 - **Day-of-year rows 365 and 366 are not applicable,** because arm A has no climatology table.
+- **Each seed's own input standardisation is folded into its first layer; all seeds share seed
+  100's `standardisers.json`.** This is a post hoc export detail found at export, because each seed
+  drew its own training masks and so standardised with slightly different means and standard
+  deviations. The fold is exact arithmetic, done in float64, and has no effect on the held-out
+  scores, which were produced from the unfolded fits.
 - **The scorer's reproduction check against experiment 814's stored forecasts covers only the first
   held-out refit.**
 - **Production's `scripts/deploy/verify_bundle.py` is not run here.** It runs in the production

@@ -206,7 +206,15 @@ def load_fill() -> np.ndarray:
 
 
 def load_states() -> tuple[dict[int, dict[str, np.ndarray]], np.ndarray, np.ndarray, float]:
-    """Return every seed's layer arrays, and the standardiser and centre, which seeds must share."""
+    """Return every seed's layer arrays, and the common standardiser and centre.
+
+    Each seed standardised its inputs with the mean and standard deviation of its own fit rows,
+    which differ between seeds because each seed draws its own training masks. The bundle holds one
+    standardiser, so every seed's own standardisation is folded into its first layer relative to
+    the first seed's: with `x_s = (x - m_s) / s_s` and the common `z = (x - m_0) / s_0`, the first
+    layer's weights become `W diag(s_0 / s_s)` and its bias `b + W ((m_0 - m_s) / s_s)`. The fold
+    runs in float64 and is cast to float32. The target centre must still be equal.
+    """
     states: dict[int, dict[str, np.ndarray]] = {}
     mean: np.ndarray | None = None
     std: np.ndarray | None = None
@@ -214,22 +222,28 @@ def load_states() -> tuple[dict[int, dict[str, np.ndarray]], np.ndarray, np.ndar
     for seed in EXPORT_SEEDS:
         saved = readout.load_state(path=state_file(seed=seed))
         arrays = {k: v.numpy().astype(np.float32) for k, v in saved["state"].items()}
+        w0 = arrays["net.0.weight"].astype(np.float64)
+        b0 = arrays["net.0.bias"].astype(np.float64)
+        if mean is not None and std is not None:
+            own_mean, own_std = np.asarray(saved["mean"]), np.asarray(saved["std"])
+            b0 = b0 + w0 @ ((mean - own_mean) / own_std)
+            w0 = w0 * (std / own_std)[None, :]
         states[seed] = {
-            "w0": arrays["net.0.weight"],
-            "b0": arrays["net.0.bias"],
+            "w0": w0.astype(np.float32),
+            "b0": b0.astype(np.float32),
             "w1": arrays["net.2.weight"],
             "b1": arrays["net.2.bias"],
             "w2": arrays["net.4.weight"],
             "b2": arrays["net.4.bias"],
         }
         if mean is None or std is None:
-            mean, std, constant = saved["mean"], saved["std"], saved["constant"]
-        elif not (
-            np.array_equal(mean, saved["mean"])
-            and np.array_equal(std, saved["std"])
-            and constant == saved["constant"]
-        ):
-            msg = f"seed {seed} has a different standardiser or centre from seed {EXPORT_SEEDS[0]}"
+            mean, std, constant = (
+                np.asarray(saved["mean"]),
+                np.asarray(saved["std"]),
+                saved["constant"],
+            )
+        elif constant != saved["constant"]:
+            msg = f"seed {seed} has a different centre from seed {EXPORT_SEEDS[0]}"
             raise AssertionError(msg)
     if mean is None or std is None or constant is None:
         msg = "no seeds were read"
@@ -859,6 +873,11 @@ ten weather summaries come from the full ensemble of the run in use. On a masked
 1.0. On other rows `masked` is 0.0. `columns.json` lists every input in order and states
 `fill_rule`; `config.json` repeats the rule under `shared.missing_weather`. The bundle holds no
 weather climatology.
+
+**Each seed's own input standardisation is folded into its first layer; all seeds share seed 100's
+`standardisers.json`.** Each seed trained with its own training masks, so each standardised its
+inputs with slightly different means and standard deviations. The fold is exact arithmetic, and the
+fixtures and the reference check use the folded weights.
 
 The rules, as `fill_rule` states them:
 
