@@ -74,65 +74,75 @@ best_arm: >-
   unmasked control on full-weather rows, which fails the pre-registered line J3.
 headline: >-
   The verdict is `not supported`, because both arms lose to the unmasked network on full weather
-  (arm A by 0.0258 CRPS points, arm B by 0.0162, against a margin of about 0.014). On rows with the
-  whole weather run missing, arm A beats the farm's power climatology at every lead day. A
-  calibrator trained on arm A (exploratory stage 2) worsens that forecast: coverage falls to 84% to
-  86% inside the band, the tails exceed their limits, and the band no longer widens beyond lead day
-  3. The confirmatory month 2026-11 (41 valid days) does not repeat the gain over the fallback.
+  (arm A by 0.0258 CRPS points, arm B by 0.0162, against a margin of 0.5% of the control's CRPS,
+  about 0.014). On rows with the whole weather run missing, arm A beats the farm's power
+  climatology at every lead day. A calibrator trained on arm A (exploratory stage 2) worsens that
+  forecast: coverage falls to 84% to 86% inside the band, the tails exceed their limits, and the
+  band no longer widens beyond lead day 3. The confirmatory month 2026-11 (41 days with scored
+  readings) does not repeat the gain over the fallback.
 lessons: >-
-  Training the network with missing weather costs it skill on full weather, so the missing-weather
-  forecaster and the full-weather forecaster should be separate networks, chosen by whether the
-  weather arrived. A calibrator trained on full-weather and masked rows together narrowed the band on
-  masked rows and worsened their CRPS; the reason was not investigated. The network has no lead input,
-  so its whole-run forecast does not depend on the lead, and its band is as wide at lead day 14 as at
-  lead day 1. The December rows stored with the release inputs stop a day short of the live observed
-  power, so a December rescoring must read the live power and cut valid time at the last valid time
-  of the experiment it reproduces.
+  Training the network with missing weather cost it skill on full weather over the 14 decisive
+  months, which favours separate networks for missing and for full weather, chosen by whether the
+  weather arrived. No stage ran that switched design, and the arms were not tested without masking,
+  so the loss may come from the added indicator inputs. A calibrator trained on full-weather and
+  masked rows together narrowed the band on masked rows and worsened their CRPS, and the reason was
+  not investigated. The network has no lead input, so its whole-run forecast does not depend on the
+  lead, and its band is as wide at lead day 14 as at lead day 1. The December rows stored with the
+  release inputs stop a day short of the live observed power, so a December rescoring must read the
+  live power and cut valid time at the last valid time of the experiment it reproduces.
 take_home_message: >-
   The solar farm forecast can be trained to cope with weather that has not arrived, but not inside
   the same network that serves full weather: training with missing weather made the full-weather
-  forecast slightly worse. The better design is to keep today's network when weather is present and
-  to use a second network, trained with the weather masked, only when it is missing. That second
-  network beat the farm's average-output fallback by about 0.17 points of forecast error at every
-  lead day over 14 months, with its 5% to 95% band holding 91% of readings, but it did not repeat
-  that gain in the one month of November 2026 that was held back. Calibrating it made it worse.
+  forecast slightly worse over the 14 months, and the held-back month showed the opposite sign. A
+  design the results favour is to keep today's network when weather is present and to use a second
+  network, trained with the weather masked, only when it is missing. That second network beat the
+  farm's average-output fallback by about 0.17 points of CRPS (a forecast-error score for quantile
+  forecasts) at every lead day over 14 months, with its 5% to 95% band holding 91% of readings, but
+  it did not repeat that gain in the one month of November 2026 that was held back. Calibrating it
+  made it worse.
 advice:
   - >-
     Serve the unmasked network (with its calibrator) when weather is present and the uncalibrated
-    masked-training network when weather is missing, instead of one network for both (stage 1,
-    J3 and the width table).
+    masked-training network when weather is missing, instead of one network for both (the
+    full-weather loss in stage 1 and the width table under "Figures and table"). The gain over the
+    fallback holds on the 14 decisive months and did not repeat in the held-back month.
   - >-
     Leave missing-weather rows uncalibrated, or test a calibrator trained on missing-weather rows
-    only, because one trained on full-weather and masked rows together worsened them (stage 2).
+    only, because a calibrator trained on full-weather and masked rows together worsened the masked
+    rows' forecasts (stage 2).
   - >-
-    Fill missing weather with the training mean plus indicator inputs; the climatology fill of arm B
-    lost to it on masked rows (B minus A whole-run CRPS +0.078, interval 0.006 to 0.154) (stage 1).
+    Fill missing weather with the training mean plus indicator inputs, because the training-mean
+    fill beat the climatology fill of arm B on whole-run-missing rows (B minus A CRPS +0.078, 98.75%
+    interval 0.006 to 0.154) (stage 1).
   - >-
     Rescore a December check on the live observed power and cut valid time at the last valid time
-    of the experiment being reproduced, because stored input tables stop a day short (stage 2).
+    of the experiment being reproduced, because experiment 812's stored December input tables stop a
+    day before the live observed power (stage 2).
 production_status: not-for-production
 adopted_in: none
 ---
 
 **We asked whether the solar farm power forecast can cope with weather forecasts that did not
 arrive, without switching to a separate fallback forecast.** The forecast is a neural network. It
-reads an ensemble weather forecast (51 simulations of the next 15 days) at one grid cell near each
-of six solar farms, and outputs 13 quantiles of each farm's power, so that the 5% to 95% band should
-hold about 90% of the readings. When the weather forecast is missing, today's serving code instead
-forecasts each farm's average power for the month and half-hour (the fallback). We retrained the
-network with weather removed from part of its training rows, in two ways: arm A fills the missing
-weather with its training average, and arm B fills it with the typical weather of that place and
-day of the year. Both arms get indicator inputs that say how much weather is missing. We then scored
-them against the fallback for 14 months, on rows where all of the weather run, part of it, or only
-the later leads were removed.
+reads an ensemble weather forecast (51 simulations of the next 14 days) at one grid cell near each
+of six solar farms, and outputs 13 quantiles of each farm's power (the 5% and 95% quantiles bound a
+band that should hold about 90% of the readings). When the weather forecast is missing, the code
+that serves the forecast instead forecasts each farm's average power for the month and half-hour
+(the fallback). We retrained the network with weather removed from part of its training rows, in two
+ways: arm A fills the missing weather with its training average, and arm B fills it with the typical
+weather of that place and day of the year. Both arms get indicator inputs that say how much weather
+is missing. We then scored them against the fallback for 14 months, on test cases (one farm, one
+forecast run, one half-hour) in which we removed all of the weather forecast, its later hours, or
+some of its ensemble members.
 
-**On the pre-registered test the answer is "not supported", and one design that the results favour
-is explored separately.** Both arms lose a little skill on rows with full weather, so a single
-network cannot serve both cases. Arm A beats the fallback at every lead day on rows with all weather
-missing, and its band is 1.6 to 1.8 times wider there than on full-weather rows. The evidence
-supports using today's network, with its calibrator, when weather is present, and uncalibrated arm A
-when it is missing. That design rests on one 14-month block, and the one held-back month
-(2026-11, 41 valid days) does not repeat the gain over the fallback.
+**On the test fixed before any fit the answer is "not supported", and one design that the results
+favour is explored separately.** Both arms lose a little skill on rows with full weather, so these
+two ways of training do not give one neural network that serves both cases. Arm A beats the fallback
+at every lead day on rows with all weather missing, and its band is 1.6 to 1.8 times wider there
+than on full-weather rows. The results favour using today's neural network, with its calibrator (a
+second neural network that corrects the band widths), when weather is present, and uncalibrated arm
+A when it is missing. That design rests on one 14-month block, and the one held-back month (2026-11,
+41 days with scored readings) does not repeat the gain over the fallback.
 
 ## Stage 1 result
 
@@ -140,33 +150,37 @@ when it is missing. That design rests on one 14-month block, and the one held-ba
 control on full weather.** The control (C) is the current network, refitted by this experiment's
 loader on the same refits and seeds. Scores are the continuous ranked probability score (CRPS) in
 points of the capacity scale, lower is better, over the 14 decisive months 2025-09 to 2026-10
-(791,395 scored rows, 440 valid days, six farms, five seeds averaged). Intervals are the 98.75%
+(791,395 scored rows, 440 days with scored readings, 6 farms, 5 seeds averaged; a scored row is
+one farm, one forecast run, and one half-hour, and the capacity scale expresses power as a
+percentage of the farm's capacity). Intervals are the 98.75%
 block-bootstrap intervals that the plan fixed.
 
 - **Arm A (training-mean fill plus indicators) is 0.0258 worse than C on full weather** (control
-  CRPS 2.775). The upper end of the 98.75% interval is 0.0367 against a margin of about 0.014, and
-  arm A fails in all three lead bands (days 1 to 3, 4 to 7, and 8 to 14).
+  CRPS 2.775). The upper end of the 98.75% interval is 0.0367 against a margin of 0.5% of C's CRPS
+  (about 0.014), and arm A fails in all three lead bands (days 1 to 3, 4 to 7, and 8 to 14).
 - **Arm B (climatology fill plus indicators) is 0.0162 worse than C** (upper end 0.0268). It passes
   at lead days 1 to 3 and 4 to 7 under the 1% band margin, and fails at lead days 8 to 14 (0.0233
   worse).
 - **Arm A beats the fallback (the farm's power climatology) on every masking pattern at every lead
   day.** On whole-run-missing rows its CRPS is about 0.18 below the fallback's 2.94 (the upper end
-  is 0.09 below at lead day 1 and 0.07 below at lead day 14). It passes J1 and J2 in all 107
-  pattern-by-lead-day cells. Its share of readings inside the 5% to 95% band is 91.4% at lead day 1
-  and 90.9% at lead day 14, against 85.2% for the fallback.
-- **Arm B is worse than arm A on masked rows.** Its whole-run CRPS is 0.078 higher (deciding
-  interval 0.006 to 0.154), so B does not beat A, and one of its 107 cells fails (share of cells
-  25%, lead day 7).
+  is 0.09 below at lead day 1 and 0.07 below at lead day 14). It passes the CRPS test against the
+  fallback (J1) and the calibration test (J2) in all 107 combinations of masking pattern and lead
+  day. Its share of readings inside the 5% to 95% band is 91.4% at lead day 1 and 90.9% at lead day
+  14, against 85.2% for the fallback.
+- **Arm B is worse than arm A on whole-run-missing rows.** Its whole-run CRPS is 0.078 higher
+  (deciding interval 0.006 to 0.154), so B does not beat A, and one of its 107 combinations fails
+  (the 25% share-of-grid-cells pattern at lead day 7).
 - **The bands widen when weather is missing, as they should.** The mean 5% to 95% band is 29.5
   points wide on full weather, 31.1 to 32.3 points with 25 to 2 ensemble members, and 49.0 points
   with the whole run missing (arm A). The paired width ratio whole over full is 1.76, 1.70, and
   1.60 in the three lead bands, with lower bounds well above 1.
-- **The confirmatory month 2026-11 (41 valid days, 31,088 rows) does not repeat the masked-row
-  gain.** J1 and J2 fail for both arms in all 107 cells: arm A's CRPS against the fallback is 0.04
-  lower at lead day 1 but 0.04 higher at lead day 7 and 0.10 higher at lead day 14, with upper
-  bounds above zero. On that month arm A is better than C on full weather (0.029 lower pooled),
-  the opposite sign to the decisive months. One month with 41 valid days is a small sample, and
-  the page does not read more into it.
+- **The confirmatory month 2026-11 (41 days with scored readings, 31,088 rows) does not repeat the masked-row
+  gain.** J1 fails for both arms in all 107 combinations, and J2 in 38 of 107 for arm A and 6 of 107
+  for arm B. Arm A's CRPS against the fallback is 0.04 lower at lead day 1, but its upper bound
+  exceeds the margin, and it is 0.04 higher at lead day 7 and 0.10 higher at lead day 14, with upper
+  bounds above zero. On that month arm A is better than C on full weather (0.029 lower pooled), the
+  opposite sign to the decisive months. One month with 41 days of scored readings is a small sample, and the page
+  does not read more into it.
 
 The verdict stays "not supported" under the plan's verdict map, which gives that verdict whenever
 J3 fails. The scores are of the uncalibrated network. Any production claim waits for stage 2 on the
@@ -174,39 +188,42 @@ calibrated forecast.
 
 ## Stage 2 result (exploratory)
 
-**A calibrator trained on arm A makes the forecast worse on rows whose weather is missing, so
-serving would do best to keep the uncalibrated arm A for those rows.** This section is not part of
-the pre-registered verdict, which stays "not supported". The manager added it after stage 1 to test
-a serving design: use control C (the current network) when weather is present, and arm A only when
+**A calibrator trained on arm A makes the forecast worse on rows whose weather is missing, so the
+results favour keeping the uncalibrated arm A for those rows.** This section is not part of the
+pre-registered verdict, which stays "not supported". The manager added it after stage 1 to test a
+serving design: use control C (the current network) when weather is present, and arm A only when
 weather is missing, so the full-weather loss of stage 1 never applies. The calibrator is experiment
-807's V-clean calibrator, which adds `w_missing` and `member_share` to its 21 inputs and trains on
-arm A's forecasts of earlier months (26 monthly refits from 2024-10, five calibrator seeds).
+807's V-clean calibrator, which adds `w_missing` (1 when the weather is missing) and `member_share`
+(the share of ensemble members that arrived) to its 21 inputs, 23 in all, and trains on arm A's
+forecasts of earlier months (26 monthly refits from 2024-10, 5 calibrator seeds).
 
 - **The calibrated forecast still beats the fallback on CRPS.** On rows with the whole weather run
   missing, its CRPS is 0.125 points below the fallback's at lead day 1 and 0.084 below at lead day
   14 (the upper ends of the 98.75% intervals are 0.052 and 0.011 below zero). J1 passes at every
-  lead day, J2 passes everywhere, and one of 107 pattern-by-lead-day cells fails J1 (cells pattern
-  at 25%, lead day 7).
-- **The calibrated bands are too narrow on those rows, and the coverage lines fail at every lead
-  day.** The share of readings inside the 5% to 95% band is 85.9% at lead day 1 and 84.2% at lead
-  day 14 (target 85% to 95%). The share below q01 is 3.4% to 3.5% and the share above q99 is 2.0%
-  to 2.9%, against a limit of 1.5%.
+  lead day of the whole-run pattern and fails in one of 107 combinations of masking pattern and
+  lead day (the 25% share-of-grid-cells pattern at lead day 7). J2 passes everywhere.
+- **The calibrated bands are too narrow on those rows: the tail limits fail at every lead day, and
+  the inside-band share falls under 85% from lead day 12.** The share of readings inside the 5% to
+  95% band is 85.9% at lead day 1 and 84.2% at lead day 14 (target 85% to 95%). The share below q01
+  is 3.4% to 3.5% and the share above q99 is 2.0% to 2.9%, against a limit of 1.5%.
 - **The band does not widen enough when weather is missing.** The paired ratio of the whole-run
   band width to the full-weather band width is 1.16 at lead days 1 to 3, 0.99 at 4 to 7, and 0.93
   at 8 to 14. J4 therefore fails from lead day 4.
-- **The calibrator is the cause.** Uncalibrated arm A (stage 1) was 0.16 to 0.18 points below the
-  fallback, with 91% inside the band and tails within the limits. Calibration worsens arm A's
-  whole-run CRPS by 0.066 (95% interval 0.012 to 0.122). On full-weather rows it improves CRPS by
-  0.268 (98.75% interval 0.196 to 0.340), as in experiment 807.
-- **The confirmatory month 2026-11 (41 valid days) fails J1 and J2.** About 81% of readings are
-  inside the band.
+- **Calibration worsens arm A's forecast on these rows, and the mechanism was not investigated.**
+  Uncalibrated arm A (stage 1) was 0.16 to 0.18 points below the fallback, with 91% inside the band
+  and tails within the limits. Calibration worsens arm A's whole-run CRPS by 0.066 (95% interval
+  0.012 to 0.122). On full-weather rows it improves CRPS by 0.268 (98.75% interval 0.196 to 0.340),
+  as in experiment 807.
+- **The confirmatory month 2026-11 (41 days with scored readings) fails J1, and J2 passes in 100 of
+  107 combinations.** About 81% of readings are inside the band.
 - **The December check passes the like-for-like comparison.** On the 9,801 rows and 14 valid days
   that experiment 812 scored, control C through the same calibrator gives 96.27% inside and 1.95%
   below q01, within 0.5 points of experiment 812's calibrated 96.449% and 1.888% (gaps 0.18 and
   0.06). The December floor is met (15 days with power; 5 of 6 farms with power on at least half the
   daylight half-hours). Calibrated whole-run rows give 94.4% inside, 1.94% below q01 (over the 1.5%
-  limit), and 0.84% above q99. The fallback gives 93.5% inside. A later day (1,229 rows) is scored
-  separately.
+  limit), and 0.84% above q99. The fallback gives 93.5% inside.
+  A later day (1,229 rows, scored separately) shows 98.9% inside for whole-run rows, from a single
+  day.
 
 **What follows for serving.** The results fit a design that keeps control C, with its calibrator,
 when weather is present, and uses uncalibrated arm A when the weather run is missing. Stage 1
@@ -244,13 +261,13 @@ the calibrated forecast of stage 2.
 **Figure 1: the uncalibrated arm A on rows with the whole run missing keeps its band wide and its
 coverage near 91% at every lead day.** The panels show the share of readings inside the 5% to 95%
 band and the mean band width, for full weather, 2 of 51 members, the whole run missing, and the
-fallback. The 25-member and 10-member lines are in the table of the data folder
-(`figures_numbers.json`).
+fallback. The 25-member and 10-member lines are not drawn; their numbers are in
+`figures_numbers.json` in the private data folder.
 
 ![Calibrated against uncalibrated arm A on whole-run-missing rows](calibrated_vs_raw_by_lead_day.svg)
 
 **Figure 2: calibration narrows the band on whole-run-missing rows and pushes coverage under 85%
-by lead day 13.** Stage 2 (exploratory), whole-run-missing rows, over the 14 decisive months.
+from lead day 12.** Stage 2 (exploratory), whole-run-missing rows, over the 14 decisive months.
 
 ![Day-ahead and 14-day forecasts of farm W1](forecast_examples.svg)
 
@@ -515,13 +532,15 @@ inputs.
 - **Median minus mean forecast, per farm:** not computed. The scored quantity is the 13-level
   quantile table, which holds no mean, and the experiment does not change the spread's effect on
   the median.
-- **Error of the median forecast beside the CRPS contrasts:** not computed by either scorer, so the
-  page cannot say whether the median's mean absolute error agrees with the CRPS contrasts.
-- **Audit triggers:** trigger 5 (a nested arm beats the arm that contains it) fired, because the
-  uncalibrated arm A beats the calibrated arm A on whole-run rows. It is the finding of stage 2, and
-  the audit is the stage 2 comparison itself (calibrated minus uncalibrated CRPS with an interval).
-  Trigger 7 (a later experiment's design depends on this result) is open: serving design work
-  depends on the exploratory stage 2.
+- **Error of the median forecast beside the CRPS contrasts:** the scorers store the median's mean
+  absolute error. On full weather over the 14 decisive months it is 11.42 for arm A and 11.41 for
+  control C (points of the capacity scale), so the median agrees with the CRPS in showing a small
+  loss.
+- **Audit triggers:** the skill's trigger 5 (a nested arm beats the arm that contains it) fired,
+  because the uncalibrated arm A beats the calibrated arm A on whole-run rows. It is the finding of
+  stage 2, and the audit is the stage 2 comparison itself (calibrated minus uncalibrated CRPS with
+  an interval). Trigger 7 (a later experiment's design depends on this result) is open: serving
+  design work depends on the exploratory stage 2.
 - **Leakage:** every weather input of a row comes from its own run; arm B's climatology uses no
   half-hour at or after the refit's cut-off (leave-one-out within the training rows); the stage 2
   calibrator trains only on valid times before the fold's refit minus one day.
@@ -529,7 +548,7 @@ inputs.
   795's stored table at the 2026-11-01 refit, seed 310, on 37,845 rows (maximum gap 0.0, limit
   1e-4).
 - **Data bugs found:** (1) training rows hold daylight half-hours only, so some day-of-year by
-  half-hour climatology cells had no values (fixed with a 31, 61, and 121 day window and a
+  half-hour climatology cells had no values (fixed with a 31-, 61-, and 121-day window and a
   fallback cell); (2) importing experiment 807's A2 prediction module hid the GPU through
   `CUDA_VISIBLE_DEVICES` (fixed by copying the two read-out functions); (3) the December input
   tables of experiment 812 stop at 2026-12-13, a day short of the live observed power (fixed by
@@ -559,11 +578,12 @@ inputs.
 - **Data:** six metered solar farms, daylight half-hours with a lead below 348 hours, the same rows
   as experiments 795 and 812, trained on analysis weather (CAMS and ERA5) and forecast from the
   ensemble mean.
-- **Masks:** a masked copy of every training row is added. Per run one of six patterns is drawn
-  (full weather .25, whole run missing .20, leads past a cut-off .15, a short run .10, a share of
-  grid cells .15, a share of ensemble members .15) with parameters cut-off 96, 168, or 240 hours,
-  short run 24 or 48 hours, cell share 0.25, 0.5, or 0.75, and members kept 25, 10, or 2 of 51.
-  Each farm has one grid cell, so a share of cells is a share of farm-run pairs.
+- **Masks:** a masked copy of every training row is added. Per run one of five masking patterns, or
+  full weather, is drawn (full weather 0.25, whole run missing 0.20, leads past a cut-off 0.15, a
+  short run 0.10, a share of grid cells 0.15, a share of ensemble members 0.15) with parameters
+  cut-off 96, 168, or 240 hours, short run 24 or 48 hours, cell share 0.25, 0.5, or 0.75, and
+  members kept 25, 10, or 2 of 51. Each farm has one grid cell, so a share of cells is a share of
+  farm-run pairs.
 - **Fits:** 3 arms (A, B, C) at 15 monthly refits (2025-09 to 2026-11) and 5 seeds (310 to 314),
   plus arm A at 11 earlier refits (2024-10 to 2025-08) for the calibrator, plus arm A and control C
   at 2026-12-01 with 10 seeds. GPU time is 3.83 process-hours (stop line 10).
@@ -584,8 +604,8 @@ inputs.
 - **Metrics:** CRPS from the 13 delivery quantiles in points of the capacity scale, the share of
   readings inside the 5% to 95% band, shares below q01 and above q99, and the mean band width.
 - **Pass lines:** J1, the upper end of the 98.75% interval of the paired CRPS difference to the
-  fallback is below 1% of the fallback's CRPS; J2, the calibration error is at most the
-  fallback's plus 0.015; J3, no CRPS loss against control C on full weather (0.5% pooled, 1% per
+  fallback is at most 1% of the fallback's CRPS; J2, the calibration error is at most the fallback's
+  plus 0.015; J3, no CRPS loss against control C on full weather (0.5% of C's CRPS pooled, 1% per
   lead band); J4, the paired ratio of whole-run to full-weather band width has a lower bound above
   1.00 (0.98 at lead days 8 to 14 in stage 2). The coverage line asks for 85% to 95% inside the band
   and at most 1.5% below q01 and above q99.
@@ -618,9 +638,9 @@ inputs.
 
 - **A one-farm, one-epoch scratch run scored a month's rows before the smoke rule was written.** No
   number from it is quoted.
-- **The stage 2 smoke wrote `december_reproduction_812.json` and one failure file into the real data
-  folder.** The file holds experiment 812's reproduction only, and the real run checks it against
-  the recomputed shares.
+- **The stage 2 smoke test wrote `december_reproduction_812.json` and one failure file into the real
+  data folder.** The file holds experiment 812's reproduction only, and the real run checks it
+  against the recomputed shares.
 - **One `.py` edit followed the smoke review** (December targets read the live observed power), and
   the reviewer's delta check passed it.
 - **The 2026-11 refit ran through the calibrator in the smoke** for a memory check, with no scores
