@@ -1,7 +1,7 @@
 # ruff: noqa: D103, E501, PLR0915, PLR0912
 """Experiment 815: the pre-registered cells, tests, and verdict from the scored rows.
 
-Usage: `python e00815_report.py SCORE_DIR OUT_DIR [GATES.json]` (gates: name to bool; any false gives `invalid`) or `--selftest`, where SCORE_DIR holds `rows.parquet` and
+Usage: `python e00815_report.py SCORE_DIR OUT_DIR [GATES.json]` (mandatory: G1 to G6 as booleans; any false, or a missing gate, gives `invalid` or an error) or `--selftest`, where SCORE_DIR holds `rows.parquet` and
 `rows_seed.parquet` of `e00815_score.py`. Writes `cells.csv` (score cells), `calibration.csv`,
 `widening.csv`, `lead_day.csv`, `bias.csv`, and `summary.json` (tests, gates, audit triggers, and the
 verdict map of the plan page). Scoring rows are those scored in every arm and pattern of the month.
@@ -31,6 +31,7 @@ SHARE: Final = {
     "cut24": 1 - 24 / 339,
     "whole": 1.0,
 }
+REQUIRED_GATES: Final = ("G1", "G2", "G3", "G4", "G5", "G6")
 N_BOOT: Final = 2000
 MARGIN_FLOOR: Final = 0.01
 WEEK_STEPS: Final = 48 * 7
@@ -80,7 +81,7 @@ def verdict_of(*, tests: dict, gates: dict) -> tuple[str, list[str]]:
         a for a, t in tests.items()
         if all(t[k] for k in ("masked_pass", "full_pass", "calibration_pass", "widening_pass"))
     ]  # fmt: skip
-    if gates and not all(gates.values()):
+    if not all(gates.get(g) is True for g in REQUIRED_GATES):
         return "invalid", cands
     if all(t["masked_fail_cells"] >= 2 for t in tests.values()):
         return "refuted", cands
@@ -104,13 +105,14 @@ def selftest() -> None:
     bad = {**ok, "masked_pass": False, "masked_fail_cells": 3}
     unres = {**ok, "masked_pass": False, "masked_unresolved": 2}
     cal = {**ok, "calibration_pass": False}
+    all_ok = dict.fromkeys(REQUIRED_GATES, True)
     cases = [
-        ({"A": ok, "B": bad}, {"G1": True}, "supported"),
-        ({"A": bad, "B": bad}, {"G1": True}, "refuted"),
-        ({"A": cal, "B": unres}, {"G1": True}, "partly supported"),
-        ({"A": unres, "B": unres}, {"G1": True}, "inconclusive"),
-        ({"A": ok, "B": ok}, {"G1": True, "G3": False}, "invalid"),
-        ({"A": bad, "B": unres}, {}, "inconclusive"),
+        ({"A": ok, "B": bad}, all_ok, "supported"),
+        ({"A": bad, "B": bad}, all_ok, "refuted"),
+        ({"A": cal, "B": unres}, all_ok, "partly supported"),
+        ({"A": unres, "B": unres}, all_ok, "inconclusive"),
+        ({"A": ok, "B": ok}, {**all_ok, "G3": False}, "invalid"),
+        ({"A": bad, "B": unres}, {**all_ok, "G1": False}, "invalid"),
     ]
     for tests, gates, want in cases:
         got, _ = verdict_of(tests=tests, gates=gates)
@@ -230,14 +232,18 @@ def main(score_dir: Path, out_dir: Path) -> None:
             ((72.0, 168.0), ("cut72", "cut24", "whole")),
         ):
             widths = {}
+
+            def same_rows(df: pl.DataFrame, band: tuple[float, float] = band) -> pl.DataFrame:
+                """The rows every pattern of the comparison masks: lead past the band's lower edge."""
+                return df.filter((pl.col("lead_h") > band[0]) & (pl.col("lead_h") < band[1]))
+
             for pat in ("full", *pats):
                 a = rows.filter((pl.col("arm") == arm) & (pl.col("pattern") == pat))
-                a = band_rows(a, band) if pat == "full" else band_rows(masked_rows(a, pat), band)
-                widths[pat] = float(a["width"].mean())
+                widths[pat] = float(same_rows(a)["width"].mean())
             full_rows = rows.filter((pl.col("arm") == arm) & (pl.col("pattern") == "full"))
             whole_rows = rows.filter((pl.col("arm") == arm) & (pl.col("pattern") == "whole"))
-            jj = band_rows(whole_rows, band).join(
-                band_rows(full_rows, band).select(*key, w0=pl.col("width")), on=key
+            jj = same_rows(whole_rows).join(
+                same_rows(full_rows).select(*key, w0=pl.col("width")), on=key
             )
             _, s = week_sums(jj, ["width", "w0"])
             ratio, lo, hi = boot_ratio(num=s[:, 0], den=s[:, 1])
@@ -261,8 +267,12 @@ def main(score_dir: Path, out_dir: Path) -> None:
     pl.DataFrame(wid).write_csv(out_dir / "widening.csv")
 
     # --- lead days, bias ----------------------------------------------------------------------
+    cut_of = {"full": -1.0, "whole": -1.0, **CUTS}
+    masked_only = rows.filter(
+        pl.col("lead_h") > pl.col("pattern").replace_strict(cut_of, return_dtype=pl.Float64)
+    )
     ld = (
-        rows.with_columns(day=(pl.col("lead_h") // 24).cast(pl.Int32).clip(0, 13) + 1)
+        masked_only.with_columns(day=(pl.col("lead_h") // 24).cast(pl.Int32).clip(0, 13) + 1)
         .group_by("arm", "pattern", "day").agg(crps=pl.col("crps").mean(), in90=pl.col("in90").mean(), width=pl.col("width").mean())
         .sort("arm", "pattern", "day")
     )  # fmt: skip
@@ -294,7 +304,9 @@ def main(score_dir: Path, out_dir: Path) -> None:
             "widening_pass": bool(widening_ok[arm]),
         }
     summary = {"tests": tests}
-    gates = json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv) > 3 else {}
+    gates = json.loads(Path(sys.argv[3]).read_text())
+    missing = [g for g in REQUIRED_GATES if not isinstance(gates.get(g), bool)]
+    assert not missing, f"the gates file lacks boolean entries for {missing}"
     verdict, cands = verdict_of(tests=tests, gates=gates)
     summary["gates"] = gates
     summary["verdict"] = verdict
@@ -324,7 +336,7 @@ def main(score_dir: Path, out_dir: Path) -> None:
             "point": point,
             "lo": lo,
             "hi": hi,
-            "a_preferred": bool(hi <= 0.01),
+            "a_preferred": bool(hi <= 0.01 and "A" in cands),
         }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1, default=str))
     print(json.dumps(summary, indent=1, default=str))

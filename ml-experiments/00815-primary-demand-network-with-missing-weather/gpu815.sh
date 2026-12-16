@@ -48,6 +48,7 @@ PYEOF
 fi
 mkdir -p "$BASE/logs"
 exec 9>"$BASE/logs/gpu.lock"
+flock 9  # one launcher at a time checks the guard and starts its job; released 20 s after the start
 busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
 ours=$(pgrep -fc "^/[^ ]*/[.]venv/bin/python [^ ]*e00815_run[.]py" || true)
 if [ "$busy" -ge 3 ] || [ "$ours" -ge 2 ]; then
@@ -65,7 +66,11 @@ source ml-experiments/00524*/env.sh
 systemd-run --user --scope -q -p MemoryMax="${MEM_CAP:-14G}" -p MemorySwapMax=0 -p OOMPolicy=continue \
   env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 POLARS_MAX_THREADS=1 PYTHONPATH="$PYTHONPATH" \
   DATA_PATH_INTERNAL=$DATA_PATH_INTERNAL NGED_S3_BUCKET_URL=x NGED_S3_BUCKET_ACCESS_KEY=x NGED_S3_BUCKET_SECRET=x \
-  taskset -c "$CORES" "$PY" "$D677/$1" "${@:2}"
+  taskset -c "$CORES" "$PY" "$D677/$1" "${@:2}" &
+job=$!
+sleep 20
+flock -u 9
+wait $job
 code=$?
 printf '%s\t%s\t%s\t%s\n' "$start_s" "$(date -u +%s)" "$SCRATCH" "$code" >> "$LEDGER"
 exit $code

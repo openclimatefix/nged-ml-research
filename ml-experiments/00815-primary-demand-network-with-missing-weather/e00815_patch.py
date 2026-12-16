@@ -118,8 +118,12 @@ def install(*, e, arm: str, fold) -> None:
                 clim_file.parent.mkdir(parents=True, exist_ok=True)
                 if clim_file.exists():
                     old = np.load(clim_file)
-                    assert np.allclose(old["mean"], clim.mean, atol=1e-5), (
-                        "climatology differs between seeds"
+                    for name, new in (("mean", clim.mean), ("spread", clim.spread)):
+                        assert np.allclose(old[name], new, atol=1e-5, equal_nan=True), (
+                            f"climatology {name} differs between seeds"
+                        )
+                    assert np.isclose(float(old["empty"]), clim.empty_share), (
+                        "climatology empty-cell share differs between seeds"
                     )
                 else:
                     np.savez(clim_file, mean=clim.mean, spread=clim.spread, empty=clim.empty_share)

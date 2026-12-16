@@ -37,17 +37,18 @@ prediction: >-
 decision_rule: >-
   Fixed before any fit; definitions are under Method. Each test is a set of cells. A cell is one
   pattern family (whole run, leads past a cut-off, short run) or full weather, in one lead band (0
-  to 24, 24 to 72, 72 to 168, 168 to 336 hours). For a score cell the statistic is the paired
+  to 24, 24 to 72, 72 to 168, 168 to 339 hours; the longest lead is 338.5 hours). For a score cell
+the statistic is the paired
   difference (arm minus C) of the pooled CRPS of the 3-seed ensemble, as a share of C's score,
   with a 95% interval from a week-block bootstrap over the pooled folds. The margin m of a cell is
   the larger of 1% and the largest scatter of the seed-paired differences about their mean, max
   over seeds s of |d_s minus mean of d|, where d_s is arm minus C for seed s (seeds 0 to 2) as a
   share of C's score in that cell; the scatter measures the seed noise and does not grow with the
-  effect itself. A cell of a cut-off pattern scores only the rows at or after the cut-off (the
-  rows the pattern masks), the short run is the cut-off at 120 hours, and the full-weather rows of
-  each lead band form their own cell. A cell passes if the interval's upper end is at most +m,
+  effect itself. A cell of a cut-off pattern scores only the rows after the cut-off (the rows with
+  a lead above the cut-off, which the pattern masks), the short run is the cut-off at 120 hours,
+  and the full-weather rows of each lead band form their own cell. A cell passes if the interval's upper end is at most +m,
   fails if its lower end exceeds +m, and is unresolved otherwise. An arm passes the masked-row
-  test if every masked cell passes, and passes the full- weather test if every full-weather cell
+  test if every masked cell passes, and passes the full-weather test if every full-weather cell
   passes. An arm passes the calibration test if, on masked rows at every lead band and for every
   pattern family, the 5% to 95% band holds 85% to 95% of readings and the shares above q99 and
   below q01 are each at most 2%. An arm passes the widening test under Method, widening statistic.
@@ -181,7 +182,8 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
 - **Score.** The score is the pooled CRPS of the 3-seed ensemble, which is the mean of the three
   seeds' quantiles, paired by row with C's. The page also prints each seed alone, so the reader can
   see the seed noise (experiment 704 saw pooled CRPS move by up to 0.09 points between seeds).
-- **Intervals.** A bootstrap resamples whole weeks of valid time, pooling the folds, the 16
+- **Intervals.** A bootstrap resamples whole weeks of forecast-origin time, pooling the folds, the
+  16
   Primaries, and the seeds' ensemble; about 4 to 6 folds give 17 to 26 week blocks.
 - **Lead bands and lead days.** The tests use the four lead bands above. The page also prints and
   plots every statistic for each lead day from 1 to 14, because the issue asks for every day, and
@@ -213,6 +215,8 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
 
 ## Gates (a failed gate makes the verdict `invalid`)
 
+The report script requires a gates file with G1 to G6 as booleans, and refuses to run without it.
+
 - **G1, reproduction anchor of C.** Experiment 786 is a bundle refit with no fold scores, so no
   anchor sits in it. C's forecasts for the folds that experiments 704 (arm `drop`, months
   `P7_D50_2026-10` and others) and 677 (arm `k1_5w_sp1`, months 2026-01 and 2026-07 to 2026-10)
@@ -243,14 +247,17 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
   the fine-tune 2.0 minutes, all three seeds) as 9.2 minutes, about 0.15 GPU-process-hours. Three
   arms on six folds is 18 chains, about 2.8 GPU-process-hours. Scoring (6 patterns, 3 arms, 3 seeds,
   6 folds, about 0.3 million test rows per fold) adds about 0.5, and the smoke check and step 0 add
-  about 0.3, so the total is near 3.6. If the smoke check shows that one chain's 9.2 minutes is per
-  seed (which would make the fits 8.3 GPU-process-hours), the fold list is cut to the first four
-  folds in the order above.
+  about 0.3, so the total is near 3.6. If a real chain is slower than the 9.2 minutes, the fold
+list is
+  cut to the first four folds in the order above. The smoke run of arm C (a full chain of all
+  three seeds, with its prediction pass, on fold 2026-10) took 9.6 minutes, so the figure is per
+  chain of three seeds.
+- **Scoring** runs per month, under a `systemd-run` memory cap, on the same cores.
 - **Cores:** 20 to 25, one BLAS thread, `taskset` on those cores, `systemd-run` memory cap, torch
   2.15.0, `.venv/bin/python`.
-- **Smoke check:** one epoch of every arm on the real input files, written to a scratch folder,
-  then the scoring step on validation rows only.
-- **Order:** step 0, the plan review, the code review, the smoke check, the fits, the scoring, the
+- **Smoke check:** one epoch of arms A and B (and a full chain of arm C) on the real input files,
+  written to a scratch folder.
+- **Order:** the plan review, the code review, the smoke check, the fits, the scoring, the
   write-up.
 - **Bundle contract.** A production bundle for arm A or B would rename the two CAMS columns to
   `missing_weather_run` and `missing_weather_leads` in `columns.json`, and set the scaler's
@@ -260,6 +267,11 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
 
 ## Files
 
-- `ml-experiments/00815-primary-demand-network-with-missing-weather/`: scripts (to be written).
+- `ml-experiments/00815-primary-demand-network-with-missing-weather/`: `chain815.sh` and `gpu815.sh`
+  (the chain and its launcher with the GPU guard, review-marker check, and compute ledger),
+  `e00815_run.py`, `e00815_k1.py`, and `e00815_redirect.py` (copies of experiment 786's scripts),
+  `e00815_mask.py` (masks, indicator, climatology), `e00815_patch.py` (masked training, pattern
+  forecasts, 13-level read-out), `e00815_score.py` (scored rows), and `e00815_report.py` (cells,
+  tests, verdict).
 - `data/ml-experiments/00815-primary-demand-network-with-missing-weather/`: fits, forecasts, and
   tables, private.
