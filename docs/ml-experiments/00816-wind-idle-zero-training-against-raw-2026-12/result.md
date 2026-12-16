@@ -7,7 +7,7 @@ title: >-
 theme: generator-forecasting
 also_relevant_to:
   - calibration-and-uncertainty
-status: planned
+status: finished
 kind: other
 size: >-
   Anything else, full tier. (1) Stores 222 fitted networks and their quantile tables, one mask file,
@@ -122,37 +122,174 @@ metric: >-
   Share of readings inside the 5-95% band, below q05, above q95, and above q99, and the quantile
   score over 13 levels (points of capacity), each against three targets, plus the median's mean
   absolute error and the pinball loss at q99 on raw readings.
+verdict: refuted
+best_arm: >-
+  Arm R (training on raw power, widened by k = 1.197). It holds 93.29% of raw readings inside the
+  5-95% band; arm Z (idle targets set to zero, k = 1.310) holds 94.35%.
+headline: >-
+  Setting the idle half-hours' training targets to zero did not bring the wind network's 5-95% band
+  closer to the nominal 90% on raw readings. With each network widened by its own constant, arm Z
+  held 94.35% of raw readings inside the band and arm R held 93.29%, so arm Z was further from 90%
+  by +1.06 points [+0.71, +1.40]. All four guards held.
+lessons: >-
+  Arm Z puts more readings above its top quantile before widening (1.30% above q99 at k = 1.00
+  against 1.09% for arm R), so the q99 rule gives it a wider band (k = 1.310 against 1.197), and
+  the wider band holds more readings than needed. The gain that arm Z does have is on the
+  cleaned-zero target, which it trains to: 92.1% inside the band at k = 1.00 against 84.7%.
+take_home_message: >-
+  Training the wind forecast with idle half-hours set to zero did not make its uncertainty bands
+  better calibrated on the readings NGED meters: the bands held 94.4% of raw readings where the
+  raw-power network's held 93.3%, and both are above the nominal 90%. The zero-target network
+  needed a wider band to keep the top quantile honest, and it scored 0.03 points worse. Production's
+  wind v1.0 bundle, trained on raw power, is unchanged by this result.
+advice:
+  - >-
+    Keep training the wind network on raw power, because setting idle targets to zero left the band
+    further from 90% on raw readings (+1.06 points [+0.71, +1.40]; C1).
+  - >-
+    Treat raw readings as the truth when scoring wind calibration, because they are what NGED
+    meters, and report the cleaned-zero target beside them only as an analysis device (Targets).
+  - >-
+    Expect a zero-target wind network to need a larger widening constant (1.310 against 1.197),
+    because its share above q99 at k = 1.00 is 1.30% against 1.09% (H2).
+production_status: not-for-production
+adopted_in: none
+code: ml-experiments/00816-wind-idle-zero-training-against-raw-2026-12/
 ---
 
-**Plan only: no fit has run.** The sections below are written before any fit and filled in when the
-experiment finishes.
+**Training the wind network with idle half-hours set to zero (arm Z) did not improve its
+calibration on raw readings; it made the band wider than needed.** The pre-registered prediction
+was wrong: we expected arm Z and arm R (training on raw power, experiment 811's network) to land
+within 0.5 points of each other, and arm Z landed +1.06 points further from the nominal 90%.
+**Production's wind v1.0 bundle, which experiment 811 trained on raw power, is unchanged by this
+result.**
+
+**What we compared.** Three metered wind farms report near-zero, noisy power while their turbines
+are idle. A wind-speed rule flags those idle half-hours. Arm R trains the neural network on the raw
+readings. Arm Z is the same network with the training target of each flagged half-hour set to
+zero, using the flags that the rule gives from data available at each monthly refit. Both arms are
+20 networks from different random starting points (seeds), averaged. Each arm's 5-95% band is
+widened by a constant k, which multiplies the width of each of the three bell curves in the
+network's output. We set k for each arm on eight development months so that the band meets
+experiment 811's two targets exactly: at least 91.5% of readings (clipped at 0) inside the band,
+and at most 0.8% above the 99th percentile (q99).
+
+**What we scored.** We scored five held-out months (July to November 2026, 289,569 half-hours),
+once, against three readings of the same half-hours. **Raw** is the metered reading divided by the
+farm's capacity scale, which production sees. **Clipped** is the raw reading with negative values
+set to 0, which experiment 811's verdict used. **Cleaned-zero** is the target of [experiment
+784](../00784-wind-idle-mask-monthly-refit-and-masked-training/result.md): flagged half-hours at or
+below the farm's idle level set to 0, suspected outages dropped, and every other reading kept. It
+covers 283,191 rows, because the idle flags stop at 2026-12-05 23:00 UTC (5,328 later rows) and
+1,050 suspected-outage rows are dropped. Smaller scores are better, and a calibrated 90% band
+holds 90% of readings. The quantile score is the mean pinball loss over 13 levels, in points of
+the farm's capacity scale.
+
+**Verdict: refuted.** The deciding statistic is the distance of the share of raw readings inside
+the band from 90%, arm Z minus arm R, each at its own k.
+
+| | Arm R (raw power) | Arm Z (idle targets zero) |
+|---|---|---|
+| Own k | 1.197 | 1.310 |
+| Raw readings inside the band | 93.29% | 94.35% |
+| Distance from 90% | 3.29 points | 4.35 points |
+| Above q99 (clipped readings) | 0.61% | 0.52% |
+| Below q05 (clipped readings) | 1.27% | 0.36% |
+| Quantile score on raw readings | 2.811 | 2.840 |
+
+The deciding contrast is +1.06 points [+0.71, +1.40] (95% interval from resampling whole weeks),
+so arm Z is further from 90%. The power check on the development months gave a half-width of 0.44
+points, so a 0.5-point difference was resolvable. All four guards held: above q99 at most 1.0%
+(0.52%), every lead band at least 88% inside (lowest 93.9%), quantile score at most 0.05 points
+worse (+0.030), and the one-sided 95% upper bound of the harm to the q99 pinball loss at most 0.05
+points (+0.007).
+
+## Results
+
+**At matched k, arm Z is also no closer to 90%.** At k = 1.20 for both arms, arm Z holds 93.55% of
+raw readings and arm R holds 93.31% (Z minus R in distance from 90%: +0.24 points [+0.04, +0.45]).
+At k = 1.00 for both, arm Z holds 91.68% and arm R holds 90.51% (+1.17 points; the interval
+includes zero, because at k = 1.00 the two distances are not resolved: the development half-width
+was 1.66 points).
+
+**Arm Z needs more widening because it exceeds q99 more often.** At k = 1.00, 1.30% of arm Z's raw
+readings exceed q99 against 1.09% for arm R (hypothesis H2 held). The q99 target is the binding
+rule for both arms, so arm Z's k is 1.310 against 1.197, and its band holds more readings than
+needed. This repeats experiment 784's finding (2.1% against 1.5% above q99 on other months).
+
+| Target, at k = 1.00 | Arm R inside | Arm Z inside |
+|---|---|---|
+| Raw | 90.51% | 91.68% |
+| Clipped | 91.42% | 93.56% |
+| Cleaned-zero | 84.71% | 92.09% |
+
+**Arm Z's real gain is on the cleaned-zero target, which it trains to.** At each arm's own k, arm Z
+holds 95.76% of cleaned-zero readings inside the band and arm R holds 90.33%. On the flagged
+half-hours, which are idle by the rule, arm Z holds 98.0% against arm R's 58.3%. On raw readings
+the flagged half-hours stay at 85.1% (arm Z) and 85.4% (arm R), because the metered readings there
+are noisy and mostly above zero. On unflagged half-hours arm Z holds 95.5% and arm R 94.3%, the
+difference that widening explains.
+
+**Calibration by farm and month (raw readings, own k).**
+
+- **Farms.** Arm R holds 88.7% (W1), 94.4% (W3), and 97.1% (W2). Arm Z holds 89.8%, 95.5%, and
+  98.1%. W1 is below 90% for both arms.
+- **Negative readings.** 2.06% of all held-out readings are negative, all at W1 (5.93% of its
+  half-hours). Every quantile is clamped at 0, so those readings sit below q05 for any k and either
+  arm, which is why clipped coverage exceeds raw coverage by about 1.8 points.
+- **Months.** Arm R holds 93.1% (July), 95.7%, 94.4%, 89.9% (October), and 93.2% (November). Arm Z
+  holds 94.3%, 96.1%, 95.0%, 91.7%, and 94.6%.
+
+![A 7-day forecast of one farm from one run, arm R above arm Z](example_forecast.svg)
+
+**Which target production should treat as the truth.** Raw readings, because they are what NGED
+meters and what curtailment decisions act on. The cleaned-zero target is an analysis device: it
+replaces measured idle noise with zero by a wind-speed rule, so a network trained to it scores
+well on it by construction (92.1% against 84.7% at k = 1.00).
+
+## Checks
+
+- **Gates.** The refit gate (arm Z seed 100 at 2026-06-01 against experiment 784's table) and the
+  empty-mask control (arm Z's code with no flags against experiment 811's arm WS) both differ by
+  0.0 MW. The read-out gate differs by 4.5e-05 MW (limit 1e-4). Arm R's read-out reproduces
+  experiment 811's pooled held-out numbers at k = 1.20 and 1.00, and the scored rows equal
+  experiment 811's 289,569 rows. Leakage: no training case or mask flag is after its refit.
+- **Bugs.** No bug was found in the input data. The code review found one wrong comparison in
+  guard (d) and seven further problems before any fit; all were fixed before the first quoted
+  number. One timed held-out fit was refused by the stamp check after the code changed its option
+  string, so it was set aside and refitted with the same result.
+- **Cost.** 222 fits (2 gate, 120 development, 100 held-out; experiment 784's 40 stored
+  development networks were reused), 3.6 GPU-process-hours against a stop line of 6.5.
+- **Tails.** Above q99: 0.52% (arm Z), 0.61% (arm R). Below q05 on clipped readings: 0.36% and
+  1.27%. Median absolute error: 12.08 (arm Z) and 12.10 (arm R) points of capacity.
 
 ## Method
 
-- **Recipe.** Experiment 811's arm WS: one pooled network over the three farms, 10 ensemble weather
+- **Recipe.** Experiment 811's arm WS: one pooled network over three farms, 10 ensemble weather
   summaries and three lead terms, three Gaussians, 40 epochs, stopping on the last 62 days before
-  the refit, trained on power divided by the farm's capacity scale. The only change in arm Z is
-  that the target of each flagged half-hour is 0 (`e00816_fit.py`, which re-uses experiment 784's
-  `train_rows` rule and experiment 745's `fit_and_predict` unedited).
-- **Mask without look-ahead.** The flags of a refit come from rule R0 fitted on the half-hours
-  before the refit, stopping 5 days earlier (ERA5 delay). Experiment 784 stored the masks for 12
-  refits; the mask as of 2026-11-01 is built here (`e00816_masks.py`) with the same code.
-- **Reuse.** Arm R: experiment 811's stored networks and quantile tables, read out again at every k.
-  Arm Z, seeds 100 to 104 at the development refits: experiment 784's stored networks, reused only
-  after the refit gate reproduces seed 100 at 2026-06-01.
-- **Compute.** 2 gate fits (the refit gate and the empty-mask control), 120 development fits, 100
-  held-out fits: 222 fits at about 58 seconds is 3.6 GPU-process-hours. One held-out fit (seed
-  100 at 2026-11-01, the
-  largest training set) is timed right after the gates, and the estimate is redone if it takes
-  over 90 seconds. Stop line 6.5, warn 5.5. Cores 26
-  to 31, one thread per process, at most two GPU processes while the GPU is light. `MemoryMax=16G`.
-- **Standing practices followed.** Monthly refits; cleaned data from `scan_power`; networks saved
-  to the data folder; stored forecasts reused; tails reported; example forecasts plotted;
-  generators anonymised: the example-forecast chart shows normalised power with no dates and the
-  farm labels W1 to W3 of experiment 784's private seed.
-- **Smoke test.** Two epochs of arm Z on every farm and one development refit, written to a scratch
-  folder, then the scoring path on that refit's validation rows only.
-- **Earlier advice followed.** Experiment 784: do not drop idle rows (arm D is not run); check q99
-  exceedance of any zero-target arm (a guard here). Experiment 811: choose k on development months
-  and score the held-out months once; re-check on winter data (not possible: no winter month is
-  held out).
+  each refit, monthly refits, 20 seeds, cap 1.025. Arm Z changes only the target of flagged
+  half-hours. The flags of a refit stop 5 days before it, so the last 5 days train on raw targets.
+- **Blocks.** Development: eight refits, 2025-11-01 to 2026-06-01. Held-out: five refits,
+  2026-07-01 to 2026-11-01, scored once.
+- **Reuse.** Arm R: experiment 811's stored networks (development seeds 100 to 104 from experiment
+  784's arm R). Arm Z seeds 100 to 104 at the development refits: experiment 784's stored arm Z.
+
+## Caveats
+
+- **Three farms and five months.** One farm (W1) holds all negative readings and is the only farm
+  under 90%. The held-out months hold no winter month.
+- **The verdict rule counts over-coverage as a miss.** Distance from 90% penalises a band that is
+  too wide as much as one that is too narrow. The maintainer prefers too wide to too narrow, so
+  arm Z's extra width is a small cost, not a harm, which is why the guards (none failed) are
+  reported beside it.
+- **The idle flags are a wind-speed rule.** No hand-labelled idle spells exist to check them
+  (experiment 784).
+
+## Files
+
+- `ml-experiments/00816-wind-idle-zero-training-against-raw-2026-12/`: `e00816_fit.py` (arm Z
+  fits and gates), `e00816_report.py` (gates, choice of k, power check, held-out scoring),
+  `e00816_masks.py` (the 2026-11-01 mask), `e00816_common.py`, `e00816_charts.py`,
+  `e00816_smoke.sh`.
+- Data (private): `data/ml-experiments/00816-wind-idle-zero-training-against-raw-2026-12/`: fits,
+  networks, `held_out_report.json`, and the scored rows.
