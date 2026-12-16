@@ -1,4 +1,4 @@
-# ruff: noqa: ANN001, ANN201, ANN202, D103, E501, N812, PLR0912, PLR0915
+# ruff: noqa: ANN001, ANN202, D103, E501, N812, PLR0912, PLR0915
 """Experiment 815: patch experiment 574's module with masked training and pattern scoring.
 
 `install(e=..., arm=..., fold=...)` is called by `e00815_k1.py` after the recipe is set up.

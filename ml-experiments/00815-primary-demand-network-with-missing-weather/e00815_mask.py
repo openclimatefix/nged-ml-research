@@ -1,4 +1,4 @@
-# ruff: noqa: ANN001, ANN201, D102, D103, E501
+# ruff: noqa: ANN001, ANN201, D102
 """Experiment 815: masks, indicators, and climatology fills on standardised input tensors.
 
 The 60 input columns of the Primary network (experiment 786's recipe) hold the weather in columns
