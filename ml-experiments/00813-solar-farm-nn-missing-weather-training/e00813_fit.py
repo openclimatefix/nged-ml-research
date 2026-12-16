@@ -29,7 +29,7 @@ import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
@@ -442,12 +442,12 @@ def stale_inputs(*, frame: pl.DataFrame, target: pl.DataFrame) -> tuple[np.ndarr
     return values, valid
 
 
-def model_of(*, payload: dict[str, object]) -> tuple[network.MixtureHead, np.ndarray, np.ndarray]:
+def model_of(*, payload: dict[str, Any]) -> tuple[network.MixtureHead, np.ndarray, np.ndarray]:
     """Rebuild a trained network on the CPU from a `train_and_forecast` payload."""
     mean = np.asarray(payload["mean"], dtype=np.float64)
     std = np.asarray(payload["std"], dtype=np.float64)
     model = network.MixtureHead(len(mean))
-    model.load_state_dict(payload["state"])  # type: ignore[arg-type]
+    model.load_state_dict(payload["state"])
     model.eval()
     return model, mean, std
 
@@ -513,7 +513,7 @@ def run_gate(*, frame: pl.DataFrame, sites: pl.DataFrame, epochs: int) -> None:
         mean=mean,
         std=std,
         levels=common.LEVELS,
-        ceiling=1e9,
+        ceiling=1.0,
     )
     readout_gap = float(np.abs(ours - np.sort(quantiles, axis=1)).max())
     table = sf795.forecast_table(
@@ -526,7 +526,7 @@ def run_gate(*, frame: pl.DataFrame, sites: pl.DataFrame, epochs: int) -> None:
     joined = table.join(stored, on=keys, how="inner", suffix="_stored")
     gaps = np.max(
         [
-            np.abs(joined[q] - joined[f"{q}_stored"]).to_numpy() / joined["new_mw"].to_numpy()
+            (joined[q] - joined[f"{q}_stored"]).abs().to_numpy() / joined["new_mw"].to_numpy()
             for q in common.QUANTILES
         ],
         axis=0,

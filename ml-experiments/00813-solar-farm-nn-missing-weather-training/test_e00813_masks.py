@@ -13,6 +13,7 @@ def masks_run_is_cells(m: masks.Mask, s: np.ndarray) -> bool:
 
 
 def rows(n: int = 4000) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return run days, farm indices, and leads for `n` rows (100 rows per run)."""
     run_day = np.repeat(np.arange(20000, 20000 + n // 100), 100).astype(np.int64)
     farm = np.tile(np.arange(100) % 6, n // 100).astype(np.int64)
     lead = np.tile(np.linspace(12, 347.5, 100), n // 100)
@@ -20,6 +21,7 @@ def rows(n: int = 4000) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def test_training_mask_is_deterministic_and_depends_on_seed() -> None:
+    """The training mask is a function of the seed, run, farm, and lead."""
     run_day, farm, lead = rows()
     a = masks.training_mask(run_day=run_day, farm=farm, lead_hours=lead, seed=300)
     b = masks.training_mask(run_day=run_day, farm=farm, lead_hours=lead, seed=300)
@@ -30,6 +32,7 @@ def test_training_mask_is_deterministic_and_depends_on_seed() -> None:
 
 
 def test_training_mask_is_constant_within_a_run_for_whole_runs_and_monotone_in_lead() -> None:
+    """A cut-off mask never unmasks a longer lead of the same run and farm."""
     run_day, farm, lead = rows(20000)
     m = masks.training_mask(run_day=run_day, farm=farm, lead_hours=lead, seed=1)
     share = m.w_missing.mean()
@@ -52,6 +55,7 @@ def test_training_mask_is_constant_within_a_run_for_whole_runs_and_monotone_in_l
 
 
 def test_member_noise_scale_is_zero_with_all_members_and_grows_as_members_drop() -> None:
+    """The member-mean noise vanishes with all members and grows as members drop."""
     k = np.array([51, 25, 10, 2, 1])
     scale = masks.member_noise_scale(k=k)
     assert scale[0] == 0.0
@@ -60,6 +64,7 @@ def test_member_noise_scale_is_zero_with_all_members_and_grows_as_members_drop()
 
 
 def test_whole_mask_input_does_not_depend_on_the_masked_values() -> None:
+    """A fully masked row's input does not depend on the weather it replaces."""
     n = 50
     rng = np.random.default_rng(0)
     sun = rng.normal(size=(n, 3))
@@ -86,6 +91,7 @@ def test_whole_mask_input_does_not_depend_on_the_masked_values() -> None:
 
 
 def test_full_weather_rows_are_unchanged_and_have_zero_indicators() -> None:
+    """Full-weather rows keep their weather and carry zero indicators."""
     n = 30
     rng = np.random.default_rng(1)
     weather = rng.normal(size=(n, masks.N_WEATHER))
@@ -105,6 +111,7 @@ def test_full_weather_rows_are_unchanged_and_have_zero_indicators() -> None:
 
 
 def test_climatology_recovers_a_seasonal_cycle_and_uses_only_given_times() -> None:
+    """The climatology recovers a seasonal cycle, and the cut-off check flags late times."""
     times = np.arange(
         np.datetime64("2024-04-01T00:30"),
         np.datetime64("2025-08-01T00:30"),
@@ -127,10 +134,12 @@ def test_climatology_recovers_a_seasonal_cycle_and_uses_only_given_times() -> No
 
 
 def test_cell_index_gives_29_february_its_own_cell() -> None:
+    """29 February has its own day-of-year cell."""
     d, _ = masks.cell_index(
         time=np.array(
             ["2024-02-29T12:00", "2025-03-01T12:00", "2024-03-01T12:00"], dtype="datetime64[m]"
         )
     )
     assert d[0] == 59
-    assert d[1] == 60 and d[2] == 60
+    assert d[1] == 60
+    assert d[2] == 60

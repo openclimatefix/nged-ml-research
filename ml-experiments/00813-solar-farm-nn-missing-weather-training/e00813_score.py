@@ -4,8 +4,8 @@ For each refit the five-seed mean of each arm's sorted 13-level quantiles (cappe
 capacity scale) is scored on the refit's own month against the cleaned power, together with the
 fallback F (the month-by-half-hour power climatology). Every cut-off, short-run, and cells
 pattern is a row subset of the whole-run forecast (a masked row's input does not depend on the other
-rows of its run). Judge lines J1 to J4 follow the plan page. Intervals are block bootstrap intervals with one
-valid day per block, paired across systems.
+rows of its run). Judge lines J1 to J4 follow the plan page. Intervals are block bootstrap
+intervals with one valid day per block, paired across systems.
 
     PYTHONPATH=<folders of experiments 666 and 795, and this one> OMP_NUM_THREADS=1 \
         .venv/bin/python ml-experiments/00813-*/e00813_score.py [--refits 2025-09-01] [--out DIR]
@@ -13,9 +13,10 @@ valid day per block, paired across systems.
 
 import argparse
 import json
-from itertools import pairwise
 import os
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from typing import Final
 
@@ -118,7 +119,21 @@ def row_losses(*, q: np.ndarray, y: np.ndarray) -> dict[str, np.ndarray]:
     }
 
 
-def load_month(*, refit: datetime, seeds: tuple[int, ...]) -> dict[str, object] | None:
+@dataclass(frozen=True)
+class Rows:
+    """The scored rows of one or more refits and each system's quantiles on them."""
+
+    refit: datetime
+    lead: np.ndarray
+    y: np.ndarray
+    valid_day: np.ndarray
+    run_day: np.ndarray
+    farm: np.ndarray
+    stale_valid: np.ndarray
+    systems: dict[str, np.ndarray]
+
+
+def load_month(*, refit: datetime, seeds: tuple[int, ...]) -> Rows | None:
     """Return one refit's rows and per-system quantiles, or None if no fit exists yet."""
     tables: dict[str, list[pl.DataFrame]] = {}
     for arm in paths.ARMS:
@@ -148,26 +163,31 @@ def load_month(*, refit: datetime, seeds: tuple[int, ...]) -> dict[str, object] 
     mask = keep.to_numpy()
     series = base["series"].to_numpy()
     farm = np.searchsorted(np.unique(series), series)
-    return {
-        "refit": refit,
-        "lead": base["lead_hours"].to_numpy()[mask],
-        "y": base["y"].to_numpy()[mask],
-        "valid_day": base["time"].dt.date().cast(pl.Int32).to_numpy()[mask],
-        "run_day": masks.day_number(init_time=base["init_time"].to_numpy())[mask],
-        "farm": farm[mask],
-        "stale_valid": stale_valid[mask],
-        "systems": {k: v[mask] for k, v in systems.items()},
-    }
+    return Rows(
+        refit=refit,
+        lead=base["lead_hours"].to_numpy()[mask],
+        y=base["y"].to_numpy()[mask],
+        valid_day=base["time"].dt.date().cast(pl.Int32).to_numpy()[mask],
+        run_day=masks.day_number(init_time=base["init_time"].to_numpy())[mask],
+        farm=farm[mask],
+        stale_valid=stale_valid[mask],
+        systems={k: v[mask] for k, v in systems.items()},
+    )
 
 
-def stack_months(*, months: list[dict[str, object]]) -> dict[str, object]:
+def stack_months(*, months: list[Rows]) -> Rows:
     """Concatenate the months' row arrays and system quantiles."""
-    out: dict[str, object] = {}
-    for key in ("lead", "y", "valid_day", "run_day", "farm", "stale_valid"):
-        out[key] = np.concatenate([m[key] for m in months])  # type: ignore[index]
-    names = months[0]["systems"].keys()  # type: ignore[attr-defined]
-    out["systems"] = {n: np.concatenate([m["systems"][n] for m in months]) for n in names}  # type: ignore[index]
-    return out
+    first = months[0]
+    return Rows(
+        refit=first.refit,
+        lead=np.concatenate([m.lead for m in months]),
+        y=np.concatenate([m.y for m in months]),
+        valid_day=np.concatenate([m.valid_day for m in months]),
+        run_day=np.concatenate([m.run_day for m in months]),
+        farm=np.concatenate([m.farm for m in months]),
+        stale_valid=np.concatenate([m.stale_valid for m in months]),
+        systems={n: np.concatenate([m.systems[n] for m in months]) for n in first.systems},
+    )
 
 
 def block_bootstrap(
@@ -214,15 +234,13 @@ def calibration_error(*, below: np.ndarray) -> float:
     return float(np.abs(below.mean(axis=0) - LEVELS).mean())
 
 
-def score(*, data: dict[str, object]) -> dict[str, object]:  # noqa: PLR0912, PLR0915
+def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912
     """Compute every table and judge line from the stacked rows."""
-    lead = data["lead"]  # type: ignore[assignment]
-    y = data["y"]  # type: ignore[assignment]
-    systems = data["systems"]  # type: ignore[assignment]
+    lead, y, systems = data.lead, data.y, data.systems
     lead_day = np.floor(lead / 24.0).astype(int) + 1
-    patterns = pattern_rows(lead=lead, run_day=data["run_day"], farm=data["farm"])  # type: ignore[arg-type]
+    patterns = pattern_rows(lead=lead, run_day=data.run_day, farm=data.farm)
     losses = {name: row_losses(q=q, y=y) for name, q in systems.items()}
-    blocks = data["valid_day"]  # type: ignore[assignment]
+    blocks = data.valid_day
     result: dict[str, object] = {"rows": len(y), "valid_days": len(np.unique(blocks))}
 
     # J1 and J2 per arm, pattern, lead day.
@@ -310,7 +328,7 @@ def score(*, data: dict[str, object]) -> dict[str, object]:  # noqa: PLR0912, PL
         for band, (lo, hi) in {"pooled": (1, 14), **BANDS}.items():
             sel = (lead_day >= lo) & (lead_day <= hi)
             if name == "C_stale":
-                sel &= data["stale_valid"]  # type: ignore[operator]
+                sel &= data.stale_valid
             tables[f"{name}|{band}"] = {
                 "n": int(sel.sum()),
                 **{
@@ -320,7 +338,7 @@ def score(*, data: dict[str, object]) -> dict[str, object]:  # noqa: PLR0912, PL
             }
     result["tables"] = tables
     result["stale_coverage_by_lead_day"] = {
-        int(d): float(data["stale_valid"][lead_day == d].mean())  # type: ignore[index]
+        int(d): float(data.stale_valid[lead_day == d].mean())
         for d in range(1, 15)
         if (lead_day == d).any()
     }
@@ -354,7 +372,7 @@ def main() -> None:
         if args.refits
         else [datetime(d.year, d.month, 1, tzinfo=UTC) for d in p795.ORIGIN_MONTHS]
     )
-    months = []
+    months: list[Rows] = []
     for refit in refits:
         month = load_month(refit=refit, seeds=paths.SEEDS)
         if month is None:
@@ -364,14 +382,14 @@ def main() -> None:
     if not months:
         msg = "no refit has every fit"
         raise FileNotFoundError(msg)
-    decisive = [m for m in months if m["refit"] < CONFIRMATORY]  # type: ignore[operator]
-    confirm = [m for m in months if m["refit"] >= CONFIRMATORY]  # type: ignore[operator]
+    decisive = [m for m in months if m.refit < CONFIRMATORY]
+    confirm = [m for m in months if m.refit >= CONFIRMATORY]
     args.out.mkdir(parents=True, exist_ok=True)
     for name, group in (("stage1_judge", decisive), ("stage1_confirmatory_2026-11", confirm)):
         if not group:
             continue
         result = score(data=stack_months(months=group))
-        result["refits"] = [f"{m['refit']:%Y-%m-%d}" for m in group]  # type: ignore[index]
+        result["refits"] = [f"{m.refit:%Y-%m-%d}" for m in group]
         (args.out / f"{name}.json").write_text(json.dumps(result, indent=1, default=float))
         print(name, json.dumps(result["arm_passes"]), flush=True)
 

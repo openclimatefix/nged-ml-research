@@ -224,7 +224,10 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
     np.add.at(squares, (doy, hh), weather**2)
 
     def window(a: np.ndarray, half: int) -> np.ndarray:
-        return sum(np.roll(a, shift, axis=0) for shift in range(-half, half + 1))
+        out = np.zeros_like(a)
+        for shift in range(-half, half + 1):
+            out += np.roll(a, shift, axis=0)
+        return out
 
     n = np.zeros_like(count)
     s1 = np.zeros_like(total)

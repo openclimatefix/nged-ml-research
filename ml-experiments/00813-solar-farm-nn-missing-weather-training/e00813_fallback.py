@@ -1,4 +1,3 @@
-# ruff: noqa: E402
 r"""Write today's fallback F: each farm's power climatology by month and half-hour, per refit.
 
 For each refit, the table is experiment 785's `climatology()` of the farm's cleaned power from
