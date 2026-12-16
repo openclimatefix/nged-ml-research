@@ -1219,6 +1219,23 @@ include = [
 invalid-argument-type = "ignore"
 unsupported-operator = "ignore"
 
+[[tool.ty.overrides]]
+# Experiment 815's chart script hits the Altair chain-type bug of the `ty-workarounds` skill
+# (`missing-attribute` on `encode` and `properties`) and returns a list that mixes chart types. Its
+# report script takes `.sum()` and `.mean()` of a Polars column, which `ty` types as a union that
+# includes `date`. The report script is covered by the review markers' source hash, so a per-file
+# override leaves it byte-identical.
+include = [
+    "ml-experiments/00815-primary-demand-network-with-missing-weather/e00815_charts.py",
+    "ml-experiments/00815-primary-demand-network-with-missing-weather/e00815_report.py",
+]
+
+[tool.ty.overrides.rules]
+missing-attribute = "ignore"
+invalid-explicit-return = "ignore"
+unsupported-operator = "ignore"
+invalid-argument-type = "ignore"
+
 [tool.ty.rules]
 # With the `gpu` dependency group installed, `torch` resolves, so `ty` reports every
 # `# ty: ignore[import-not-found]` on a `torch` import as unused and every `nn.Module.forward`
