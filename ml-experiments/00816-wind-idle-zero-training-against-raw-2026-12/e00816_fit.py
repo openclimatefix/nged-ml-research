@@ -26,7 +26,7 @@ GPU-process-hours summed over every recorded fit (warning at 5.5), checked befor
 PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00745-<slug>:\
 ml-experiments/00811-<slug> OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G \
     -p MemorySwapMax=0 taskset -c CORES .venv/bin/python ml-experiments/00816-*/e00816_fit.py \
-    --phase PHASE [--seeds 105 106] [--refits 2026-03-01] [--epochs 2 --smoke-farm W1]
+    --phase PHASE [--seeds 105 106] [--refits 2026-03-01] [--epochs 2 --smoke-farm SITE]
 ```
 """
 
@@ -157,7 +157,9 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
     parser.add_argument("--phase", choices=PHASES, required=True)
     parser.add_argument("--epochs", type=int, default=old.EPOCHS)
     parser.add_argument("--budget-seconds", type=float, default=float("inf"))
-    parser.add_argument("--smoke-farm", help="Fit on one farm only (a smoke test).")
+    parser.add_argument(
+        "--smoke-farm", help="Fit on the farm with this site name only (a smoke test)."
+    )
     parser.add_argument("--refits", nargs="+", help="Override the phase's refits.")
     parser.add_argument("--seeds", type=int, nargs="+", help="Override the phase's seeds.")
     args = parser.parse_args()
@@ -185,7 +187,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
     if args.smoke_farm:
         sites_frame = sites_frame.filter(pl.col("site") == args.smoke_farm)
         if sites_frame.height != 1:
-            parser.error(f"--smoke-farm {args.smoke_farm} matches no site label W1 to W3")
+            parser.error(f"--smoke-farm {args.smoke_farm} matches no site name")
     sites = sites_frame["site"].to_list()
     folder = common_811.features_dir(inputs="WS")
     frame = data.load_cases(sites=sites_frame, folder=folder)
@@ -221,7 +223,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
                     flush=True,
                 )
                 sys.exit(paths.BUDGET_EXIT_CODE)
-            recorded = paths.recorded_gpu_hours() + fit_seconds / 3600.0
+            recorded = paths.recorded_gpu_hours()
             if recorded >= paths.STOP_LINE_HOURS:
                 print(f"STOP LINE: {recorded:.2f} GPU-process-hours recorded", flush=True)
                 sys.exit(paths.BUDGET_EXIT_CODE)

@@ -56,20 +56,32 @@ def example_chart() -> alt.TopLevelMixin:
             }
         )
         x = alt.X("day:Q", title="Day of the forecast", scale=alt.Scale(domain=[1, 8], nice=False))
+        lines = alt.Color(
+            "kind:N",
+            scale=alt.Scale(
+                domain=["Median forecast", "Reading"], range=[ocf.DATA_BLUE, ocf.BLACK_1]
+            ),
+            legend=alt.Legend(title=None, orient="top", symbolType="stroke", symbolStrokeWidth=3),
+        )
+        fill = alt.Fill(
+            "kind:N",
+            scale=alt.Scale(domain=["5-95% band"], range=[ocf.DATA_BLUE_LIGHT]),
+            legend=alt.Legend(title=None, orient="top", symbolType="square", symbolOpacity=0.6),
+        )
         band = (
-            alt.Chart(data)
-            .mark_area(opacity=0.5, color=ocf.DATA_BLUE_LIGHT, aria=False)
-            .encode(x=x, y=alt.Y("q05:Q", title="Output (% of capacity)"), y2="q95:Q")  # ty: ignore[missing-attribute]
+            alt.Chart(data.with_columns(kind=pl.lit("5-95% band")))
+            .mark_area(opacity=0.6, aria=False)
+            .encode(x=x, y=alt.Y("q05:Q", title="Output (% of capacity)"), y2="q95:Q", fill=fill)  # ty: ignore[missing-attribute]
         )
         median = (
-            alt.Chart(data)
-            .mark_line(color=ocf.DATA_BLUE, strokeWidth=2, aria=False)
-            .encode(x=x, y="q50:Q")  # ty: ignore[missing-attribute]
+            alt.Chart(data.with_columns(kind=pl.lit("Median forecast")))
+            .mark_line(strokeWidth=2, aria=False)
+            .encode(x=x, y="q50:Q", color=lines)  # ty: ignore[missing-attribute]
         )
         reading = (
-            alt.Chart(data)
-            .mark_line(color=ocf.BLACK_1, strokeWidth=1.5, aria=False)
-            .encode(x=x, y="reading:Q")  # ty: ignore[missing-attribute]
+            alt.Chart(data.with_columns(kind=pl.lit("Reading")))
+            .mark_line(strokeWidth=1.5, aria=False)
+            .encode(x=x, y="reading:Q", color=lines)  # ty: ignore[missing-attribute]
         )
         panels.append(
             alt.layer(band, median, reading).properties(
@@ -80,7 +92,7 @@ def example_chart() -> alt.TopLevelMixin:
         title=alt.TitleParams(
             [
                 f"A 7-day forecast of farm {labels[site]} from one run in a held-out month",
-                "Blue line: median. Pale blue band: 5-95%. Black line: reading.",
+                "Output is a share of the farm's capacity scale; each arm at its own widening constant.",
             ],
             anchor="start",
             fontSize=14,

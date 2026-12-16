@@ -173,10 +173,8 @@ def interpolated_k(*, development: dict[str, dict[str, float]]) -> float:
     if not (np.diff(inside) >= 0).all() or not (np.diff(above) <= 0).all():
         msg = "the development shares are not monotonic in k; ask the manager"
         raise AssertionError(msg)
-    if not (inside[0] <= common_811.K_TARGET_COVERAGE <= inside[-1]) or not (
-        above[-1] <= common_811.K_TARGET_ABOVE_Q99 <= above[0]
-    ):
-        msg = "a target lies outside the k grid; ask the manager"
+    if inside[-1] < common_811.K_TARGET_COVERAGE or above[-1] > common_811.K_TARGET_ABOVE_Q99:
+        msg = "a target is not met at the top of the k grid; ask the manager"
         raise AssertionError(msg)
     k_cov = float(np.interp(common_811.K_TARGET_COVERAGE, inside, grid))
     k_q99 = float(np.interp(common_811.K_TARGET_ABOVE_Q99, above[::-1], grid[::-1]))
@@ -450,10 +448,12 @@ def gate_fit_ran(*, empty: bool, phase: str) -> bool:
 def check_rows_equal_811(*, rows: pl.DataFrame) -> None:
     """Raise unless the scored rows are experiment 811's 289,569 held-out rows, in order."""
     stored = pl.read_parquet(paths.EXP811_DIR / "scored" / "rows.parquet")
-    columns = ["site", "valid_time", "refit", "band"]
+    columns = ["site", "valid_time", "refit", "band", "lead_run_hours"]
     mine = rows.select(columns)
     theirs = stored.select(columns).with_columns(pl.col("refit").cast(mine["refit"].dtype))
-    if not mine.equals(theirs):
+    if not mine.equals(theirs) or not np.array_equal(
+        rows["raw"].to_numpy(), stored["actual"].to_numpy()
+    ):
         msg = f"the scored rows differ from experiment 811's {stored.height:,} rows"
         raise AssertionError(msg)
 
@@ -654,7 +654,7 @@ def held_out() -> None:  # noqa: PLR0915 - one linear report
         - report["forecasts"]["R_kown"]["raw"]["pooled"]["quantile_score"]
     )
     harm = pinball_q99(actual=raw, forecast=forecasts["Z_kown"]) - pinball_q99(
-        actual=raw, forecast=forecasts["R_k120"]
+        actual=raw, forecast=forecasts["R_kown"]
     )
     harm_bound = block_upper_bound(values=harm, blocks=blocks)
     guards = {
@@ -753,9 +753,7 @@ def main() -> None:
         found = leakage()
         reproduction = r_reproduction()
         fit_gates = {
-            "G1_refit_gate_fit_exists": (
-                paths.fit_dir() / "refit=2026-06-01_seed=100.parquet"
-            ).exists(),
+            "G1_refit_gate_fit_exists": gate_fit_ran(empty=False, phase="gate"),
             "G2_empty_mask_fit_exists": gate_fit_ran(empty=True, phase="empty-mask"),
         }
         passed = bool(

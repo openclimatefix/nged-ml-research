@@ -150,7 +150,7 @@ experiment finishes.
   to the data folder; stored forecasts reused; tails reported; example forecasts plotted;
   generators anonymised: the example-forecast chart shows normalised power with no dates and the
   farm labels W1 to W3 of experiment 784's private seed.
-- **Smoke test.** One epoch of arm Z on one farm and one development refit, written to a scratch
+- **Smoke test.** Two epochs of arm Z on every farm and one development refit, written to a scratch
   folder, then the scoring path on that refit's validation rows only.
 - **Earlier advice followed.** Experiment 784: do not drop idle rows (arm D is not run); check q99
   exceedance of any zero-target arm (a guard here). Experiment 811: choose k on development months
