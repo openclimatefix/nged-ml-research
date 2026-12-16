@@ -8,8 +8,9 @@
 - `--stage power-check`: the matched contrast on the development refits, written once before the
   held-out block opens, with the half-width that the verdict map reads.
 - `--stage choose-k`: reads the eight development refits' 20-seed means of arm Z at every k on
-  experiment 811's grid and writes `k_choice_z.json` with the smallest k that reaches 91.5% of
-  readings clipped at 0 inside the band and at most 0.8% above q99. Written once.
+  experiment 811's grid and writes `k_choice_z.json` with `k_interpolated`, which decides, and
+  `k`, the smallest grid k that reaches 91.5% of readings clipped at 0 inside the band and at most
+  0.8% above q99, reported only. Written once.
 - `--stage held-out`: scores the five held-out refits once, for arm R (experiment 811's networks)
   at k = 1.00 and 1.20, and for arm Z at k = 1.00, 1.20, and its own k, against four targets:
   RAW (the reading over `new_mw`, unclipped), CLIPPED (RAW clipped at 0, experiment 811's verdict
@@ -23,6 +24,7 @@
 import argparse
 import json
 import os
+import sys
 from datetime import datetime
 from typing import Any, Final
 
@@ -42,6 +44,9 @@ import numpy as np
 import polars as pl
 from studies.pv_dataset import wind_sites
 
+R_REPRODUCTION_TOLERANCE: Final[float] = 1e-4
+"""Arm R's shares and score must match experiment 811's stored values to this much (shares are
+fractions, the score is in points of capacity); the rows must match exactly."""
 TARGETS: Final[tuple[str, ...]] = ("raw", "clipped", "cleaned_zero")
 N_RESAMPLES: Final[int] = 2000
 
@@ -67,7 +72,19 @@ def forecast(
     k: float,
     seeds: tuple[int, ...],
 ) -> np.ndarray:
-    """Return an arm's seed-mean quantile fractions of `new_mw` for `rows`, at widening `k`."""
+    """Return an arm's seed-mean quantile fractions of `new_mw` for `rows`, at widening `k`.
+
+    Args:
+        arm: `R` (experiment 811's networks) or `Z` (this experiment's and experiment 784's).
+        rows: The scored rows of one refit.
+        refit: The refit time.
+        sites: The farm names, in the network's one-hot order.
+        k: The widening constant.
+        seeds: The seeds whose quantiles are averaged.
+
+    Returns:
+        The quantiles as fractions of `new_mw`, shape (rows, 13).
+    """
     return calibration.forecast_rows(
         rows=rows,
         cap={},
@@ -153,6 +170,14 @@ def interpolated_k(*, development: dict[str, dict[str, float]]) -> float:
     grid = sorted(float(k) for k in development)
     inside = np.array([development[f"{k:.2f}"]["inside"] for k in grid])
     above = np.array([development[f"{k:.2f}"]["above_q99"] for k in grid])
+    if not (np.diff(inside) >= 0).all() or not (np.diff(above) <= 0).all():
+        msg = "the development shares are not monotonic in k; ask the manager"
+        raise AssertionError(msg)
+    if not (inside[0] <= common_811.K_TARGET_COVERAGE <= inside[-1]) or not (
+        above[-1] <= common_811.K_TARGET_ABOVE_Q99 <= above[0]
+    ):
+        msg = "a target lies outside the k grid; ask the manager"
+        raise AssertionError(msg)
     k_cov = float(np.interp(common_811.K_TARGET_COVERAGE, inside, grid))
     k_q99 = float(np.interp(common_811.K_TARGET_ABOVE_Q99, above[::-1], grid[::-1]))
     return round(max(k_cov, k_q99), 4)
@@ -250,6 +275,15 @@ def distance_contrast(
     """Return arm Z's distance of the share inside from 90%, minus arm R's, with a 95% interval.
 
     Both arms are resampled together, in whole blocks. Negative means arm Z is closer to 90%.
+
+    Args:
+        inside_r: Whether each reading is inside arm R's band.
+        inside_z: Whether each reading is inside arm Z's band.
+        blocks: The week block of each row.
+        seed: The seed of the resampling.
+
+    Returns:
+        The difference of distances from 90% as `[point, low, high]`, in shares of rows.
     """
     ids, inverse = np.unique(blocks, return_inverse=True)
     n = np.bincount(inverse).astype(float)
@@ -303,11 +337,11 @@ def verdict(  # noqa: PLR0911 - one return per line of the pre-registered map
         return "refuted", "arm Z is further from 90% by at least 0.5 points"
     if not guards_hold:
         return "not supported", "a guard failed"
-    if low > 0.0:
+    if low > 0.0 and point < limit:
         return "not supported", "arm Z is further from 90%, by less than 0.5 points"
     if point <= -limit and high < (0.0 if resolvable else -limit):
         return "supported", "arm Z is closer to 90% by at least 0.5 points"
-    if high < 0.0 and point < 0.0:
+    if high < 0.0 and -limit < point < 0.0:
         return "small gain", "arm Z is closer to 90% by less than 0.5 points"
     return "inconclusive", "the interval includes zero"
 
@@ -407,6 +441,23 @@ def smoke_seeds(*, refit: datetime) -> tuple[int, ...]:
     )
 
 
+def gate_fit_ran(*, empty: bool, phase: str) -> bool:
+    """Return whether the gate phase itself wrote seed 100 at the gate refit."""
+    path = paths.fit_dir(empty=empty) / f"refit={paths.GATE_REFIT:%Y-%m-%d}_seed=100.json"
+    return path.exists() and json.loads(path.read_text()).get("phase") == phase
+
+
+def check_rows_equal_811(*, rows: pl.DataFrame) -> None:
+    """Raise unless the scored rows are experiment 811's 289,569 held-out rows, in order."""
+    stored = pl.read_parquet(paths.EXP811_DIR / "scored" / "rows.parquet")
+    columns = ["site", "valid_time", "refit", "band"]
+    mine = rows.select(columns)
+    theirs = stored.select(columns).with_columns(pl.col("refit").cast(mine["refit"].dtype))
+    if not mine.equals(theirs):
+        msg = f"the scored rows differ from experiment 811's {stored.height:,} rows"
+        raise AssertionError(msg)
+
+
 def inside_of(*, actual: np.ndarray, fcst: np.ndarray) -> np.ndarray:
     """Return whether each reading is inside the 5-95% band."""
     return ~((actual < fcst[:, scoring.Q05]) | (actual > fcst[:, scoring.Q95]))
@@ -427,6 +478,7 @@ def r_reproduction() -> dict[str, object]:
         dev=False,
         wanted={"R_k1": ("R", 1.0), "R_k120": ("R", paths.R_K)},
     )
+    check_rows_equal_811(rows=rows)
     found: dict[str, object] = {}
     worst = 0.0
     for name, key in (("R_k120", "widened"), ("R_k1", "unwidened")):
@@ -450,11 +502,6 @@ def r_reproduction() -> dict[str, object]:
     found["largest_difference"] = worst
     found["passed"] = worst <= R_REPRODUCTION_TOLERANCE
     return found
-
-
-R_REPRODUCTION_TOLERANCE: Final[float] = 1e-4
-"""Arm R's shares and score must match experiment 811's stored values to this much (shares are
-fractions, the score is in points of capacity); the rows must match exactly."""
 
 
 def power_check() -> dict[str, object]:
@@ -502,6 +549,9 @@ def held_out() -> None:  # noqa: PLR0915 - one linear report
     k_r = float(choice["k_interpolated_arm_r"])
     gate = json.loads((paths.DATA_DIR / "gates.json").read_text())
     power = json.loads((paths.DATA_DIR / "power_check.json").read_text())
+    if not gate["passed"]:
+        msg = "gates.json says a gate failed; the held-out block stays closed"
+        raise RuntimeError(msg)
     sites_frame = wind_sites().sort("site")
     labels = report_811.farm_labels(sites_frame=sites_frame)
     rows, forecasts = collect(
@@ -516,6 +566,7 @@ def held_out() -> None:  # noqa: PLR0915 - one linear report
             "Z_kown": ("Z", k_z),
         },
     )
+    check_rows_equal_811(rows=rows)
     raw = rows["raw"].to_numpy()
     covered = (rows["valid_time"] <= paths.M_FINAL_END).to_numpy()
     outage = rows["outage"].fill_null(value=False).to_numpy()
@@ -532,6 +583,15 @@ def held_out() -> None:  # noqa: PLR0915 - one linear report
         "cleaned_zero": rows["cleaned_zero"].to_numpy(),
     }
     clip_of = {"raw": False, "clipped": True, "raw_nonneg": False, "cleaned_zero": False}
+    if not np.isfinite(actual_of["cleaned_zero"][keep["cleaned_zero"]]).all():
+        msg = "the cleaned-zero target has a null on a covered row"
+        raise AssertionError(msg)
+    print(
+        f"rows after M_final's last ERA5 hour: {int((~covered).sum()):,}; outage rows dropped: "
+        f"{int((covered & outage).sum()):,}; "
+        f"cleaned-zero rows: {int(keep['cleaned_zero'].sum()):,}",
+        flush=True,
+    )
     blocks = week_blocks_of(rows=rows)
     bands = rows["band"].to_numpy()
     flagged = rows["flagged"].fill_null(value=False).to_numpy()
@@ -696,9 +756,7 @@ def main() -> None:
             "G1_refit_gate_fit_exists": (
                 paths.fit_dir() / "refit=2026-06-01_seed=100.parquet"
             ).exists(),
-            "G2_empty_mask_fit_exists": (
-                paths.fit_dir(empty=True) / "refit=2026-06-01_seed=100.parquet"
-            ).exists(),
+            "G2_empty_mask_fit_exists": gate_fit_ran(empty=True, phase="empty-mask"),
         }
         passed = bool(
             all(entry["ok"] for entry in found.values())
@@ -718,10 +776,15 @@ def main() -> None:
                 default=float,
             )
         )
+        if not passed:
+            print("A GATE FAILED", flush=True)
         print(
             f"gates: read-out {worst:.2e} MW; R reproduction "
-            f"{reproduction['passed']}; passed {passed}"
+            f"{reproduction['passed']}; passed {passed}",
+            flush=True,
         )
+        if not passed:
+            sys.exit(1)
     elif args.stage == "smoke":
         smoke()
     elif args.stage == "choose-k":

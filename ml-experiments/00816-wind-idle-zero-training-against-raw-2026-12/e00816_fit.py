@@ -18,6 +18,10 @@ Phases (the manager runs one at a time; each skips fits whose stamp matches):
   100 to 104).
 - `--phase held-out`: seeds 100 to 119 at the five held-out refits.
 
+Limits (the manager's slot): cores 26 to 31 through `taskset`, one BLAS thread, at most two
+processes of this script at once while the GPU is light, `MemoryMax=16G`, and a stop line of 6.5
+GPU-process-hours summed over every recorded fit (warning at 5.5), checked before each fit.
+
 ```bash
 PYTHONPATH=ml-experiments/00666-<slug>:ml-experiments/00742-<slug>:ml-experiments/00745-<slug>:\
 ml-experiments/00811-<slug> OMP_NUM_THREADS=1 systemd-run --user --scope -p MemoryMax=16G \
@@ -83,13 +87,16 @@ def plan(*, phase: str) -> tuple[tuple[int, ...], tuple[datetime, ...]]:
             return paths.SEEDS, paths.HELD_OUT_REFITS
 
 
-def zero_flagged(*, train: pl.DataFrame, refit: datetime) -> tuple[pl.DataFrame, int]:
+def zero_flagged(
+    *, train: pl.DataFrame, refit: datetime, empty: bool = False
+) -> tuple[pl.DataFrame, int]:
     """Return `train` with the target of every flagged half-hour set to 0, and the flag count.
 
     Args:
         train: The training frame of `e00811_data.refit_frames`, whose `target` is the reading over
             the refit's capacity scale.
         refit: The refit time; the mask is the as-of mask of this refit.
+        empty: Use an empty mask (gate G2), which runs every other line of arm Z's code path.
 
     Returns:
         The frame with the new `target`, and the number of flagged training rows.
@@ -103,10 +110,12 @@ def zero_flagged(*, train: pl.DataFrame, refit: datetime) -> tuple[pl.DataFrame,
         .select("time_series_id", "valid_time")
         .with_columns(masked=pl.lit(value=True))
     )
-    last_flag = mask.select(pl.col("valid_time").max()).item()
-    limit = refit - timedelta(days=paths.ERA5_LAG_DAYS)
-    if not last_flag < limit:
-        msg = f"refit {refit:%Y-%m-%d}: the mask flags {last_flag}, not before {limit}"
+    if empty:
+        mask = mask.clear()
+    elif not mask.select(pl.col("valid_time").max()).item() < refit - timedelta(
+        days=paths.ERA5_LAG_DAYS
+    ):
+        msg = f"refit {refit:%Y-%m-%d}: the mask flags a half-hour in the last 5 days"
         raise AssertionError(msg)
     joined = train.join(
         mask.with_columns(pl.col("time_series_id").cast(train["time_series_id"].dtype)),
@@ -156,6 +165,10 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
     empty = args.phase == "empty-mask"
     if args.refits:
         refits = tuple(datetime.fromisoformat(r).replace(tzinfo=UTC) for r in args.refits)
+        if "E00816_DATA_DIR" not in os.environ and not set(refits) <= set(
+            plan(phase=args.phase)[1]
+        ):
+            parser.error("a phase fits only its own refits, so no fit skips the gate check")
     if args.seeds:
         seeds = tuple(args.seeds)
         if args.phase == "dev" and set(seeds) & set(paths.DEV_STORED_SEEDS):
@@ -171,6 +184,8 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
     sites_frame = wind_sites().sort("site")
     if args.smoke_farm:
         sites_frame = sites_frame.filter(pl.col("site") == args.smoke_farm)
+        if sites_frame.height != 1:
+            parser.error(f"--smoke-farm {args.smoke_farm} matches no site label W1 to W3")
     sites = sites_frame["site"].to_list()
     folder = common_811.features_dir(inputs="WS")
     frame = data.load_cases(sites=sites_frame, folder=folder)
@@ -192,10 +207,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
         train, target, cap = data.refit_frames(
             frame=frame, sites=sites_frame, refit=refit, max_valid=max_valid
         )
-        if empty:
-            flagged = 0
-        else:
-            train, flagged = zero_flagged(train=train, refit=refit)
+        train, flagged = zero_flagged(train=train, refit=refit, empty=empty)
         last_train = train.select(pl.col("valid_time").max()).item()
         for seed in seeds:
             folder_out = paths.fit_dir(empty=empty)
@@ -209,6 +221,12 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
                     flush=True,
                 )
                 sys.exit(paths.BUDGET_EXIT_CODE)
+            recorded = paths.recorded_gpu_hours() + fit_seconds / 3600.0
+            if recorded >= paths.STOP_LINE_HOURS:
+                print(f"STOP LINE: {recorded:.2f} GPU-process-hours recorded", flush=True)
+                sys.exit(paths.BUDGET_EXIT_CODE)
+            if recorded >= paths.WARN_HOURS:
+                print(f"WARNING: {recorded:.2f} GPU-process-hours recorded", flush=True)
             fit_started = time.time()
             state_path = paths.model_dir(empty=empty) / f"wind_S_Z_{refit:%Y-%m-%d}_seed{seed}.pt"
             fraction, history, state_tmp = e745.fit_and_predict(
@@ -223,6 +241,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
             history["seconds"] = time.time() - fit_started
             fit_seconds += history["seconds"]
             fits_done += 1
+            history["phase"] = args.phase
             history["train_rows"] = train.height
             history["train_rows_flagged"] = flagged
             history["target_rows"] = target.height

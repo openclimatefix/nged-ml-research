@@ -53,6 +53,8 @@ GUARD_BAND_INSIDE: Final[float] = 0.88
 GUARD_SCORE_POINTS: Final[float] = 0.05
 GUARD_Q99_PINBALL_POINTS: Final[float] = 0.05
 NOMINAL_INSIDE: Final[float] = 0.90
+STOP_LINE_HOURS: Final[float] = 6.5
+WARN_HOURS: Final[float] = 5.5
 R_K: Final[float] = 1.20
 """Arm R's shipped widening constant (experiment 811), the matched comparison point k = 1.20."""
 
@@ -69,6 +71,21 @@ def fit_dir(*, empty: bool = False) -> Path:
 def model_dir(*, empty: bool = False) -> Path:
     """Return the folder of arm Z's network state files (`Z_empty`: the control)."""
     return DATA_DIR / "models" / ("Z_empty" if empty else "Z")
+
+
+def recorded_gpu_hours() -> float:
+    """Return the GPU-process-hours that earlier phases recorded, from the fit histories.
+
+    Every fit of this experiment (arm Z and the empty-mask control, in every phase) writes a
+    `.json` history with its `seconds`; the sum is checked against the stop line before each fit.
+    """
+    total = 0.0
+    for folder in (fit_dir(), fit_dir(empty=True)):
+        for path in folder.glob("*.json"):
+            if path.name.endswith(".stamp.json"):
+                continue
+            total += float(json.loads(path.read_text()).get("seconds", 0.0))
+    return total / 3600.0
 
 
 def mask_path(*, refit: datetime) -> Path:
