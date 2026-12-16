@@ -74,7 +74,46 @@ production version (experiment 812, "Solar farm neural net v1") has no way to ha
 forecast that is missing or partly missing, so serving falls back to the farm's power climatology.
 Arm A (input masking) and arm B (weather climatology as a stand-in) retrain the network with parts
 of its weather input removed, and the experiment scores them against that fallback. The experiment
-has not run yet; this page holds the plan.
+has run through stage 1 (the uncalibrated network); the verdict below is final for the
+pre-registered design, and stage 2 (a calibrated forecast, exploratory) is running.
+
+## Stage 1 result
+
+**The pre-registered verdict is "not supported": both masked-training arms lose to the unmasked
+control on full weather.** The control (C) is the current network, refitted by this experiment's
+loader on the same refits and seeds. Scores are the continuous ranked probability score (CRPS) in
+points of the capacity scale, lower is better, over the 14 decisive months 2025-09 to 2026-10
+(791,395 scored rows, 440 valid days, six farms, five seeds averaged). Intervals are the 98.75%
+block-bootstrap intervals that the plan fixed.
+
+- **Arm A (training-mean fill plus indicators) is 0.0258 worse than C on full weather** (control
+  CRPS 2.775). The upper end of the 98.75% interval is 0.0367 against a margin of about 0.014, and
+  arm A fails in all three lead bands (days 1 to 3, 4 to 7, and 8 to 14).
+- **Arm B (climatology fill plus indicators) is 0.0162 worse than C** (upper end 0.0268). It passes
+  at lead days 1 to 3 and 4 to 7 under the 1% band margin, and fails at lead days 8 to 14 (0.0233
+  worse).
+- **Arm A beats the fallback (the farm's power climatology) on every masking pattern at every lead
+  day.** On whole-run-missing rows its CRPS is about 0.18 below the fallback's 2.94 (the upper end
+  is 0.09 below at lead day 1 and 0.07 below at lead day 14). It passes J1 and J2 in all 107
+  pattern-by-lead-day cells. Its share of readings inside the 5% to 95% band is 91.4% at lead day 1
+  and 90.9% at lead day 14, against 85.2% for the fallback.
+- **Arm B is worse than arm A on masked rows.** Its whole-run CRPS is 0.078 higher (deciding
+  interval 0.006 to 0.154), so B does not beat A, and one of its 107 cells fails (share of cells
+  25%, lead day 7).
+- **The bands widen when weather is missing, as they should.** The mean 5% to 95% band is 29.5
+  points wide on full weather, 31.1 to 32.3 points with 25 to 2 ensemble members, and 49.0 points
+  with the whole run missing (arm A). The paired width ratio whole over full is 1.76, 1.70, and
+  1.60 in the three lead bands, with lower bounds well above 1.
+- **The confirmatory month 2026-11 (41 valid days, 31,088 rows) does not repeat the masked-row
+  gain.** J1 and J2 fail for both arms in all 107 cells: arm A's CRPS against the fallback is 0.04
+  lower at lead day 1 but 0.04 higher at lead day 7 and 0.10 higher at lead day 14, with upper
+  bounds above zero. On that month arm A is better than C on full weather (0.029 lower pooled),
+  the opposite sign to the decisive months. One month with 41 valid days is a small sample, and
+  the page does not read more into it.
+
+The verdict stays "not supported" under the plan's verdict map, which gives that verdict whenever
+J3 fails. The scores are of the uncalibrated network. Any production claim waits for stage 2 on the
+calibrated forecast.
 
 ## Pre-registered design
 
