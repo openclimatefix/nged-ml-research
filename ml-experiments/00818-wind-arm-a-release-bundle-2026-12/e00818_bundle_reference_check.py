@@ -205,7 +205,16 @@ def check_half_hourly(*, origin: Path, weather: list[str]) -> dict[str, float]:
                         tolerance=HALF_HOUR_TOLERANCE,
                     ),
                 )
-        stored = matrix.filter(pl.col("time_series_id") == series).sort("valid_time")
+        stored = (
+            matrix.filter(pl.col("time_series_id") == series)
+            .sort("valid_time")
+            .filter(pl.col("valid_time").is_in(times.implode()))
+        )
+        if stored.height != times.len():
+            msg = (
+                f"series {series}: {times.len()} half-hours of members, {stored.height} matrix rows"
+            )
+            raise AssertionError(msg)
         for column in weather:
             name, kind = column.rsplit("_", 1)
             grid = np.stack(grids[variable[name]], axis=1)

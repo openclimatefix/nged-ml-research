@@ -208,6 +208,20 @@ The write-up shows no per-farm time series, because the generator rule allows ag
   of a k chosen elsewhere, not a fresh blind test.
 - **The held-out months hold no winter month,** as in experiment 811.
 - **Stale-run, member-subset, and mid-run-gap rows are untested** for calibration.
+- **The seed-shift measurement takes its first 5 seeds (seeds 100 to 104) from experiment 784's
+  `models/R`,** the stored development fits, and the other 15 from experiment 811's stored fits.
+- **A verdict for exactly one failed held-out line other than line 5 is `not supported`.** Line 5
+  alone failing gives `partly supported`, and a failed reference check gives `failed`.
+- **Experiment 814's training masks used two-sided PCHIP slopes at the cut-off,** while serving
+  uses one-sided slopes. The truncated-run fixture (`-cutoff-72h`) tests the serving side only.
+- **Day-of-year rows 365 and 366 are not applicable,** because arm A has no climatology table.
+- **The scorer's reproduction check against experiment 814's stored forecasts covers only the first
+  held-out refit.**
+- **Production's `scripts/deploy/verify_bundle.py` is not run here.** It runs in the production
+  image and needs a wind entry in its registry, so the wind production session runs it. The export
+  phase repeats its manifest SHA-256 check.
+- **The `.sh` files are not hashed by the review markers.** The reuse check script
+  `e00818_reuse_check.sh` prints their SHA-256 for the handover record.
 
 ## Reviews and order
 

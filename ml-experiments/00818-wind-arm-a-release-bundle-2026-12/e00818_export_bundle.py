@@ -18,7 +18,8 @@ the capacity scales, and writes `bundle/wind/2026-12-missing-weather/`:
   `climatology/<time_series_id>.parquet`, experiment 811's per-farm power climatology, which serves
   the half-hours beyond the run's last lead when the run is a day old;
 - `fixtures/wind_s/origin=<date>[-<scenario>]/`: for four origins with full weather, and two more
-  scenarios of the windiest run (leads past 72 hours masked, and the whole run masked), the native
+  scenarios of the windiest run (leads past 72 hours masked, built from a run that stops at its
+  72-hour stamp, and the whole run masked), the native
   ensemble components, the half-hourly members, the input matrix, each seed's outputs, and the
   contract's megawatts.
 
@@ -340,8 +341,20 @@ def write_origin(  # noqa: PLR0915 - one linear writer
         content={"scenario": scenario, "cutoff_hours": CUTOFF_HOURS, "from_run": f"{run}"},
     )
     builder: extend.RunBuilder = context["builder"]
-    _, native, smooth = builder.run(init=run)
+    rows_linear, native, smooth = builder.run(init=run)
+    cut_smooth: pl.DataFrame | None = None
+    if scenario == "cutoff_72h":
+        # a run that really stops at its 72-hour stamp: PCHIP has one-sided end slopes there
+        limit = run + timedelta(hours=CUTOFF_HOURS)
+        native = native.filter(pl.col("valid_time") <= limit)
+        cut_smooth = extend.inputs.replace_wind(
+            rows=rows_linear.filter(pl.col("valid_time") <= limit),
+            native=native,
+            cell_of=builder.cell_of,
+            method="pchip",
+        )
     temperature = (
+        # `nwp_data_path` is an attribute of experiment 666's settings object that `ty` cannot see
         pl.scan_delta(builder.config.nwp_data_path)  # ty: ignore[missing-attribute]
         .filter(pl.col("init_time") == run, pl.col("h3_index").is_in(builder.cells))
         .select("h3_index", "valid_time", "ensemble_member", "temperature_2m")
@@ -369,6 +382,14 @@ def write_origin(  # noqa: PLR0915 - one linear writer
             lead_hours=(pl.col("valid_time") - pl.col("power_fcst_init_time")).dt.total_minutes()
             / 60.0,
         )
+        if cut_smooth is not None:
+            cut = features.run_features(rows=cut_smooth.filter(pl.col("time_series_id") == tsid))
+            keys = ["power_fcst_init_time", "valid_time"]
+            cases = (
+                cases.join(cut.select(*keys, *old.WEATHER), on=keys, how="left", suffix="_cut")
+                .with_columns(*[pl.coalesce(f"{c}_cut", c).alias(c) for c in old.WEATHER])
+                .drop([f"{c}_cut" for c in old.WEATHER])
+            )
         model_cases = cases.filter(
             (pl.col("valid_time") >= origin) & (pl.col("valid_time") <= last_model)
         )
@@ -393,7 +414,8 @@ def write_origin(  # noqa: PLR0915 - one linear writer
         )
         keep = model_cases.select("power_fcst_init_time", "valid_time")
         halves.append(
-            smooth.filter(pl.col("time_series_id") == tsid)
+            (smooth if cut_smooth is None else cut_smooth)
+            .filter(pl.col("time_series_id") == tsid)
             .join(keep, on=["power_fcst_init_time", "valid_time"], how="semi")
             .select("time_series_id", "valid_time", "ensemble_member", *context["half_columns"])
         )
@@ -541,6 +563,25 @@ FILL_RULE: Final[dict[str, str]] = {
         "standardisers.json, after the fill"
     ),
     "never_masked": "the lead terms and the farm one-hot",
+    "gap_inside_a_run": (
+        "mask every row from the first missing step to the end of the run; a gap with later steps "
+        "present is not a training pattern"
+    ),
+    "older_run_fallback": (
+        "measure the lead terms from the run actually used (the valid time minus that run's 09:00 "
+        "UTC stamp) and mask the leads that run does not cover; rows served from a run a day old "
+        "are untested for calibration"
+    ),
+    "run_edges": (
+        "rows after the run's last available step are masked; rows before it use the one-sided "
+        "PCHIP end slopes of the fixtures. Experiment 814's training masks replaced the weather "
+        "of rows past a cut-off but left the earlier rows' PCHIP two-sided, so serving a run that "
+        "really stops at a step differs from training in the last interval before the step"
+    ),
+    "missing_member": (
+        "a missing member masks the whole row; using the members that are present is a different "
+        "design that no experiment has tested"
+    ),
 }
 
 
@@ -555,7 +596,13 @@ def write_static_files(*, context: dict) -> None:
     write_json(
         path=component / "weights_index.json",
         content={
-            "layers": "y = x @ w.T + b; w0 (64, 16), w1 (64, 64), w2 (9, 64); float32; GELU",
+            "layers": "y = x @ w.T + b; "
+            + ", ".join(
+                f"{k} {tuple(v.shape)}"
+                for k, v in next(iter(context["states"].values())).items()
+                if k.startswith("w")
+            )
+            + "; float32; GELU",
             "seeds": index,
         },
     )
@@ -758,8 +805,8 @@ def answers_to_the_15_questions() -> dict[str, str]:
             "clipped at 0"
         ),
         "11_golden_fixtures": (
-            "four origins (windiest, calmest, clock change, stale run) in fixtures/wind_s, checked "
-            "by reference_check.py"
+            "six fixture folders (windiest, calmest, clock change, stale run, and two masked "
+            "scenarios of the windiest run) in fixtures/wind_s, checked by reference_check.py"
         ),
         "12_horizon_observed_filter": (
             "training rows need a run stamp and a valid time both before training_cutoff_utc, "
@@ -779,6 +826,7 @@ def answers_to_the_15_questions() -> dict[str, str]:
 
 def readme_text(*, k_masked: float, refit: datetime, seeds: tuple[int, ...]) -> str:
     """Return the bundle's `README.md`."""
+    rules = "\n".join(f"- **{name}.** {text}" for name, text in FILL_RULE.items())
     return f"""# Wind bundle 2026-12-missing-weather (experiment 818)
 
 **This is a format 2 bundle of a pooled wind network trained with some weather masked.** The network
@@ -792,6 +840,10 @@ ten weather summaries come from the full ensemble of the run in use. On a masked
 1.0. On other rows `masked` is 0.0. `columns.json` lists every input in order and states
 `fill_rule`; `config.json` repeats the rule under `shared.missing_weather`. The bundle holds no
 weather climatology.
+
+The rules, as `fill_rule` states them:
+
+{rules}
 
 **Two widening constants enter the read-out.** A masked row takes k = {k_masked}, and every other
 row takes k = {p818.K_FULL_WEATHER}. k multiplies each Gaussian's standard deviation after
@@ -819,6 +871,27 @@ the 00 UTC run, 9 hours earlier.
 more scenarios of the windiest run (`-cutoff-72h` and `-whole-run-missing`). `manifest.json`
 answers the 15 questions of the solar answers file under `answers_to_the_15_questions`.
 """
+
+
+def verify_manifest(*, folder: Path) -> None:
+    """Raise unless every file's SHA-256 equals the manifest's, and no unlisted file exists.
+
+    This repeats the first check of production's `scripts/deploy/verify_bundle.py`, which runs in
+    the production image and needs a wind entry in its registry; a session in the production
+    repository runs that script.
+    """
+    listed = json.loads((folder / "manifest.json").read_text())["sha256"]
+    on_disk = {
+        str(p.relative_to(folder)): sha256(path=p)
+        for p in folder.rglob("*")
+        if p.is_file() and p.name != "manifest.json"
+    }
+    if on_disk != listed:
+        differing = sorted(
+            set(on_disk) ^ set(listed) | {k for k in listed if on_disk.get(k) != listed[k]}
+        )
+        msg = f"the manifest differs from the files on disk at {differing[:5]}"
+        raise AssertionError(msg)
 
 
 def run_reference_check(*, folder: Path) -> dict:
@@ -996,6 +1069,7 @@ def main() -> None:
     if BUNDLE_DIR.exists():
         BUNDLE_DIR.rmdir()
     PARTIAL_DIR.rename(BUNDLE_DIR)
+    verify_manifest(folder=BUNDLE_DIR)
     print(f"wrote {BUNDLE_DIR}: {len(files)} files", flush=True)
 
 

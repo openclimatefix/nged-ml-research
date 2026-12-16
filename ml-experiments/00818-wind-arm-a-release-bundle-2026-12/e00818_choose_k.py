@@ -48,7 +48,9 @@ TORCH_VERSION = "2.15.0"
 """The version every fit of this experiment needs."""
 
 
-def fit_stage(*, refits: tuple[datetime, ...], seeds: tuple[int, ...], epochs: int) -> None:
+def fit_stage(
+    *, refits: tuple[datetime, ...], seeds: tuple[int, ...], epochs: int, budget_seconds: float
+) -> None:
     """Fit arm A at each development refit and seed, skipping fits whose stamp matches."""
     if not torch.__version__.startswith(TORCH_VERSION):
         msg = f"torch {torch.__version__} is installed; the fits need {TORCH_VERSION}"
@@ -59,7 +61,7 @@ def fit_stage(*, refits: tuple[datetime, ...], seeds: tuple[int, ...], epochs: i
     frame = data.load_cases(sites=sites_frame, folder=folder)
     stamp = paths.code_stamp(
         scripts=(Path(__file__), paths.CODE_DIR / "e00818_common.py", *fit814.SCRIPTS),
-        options=f"dev arm=B epochs={epochs}"
+        options=f"dev arm=A epochs={epochs}"
         + fitting.files_digest(files=[folder / f"{f}.parquet" for f in sites]),
     )
     fit_seconds, fits_done = 0.0, 0
@@ -69,6 +71,9 @@ def fit_stage(*, refits: tuple[datetime, ...], seeds: tuple[int, ...], epochs: i
             path = paths.dev_fit_dir() / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
             if not paths.claim(path=path, stamp=stamp):
                 continue
+            if fit_seconds >= budget_seconds:
+                print(f"GPU budget: the fits took {fit_seconds:.0f} s; stopping", flush=True)
+                sys.exit(base.BUDGET_EXIT_CODE)
             started = time.time()
             state_path = paths.dev_state_path(refit=refit, seed=seed)
             history, state_tmp, _ = fit814.fit_masked(
@@ -273,6 +278,7 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=old.EPOCHS)
     parser.add_argument("--refits", nargs="+")
     parser.add_argument("--seeds", type=int, nargs="+")
+    parser.add_argument("--budget-seconds", type=float, default=float("inf"))
     args = parser.parse_args()
     refits = (
         tuple(datetime.fromisoformat(r).replace(tzinfo=UTC) for r in args.refits)
@@ -284,7 +290,9 @@ def main() -> None:
     if args.epochs != old.EPOCHS and not smoke:
         parser.error("--epochs other than the recipe's needs E00818_DATA_DIR set (a smoke test)")
     if args.stage == "fit":
-        fit_stage(refits=refits, seeds=seeds, epochs=args.epochs)
+        fit_stage(
+            refits=refits, seeds=seeds, epochs=args.epochs, budget_seconds=args.budget_seconds
+        )
     else:
         choose_stage(refits=refits, seeds=seeds, smoke=smoke)
 

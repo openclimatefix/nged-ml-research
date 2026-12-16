@@ -1,8 +1,8 @@
 # Experiment 818 handover
 
 - **State (2026-12-16):** arm A (fixed fill plus indicator), per the maintainer's decision, not
-  arm B. The plan is in PR 568 and under the manager's Opus review. Code is written, passes `ruff` and `ty`, and the
-  CPU self-check passes. **No fit, GPU job, or held-out read has run.**
+  arm B. The plan is in PR 568. Code is written and fixed after the
+  manager's code review (head 79ef89cd0 FAIL); it passes `ruff` and `ty`, and the CPU self-check passes. **No fit, GPU job, or held-out read has run.**
 - **Order:** manager's markers (`code_review`, `fixed_code_review`, `smoke_review`) in the data
   folder's `review/`, then `e00818_smoke.sh`, then `e00818_phases.sh seed_shift dev_fit choose_k`,
   then `release`, `forecast`, `report`, `export`. The phases script refuses without markers.
@@ -12,3 +12,7 @@
   missing; the k curve), the write-up, and the theme plan row update at the finished commit.
 - **Message the manager** with the smoke bundle's path and manifest format before the release fits end.
   The wind production session has the format (kind `wind_farm_nn_v2`).
+- **Reuse check:** `e00818_reuse_check.sh` diffs 814 and 811 against `c7c97aaa6` and `4c09b4f94`.
+  `pyproject.toml` differs from `c7c97aaa6` only in `ty` override lines for other experiments.
+- **After export:** the export phase repeats the manifest SHA-256 check; production's
+  `scripts/deploy/verify_bundle.py` runs in the production image and needs a wind registry entry.

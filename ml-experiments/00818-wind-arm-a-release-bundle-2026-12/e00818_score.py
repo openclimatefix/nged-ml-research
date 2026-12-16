@@ -40,7 +40,7 @@ import polars as pl
 import torch  # ty: ignore[import-not-found]
 
 STORED_TOLERANCE = 1e-6
-"""The recomputed `F1` at k = 1.20 must equal experiment 814's stored `F1_B` to this."""
+"""The recomputed `F1` at k = 1.20 must equal experiment 814's stored `F1_A` to this."""
 
 
 def read_k() -> float:

@@ -16,9 +16,10 @@
 # The GPU ledger is <data folder>/time_log.csv: every job's device, start, end, seconds, and exit
 # status, failed jobs and the smoke test included. The warn line is 2.5 and the stop line 3.0
 # GPU-process-hours of its GPU rows; each GPU process gets a budget of its share of the remaining
-# seconds and exits with 8 when it is spent. The GPU guard exits with 75 at 3 or more GPU compute
-# processes. Jobs run on cores 8-13 with one BLAS thread through `.venv/bin/python`, never
-# `uv run`, in a scope capped at MemoryMax=16G (experiment 814's cap).
+# seconds and exits with 8 when it is spent. The GPU guard exits with 75 when the busy GPU compute
+# processes plus the ones the phase starts (1 or 2) would exceed 3. Jobs run on cores 8-13 with
+# one BLAS thread through `.venv/bin/python`, never `uv run`, in a scope capped at MemoryMax=16G
+# (experiment 814's cap).
 # E00818_PHASES_DRY=1 prints every command and the marker check but runs nothing.
 
 set -Eeuo pipefail
@@ -86,8 +87,8 @@ gpu_guard_or_exit() {  # exit 8 at the stop line, 75 at 3 or more GPU compute pr
         exit 8
     fi
     busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
-    if [[ $((3 - busy)) -le 0 ]]; then
-        echo "GPU busy: $busy compute processes; $PHASE not started" >&2
+    if [[ $((busy + ${1:-1})) -gt 3 ]]; then
+        echo "GPU busy: $busy compute processes and $PHASE needs ${1:-1}; not started" >&2
         exit 75
     fi
 }
@@ -115,7 +116,7 @@ run_phase() {  # run_phase <name> <device> <command...>
     echo "== phase $name: $*" | tee -a "$DATA_DIR/run_log.txt"
     need
     if [[ $DRY == 1 ]]; then return 0; fi
-    if [[ $device == GPU ]]; then gpu_guard_or_exit; fi
+    if [[ $device == GPU ]]; then gpu_guard_or_exit 1; fi
     run_scoped "$name" "$device" "$@" || status=$?
     if [[ $status -ne 0 ]]; then
         echo "phase $name failed with exit code $status" >&2
@@ -130,7 +131,7 @@ run_two() {  # run_two <name> <commandA> <commandB>: two GPU processes, each hal
     echo "== phase $name: two processes" | tee -a "$DATA_DIR/run_log.txt"
     need
     if [[ $DRY == 1 ]]; then echo "A: $a"; echo "B: $b"; return 0; fi
-    gpu_guard_or_exit
+    gpu_guard_or_exit 2
     budget=$(( (STOP_SECONDS - $(gpu_seconds_so_far)) / 2 ))
     i=0
     for cmd in "$a" "$b"; do

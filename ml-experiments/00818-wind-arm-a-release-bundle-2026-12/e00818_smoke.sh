@@ -22,8 +22,18 @@ esac
 mkdir -p "$SCRATCH"
 DATA="$DATA_PATH_INTERNAL/ml-experiments/00818-wind-arm-a-release-bundle-2026-12"
 MARKERS="$DATA/review"
+HERE_PY="$(echo "$PWD"/ml-experiments/00818-*)"
 for m in code_review fixed_code_review; do
-    [[ -f "$MARKERS/$m.json" ]] || { echo "marker $m is missing" >&2; exit 5; }
+    # the marker must exist and hold the hash of every `*.py` of this folder
+    .venv/bin/python - "$MARKERS/$m.json" "$HERE_PY" <<'PYEOF' || { echo "marker $m is missing or stale" >&2; exit 5; }
+import hashlib, json, sys
+from pathlib import Path
+marker, code = Path(sys.argv[1]), Path(sys.argv[2])
+if not marker.exists():
+    sys.exit(1)
+now = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(code.glob("*.py"))}
+sys.exit(0 if json.loads(marker.read_text()).get("scripts") == now else 1)
+PYEOF
 done
 export E00818_DATA_DIR="$SCRATCH"
 export E00814_DATA_DIR="$SCRATCH/release"
@@ -34,20 +44,39 @@ export PYTHONPATH="$EXPS/00666-one-year-backtest-of-simple-wind-and-solar-networ
 RUN=(systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 -p OOMPolicy=continue taskset -c "$CORES" .venv/bin/python)
 LEDGER="$DATA/time_log.csv"
 [[ -f "$LEDGER" ]] || echo "job,device,start_utc,end_utc,seconds,status" > "$LEDGER"
+STOP_SECONDS="${GPU_STOP_SECONDS:-10800}"
+gpu_seconds() {  # the ledger's GPU seconds, failures and earlier smoke tests included
+    .venv/bin/python - "$LEDGER" <<'PYEOF'
+import csv, sys
+total = 0.0
+for row in csv.DictReader(open(sys.argv[1])):
+    if row["device"] == "GPU":
+        total += float(row["seconds"])
+print(int(total))
+PYEOF
+}
+gpu_guard() {  # refuse at the stop line, or when one more process would make more than 3 busy
+    local sofar busy
+    sofar=$(gpu_seconds)
+    [[ "$sofar" -lt $STOP_SECONDS ]] || { echo "GPU stop line reached ($sofar s)" >&2; exit 8; }
+    busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
+    [[ $((busy + 1)) -le 3 ]] || { echo "GPU busy: $busy processes" >&2; exit 75; }
+}
 timed() {  # timed <job> <device> <command...>: runs the command and appends it to the ledger
     local job="$1" device="$2" status=0 start t0
     shift 2
+    if [[ $device == GPU ]]; then gpu_guard; fi
     start=$(date -u +%FT%TZ); t0=$(date +%s)
     "$@" || status=$?
     echo "smoke_$job,$device,$start,$(date -u +%FT%TZ),$(( $(date +%s) - t0 )),$status" >> "$LEDGER"
     return "$status"
 }
-timed fit GPU "${RUN[@]}" "$HERE/e00818_choose_k.py" --stage fit --epochs 2 --refits 2026-03-01 --seeds 100
+timed fit GPU "${RUN[@]}" "$HERE/e00818_choose_k.py" --stage fit --epochs 2 --refits 2026-03-01 --seeds 100 --budget-seconds 3600
 echo '{"shift_20_minus_dev_seeds": 0.0, "smoke": true}' > "$SCRATCH/seed_shift.json"
 timed choose CPU "${RUN[@]}" "$HERE/e00818_choose_k.py" --stage choose --refits 2026-03-01 --seeds 100
 echo '{"k": 1.0, "smoke": true}' > "$SCRATCH/k_choice.json"
 timed release GPU "${RUN[@]}" "$EXPS/00814-wind-network-with-missing-weather/e00814_fit.py" \
-    --phase release --arm A --epochs 2 --seeds 100
+    --phase release --arm A --epochs 2 --seeds 100 --budget-seconds 3600
 timed forecast CPU "${RUN[@]}" "$HERE/e00818_score.py" --stage forecast
 timed report CPU "${RUN[@]}" "$HERE/e00818_score.py" --stage report
 timed export CPU "${RUN[@]}" "$HERE/e00818_export_bundle.py"
