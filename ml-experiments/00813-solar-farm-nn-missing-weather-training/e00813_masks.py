@@ -21,6 +21,8 @@ NONNEGATIVE: Final[tuple[str, ...]] = (
     "precipitation",
     "pl_mean",
 )
+SHARED_DRAW: Final[tuple[str, ...]] = ("ghi_mean", "pl_mean", "cell_mean")
+"""Columns that are strongly correlated across members, so a member subset shifts them together."""
 PATTERN_NAMES: Final[tuple[str, ...]] = tuple(paths.TRAIN_PATTERN_WEIGHTS)
 
 
@@ -137,20 +139,51 @@ def with_member_noise(
 
 
 def hash_normal(*, keys: np.ndarray, salt: int) -> np.ndarray:
-    """Return a (len(keys), 8) deterministic standard normal draw (Box-Muller on two uniforms)."""
+    """Return a (len(keys), 8) deterministic standard normal draw (Box-Muller on two uniforms).
+
+    The columns of `SHARED_DRAW` take one common draw.
+    """
     cols = []
     for j in range(N_WEATHER):
         u1 = np.clip(uniform(keys=keys, salt=salt * 31 + 2 * j), 1e-12, 1.0)
         u2 = uniform(keys=keys, salt=salt * 31 + 2 * j + 1)
         cols.append(np.sqrt(-2.0 * np.log(u1)) * np.cos(2.0 * np.pi * u2))
-    return np.stack(cols, axis=1)
+    draws = np.stack(cols, axis=1)
+    for name in SHARED_DRAW:
+        draws[:, paths.WEATHER.index(name)] = draws[:, paths.WEATHER.index(SHARED_DRAW[0])]
+    return draws
 
 
 class Climatology(NamedTuple):
-    """One farm's weather climatology: mean and spread by day of year (366) and half-hour (48)."""
+    """One farm's weather climatology by day of year (366) and half-hour (48), with its sums.
+
+    `count`, `total`, and `squares` are the sums over the circular window, so a training row's own
+    value can be removed again (leave-one-out).
+    """
 
     mean: np.ndarray
     sd: np.ndarray
+    count: np.ndarray
+    total: np.ndarray
+    squares: np.ndarray
+
+    def lookup(
+        self, *, doy: np.ndarray, hh: np.ndarray, own: np.ndarray | None = None
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the mean and standard deviation at the cells; remove `own` rows' value if given.
+
+        Raises:
+            ValueError: If a leave-one-out cell has no other value.
+        """
+        if own is None:
+            return self.mean[doy, hh], self.sd[doy, hh]
+        n = self.count[doy, hh][:, None]
+        if (n < 2).any():
+            msg = "a leave-one-out climatology cell has no other value"
+            raise ValueError(msg)
+        mean = (self.total[doy, hh] - own) / (n - 1.0)
+        variance = np.maximum((self.squares[doy, hh] - own**2) / (n - 1.0) - mean**2, 0.0)
+        return mean, np.sqrt(variance)
 
 
 def cell_index(*, time: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -177,11 +210,10 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
         weather: The (rows, 8) analysis weather at those times.
 
     Returns:
-        Mean and standard deviation (population) per day of year and half-hour, each over a
-        `CLIM_WINDOW_DAYS`-day circular window centred on the day.
+        Mean and standard deviation (population) per day of year and half-hour, each over the
+        narrowest of the circular windows `CLIM_WINDOWS_DAYS` (centred on the day) that holds at
+        least `CLIM_MIN_COUNT` values.
 
-    Raises:
-        ValueError: If a day-of-year and half-hour cell has no row in its window.
     """
     doy, hh = cell_index(time=time)
     count = np.zeros((366, 48))
@@ -190,18 +222,34 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
     np.add.at(count, (doy, hh), 1.0)
     np.add.at(total, (doy, hh), weather)
     np.add.at(squares, (doy, hh), weather**2)
-    half = paths.CLIM_WINDOW_DAYS // 2
 
-    def window(a: np.ndarray) -> np.ndarray:
+    def window(a: np.ndarray, half: int) -> np.ndarray:
         return sum(np.roll(a, shift, axis=0) for shift in range(-half, half + 1))
 
-    n, s1, s2 = window(count), window(total), window(squares)
-    if (n == 0).any():
-        msg = "a day-of-year and half-hour cell has no analysis weather in its window"
-        raise ValueError(msg)
+    n = np.zeros_like(count)
+    s1 = np.zeros_like(total)
+    s2 = np.zeros_like(squares)
+    unset = np.ones((366, 48), dtype=bool)
+    for days in paths.CLIM_WINDOWS_DAYS:
+        n_w, s1_w, s2_w = (
+            window(count, days // 2),
+            window(total, days // 2),
+            window(squares, days // 2),
+        )
+        take = unset & (n_w >= paths.CLIM_MIN_COUNT)
+        n[take], s1[take], s2[take] = n_w[take], s1_w[take], s2_w[take]
+        unset &= ~take
+    # A cell with too few values in the widest window (a night half-hour) has no daylight rows to
+    # look up; give it the farm's overall mean so that an index into it is defined.
+    if unset.any():
+        overall = total.sum(axis=(0, 1)) / count.sum()
+        overall_sq = squares.sum(axis=(0, 1)) / count.sum()
+        n[unset] = float(paths.CLIM_MIN_COUNT)
+        s1[unset] = overall * paths.CLIM_MIN_COUNT
+        s2[unset] = overall_sq * paths.CLIM_MIN_COUNT
     mean = s1 / n[..., None]
     variance = np.maximum(s2 / n[..., None] - mean**2, 0.0)
-    return Climatology(mean=mean, sd=np.sqrt(variance))
+    return Climatology(mean=mean, sd=np.sqrt(variance), count=n, total=s1, squares=s2)
 
 
 def design(
@@ -260,7 +308,8 @@ def standardisation(
 
     The 11 original columns use the full-weather rows' mean and standard deviation (floor 1e-6), so
     full-weather rows standardise as in the control. The two indicator columns use mean 0 and
-    standard deviation 1. Arm B's spread columns use mean 0 and the standard deviation over all rows.
+    standard deviation 1. Arm B's spread columns use mean 0 and the standard deviation over all
+    rows.
 
     Args:
         x_original: The unmasked training rows' inputs.

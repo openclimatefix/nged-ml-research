@@ -1,7 +1,7 @@
 """Read a trained mixture network out at the 13 delivery levels, on the CPU.
 
 The two functions are copies of experiment 807's `mixture_offsets` and `fractions_at_levels`
-(`ml-experiments/00807-solar-calibrator-coverage-loss/e00807_a2_predict.py`). Experiment 807's module
+(`ml-experiments/00807-solar-calibrator-coverage-loss/e00807_a2_predict.py`). Its module
 hides the GPU when it is imported (`CUDA_VISIBLE_DEVICES=""`), so a fit process cannot import it.
 """
 

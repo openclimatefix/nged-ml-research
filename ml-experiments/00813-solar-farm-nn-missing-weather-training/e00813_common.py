@@ -41,9 +41,10 @@ BUDGET_EXIT_CODE: Final[int] = 8
 GPU_HOURS_WARN: Final[float] = 8.0
 GPU_HOURS_STOP: Final[float] = 10.0
 
-ARMS: Final[tuple[str, ...]] = ("A", "B")
+ARMS: Final[tuple[str, ...]] = ("A", "B", "C")
 SEEDS: Final[tuple[int, ...]] = (310, 311) if SMOKE else (310, 311, 312, 313, 314)
 CONTROL_SEEDS: Final[tuple[int, ...]] = (310, 311, 312, 313, 314)
+"""Experiment 795's seeds, which the gate compares against."""
 QUANTILE_CAP: Final[float] = 1.025
 
 WEATHER: Final[tuple[str, ...]] = (
@@ -85,7 +86,9 @@ TRAIN_PATTERN_WEIGHTS: Final[dict[str, float]] = {
 CONFIGS: Final[tuple[str, ...]] = ("full", "whole", "members25", "members10", "members2")
 """The five forecasts each fit stores; every cut-off, short-run, and cells configuration is a row
 subset of `whole`, because a masked row's input does not depend on the other rows."""
-CLIM_WINDOW_DAYS: Final[int] = 31
+CLIM_WINDOWS_DAYS: Final[tuple[int, ...]] = (31, 61, 121)
+CLIM_MIN_COUNT: Final[int] = 5
+"""A day-of-year and half-hour cell uses the narrowest window with at least this many values."""
 
 
 def log_time(*, job: str, device: str, start: float, end: float) -> None:
