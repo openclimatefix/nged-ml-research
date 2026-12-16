@@ -779,6 +779,17 @@ The sum of the 14 licence areas has a median of 1.025 times the national series,
 0.38 to 1.57, so use each area's own series and do not rescale the national value. The confidence is
 medium, and the entry is provisional until the experiment has had its reviews.
 
+**Rescore a December check on the live observed power, and cut valid time at the last valid time of
+the check it reproduces (provisional).** *Applies to: experiments.* The December input tables of
+[experiment 812](00812-solar-farm-nn-v1-bundle-2026-12/result.md) hold `actual` only up to
+2026-12-13 15:30 UTC, the day they were built, so 9,017 rows score instead of the 9,801 rows over 14
+valid days that experiment 812 published. Experiment 812's own scorer reads the live observed power,
+so a rerun a few days later scores 11,030 rows over 15 valid days. Joining the live power and
+cutting valid time at 2026-12-14 14:00 UTC reproduces 9,801 rows and the published 96.449% inside
+the band and 1.888% below q01 ([experiment
+813](00813-solar-farm-nn-missing-weather-training/result.md)). The confidence is high, and the entry
+is provisional until the experiment has had its reviews.
+
 ## Weather products
 
 **Find a grid supply point's (GSP's) region in NESO's boundary map or Sheffield Solar's PV_Live by

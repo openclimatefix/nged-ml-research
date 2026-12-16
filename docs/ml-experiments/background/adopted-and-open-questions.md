@@ -35,6 +35,14 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
   the 14 valid days scored, 96.449% of readings fell inside the 5% to 95% band and 1.888% fell below
   q01. Owner: [generator forecasting](../themes/generator-forecasting/index.md) (experiment 812, the
   Solar farm neural net v1 bundle; 6 solar farms, 14 valid days; provisional).
+- **Solar farms, missing weather:** training the solar network with part of its weather removed
+  costs it skill on full weather, so the open design is a second network that serves only the rows
+  whose weather is missing. Uncalibrated, it beat the power-climatology fallback by 0.16 to 0.18
+  CRPS points at every lead day over 14 months, with 91% of readings inside the 5% to 95% band. The
+  calibrator trained on full-weather and masked rows together made it worse, and the held-back
+  month did not repeat the gain. Owner: [generator
+  forecasting](../themes/generator-forecasting/index.md) (experiment 813, the solar network with
+  missing weather; 6 solar farms, 14 months plus 1 held-back month; provisional).
 - **Solar and wind farms:** the pooled mixture over ensemble members, the solar spread factor, and
   the wind power-curve base margin (experiments 2, 16, 20). Owner: [calibration and
   uncertainty](../themes/calibration-and-uncertainty/index.md) (docs).
@@ -100,4 +108,4 @@ releases](https://openclimatefix.github.io/nged-substation-forecast/live_service
   [differentiable physics: demand, calendar and
   weather](../themes/differentiable-physics-demand-calendar-and-weather/index.md) (docs).
 
-Last checked against experiment 812.
+Last checked against experiment 813.
