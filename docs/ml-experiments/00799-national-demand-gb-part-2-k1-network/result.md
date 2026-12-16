@@ -739,6 +739,40 @@ step-1 rows needs a row filter, which is an edit of a reviewed script. Both cont
 run on all 41 months with three seeds, because 4 months and week resampling leave out most of the
 uncertainty.
 
+## Stage D1: longer first-step training of K1
+
+**Letting the first training step of K1 run for up to 200 epochs instead of 100 did not improve the
+forecast.** The arm `K1-E200` is K1 with the cap on the first training step raised from 100 to 200
+epochs, and nothing else changed. Over the 41 monthly folds at the 09:00 UTC origin, `K1-E200` has a
+MAE of 755.08 MW against 752.18 MW for K1. The difference, `K1-E200` minus K1, is +2.9 MW, with a
+95% bootstrap interval of -7.0 to +15.2 MW and a t interval of -1.5 to +7.4 MW over the 41 monthly
+blocks. The interval contains zero and the point estimate is slightly worse, so no difference is
+detectable at this sample size.
+
+**The question was whether the pre-training gains that later arms may show could merely be extra
+training.** In the first step, 35 of the 126 K1 chains ran all 100 epochs allowed (Checks), so K1
+may have been undertrained, and a pre-trained arm that trains for longer in total would then gain
+for that reason alone. `K1-E200` tests that reading directly. None of its 123 first steps (41
+months at 3 seeds) stopped at the cap of 200 epochs, so the longer cap never bound. Longer training
+therefore did not remove K1's error, and the 35 chains that hit the cap of 100 epochs were not a
+sign of an undertrained network. The comparison counts K1's 123 development chains only.
+
+**The result is exploratory and narrow.** `K1-E200` is outside the Bonferroni family of seven
+planned contrasts, so its interval is at 95% and sets no verdict. The comparison uses one metric,
+the MAE of the median at 09:00 UTC, on the 41 development months and K1 only. It says nothing
+about the other arms, the 12:00 UTC origin, or the fine-tuning step. All 123 chains finished and none
+failed, in about 1.1 GPU-process-hours on one GPU process between 08:07 and 09:14 UTC on 14 December
+2026.
+
+**The code that ran stage D1 is not yet merged.** It sits on the branch `ml-exp-799-d1-code`, which
+merges to `main` only after experiment 802 finishes. The scorer ran in its mode `d1c`, and the
+chains were accepted under three code fingerprints: `633e3e03` for the `K1-E200` chains, and
+`75d52885` and `f83cac64` for the stored K1 chains. The smoke test of the stage (one epoch, fold
+2025-07, seed 0, on the GPU, log `k1-e200_smoke.log`) was reviewed for `K1-E200` and for the
+control-check arm only, on code fingerprint `caf2c457`. The launcher's smoke lines in the time log
+were not exercised, because the smoke phase of the rest of stage D1 needs weather tables that are
+not built yet. The stage D1 arm `K1-P` is still pending, so the verdict above does not change.
+
 ## Stages not yet run
 
 | Stage | Content | Chains | Estimate (GPU-process-hours) | Stop line | Waits for |
@@ -747,7 +781,8 @@ uncertainty.
 | D2 | `K1-P01`, pre-training from 2001, 41 folds | 123 | 14.8 | 20 | D1 finished; 2001 ERA5 and NESO capacity tables validated |
 | E | K1 on the other 11 months of 2022 | 33 | 1.0 | 2 | GB part 4 revisited |
 
-The part's stop line is 42 GPU-process-hours, and stages A and B used 2.57.
+The part's stop line is 42 GPU-process-hours, and stages A and B used 2.57. The exploratory
+`K1-E200` run used about 1.1 more.
 
 ## Method
 
@@ -879,6 +914,11 @@ The bullets describe K1 and then the differences of the other arms.
 - **`report/e00799_controls_rerun.py`:** scores the no temperature-history control and the control
   with NESO's embedded forecasts again on seeds 0, 1, and 2, prints the rerun table and the numbers
   quoted with it, and writes `scratch_controls_rerun/controls_rerun.json`.
+- **`e00799_d1_score.py` (branch `ml-exp-799-d1-code`, not yet merged):** the stage D1 scorer. Its
+  mode `d1c` scores `K1-E200` against K1 and writes `scores/d1_e200.json`, which holds contrast
+  D-C4, the count of first steps at the 200-epoch cap, and the exploratory flag.
+  `report/e00799_report.py` prints every number of the stage D1 section from that file and from
+  `logs/time_log.jsonl`.
 - **`test_e00799_code.py`:** CPU tests of the code above.
 - **Read:** the tables, benchmarks, and fits of experiment 793 under
   `data/ml-experiments/00793-national-demand-gb-part-1-data-benchmarks-and-gam/`, and the network

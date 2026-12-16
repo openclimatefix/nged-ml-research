@@ -73,6 +73,17 @@ and terms are in the [glossary](../glossary.md).
   neural network.** The seed noise of two 30-seed forecasts, 0.0073 points, gives a half-width of
   about 0.0226, so compare against a control that reuses the same networks, or use the noise to set
   the limit (exp 777; 6 solar farms, 30 seeds; established).
+- **The coverage of a calibrated band depends on which capacity clamps its quantiles.** Clamping
+  the calibrator's quantiles at the stored effective capacity instead of at `new_mw` lowers the
+  coverage of every arm by 0.9 to 1.1 points. For the median-calibrated neural network, coverage
+  falls from 95.28% to 94.16%, which moves the coverage from above the pre-registered window of 85%
+  to 95% to inside the window ([experiment 806](../00806-solar-a2-calibration-network/result.md); 6
+  solar farms; provisional).
+- **A stored table of the solar neural network's forecasts holds every half-hour of every run, and
+  the scored rows are a subset.** The table for September 2025 has 61,032 rows, while its scored
+  rows number 49,037. Restrict the table to the scored rows before comparing it with another table,
+  and check that every scored row is in the table and every row kept from the table is scored
+  ([experiment 806](../00806-solar-a2-calibration-network/result.md); 6 solar farms; provisional).
 
 ## Tails and curtailment
 
@@ -217,5 +228,20 @@ metrics](https://openclimatefix.github.io/nged-substation-forecast/roadmap/cost-
   from the raw-power arm ran from -0.0327 to +0.0146 over seeds 100 to 104 (exp 784; provisional).
 - **A wind arm trained with idle targets at zero raised the q99 exceedance on raw rows from 1.5%
   to 2.1%** (exp 784; 301,194 half-hours; provisional).
+- **A quantile of a Gaussian mixture is ill-conditioned where a component's weight sits on the
+  quantile level, so a fixture or golden comparison of tail quantiles needs a hard bound.** At one
+  origin, 3 of 2,839 daylight rows differed pairwise by about 3e-5 of `power_scale_mw` at the 1%
+  level between three implementations. The reason was that a weight of 0.00999 sat on the 0.01
+  level. The rule that held was a bound of 5e-4 of `power_scale_mw` on every row, and within 2e-5
+  of `power_scale_mw` on at least 95% of rows (experiment 812, the Solar farm neural net v1 bundle;
+  6 solar farms, 4 fixture origins; provisional).
+- **A fixture built from a run that the serving table has since replaced reproduces only if the
+  serving side pins the run that the fixture names** (experiment 812, the Solar farm neural net v1
+  bundle; 1 stale-run origin; provisional).
+- **An evidence floor defined on all half-hours cannot be met by a solar farm, because the cleaned
+  power drops the night readings.** The floor of 4 farms with power for half of December's
+  half-hours topped out at a share of 0.361, and a farm observed on every daylight half-hour would
+  reach about 0.4 (experiment 812, the Solar farm neural net v1 bundle; 6 solar farms; provisional).
+  Define such a floor on daylight half-hours.
 
-Last checked against experiment 777.
+Last checked against experiment 812.
