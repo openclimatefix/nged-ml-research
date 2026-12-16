@@ -4,22 +4,30 @@
 #   export DATA_PATH_INTERNAL=<path to the internal data folder>
 #   ml-experiments/00813-*/e00813_s2_phases.sh [phase ...]
 #
-# Phases, in order:
+# Phases, in order (`reproduce` comes first, so a moved experiment 812 stops the run early):
+#   reproduce     experiment 812's December shares from its stored forecasts (CPU).
 #   dec_fit       arm A and control C at the December refit 2026-12-01, 10 seeds each (GPU).
 #   fallback_dec  the power climatology F of the refit 2026-12-01 (CPU).
 #   cal           the 15 folds x 5 calibrator seeds, 6 workers on cores 8-13 (CPU).
 #   cal_combine   the seed average of each fold (CPU).
 #   cal_dec       the December fold, 5 calibrator seeds (CPU).
 #   cal_dec_combine  the seed average of the December fold (CPU).
-#   reproduce     experiment 812's December shares from its stored forecasts (CPU).
 #   score         the 14 decisive months and the confirmatory month 2026-11 (CPU).
 #   score_dec     the December check (CPU; runs the reproduction first).
 #
-# Every phase needs the review markers `stage2_code_review` and `stage2_smoke_review` in
-# <data folder>/review/, each holding the SHA-256 of every `*.py` of this folder under the key
-# `scripts`; a missing or stale marker exits with 5. A failed phase exits with 3; 8 is the GPU stop
-# line (10 GPU-process-hours summed from time_log.csv, which stage 1 has already used 3.1 of and
-# the 11 extra refits of arm A about 0.3 of), 75 is a busy GPU, 76 under 12000 MiB free.
+# Every phase needs the three review markers `code_review`, `fixed_code_review`, and
+# `smoke_review`, which `ml-experiments/gate_record.py` writes (it accepts only those names and
+# refuses a data folder whose name differs from the code folder's). They live in
+#   <DATA_PATH_INTERNAL>/ml-experiments/00813-stage2-markers/00813-solar-farm-nn-missing-weather-training/review/
+# and each holds the SHA-256 of every `*.py` of this folder under the key `scripts`; a missing or
+# stale marker exits with 5. The hash covers only `*.py`: this script and `STAGE2_DESIGN.md` are
+# not covered, and are not edited after the review. A failed phase exits with 3; 8 is the GPU stop
+# line (10 GPU-process-hours summed from time_log.csv; 3.33 hours had been logged at the code
+# review), 75 is 3 or more GPU compute processes already running (counted before this job
+# starts, so it excludes the job), 76 under 12000 MiB free.
+# `reproduce` and `score_dec` need the pinned checkout of experiment 807 (commit
+# cb90043ba8ba93d3efc36e5187969a513562ba9e) in $E00812_807_DIR, default <repo>/.claude/scratch/wt807;
+# they exit 4 if it is missing or at another commit.
 # E00813_PHASES_DRY=1 prints every command and the marker check but runs nothing.
 
 set -Eeuo pipefail
@@ -36,7 +44,10 @@ unset E00795_SMOKE E00795_DATA_DIR E00813_DATA_DIR
 PY="$ROOT/.venv/bin/python"
 DRY="${E00813_PHASES_DRY:-0}"
 DATA_DIR="$DATA_PATH_INTERNAL/ml-experiments/00813-solar-farm-nn-missing-weather-training"
-MARKER_DIR="$DATA_DIR/review"
+MARKER_DIR="$DATA_PATH_INTERNAL/ml-experiments/00813-stage2-markers/00813-solar-farm-nn-missing-weather-training/review"
+E807_DIR="${E00812_807_DIR:-$ROOT/.claude/scratch/wt807}"
+E807_COMMIT="cb90043ba8ba93d3efc36e5187969a513562ba9e"
+export E00812_807_DIR="$E807_DIR"
 FIT_CAP="${FIT_CAP:-12G}"
 CPU_CAP="${CPU_CAP:-8G}"
 WORKER_CAP="${WORKER_CAP:-4G}"
@@ -83,7 +94,7 @@ gpu_guard_or_exit() {  # exit 8 at the GPU stop line, 75 or 76 if the GPU cannot
         echo "GPU warn line reached ($used s of $GPU_STOP_SECONDS)" >&2
     fi
     busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
-    if [[ $((${E00813_GPU_PROCESS_LIMIT:-2} - busy)) -le 0 ]]; then
+    if [[ $((${E00813_GPU_PROCESS_LIMIT:-3} - busy)) -le 0 ]]; then
         echo "GPU busy: $busy compute processes; $PHASE not started" >&2
         exit 75
     fi
@@ -99,7 +110,7 @@ run_phase() {  # run_phase <name> <cap> <gpu|cpu> <core list> <command...>
     shift 4
     PHASE="$name"
     echo "== phase $name: $*" | tee -a "$DATA_DIR/run_log.txt"
-    need stage2_code_review stage2_smoke_review
+    need code_review fixed_code_review smoke_review
     if [[ $DRY == 1 ]]; then return 0; fi
     if [[ $kind == gpu ]]; then gpu_guard_or_exit; fi
     systemd-run --user --scope --quiet -p MemoryMax="$cap" -p MemorySwapMax=0 \
@@ -115,7 +126,7 @@ run_workers() {  # run_workers <name> <extra args...>: six single-core workers o
     local name="$1" pids=() failed=0 i
     shift
     PHASE="$name"
-    need stage2_code_review stage2_smoke_review
+    need code_review fixed_code_review smoke_review
     echo "== phase $name: 6 workers of e00813_s2_cal.py $*" | tee -a "$DATA_DIR/run_log.txt"
     if [[ $DRY == 1 ]]; then return 0; fi
     for i in 0 1 2 3 4 5; do
@@ -132,24 +143,36 @@ run_workers() {  # run_workers <name> <extra args...>: six single-core workers o
     mkdir -p "$DATA_DIR/phase_ok" && touch "$DATA_DIR/phase_ok/$name"
 }
 
+need_807() {  # exit 4 unless the pinned checkout of experiment 807 exists at its pinned commit
+    local commit
+    commit=$(git -C "$E807_DIR" rev-parse HEAD 2>/dev/null || true)
+    if [[ "$commit" != "$E807_COMMIT" ]]; then
+        echo "e00813_s2_phases.sh: $E807_DIR is missing or not at $E807_COMMIT (found '${commit}');" >&2
+        echo "  create it: git worktree add --detach $E807_DIR $E807_COMMIT" >&2
+        exit 4
+    fi
+}
+
 want() {
     [[ ${#REQUESTED[@]} -eq 0 ]] && return 0
     for p in "${REQUESTED[@]}"; do [[ "$p" == "$1" ]] && return 0; done
     return 1
 }
 REQUESTED=("$@")
-PHASE_NAMES=(dec_fit fallback_dec cal cal_combine cal_dec cal_dec_combine reproduce score score_dec)
+PHASE_NAMES=(reproduce dec_fit fallback_dec cal cal_combine cal_dec cal_dec_combine score score_dec)
 for p in "${REQUESTED[@]}"; do
     [[ " ${PHASE_NAMES[*]} " == *" $p "* ]] || { echo "unknown phase $p" >&2; exit 2; }
 done
 
+want reproduce && need_807
+want reproduce && run_phase reproduce "$CPU_CAP" cpu 8-13 "$PY" "$HERE/e00813_s2_score.py" --reproduce-812
 want dec_fit && run_phase dec_fit "$FIT_CAP" gpu 8-13 "$PY" "$HERE/e00813_dec_fit.py"
 want fallback_dec && run_phase fallback_dec "$CPU_CAP" cpu 8-13 "$PY" "$HERE/e00813_fallback.py" --refits 2026-12-01
 want cal && run_workers cal
 want cal_combine && run_phase cal_combine "$CPU_CAP" cpu 8-13 "$PY" "$HERE/e00813_s2_cal.py" --combine
 want cal_dec && run_workers cal_dec --december
 want cal_dec_combine && run_phase cal_dec_combine "$CPU_CAP" cpu 8-13 "$PY" "$HERE/e00813_s2_cal.py" --combine --december
-want reproduce && run_phase reproduce "$CPU_CAP" cpu 8-13 "$PY" "$HERE/e00813_s2_score.py" --reproduce-812
 want score && run_phase score "$CPU_CAP" cpu 8-13 "$PY" "$HERE/e00813_s2_score.py"
+want score_dec && need_807
 want score_dec && run_phase score_dec "$CPU_CAP" cpu 8-13 "$PY" "$HERE/e00813_s2_score.py" --december
 exit 0

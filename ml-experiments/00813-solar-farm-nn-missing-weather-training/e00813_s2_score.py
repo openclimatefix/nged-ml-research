@@ -18,6 +18,8 @@ days) come back from its stored forecasts.
 import argparse
 import json
 import os
+import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -42,11 +44,51 @@ DECEMBER_MIN_FARMS: Final[int] = 4
 DECEMBER_MIN_SHARE: Final[float] = 0.5
 SHARE_LIMIT: Final[float] = 1.5
 """Experiment 812's December limit on the share below q01 and above q99, in percent."""
+TAIL_LIMIT: Final[float] = SHARE_LIMIT / 100.0
+"""The same limit as a fraction, for the per-lead-day lines."""
+DECISIVE_REFITS: Final[tuple[datetime, ...]] = tuple(s2.FOLD_REFITS[:14])
+"""The 14 decisive refits, 2025-09 to 2026-10."""
+STAGE1_JUDGE: Final[str] = "stage1_judge.json"
+STAGE1_CONFIRMATORY: Final[str] = "stage1_confirmatory_2026-11.json"
+PINNED_807_COMMIT: Final[str] = "cb90043ba8ba93d3efc36e5187969a513562ba9e"
+SEED_NOTE: Final[str] = (
+    "The December calibrator trains on five-seed means of arm A's forecasts (the 26 refit months) "
+    "and is applied to the ten-seed means of the December refit."
+)
+COVERAGE_NOTE: Final[str] = (
+    "COVERAGE_* summaries include the cells patterns; stage 1's COVERAGE excluded them. "
+    "The *_excluding_cells summaries match stage 1's cell set."
+)
 REPRODUCTION: Final[dict[str, float]] = {"inside90": 96.449, "below01": 1.888, "rows": 9801.0}
 REPRODUCTION_DAYS: Final[int] = 14
 SYSTEMS: Final[tuple[str, ...]] = ("cal_whole", "A_raw_whole")
 """The two forecasts judged against F on the masked patterns: calibrated and uncalibrated arm A."""
 SCORE_DIR: Final[Path] = s2.STAGE2_DIR / "scores"
+
+
+def keep_mask(*, base: pl.DataFrame, december: bool) -> np.ndarray:
+    """Return the rows with an observed power (and, for December, experiment 812's scored runs)."""
+    keep = (base["y"].is_not_null() & base["y"].is_finite()).to_numpy()
+    if december:
+        keep &= (
+            (base["init_time"] >= DECEMBER_FIRST_RUN) & (base["time"] >= DECEMBER_FIRST_VALID)
+        ).to_numpy()
+    return keep
+
+
+def write_json_new(*, payload: Any, path: Path) -> None:
+    """Write a JSON score file; refuse to overwrite one, so each month is scored once.
+
+    Raises:
+        FileExistsError: If `path` exists.
+    """
+    if path.exists():
+        msg = f"{path} exists; a stage 2 score file is never overwritten"
+        raise FileExistsError(msg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload, indent=1, default=float))
+    tmp.rename(path)
 
 
 def load_fold(
@@ -73,23 +115,18 @@ def load_fold(
         AssertionError: If the calibrated table covers other rows than the fits.
     """
     a_tables = [pl.read_parquet(s2.fit_table_path(refit=fold, seed=s)) for s in a_seeds]
-    c_tables = [
-        pl.read_parquet(paths.FIT_DIR / "arm=C" / f"refit={fold:%Y-%m-%d}_seed={s}.parquet")
-        for s in c_seeds
-    ]
+    c_tables = [pl.read_parquet(s2.fit_table_path(refit=fold, seed=s, arm="C")) for s in c_seeds]
     calibrated = pl.read_parquet(s2.fold_path(fold=fold))
     base = a_tables[0].select("series", "init_time", "time", "lead_hours", "y", "new_mw")
-    for name, other in (("calibrated", calibrated), ("control C", c_tables[0])):
+    others = [(f"arm A seed {s}", t) for s, t in zip(a_seeds, a_tables, strict=True)]
+    others += [(f"control C seed {s}", t) for s, t in zip(c_seeds, c_tables, strict=True)]
+    for name, other in [("calibrated", calibrated), *others]:
         if not other.select("series", "init_time", "time").equals(
             base.select("series", "init_time", "time")
         ):
             msg = f"fold {fold:%Y-%m-%d}: the {name} table covers different rows than arm A"
             raise AssertionError(msg)
-    keep = (base["y"].is_not_null() & base["y"].is_finite()).to_numpy()
-    if december:
-        keep &= (
-            (base["init_time"] >= DECEMBER_FIRST_RUN) & (base["time"] >= DECEMBER_FIRST_VALID)
-        ).to_numpy()
+    keep = keep_mask(base=base, december=december)
     systems: dict[str, np.ndarray] = {}
     for config in paths.CONFIGS:
         systems[f"A_raw_{config}"] = s1.seed_mean(tables=a_tables, config=config)
@@ -99,9 +136,15 @@ def load_fold(
             axis=1,
         )
     systems["C_full"] = s1.seed_mean(tables=c_tables, config="full")
+    if december:
+        c_cols = [f"cal_{s2.CONTROL_CONFIG}_{q}" for q in s2.QUANTILES]
+        systems[f"cal_{s2.CONTROL_CONFIG}"] = np.sort(
+            np.minimum(calibrated.select(c_cols).to_numpy().astype(np.float64), paths.QUANTILE_CAP),
+            axis=1,
+        )
     systems["F"] = s1.fallback_quantiles(refit=fold, keys=base)
     series = base["series"].to_numpy()
-    farm = np.searchsorted(np.unique(series[keep]), series)
+    farm = np.searchsorted(np.unique(series), series)
     return s1.Rows(
         refit=fold,
         lead=base["lead_hours"].to_numpy()[keep],
@@ -146,6 +189,9 @@ def judge_against_fallback(
             err_x = s1.calibration_error(below=losses[system]["below"][sel])
             err_f = s1.calibration_error(below=losses["F"]["below"][sel])
             inside = float(losses[system]["inside"][sel].mean())
+            below01 = float(losses[system]["below01"][sel].mean())
+            above99 = float(losses[system]["above99"][sel].mean())
+            in_range = bool(lo_cov <= inside <= hi_cov)
             out[f"{pattern}|{day}"] = {
                 "n": int(sel.sum()),
                 "diff_crps": point,
@@ -157,7 +203,12 @@ def judge_against_fallback(
                 "j2_pass": bool(err_x <= err_f + s1.J2_MARGIN),
                 "inside_x": inside,
                 "inside_f": float(losses["F"]["inside"][sel].mean()),
-                "coverage_in_range": bool(lo_cov <= inside <= hi_cov),
+                "coverage_in_range": in_range,
+                "below01_x": below01,
+                "above99_x": above99,
+                "below01_pass": bool(below01 <= TAIL_LIMIT),
+                "above99_pass": bool(above99 <= TAIL_LIMIT),
+                "coverage_pass": bool(in_range and below01 <= TAIL_LIMIT and above99 <= TAIL_LIMIT),
                 "width_x": float(losses[system]["width"][sel].mean()),
             }
     return out, low
@@ -254,32 +305,66 @@ def score_stage2(*, data: s1.Rows) -> dict[str, Any]:
         gain[config] = {"cal_minus_raw_crps": point, "deciding": deciding, "report95": report}
     result["calibration_gain"] = gain
     whole_j1 = result["vs_fallback|cal_whole"]
+    judged = {k: v for k, v in whole_j1.items() if not k.startswith("cells")}
     result["summary"] = {
         "J1": all(v["j1_pass"] for v in whole_j1.values()),
-        "J2": all(v["j2_pass"] for k, v in whole_j1.items() if not k.startswith("cells")),
+        "J2": all(v["j2_pass"] for v in judged.values()),
         "COVERAGE_85_95": all(v["coverage_in_range"] for v in whole_j1.values()),
+        "COVERAGE_ALL_THREE_LINES": all(v["coverage_pass"] for v in whole_j1.values()),
+        "COVERAGE_ALL_THREE_LINES_excluding_cells": all(
+            v["coverage_pass"] for v in judged.values()
+        ),
         "J4": all(v["pass"] for v in ratios.values()),
         "cells_judged": len(whole_j1),
+        "note": COVERAGE_NOTE,
     }
     return result
 
 
+def assert_against_stage1(*, result: dict[str, Any], name: str, folder: Path) -> None:
+    """Assert that stage 2 scored the rows and valid days that stage 1's judge file records.
+
+    Raises:
+        AssertionError: If the row count or the number of valid days differs.
+    """
+    stage1 = json.loads((folder / name).read_text())
+    for key in ("rows", "valid_days"):
+        if result[key] != stage1[key]:
+            msg = f"{name}: stage 2 has {result[key]} {key}, stage 1 had {stage1[key]}"
+            raise AssertionError(msg)
+
+
 def run_decisive(*, out_dir: Path, refits: list[datetime] | None = None) -> None:
-    """Score the 14 decisive months pooled and the confirmatory month separately."""
+    """Score the 14 decisive months pooled and the confirmatory month separately.
+
+    Outside a smoke run, `refits` must be None, so the decisive months are exactly 2025-09 to
+    2026-10 and the confirmatory month is 2026-11; the rows and valid days must equal stage 1's.
+
+    Raises:
+        ValueError: If `refits` is given outside a smoke run.
+    """
+    if refits is not None and not paths.SMOKE:
+        msg = "--refits is allowed only in a smoke run; the real run scores the 15 fixed months"
+        raise ValueError(msg)
     todo = refits or list(s2.FOLD_REFITS)
     months = [load_fold(fold=r, a_seeds=paths.SEEDS, c_seeds=paths.SEEDS) for r in todo]
     decisive = [m for m in months if m.refit < CONFIRMATORY]
     confirm = [m for m in months if m.refit >= CONFIRMATORY]
+    if not paths.SMOKE:
+        assert [m.refit for m in decisive] == list(DECISIVE_REFITS)
+        assert [m.refit for m in confirm] == [CONFIRMATORY]
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name, group in (
-        ("stage2_judge", decisive),
-        ("stage2_confirmatory_2026-11", confirm),
+    for name, group, stage1_name in (
+        ("stage2_judge", decisive, STAGE1_JUDGE),
+        ("stage2_confirmatory_2026-11", confirm, STAGE1_CONFIRMATORY),
     ):
         if not group:
             continue
         result = score_stage2(data=s1.stack_months(months=group))
         result["refits"] = [f"{m.refit:%Y-%m-%d}" for m in group]
-        (out_dir / f"{name}.json").write_text(json.dumps(result, indent=1, default=float))
+        if not paths.SMOKE:
+            assert_against_stage1(result=result, name=stage1_name, folder=paths.SCORE_DIR)
+        write_json_new(payload=result, path=out_dir / f"{name}.json")
         print(name, LABEL, json.dumps(result["summary"]), flush=True)
 
 
@@ -290,7 +375,9 @@ def farms_meeting_floor(
 
     The daylight half-hours that can exist run from `first` to the last valid time with observed
     power at any farm (one pooled date). A farm's share is the distinct valid times with observed
-    power over the distinct daylight valid times in that window.
+    power over the distinct daylight valid times in that window. Only daylight rows are passed in
+    (the December fit tables hold daylight rows only), so a night half-hour never enters the
+    expected count, which is what made experiment 812's floor unreachable.
 
     Args:
         farm: The farm index of each daylight row of the December target.
@@ -315,9 +402,11 @@ def farms_meeting_floor(
 
 
 def december_floor() -> dict[str, Any]:
-    """Return the December evidence floor from the December fit table's rows."""
+    """Return the December evidence floor from the scored runs' daylight rows of the fit table."""
     table = pl.read_parquet(s2.fit_table_path(refit=s2.DECEMBER_REFIT, seed=s2.DECEMBER_SEEDS[0]))
-    table = table.filter(pl.col("time") >= DECEMBER_FIRST_VALID)
+    table = table.filter(
+        (pl.col("time") >= DECEMBER_FIRST_VALID) & (pl.col("init_time") >= DECEMBER_FIRST_RUN)
+    )
     series = table["series"].to_numpy()
     observed = (table["y"].is_not_null() & table["y"].is_finite()).to_numpy()
     time = table["time"].dt.replace_time_zone(None).to_numpy().astype("datetime64[us]")
@@ -345,8 +434,48 @@ def shares_percent(*, losses: dict[str, np.ndarray]) -> dict[str, float]:
     }
 
 
+def check_pinned_807() -> None:
+    """Fail early unless the pinned checkout of experiment 807 exists at its pinned commit.
+
+    Experiment 812's loader imports experiment 807's modules from `E00812_807_DIR` (default
+    `.claude/scratch/wt807` in the repository). Create it with
+    `git worktree add --detach <dir> cb90043ba8ba93d3efc36e5187969a513562ba9e`.
+
+    Raises:
+        FileNotFoundError: If the checkout is missing.
+        RuntimeError: If the checkout is at another commit.
+    """
+    import e00812_calibrator_release as release
+
+    directory = release.PINNED_807_DIR
+    if not directory.exists():
+        msg = (
+            f"the pinned checkout of experiment 807 is missing at {directory}; create it with "
+            f"`git worktree add --detach {directory} {PINNED_807_COMMIT}` or set E00812_807_DIR"
+        )
+        raise FileNotFoundError(msg)
+    done = subprocess.run(
+        ["git", "-C", str(directory), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    commit = done.stdout.strip()
+    if commit != PINNED_807_COMMIT:
+        msg = f"the checkout at {directory} is at {commit or 'no commit'}, not {PINNED_807_COMMIT}"
+        raise RuntimeError(msg)
+
+
 def reproduce_812() -> dict[str, Any]:
     """Return experiment 812's December shares recomputed from its stored forecasts.
+
+    See `reproduce_812_with_keys`.
+    """
+    return reproduce_812_with_keys()[0]
+
+
+def reproduce_812_with_keys() -> tuple[dict[str, Any], pl.DataFrame]:
+    """Return experiment 812's December shares and the keys of the rows it scores.
 
     This runs experiment 812's own functions (`load_inputs`, `assemble_rows`, `calibrated_table`,
     `scoring_rows`, `row_statistics`, `summarise`) on its stored release A2 table and calibrator
@@ -355,8 +484,14 @@ def reproduce_812() -> dict[str, Any]:
 
     Returns:
         The pooled calibrated and raw shares, rows, and days, and the pass flag against
-        `REPRODUCTION` (to 3 decimals).
+        `REPRODUCTION` (to 3 decimals); and the scored rows' `time_series_id`, `init_time`, and
+        `time`, sorted.
+
+    Raises:
+        RuntimeError: If experiment 812's row count or valid days differ from the published ones,
+            which means its stored inputs have moved.
     """
+    check_pinned_807()
     import e00812_calibrator_release as release
     import e00812_scores as scores812
 
@@ -368,6 +503,13 @@ def reproduce_812() -> dict[str, Any]:
     scored = scores812.scoring_rows(rows=assembled, first_run=scores812.RUN_FIRST_PREREGISTERED)
     stats = scores812.row_statistics(rows=scored, served=served, modules=modules)
     pooled = scores812.summarise(stats=stats, by=[]).row(0, named=True)
+    if pooled["rows"] != int(REPRODUCTION["rows"]) or pooled["days"] != REPRODUCTION_DAYS:
+        msg = (
+            f"experiment 812 now scores {pooled['rows']} rows over {pooled['days']} valid days, "
+            f"not {int(REPRODUCTION['rows'])} over {REPRODUCTION_DAYS}: its inputs have moved. "
+            "Stop and tell the manager."
+        )
+        raise RuntimeError(msg)
     names = tuple(modules.common.QUANTILES)
     raw = (
         assembled.filter(pl.col("daylight"))
@@ -379,10 +521,8 @@ def reproduce_812() -> dict[str, Any]:
     passed = bool(
         abs(pooled["inside90"] - REPRODUCTION["inside90"]) < 5e-4
         and abs(pooled["below01"] - REPRODUCTION["below01"]) < 5e-4
-        and pooled["rows"] == int(REPRODUCTION["rows"])
-        and pooled["days"] == REPRODUCTION_DAYS
     )
-    return {
+    result = {
         "calibrated_812": {
             k: pooled[k] for k in ("inside90", "below01", "above99", "rows", "days")
         },
@@ -390,6 +530,59 @@ def reproduce_812() -> dict[str, Any]:
         "expected": REPRODUCTION,
         "passed": passed,
     }
+    keys = scored.select(pl.col("time_series_id").cast(pl.Int64), "init_time", "time").sort(
+        "time_series_id", "init_time", "time"
+    )
+    return result, keys
+
+
+def december_key_check(*, fold: datetime, expected: pl.DataFrame) -> None:
+    """Assert that the December rows scored here are exactly experiment 812's scored rows.
+
+    Args:
+        fold: The December refit.
+        expected: The keys of experiment 812's scored rows, sorted.
+
+    Raises:
+        AssertionError: If the row count or any key differs.
+    """
+    base = pl.read_parquet(s2.fit_table_path(refit=fold, seed=s2.DECEMBER_SEEDS[0]))
+    keep = keep_mask(base=base, december=True)
+    mine = (
+        base.filter(pl.Series(keep))
+        .select(pl.col("time_series_id").cast(pl.Int64), "init_time", "time")
+        .sort("time_series_id", "init_time", "time")
+    )
+    if mine.height != int(REPRODUCTION["rows"]) or not mine.equals(expected):
+        msg = (
+            f"the December rows scored here ({mine.height}) are not experiment 812's "
+            f"{expected.height} scored rows"
+        )
+        raise AssertionError(msg)
+
+
+def tail_lines_percent(*, shares: dict[str, float]) -> dict[str, bool]:
+    """Return the three December coverage lines of a set of shares in percent."""
+    return {
+        "inside90_in_85_95": bool(85.0 <= shares["inside90"] <= 95.0),
+        "below01_at_most_limit": bool(shares["below01"] <= SHARE_LIMIT),
+        "above99_at_most_limit": bool(shares["above99"] <= SHARE_LIMIT),
+    }
+
+
+def store_reproduction(*, result: dict[str, Any], path: Path) -> None:
+    """Write the reproduction file, or check that the file there holds the same numbers.
+
+    Raises:
+        AssertionError: If an existing file holds other shares.
+    """
+    if not path.exists():
+        write_json_new(payload=result, path=path)
+        return
+    stored = json.loads(path.read_text())
+    if stored["calibrated_812"] != json.loads(json.dumps(result["calibrated_812"], default=float)):
+        msg = f"{path} holds other shares than the reproduction just computed"
+        raise AssertionError(msg)
 
 
 def run_december(*, out_dir: Path) -> None:
@@ -398,14 +591,13 @@ def run_december(*, out_dir: Path) -> None:
     Raises:
         RuntimeError: If experiment 812's published December shares do not come back.
     """
-    reproduction = reproduce_812()
+    reproduction, expected_keys = reproduce_812_with_keys()
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "december_reproduction_812.json").write_text(
-        json.dumps(reproduction, indent=1, default=float)
-    )
+    store_reproduction(result=reproduction, path=out_dir / "december_reproduction_812.json")
     if not reproduction["passed"]:
         msg = f"experiment 812's December numbers did not reproduce: {reproduction}"
         raise RuntimeError(msg)
+    december_key_check(fold=s2.DECEMBER_REFIT, expected=expected_keys)
     data = load_fold(
         fold=s2.DECEMBER_REFIT,
         a_seeds=s2.DECEMBER_SEEDS,
@@ -417,25 +609,58 @@ def run_december(*, out_dir: Path) -> None:
     result["december_shares_percent"] = {
         name: shares_percent(losses=loss) for name, loss in losses.items()
     }
-    c_shares = result["december_shares_percent"]["C_full"]
-    raw = reproduction["raw_a2_812"]
-    result["control_c_against_812_raw_a2"] = {
-        "c_full": c_shares,
-        "raw_a2_812": raw,
-        "gap_points": {k: abs(c_shares[k] - raw[k]) for k in ("inside90", "below01")},
+    shares = result["december_shares_percent"]
+    cal_c = shares[f"cal_{s2.CONTROL_CONFIG}"]
+    cal_812 = reproduction["calibrated_812"]
+    result["calibrated_control_c_against_812_calibrated"] = {
+        "label": "control C through the stage 2 calibrator (w_missing 0) vs experiment 812's "
+        "calibrated shares, on experiment 812's scored rows",
+        "rows": len(data.y),
+        "c_calibrated": cal_c,
+        "calibrated_812": {k: cal_812[k] for k in ("inside90", "below01")},
+        "gap_points": {k: abs(cal_c[k] - cal_812[k]) for k in ("inside90", "below01")},
         "within_half_point": bool(
-            all(abs(c_shares[k] - raw[k]) <= 0.5 for k in ("inside90", "below01"))
+            all(abs(cal_c[k] - cal_812[k]) <= 0.5 for k in ("inside90", "below01"))
         ),
     }
-    cal = result["december_shares_percent"]["cal_whole"]
+    c_raw = shares["C_full"]
+    raw = reproduction["raw_a2_812"]
+    result["uncalibrated_control_c_against_812_raw_a2"] = {
+        "label": "uncalibrated C vs experiment 812's raw A2 shares (secondary comparison)",
+        "c_full": c_raw,
+        "raw_a2_812": raw,
+        "gap_points": {k: abs(c_raw[k] - raw[k]) for k in ("inside90", "below01")},
+        "within_half_point": bool(
+            all(abs(c_raw[k] - raw[k]) <= 0.5 for k in ("inside90", "below01"))
+        ),
+    }
     result["coverage_lines"] = {
-        "inside90_in_85_95": bool(85.0 <= cal["inside90"] <= 95.0),
-        "below01_at_most_limit": bool(cal["below01"] <= SHARE_LIMIT),
-        "above99_at_most_limit": bool(cal["above99"] <= SHARE_LIMIT),
+        **tail_lines_percent(shares=shares["cal_whole"]),
         "system": "cal_whole",
     }
+    patterns = s1.pattern_rows(lead=data.lead, run_day=data.run_day, farm=data.farm)
+    by_pattern: dict[str, dict[str, Any]] = {}
+    for name, rows in patterns.items():
+        if not rows.any():
+            continue
+        sub = {
+            k: 100.0 * float(losses["cal_whole"][k][rows].mean())
+            for k in ("inside", "below01", "above99")
+        }
+        sub_shares = {
+            "inside90": sub["inside"],
+            "below01": sub["below01"],
+            "above99": sub["above99"],
+        }
+        by_pattern[name] = {
+            "n": int(rows.sum()),
+            **sub_shares,
+            **tail_lines_percent(shares=sub_shares),
+        }
+    result["coverage_lines_by_pattern"] = by_pattern
     result["floor"] = december_floor()
-    (out_dir / "stage2_december.json").write_text(json.dumps(result, indent=1, default=float))
+    result["notes"] = [SEED_NOTE, COVERAGE_NOTE]
+    write_json_new(payload=result, path=out_dir / "stage2_december.json")
     print("stage2_december", LABEL, json.dumps(result["summary"]), flush=True)
     print(json.dumps(result["floor"]), json.dumps(result["coverage_lines"]), flush=True)
 
@@ -452,10 +677,10 @@ def main() -> None:
     if args.reproduce_812:
         args.out.mkdir(parents=True, exist_ok=True)
         result = reproduce_812()
-        (args.out / "december_reproduction_812.json").write_text(
-            json.dumps(result, indent=1, default=float)
-        )
+        store_reproduction(result=result, path=args.out / "december_reproduction_812.json")
         print(json.dumps(result, default=float), flush=True)
+        if not result["passed"]:
+            sys.exit(paths.FAILURE_EXIT_CODE)
     elif args.december:
         run_december(out_dir=args.out)
     else:

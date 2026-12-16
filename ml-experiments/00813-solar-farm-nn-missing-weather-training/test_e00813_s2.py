@@ -1,6 +1,8 @@
 """Tests of stage 2 of experiment 813: calibrator rows, the fold rule, scoring lines, the floor."""
 
+import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import e00813_common as paths
 import e00813_s2_cal as cal
@@ -220,3 +222,141 @@ def test_december_floor_counts_farms_on_daylight_half_hours() -> None:
         first=np.datetime64("2026-12-01", "us"),
     )
     assert n_none == 0
+
+
+def test_write_json_new_refuses_to_overwrite(tmp_path: Path) -> None:
+    """A score file is written once, so a month is never scored twice."""
+    path = tmp_path / "stage2_judge.json"
+    score.write_json_new(payload={"a": 1}, path=path)
+    assert json.loads(path.read_text()) == {"a": 1}
+    with pytest.raises(FileExistsError, match="never overwritten"):
+        score.write_json_new(payload={"a": 2}, path=path)
+    assert json.loads(path.read_text()) == {"a": 1}
+
+
+def test_rows_and_valid_days_must_equal_stage_ones(tmp_path: Path) -> None:
+    """Stage 2 refuses a block whose row count or valid days differ from stage 1's judge file."""
+    (tmp_path / "stage1_judge.json").write_text(json.dumps({"rows": 100, "valid_days": 10}))
+    score.assert_against_stage1(
+        result={"rows": 100, "valid_days": 10}, name="stage1_judge.json", folder=tmp_path
+    )
+    with pytest.raises(AssertionError, match="valid_days"):
+        score.assert_against_stage1(
+            result={"rows": 100, "valid_days": 11}, name="stage1_judge.json", folder=tmp_path
+        )
+    with pytest.raises(AssertionError, match="rows"):
+        score.assert_against_stage1(
+            result={"rows": 99, "valid_days": 10}, name="stage1_judge.json", folder=tmp_path
+        )
+
+
+def test_the_decisive_months_are_fixed_outside_a_smoke_run(tmp_path: Path) -> None:
+    """`--refits` may not change the set of decisive months in a real run."""
+    assert len(score.DECISIVE_REFITS) == 14
+    assert score.DECISIVE_REFITS[0] == datetime(2025, 9, 1, tzinfo=UTC)
+    assert score.DECISIVE_REFITS[-1] == datetime(2026, 10, 1, tzinfo=UTC)
+    assert not paths.SMOKE
+    with pytest.raises(ValueError, match="only in a smoke run"):
+        score.run_decisive(out_dir=tmp_path, refits=[datetime(2025, 9, 1, tzinfo=UTC)])
+
+
+def test_all_three_coverage_lines_are_judged_per_lead_day() -> None:
+    """A forecast whose readings often fall below q01 fails the q01 line of the coverage check."""
+    rng = np.random.default_rng(3)
+    n = 60_000
+    lead = rng.uniform(12.0, 347.0, size=n)
+    levels = np.asarray(s1.LEVELS)
+    y = rng.uniform(0.3, 0.7, size=n)
+    from scipy.stats import norm
+
+    centre = y + 0.05 * rng.standard_normal(n)
+    q = np.clip(centre[:, None] + 0.05 * norm.ppf(levels)[None, :], 0.0, 1.025)
+    f = np.tile(np.linspace(0.0, 1.0, N_Q), (n, 1))
+    # Shift the lowest tail up so that a large share of readings falls below q01.
+    biased = q.copy()
+    biased[:, 0] = np.maximum(biased[:, 0], y + 0.001 * rng.standard_normal(n) + 0.002)
+    biased = np.sort(biased, axis=1)
+    losses = {
+        "cal_whole": s1.row_losses(q=biased, y=y),
+        "F": s1.row_losses(q=f, y=y),
+    }
+    lead_day = np.floor((lead - s1.FIRST_LEAD_HOURS) / 24.0).astype(int) + 1
+    patterns = {"whole": np.ones(n, dtype=bool)}
+    judged, _ = score.judge_against_fallback(
+        system="cal_whole",
+        losses=losses,
+        patterns=patterns,
+        lead_day=lead_day,
+        blocks=rng.integers(0, 60, size=n),
+    )
+    cell = judged["whole|1"]
+    assert {"below01_pass", "above99_pass", "coverage_pass", "below01_x", "above99_x"} <= set(cell)
+    assert cell["below01_x"] > score.TAIL_LIMIT
+    assert not cell["below01_pass"]
+    assert not cell["coverage_pass"]
+
+
+def test_december_tail_lines_use_the_percent_limits() -> None:
+    """The three December lines: inside 85 to 95, below q01 and above q99 at most 1.5."""
+    ok = score.tail_lines_percent(shares={"inside90": 90.0, "below01": 1.4, "above99": 0.5})
+    assert all(ok.values())
+    bad = score.tail_lines_percent(shares={"inside90": 96.449, "below01": 1.888, "above99": 0.5})
+    assert not bad["inside90_in_85_95"]
+    assert not bad["below01_at_most_limit"]
+    assert bad["above99_at_most_limit"]
+
+
+def test_the_reproduction_file_is_written_once_and_checked_after(tmp_path: Path) -> None:
+    """A second reproduction must give the same numbers; it never rewrites the file."""
+    path = tmp_path / "december_reproduction_812.json"
+    result = {"calibrated_812": {"inside90": 96.449, "below01": 1.888, "rows": 9801, "days": 14}}
+    score.store_reproduction(result=result, path=path)
+    score.store_reproduction(result=result, path=path)
+    moved = {"calibrated_812": {"inside90": 96.0, "below01": 1.888, "rows": 9801, "days": 14}}
+    with pytest.raises(AssertionError, match="other shares"):
+        score.store_reproduction(result=moved, path=path)
+
+
+def test_combine_refuses_a_seed_table_with_other_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every calibrator seed table must carry the fold's keys."""
+    import polars as pl
+
+    fold = datetime(2025, 9, 1, tzinfo=UTC)
+    monkeypatch.setattr(cal, "CAL_DIR", tmp_path)
+    t0 = datetime(2025, 9, 1, tzinfo=UTC)
+    keys = pl.DataFrame(
+        {"series": ["A", "A"], "init_time": [t0, t0], "time": [t0, t0 + timedelta(minutes=30)]}
+    ).with_columns(pl.col("init_time", "time").dt.cast_time_unit("us"))
+    columns = {f"cal_{c}_{q}": [0.1, 0.2] for c in paths.CONFIGS for q in cal.QUANTILES}
+    good = keys.with_columns([pl.Series(k, v) for k, v in columns.items()])
+    other = good.with_columns(series=pl.Series(["B", "B"]))
+    good.write_parquet(cal.seed_path(fold=fold, index=0))
+    other.write_parquet(cal.seed_path(fold=fold, index=1))
+    with pytest.raises(ValueError, match="seed 1 covers different row keys"):
+        cal.combine(fold=fold, keys=keys, n_seeds=2)
+
+
+def test_the_phases_script_uses_gate_records_marker_names() -> None:
+    """The launcher checks the three names `gate_record.py` writes, in a separate marker folder."""
+    text = (Path(__file__).parent / "e00813_s2_phases.sh").read_text()
+    assert "need code_review fixed_code_review smoke_review" in text
+    assert "stage2_code_review" not in text
+    assert "00813-stage2-markers/00813-solar-farm-nn-missing-weather-training" in text
+    assert "E00812_807_DIR" in text
+    assert "E00813_GPU_PROCESS_LIMIT:-3" in text
+
+
+def test_the_december_floor_counts_only_the_daylight_rows_it_is_given() -> None:
+    """A night half-hour that is absent from the rows never enters a farm's expected count."""
+    base = np.datetime64("2026-12-01T08:00", "us")
+    day = base + np.arange(4) * np.timedelta64(30, "m")
+    n_ok, shares = score.farms_meeting_floor(
+        farm=np.zeros(4, dtype=int),
+        time=day,
+        observed=np.ones(4, dtype=bool),
+        first=np.datetime64("2026-12-01T00:00", "us"),
+    )
+    assert n_ok == 1
+    assert shares == {0: 1.0}

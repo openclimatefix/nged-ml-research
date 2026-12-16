@@ -13,8 +13,15 @@ Serving would keep control C when weather is present, so the J3 loss never appli
   unedited `run_fit` and `run_c` of `e00813_fit.py`.
 - `e00813_s2_score.py`: the EXPLORATORY judge, the December check, and the reproduction of
   experiment 812's December shares.
-- `e00813_s2_phases.sh`: the launcher (markers `stage2_code_review`, `stage2_smoke_review`).
-- `test_e00813_s2.py`: 11 tests (synthetic rows, no GPU).
+- `e00813_s2_phases.sh`: the launcher. It checks the three markers `code_review`,
+  `fixed_code_review`, and `smoke_review` (the only names `gate_record.py` writes) in
+  `<DATA_PATH_INTERNAL>/ml-experiments/00813-stage2-markers/00813-solar-farm-nn-missing-weather-training/review/`,
+  and runs `reproduce` first.
+- `test_e00813_s2.py`: 20 tests (synthetic rows, no GPU).
+
+**What the marker hash covers.** The marker records the SHA-256 of every `*.py` of this folder.
+This script and this design file are not covered by that hash, so neither is edited after the
+review.
 
 ## Calibrator rows (design question 1)
 
@@ -47,8 +54,17 @@ Serving would keep control C when weather is present, so the J3 loss never appli
   for every pattern (cut-off, short-run, cells are row subsets), and under `members25/10/2`.
 - Per pattern and lead day (cells with under 500 rows are listed, not judged): J1 (upper 98.75%
   bound of the paired CRPS difference to F at most 1% of F's CRPS), J2 (calibration error at most
-  F's plus 0.015, cells excluded), and the coverage flag (share inside the 5% to 95% band between
-  85% and 95%). The same lines are printed for the uncalibrated arm A beside them.
+  F's plus 0.015, cells excluded), and three coverage lines per lead day (share inside the 5% to
+  95% band between 85% and 95%, share below q01 at most 1.5%, share above q99 at most 1.5%;
+  `coverage_pass` needs all three). The same lines are printed for the uncalibrated arm A beside
+  them. The summary's `COVERAGE_*` values include the cells patterns, which stage 1's `COVERAGE`
+  excluded; the `*_excluding_cells` values use stage 1's set.
+- **Guards:** a real run scores exactly the 14 decisive months 2025-09 to 2026-10 and the
+  confirmatory month 2026-11 (`--refits` is refused outside a smoke run), and its rows and valid
+  days must equal `stage1_judge.json` and `stage1_confirmatory_2026-11.json`. Every seed table of
+  arm A and of control C, and the calibrated table, must carry the same row keys. Farms are indexed
+  as in stage 1 (`np.unique(series)` over all rows). A score file is never overwritten, so each
+  month is scored once.
 - **Width:** the paired ratio of the calibrated whole-run band width to the calibrated full-weather
   width, by band; passes when the 98.75% lower bound exceeds 1.00 (0.98 at lead days 8 to 14).
 - Also reported: a table of CRPS, width, inside share, tails and MAE for every system and band,
@@ -66,15 +82,31 @@ Serving would keep control C when weather is present, so the J3 loss never appli
   experiment 808, training half-hours before 2026-11-30) and forecasts the runs of 2026-11-27
   onward; the scorer keeps runs of 2026-11-28 onward with valid times from 2026-12-01 (812's rows).
 - **Calibrator:** the December fold trains on the 26 refit months' five-seed arm A forecasts with
-  valid times before 2026-11-30, and is applied to the ten-seed December forecasts.
+  valid times before 2026-11-30, and is applied to the ten-seed December forecasts. The training
+  forecasts are five-seed means and the applied forecasts are ten-seed means, so the calibrator
+  sees a slightly narrower raw spread at serving than in training; the page says so.
+- **Control C, calibrated:** December control C's `full` forecast goes through the same calibrator
+  with `w_missing` 0 and `member_share` 0 (`cal_C_full_*` columns). It is restricted to experiment
+  812's scored keys: the scorer asserts that the scored rows are exactly 812's 9,801 rows and
+  compares the keys. Its shares are compared with experiment 812's calibrated 96.449% inside and
+  1.888% below q01 to within 0.5 points. The raw comparison (uncalibrated C against 812's raw A2
+  shares) is reported too, labelled as the secondary comparison.
 - **Reproduction first:** `reproduce_812` runs experiment 812's own functions on its stored A2
-  table and calibrator networks and requires 96.449% inside, 1.888% below q01, 9,801 rows, 14 valid
-  days (3 decimals). The same pipeline on the raw A2 table gives the raw shares that control C must
-  match within 0.5 points (the A2 network and control C are the same network).
-- **Floor:** at least 10 distinct valid days with power and at least 4 farms with power on at least
-  50% of the daylight half-hours, counted from 2026-12-01 to the last valid time with power at any
-  farm. The scorer prints the evidence and the coverage lines (inside 85% to 95%, below q01 and
-  above q99 at most 1.5%); the verdict map of the plan decides what they mean.
+  table and calibrator networks and requires 96.449% inside and 1.888% below q01 (3 decimals). If
+  the row count (9,801) or the valid days (14) has moved, it stops with a message to tell the
+  manager. It needs the pinned checkout of experiment 807 at commit
+  `cb90043ba8ba93d3efc36e5187969a513562ba9e` in `E00812_807_DIR` (default
+  `.claude/scratch/wt807`); the phases script exits 4 if it is missing. The smoke runs
+  `reproduce` first.
+- **Floor:** at least 10 distinct valid days with power and at least 4 farms with power on at
+  least 50% of the daylight half-hours, counted from 2026-12-01 to the last valid time with power
+  at any farm, over the scored runs. Only daylight rows enter, so night half-hours never enter the
+  expected count (which made experiment 812's floor unreachable). The scorer prints the evidence
+  and the three coverage lines (inside 85% to 95%, below q01 and above q99 at most 1.5%), for the
+  whole-run forecast and for each masking pattern (whole run, cut-off, short run, cells); the
+  verdict map of the plan decides what they mean.
+- **Smoke:** the calibrator workers record their peak memory (`peak_rss_mb` in each loss file and
+  in the log) against the 4 GB cap.
 
 ## Cost
 

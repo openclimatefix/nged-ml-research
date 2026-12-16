@@ -24,6 +24,7 @@ rule). Each calibrator seed is one job; `--combine` averages a fold's seeds.
 import argparse
 import json
 import os
+import resource
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -57,6 +58,8 @@ CAL_SEED_BASE: Final[int] = 8070
 """Experiment 807's calibrator seed base: seed index i trains with `CAL_SEED_BASE + i`."""
 MASK_SEED_BASE: Final[int] = 8130
 """The training-mask seed of calibrator seed index i is `MASK_SEED_BASE + i`."""
+CONTROL_CONFIG: Final[str] = "C_full"
+"""The name of the December control C's calibrated forecast in a calibrated table."""
 N_CAL_SEEDS: Final[int] = 2 if paths.SMOKE else 5
 STOP_WINDOW_DAYS: Final[int] = 61
 REFIT_GAP_DAYS: Final[int] = 1
@@ -157,9 +160,9 @@ def concat_rows(*, parts: list[Rows]) -> Rows:
     )
 
 
-def fit_table_path(*, refit: datetime, seed: int) -> Path:
-    """Return arm A's fit table of one refit and seed."""
-    return paths.FIT_DIR / "arm=A" / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
+def fit_table_path(*, refit: datetime, seed: int, arm: str = "A") -> Path:
+    """Return an arm's fit table of one refit and seed (arm A unless `arm` says otherwise)."""
+    return paths.FIT_DIR / f"arm={arm}" / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
 
 
 def side_table(*, folders: list[Path], sites: list[str], first_init: datetime) -> pl.DataFrame:
@@ -193,15 +196,23 @@ def side_table(*, folders: list[Path], sites: list[str], first_init: datetime) -
 
 
 def load_rows(
-    *, refit: datetime, seeds: tuple[int, ...], side: pl.DataFrame, farm_names: list[str]
+    *,
+    refit: datetime,
+    seeds: tuple[int, ...],
+    side: pl.DataFrame,
+    farm_names: list[str],
+    arm: str = "A",
+    configs: tuple[str, ...] = paths.CONFIGS,
 ) -> Rows:
-    """Read arm A's fits of one refit and join the elevation and the standard deviations.
+    """Read an arm's fits of one refit and join the elevation and the standard deviations.
 
     Args:
         refit: The first day of the refit month.
         seeds: The A2 seeds whose sorted quantiles are averaged.
         side: The output of `side_table`.
         farm_names: The sorted farm identifiers, which index the farms.
+        arm: The arm whose fits are read (A, or C for the December control).
+        configs: The configurations to read (control C stores `full` among others).
 
     Returns:
         The rows in the fit table's order.
@@ -210,10 +221,10 @@ def load_rows(
         FileNotFoundError: If a fit is missing.
         ValueError: If a row lacks the elevation or a standard deviation.
     """
-    files = [fit_table_path(refit=refit, seed=s) for s in seeds]
+    files = [fit_table_path(refit=refit, seed=s, arm=arm) for s in seeds]
     missing = [f for f in files if not f.exists()]
     if missing:
-        msg = f"arm A fits missing for refit {refit:%Y-%m-%d}: {missing[:2]}"
+        msg = f"arm {arm} fits missing for refit {refit:%Y-%m-%d}: {missing[:2]}"
         raise FileNotFoundError(msg)
     tables = [pl.read_parquet(f) for f in files]
     base = tables[0].select("series", "time_series_id", "init_time", "time", "lead_hours", "y")
@@ -242,7 +253,7 @@ def load_rows(
         y=base["y"].to_numpy().astype(np.float64),
         elevation=elevation,
         spreads=spreads,
-        configs={c: s1.seed_mean(tables=tables, config=c) for c in paths.CONFIGS},
+        configs={c: s1.seed_mean(tables=tables, config=c) for c in configs},
     )
 
 
@@ -386,7 +397,13 @@ def split_fold(*, months: list[Rows], fold: datetime) -> tuple[Rows, Rows]:
 
 
 def fit_one(
-    *, months: list[Rows], test: Rows, fold: datetime, index: int, epochs: int
+    *,
+    months: list[Rows],
+    test: Rows,
+    fold: datetime,
+    index: int,
+    epochs: int,
+    control: Rows | None = None,
 ) -> tuple[dict[str, np.ndarray], dict[str, object], cal.Fitted]:
     """Fit calibrator seed `index` for a fold and predict the test rows under every configuration.
 
@@ -396,10 +413,12 @@ def fit_one(
         fold: The fold's refit.
         index: The calibrator seed index.
         epochs: The most epochs to train.
+        control: The December control C's rows (its `full` configuration), or None. The calibrator
+            reads them with `w_missing` 0 and `member_share` 0, as it reads any full-weather row.
 
     Returns:
-        The calibrated quantiles of each configuration (fractions of `new_mw`, clipped), the loss
-        history, and the fitted calibrator.
+        The calibrated quantiles of each configuration (fractions of `new_mw`, clipped; plus
+        `C_full` when `control` is given), the loss history, and the fitted calibrator.
     """
     train, stop = split_fold(months=months, fold=fold)
     spread_mean = train.spreads.mean(axis=0)
@@ -433,6 +452,13 @@ def fit_one(
         quantiles, cross, _ = cal.predict(fitted=fitted, x=x, base=b, hi=h)
         out[config] = quantiles
         crossing[config] = cross
+    if control is not None:
+        x, b, _, h = design_rows(
+            rows=control, names=np.full(control.n, "full", dtype=object), spread_mean=spread_mean
+        )
+        quantiles, cross, _ = cal.predict(fitted=fitted, x=x, base=b, hi=h)
+        out[CONTROL_CONFIG] = quantiles
+        crossing[CONTROL_CONFIG] = cross
     history = {
         **fitted.history,
         "fold": f"{fold:%Y-%m-%d}",
@@ -480,10 +506,24 @@ def write_new(*, table: pl.DataFrame, path: Path) -> None:
 
 
 def combine(*, fold: datetime, keys: pl.DataFrame, n_seeds: int) -> None:
-    """Average a fold's calibrator seeds (sorted, capped) and write the fold table."""
+    """Average a fold's calibrator seeds (sorted, capped) and write the fold table.
+
+    Raises:
+        ValueError: If a seed table's keys differ from `keys`.
+    """
     tables = [pl.read_parquet(seed_path(fold=fold, index=i)) for i in range(n_seeds)]
+    for i, t in enumerate(tables):
+        if not t.select("series", "init_time", "time").equals(
+            keys.select("series", "init_time", "time")
+        ):
+            msg = f"fold {fold:%Y-%m-%d}: calibrator seed {i} covers different row keys"
+            raise ValueError(msg)
     configs = {}
-    for config in paths.CONFIGS:
+    names = [
+        *paths.CONFIGS,
+        *([CONTROL_CONFIG] if f"cal_{CONTROL_CONFIG}_q01" in tables[0].columns else []),
+    ]
+    for config in names:
         cols = [f"cal_{config}_{q}" for q in QUANTILES]
         cube = np.stack([np.sort(t.select(cols).to_numpy(), axis=1) for t in tables])
         configs[config] = np.sort(np.minimum(cube.mean(axis=0), CLIP), axis=1)
@@ -517,7 +557,9 @@ def load_pool(*, farm_names: list[str], december: bool) -> tuple[list[Rows], pl.
             sites=farm_names,
             first_init=datetime(2026, 11, 27, tzinfo=UTC),
         )
-        side = pl.concat([side, late]).unique(subset=["series", "init_time", "time"], keep="first")
+        side = pl.concat([late, side]).unique(
+            subset=["series", "init_time", "time"], keep="first", maintain_order=True
+        )
     months = [
         load_rows(refit=r, seeds=paths.SEEDS, side=side, farm_names=farm_names)
         for r in ALL_REFITS
@@ -527,6 +569,36 @@ def load_pool(*, farm_names: list[str], december: bool) -> tuple[list[Rows], pl.
         msg = f"arm A fits exist for {len(months)} of the {len(ALL_REFITS)} refit months"
         raise FileNotFoundError(msg)
     return months, side
+
+
+def control_rows(
+    *, fold: datetime, test: Rows, side: pl.DataFrame, farm_names: list[str]
+) -> Rows | None:
+    """Return control C's December rows, or None for any other fold.
+
+    Raises:
+        ValueError: If control C's rows differ from arm A's in the December fold.
+    """
+    if fold != DECEMBER_REFIT:
+        return None
+    control = load_rows(
+        refit=fold,
+        seeds=DECEMBER_SEEDS,
+        side=side,
+        farm_names=farm_names,
+        arm="C",
+        configs=("full",),
+    )
+    if control.keys is None or test.keys is None:
+        msg = "the December rows carry no keys"
+        raise ValueError(msg)
+    same = control.keys.select("series", "init_time", "time").equals(
+        test.keys.select("series", "init_time", "time")
+    )
+    if not same:
+        msg = "control C's December rows differ from arm A's"
+        raise ValueError(msg)
+    return control
 
 
 def main() -> None:
@@ -569,9 +641,11 @@ def main() -> None:
         if test.keys is None:
             msg = "the test rows carry no keys"
             raise ValueError(msg)
+        control = control_rows(fold=fold, test=test, side=side, farm_names=farm_names)
         out, history, fitted = fit_one(
-            months=months, test=test, fold=fold, index=index, epochs=args.epochs
+            months=months, test=test, fold=fold, index=index, epochs=args.epochs, control=control
         )
+        history["peak_rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
         write_new(table=table_of(keys=test.keys, configs=out), path=path)
         CAL_LOSS_DIR.mkdir(parents=True, exist_ok=True)
         (CAL_LOSS_DIR / f"refit={fold:%Y-%m-%d}_seed={index}.json").write_text(
@@ -588,7 +662,11 @@ def main() -> None:
             start=started,
             end=time.time(),
         )
-        print(f"fold {fold:%Y-%m-%d} seed {index}: {time.time() - started:.0f} s", flush=True)
+        print(
+            f"fold {fold:%Y-%m-%d} seed {index}: {time.time() - started:.0f} s, "
+            f"peak {history['peak_rss_mb']:.0f} MB",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":
