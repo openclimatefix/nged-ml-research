@@ -652,7 +652,10 @@ def write_static_files(*, context: dict) -> None:
             "constant_note": (
                 "the mixture's centre, the mean of the fit rows' target (fractions of new_mw)"
             ),
-            "rows": "the fit rows only, which exclude the 62-day stopping window",
+            "rows": (
+                "seed 100's fit rows (its own training masks), which exclude the 62-day stopping "
+                "window; the other seeds' standardisations are folded into their first layers"
+            ),
         },
     )
     farms = [
@@ -876,7 +879,8 @@ weather climatology.
 
 **Each seed's own input standardisation is folded into its first layer; all seeds share seed 100's
 `standardisers.json`.** Each seed trained with its own training masks, so each standardised its
-inputs with slightly different means and standard deviations. The fold is exact arithmetic, and the
+inputs with slightly different means and standard deviations. The fold is exact algebra, done in
+float64 and cast to float32; the export's check against the saved states holds it to 1e-5. The
 fixtures and the reference check use the folded weights.
 
 The rules, as `fill_rule` states them:
