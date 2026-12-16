@@ -1,7 +1,7 @@
 # ruff: noqa: D103, E501, PERF401
 """Experiment 815: draw the result page's three figures from the report tables and stored forecasts.
 
-Usage: `PYTHONPATH=<742 folder>:<668 folder>:<87 folder>:<this folder> python e00815_charts.py REPORT_DIR ARMS_DIR_UNUSED OUT_DIR`.
+Usage: `PYTHONPATH=<742 folder>:<668 folder>:<87 folder>:<this folder> python e00815_charts.py REPORT_DIR ARMS_DIR OUT_DIR`.
 Colours come from `plotting.ocf_theme` (main data colours); arm C is today's fallback, A masks the weather, B masks it and fills a climatology.
 """
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Final
 
 import altair as alt
+import e00668_score_lib as lib  # ty: ignore[import-not-found]
 import e00742_charts as e742  # ty: ignore[import-not-found]
 import plotting.ocf_theme as ocf
 import polars as pl
@@ -167,10 +168,155 @@ def fig_calibration(*, report: Path) -> alt.Chart:
     )
 
 
+PRIMARIES: Final = {"Primary P1": 7, "Primary P2": 13, "Primary P3": 24}
+MONTH: Final = "2026-01"
+ORIGIN: Final = "2026-01-16 09:00:00"
+FULL_KEYS: Final = [
+    "Observed",
+    "Full weather: median",
+    "Full weather: 5% to 95% band",
+    "Whole run missing: median",
+    "Whole run missing: 5% to 95% band",
+]
+KEY_COLOURS: Final = [ocf.BLACK_1, ocf.DATA_BLUE, "#9FB8FF", ocf.BRAND_ORANGE, "#FFB89A"]
+
+
+def fig_examples(*, arms_dir: Path, ids: list[int]) -> list[tuple[str, alt.Chart]]:
+    """One chart per Primary: the first week of one forecast, three arms, full weather against whole run missing."""
+    cap_table = pl.read_parquet(lib.FOLDER / "series_capacity.parquet")
+    cap = dict(
+        zip(cap_table["time_series_id"].to_list(), cap_table["capacity"].to_list(), strict=True)
+    )
+    grid = lib.cleaned_grid(ids=sorted(cap))
+    index = {t: i for i, t in enumerate(sorted(cap))}
+    out = []
+    for label, sid in PRIMARIES.items():
+        frames = []
+        for arm in "CAB":
+            for tag, weather in (("P5", "Full weather"), ("P5-pat_whole", "Whole run missing")):
+                f = (
+                    arms_dir
+                    / arm
+                    / "arms"
+                    / "k1_5w_sp1"
+                    / "work"
+                    / "fits"
+                    / tag
+                    / f"{MONTH}_d0_s0.parquet"
+                )
+                d = pl.read_parquet(f).filter(
+                    (pl.col("time_series_id") == sid)
+                    & (pl.col("power_fcst_init_time").dt.strftime("%Y-%m-%d %H:%M:%S") == ORIGIN)
+                )
+                frames.append(
+                    d.with_columns(pl.lit(ARMS[arm]).alias("arm"), pl.lit(weather).alias("weather"))
+                )
+        d = pl.concat(frames)
+        origin = d["power_fcst_init_time"][0]
+        vi = lib.grid_index(times=d["valid_time"])
+        actual = grid[index[sid], vi] / cap[sid]
+        d = d.with_columns(
+            day=(pl.col("valid_time") - origin).dt.total_seconds() / 86400 + 1,
+            actual=pl.Series(actual),
+            lo=(pl.col("q50") + 1.15 * (pl.col("q05") - pl.col("q50"))).cast(pl.Float64),
+            hi=(pl.col("q50") + 1.15 * (pl.col("q95") - pl.col("q50"))).cast(pl.Float64),
+        ).filter(pl.col("day") <= 7)
+        long = []
+        for weather in ("Full weather", "Whole run missing"):
+            w = d.filter(pl.col("weather") == weather)
+            long.append(
+                w.select(
+                    "arm",
+                    "day",
+                    pl.col("q50").cast(pl.Float64).alias("v"),
+                    pl.lit(f"{weather}: median").alias("mark"),
+                )
+            )
+            long.append(
+                w.select(
+                    "arm",
+                    "day",
+                    pl.col("lo"),
+                    pl.col("hi"),
+                    pl.lit(f"{weather}: 5% to 95% band").alias("mark"),
+                )
+            )
+        obs = d.filter(pl.col("weather") == "Full weather").select(
+            "arm",
+            "day",
+            pl.col("actual").cast(pl.Float64).alias("v"),
+            pl.lit("Observed").alias("mark"),
+        )
+        lines = pl.concat([x for x in long if "v" in x.columns] + [obs], how="diagonal")
+        bands = pl.concat([x for x in long if "lo" in x.columns], how="diagonal")
+        cscale = alt.Scale(domain=FULL_KEYS, range=KEY_COLOURS)
+        x = alt.X(
+            "day:Q",
+            title="Days since the forecast was made",
+            scale=alt.Scale(domain=[1, 7]),
+            axis=alt.Axis(values=[1, 2, 3, 4, 5, 6, 7]),
+        )
+        panels = []
+        for k, arm_name in enumerate(ORDER):
+            b_arm, l_arm = (
+                bands.filter(pl.col("arm") == arm_name),
+                lines.filter(pl.col("arm") == arm_name),
+            )
+            legend = (
+                alt.Legend(orient="top", columns=2, symbolType="square", labelLimit=500, title=None)
+                if k == 0
+                else None
+            )
+            band = (
+                alt.Chart(b_arm)
+                .mark_area(opacity=0.45, aria=False)
+                .encode(
+                    x=x,
+                    y=alt.Y("lo:Q", title="Demand (fraction of capacity)"),
+                    y2="hi:Q",
+                    color=alt.Color("mark:N", scale=cscale, legend=legend),
+                )
+            )
+            line = (
+                alt.Chart(l_arm)
+                .mark_line(aria=False)
+                .encode(
+                    x=x,
+                    y="v:Q",
+                    color=alt.Color("mark:N", scale=cscale, legend=None),
+                    strokeWidth=alt.condition(
+                        alt.datum.mark == "Observed", alt.value(1.6), alt.value(1.1)
+                    ),
+                )
+            )
+            panels.append(
+                alt.layer(band, line).properties(
+                    width=W,
+                    height=150,
+                    title=alt.TitleParams(
+                        arm_name, fontWeight="bold", anchor="start", fontSize=12, offset=4
+                    ),
+                )
+            )
+        panel = alt.vconcat(*panels, spacing=26).properties(
+            title=alt.TitleParams(
+                charts.wrapped(
+                    text=f"{label}: one forecast, first 7 days, full weather against whole run missing",
+                    width=95,
+                ),
+                anchor="start",
+            )
+        )
+        out.append((f"example_{label[-2:].lower()}", panel))
+    return out
+
+
 def main() -> None:
-    report, out = Path(sys.argv[1]), Path(sys.argv[3])
+    report, arms_dir, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     e742.save(chart=fig_scores(report=report), name="scores_by_pattern", folder=out)
     e742.save(chart=fig_calibration(report=report), name="calibration_and_width", folder=out)
+    for name, chart in fig_examples(arms_dir=arms_dir, ids=[]):
+        e742.save(chart=chart, name=name, folder=out)
 
 
 if __name__ == "__main__":

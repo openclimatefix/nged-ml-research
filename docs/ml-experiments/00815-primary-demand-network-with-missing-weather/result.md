@@ -159,6 +159,18 @@ base network and not to the masking.
 
 ![Band calibration and width, whole run missing against full weather](calibration_and_width.svg)
 
+**In the example forecasts, today's fallback shifts the median down and A and B do not.** For three Primaries
+(P1 to P3), one forecast of fold 2026-01 from seed 0 is shown for the first 7 days, with the weather
+complete and with the whole run missing. Under C the median with missing weather sits visibly below the
+observed demand and the band does not widen. Under A and B the median with missing weather follows the
+full-weather median, and the band is slightly wider.
+
+![Primary P1: first 7 days of one forecast, three arms](example_p1.svg)
+
+![Primary P2: first 7 days of one forecast, three arms](example_p2.svg)
+
+![Primary P3: first 7 days of one forecast, three arms](example_p3.svg)
+
 ## Checks
 
 - **Median minus mean forecast per Primary:** `bias.csv` in the report folder lists it for every
@@ -178,7 +190,7 @@ base network and not to the masking.
   passed: arm C unmodified, the full pattern bitwise unchanged, no weather after the origin, live
   columns unchanged, mask shares 48.8% to 50.5% masked (limit 50 plus or minus 1.5) and 39.3% to
   40.6% whole-run (limit 40 plus or minus 4), and the valid index equal to the target index.
-- **Not done:** no example-forecast plots and no training-loss plots were drawn for this page, and
+- **Not done:** no training-loss plots were drawn for this page, and
   the optional "some members" scoring was not run.
 
 **What the next experiment should answer.** Whether a calibration step on the Primary network,
