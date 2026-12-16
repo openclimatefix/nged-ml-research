@@ -524,15 +524,15 @@ the winter week from Monday 15 January 2024, and 604 MW against 607 MW for the s
 Monday 24 July 2023), so that neither week was picked for looking good. K1 is seed 0, and the lines
 join hourly values with no smoothing.
 
-![Training and held-out loss of each arm](losses.svg)
+![Training and validation loss of each arm](losses.svg)
 
-**The figure draws the training loss and the held-out loss of each arm, for the test month 2025-07
-and seed 0, with the stored epoch marked by a dot.** The first panel shows the first step, on
-ensemble forecasts from epoch 20 on, so that the end of its curves is readable, and the second panel
-the fine-tuning step. In the first step the held-out loss is still falling slowly when the step
-ends in several arms. The Checks section gives the count of chains that reached the cap of 100
-epochs. In the fine-tuning panel the held-out loss is flat or rises, which is why fine-tuning left
-the held-out loss worse than before in 76 of the 126 K1 chains.
+**The figure draws the training loss and the validation loss (on the held-out weeks) of each arm,
+for the test month 2025-07 and seed 0, with the stored epoch marked by a dot.** The first panel
+shows the first step, on ensemble forecasts from epoch 20 on, so that the end of its curves is
+readable, and the second panel the fine-tuning step. In the first step the validation loss is still
+falling slowly when the step ends in several arms. The Checks section gives the count of chains that
+reached the cap of 100 epochs. In the fine-tuning panel the validation loss is flat or rises, which
+is why fine-tuning left the validation loss worse than before in 76 of the 126 K1 chains.
 
 ![Mean error by decile of national temperature](error_by_temperature.svg)
 

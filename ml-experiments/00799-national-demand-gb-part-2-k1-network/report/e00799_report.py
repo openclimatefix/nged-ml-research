@@ -11,7 +11,7 @@ training length, and the GPU time. It draws seven SVG files into `--figures-dir`
 - `error_by_hour.svg`: the MAE by local hour of K1, the GAM with the Kalman filter, and NESO;
 - `forecast_weeks.svg`: a winter week and a summer week of K1's median and 10% to 90% band against
   INDO and NESO's forecast;
-- `losses.svg`: training and held-out loss against epoch, one fold and seed per arm;
+- `losses.svg`: training and validation loss against epoch, one fold and seed per arm;
 - `error_by_temperature.svg`: the mean error by decile of the day's national temperature;
 - `mae_by_slice.svg`: the MAE of K1, the GAM, and NESO on each slice;
 - `mae_by_gsp_group.svg`: the MAE of K1 and K1-12 on each of the 14 GSP groups.
@@ -878,6 +878,11 @@ def weeks_chart(*, rows: pl.DataFrame, winter: date, summer: date) -> alt.VConca
     )
 
 
+TRAINING_LABEL: Final = "Training loss"
+VALIDATION_LABEL: Final = "Validation loss (held-out weeks)"
+STORED_EPOCH_LABEL: Final = "Stored epoch"
+
+
 def losses_chart(*, root: Path) -> alt.VConcatChart:
     """Return each arm's training and held-out loss for fold 2025-07 and seed 0."""
     month = "2025-07"
@@ -888,7 +893,7 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
             continue
         for step, entry in read_json(path=path).items():
             for epoch in entry["log"]:
-                for kind, key in (("training", "train_loss"), ("held-out", "val_nll")):
+                for kind, key in ((TRAINING_LABEL, "train_loss"), (VALIDATION_LABEL, "val_nll")):
                     records.append(
                         {
                             "arm": ARM_NAMES[arm],
@@ -910,7 +915,7 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
     )
     dash = alt.StrokeDash(
         "kind:N",
-        scale=alt.Scale(domain=["training", "held-out"], range=[[1, 0], [5, 3]]),
+        scale=alt.Scale(domain=[TRAINING_LABEL, VALIDATION_LABEL], range=[[1, 0], [5, 3]]),
         legend=alt.Legend(
             orient="bottom",
             labelLimit=0,
@@ -930,8 +935,8 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
             detail="kind:N",
         )
         kept = alt.Chart(
-            rows.filter(pl.col("kept") & (pl.col("kind") == "held-out")).with_columns(
-                marker=pl.lit("stored epoch")
+            rows.filter(pl.col("kept") & (pl.col("kind") == VALIDATION_LABEL)).with_columns(
+                marker=pl.lit(STORED_EPOCH_LABEL)
             ),
             mark=alt.MarkDef(type="point", filled=True, size=50),
         ).encode(
@@ -940,7 +945,7 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
             color=alt.Color("arm:N", scale=alt.Scale(domain=arms), legend=None),
             shape=alt.Shape(
                 "marker:N",
-                scale=alt.Scale(domain=["stored epoch"], range=["circle"]),
+                scale=alt.Scale(domain=[STORED_EPOCH_LABEL], range=["circle"]),
                 legend=alt.Legend(
                     orient="bottom", labelLimit=0, title=None, symbolFillColor=BLACK_1
                 ),
@@ -955,11 +960,12 @@ def losses_chart(*, root: Path) -> alt.VConcatChart:
         )
     return alt.vconcat(*panels).properties(
         title=alt.TitleParams(
-            text="Training and held-out loss of each arm (smaller is better)",
+            text="Training and validation loss of each arm (smaller is better)",
             subtitle=[
-                f"Test month {month}, seed 0. Held-out loss is the unweighted negative",
-                "log-likelihood of the held-out weeks; the dot marks the stored epoch. The first",
-                "step starts at epoch 20, to show the end of its curve.",
+                f"Test month {month}, seed 0. Colour shows the arm. Solid lines are training loss;",
+                "dashed lines are validation loss, the unweighted negative log-likelihood of the",
+                "held-out weeks. The dot marks the stored epoch. The first step starts at epoch",
+                "20, to show the end of its curve.",
             ],
             anchor="start",
         )
