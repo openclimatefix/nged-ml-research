@@ -94,9 +94,12 @@ These definitions are fixed now, and the bundle's `README.md` and manifest repea
   first. Measure the lead terms from the run actually used (the valid time minus that run's 09:00
   UTC stamp). A half-hour more than 347.5 hours after the run's 00 UTC start (up to 371.5 hours,
   when the run is a day old) is a masked row served by the network, with its lead terms measured
-  from the 09:00 UTC stamp of the run that starts 24 hours later, so they stay between 314.5 and
-  338.5 hours. These rows are untested for calibration, because the held-out rows of experiment 814
-  use the run of their own day and no experiment has scored the network beyond 347.5 hours.
+  from the 09:00 UTC stamp of the 00 UTC run of the contract origin's day. The shift therefore
+  equals the run's age in whole days, and the lead terms stay between 3.5 and 338.5 hours (315.0 to
+  338.5 hours for the run one day old of the `stale_run` fixture). These rows are untested for
+  calibration, and so are runs more than one day old, because the held-out rows of experiment 814
+  use the run of their own day and no experiment has scored the network beyond 347.5 hours. The
+  contract file's `lead_hours` stays the valid time minus the run's 09:00 UTC stamp.
 - **A missing member.** The rule above masks the whole row, which discards the members that are
   present. The skill effect is the gap between the two ways to score a row: with all ten summaries
   present the networks score about 2.8 points of capacity, and masked rows score about 3.5, the same

@@ -58,6 +58,25 @@ def check_pick_k() -> None:
     assert choose.pick_k(table=table, shift=0.0)["k"] is None
 
 
+def check_pick_k_amended() -> None:
+    """Check the amended rule: smallest qualifying k, no k, and the grid-edge flag."""
+    table = {
+        0.9: row(s1=0.86, bands=0.9, cutoffs=0.9, above=0.005),
+        1.0: row(s1=0.89, bands=0.9, cutoffs=0.9, above=0.02),
+        1.1: row(s1=0.93, bands=0.9, cutoffs=0.9, above=0.009),
+        1.2: row(s1=0.94, bands=0.9, cutoffs=0.9, above=0.005),
+    }
+    decision = choose.pick_k_amended(table=table, shift=0.0)
+    assert decision["k"] == 1.1  # 0.9 is under the floor, 1.0 over the tail limit
+    assert not decision["at_grid_edge"]
+    table[1.1] = row(s1=0.93, bands=0.9, cutoffs=0.9, above=0.02)
+    assert choose.pick_k_amended(table=table, shift=0.0)["k"] == 1.2
+    table[1.2] = row(s1=0.94, bands=0.85, cutoffs=0.9, above=0.005)  # a lead band under the floor
+    assert choose.pick_k_amended(table=table, shift=0.0)["k"] is None
+    edge = {max(paths.K_GRID): row(s1=0.94, bands=0.9, cutoffs=0.9, above=0.005)}
+    assert choose.pick_k_amended(table=edge, shift=0.0)["at_grid_edge"]
+
+
 def check_fill_design() -> None:
     """Check that arm A's masked rows carry the fill and the indicator, and nothing else changes."""
     frame = pl.DataFrame(
@@ -92,6 +111,7 @@ def check_cutoff_and_k() -> None:
 def main() -> None:
     """Run every check."""
     check_pick_k()
+    check_pick_k_amended()
     check_fill_design()
     check_cutoff_and_k()
     print("self-check passed")

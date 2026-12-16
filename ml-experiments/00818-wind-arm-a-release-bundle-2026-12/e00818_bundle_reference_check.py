@@ -17,7 +17,7 @@ fixture files:
    a masked row, `k_full_weather` on any other), the clamp to 0 to `quantile_cap`, the sort, the
    seed mean, a second clamp and sort, and the megawatts (times `capacity_scale_mw`);
 5. a half-hour more than 347.5 hours after the run's 00 UTC start, which is a masked row whose lead
-   terms are measured from the run that starts 24 hours later.
+   terms are measured from the 00 UTC run of the contract origin's day.
 
 Differences in quantiles are in fractions of `capacity_scale_mw` unless a name says megawatts.
 
@@ -31,6 +31,7 @@ The exit code is 0 when every comparison is within its tolerance.
 import json
 import math
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Final
 
@@ -274,6 +275,11 @@ def check_masked_inputs(
     return worst
 
 
+def origin_date(*, origin: Path) -> date:
+    """Return the contract origin's date, from the fixture folder's name `origin=<date>[-...]`."""
+    return date.fromisoformat(origin.name.removeprefix("origin=")[:10])
+
+
 def check_design_columns(
     *, config: dict, bundle: Path, origin: Path, matrix: pl.DataFrame, columns: list[str]
 ) -> float:
@@ -285,7 +291,8 @@ def check_design_columns(
     init = pl.read_parquet(origin / "ens_native.parquet")["init_time"][0]
     stamp_hours = config["shared"]["network_lead_hours"]["run_to_stamp_hours"]
     lead_run = (matrix["valid_time"] - init).dt.total_microseconds().to_numpy() / 3.6e9
-    lead = lead_run - stamp_hours - np.where(lead_run > LAST_LEAD_RUN_HOURS, 24.0, 0.0)
+    shift_days = (origin_date(origin=origin) - init.date()).days
+    lead = lead_run - stamp_hours - np.where(lead_run > LAST_LEAD_RUN_HOURS, 24.0 * shift_days, 0.0)
     angle = 2 * math.pi * lead / 24.0
     mine = {
         "lead_sin_24h": np.sin(angle),

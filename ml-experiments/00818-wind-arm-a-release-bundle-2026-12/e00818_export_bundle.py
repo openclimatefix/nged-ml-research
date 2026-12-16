@@ -64,6 +64,7 @@ import e00811_report as report  # ty: ignore[import-not-found]
 import e00814_masking as masking  # ty: ignore[import-not-found]
 import e00818_bundle_reference_check as ref
 import e00818_common as p818
+import e00818_score as scorer
 import numpy as np
 import polars as pl
 import scipy
@@ -402,7 +403,9 @@ def write_origin(  # noqa: PLR0915 - one linear writer
             for t in (origin + timedelta(minutes=30 * i) for i in range(RUN_ROWS))
             if t > last_model
         ]
-        # half-hours beyond the run's last lead: masked rows with lead terms from the next day's run
+        # half-hours beyond the run's last lead: masked rows whose network lead terms come from the
+        # 00 UTC run of the origin's day, so the shift is the run's age in whole days
+        shift_hours = 24.0 * (origin.date() - run.date()).days
         late_cases = real_cases.head(len(late_times)).with_columns(
             valid_time=pl.Series("valid_time", late_times, dtype=pl.Datetime("us", "UTC")).cast(
                 real_cases.schema["valid_time"]
@@ -410,8 +413,7 @@ def write_origin(  # noqa: PLR0915 - one linear writer
             lead_hours=pl.Series(
                 "lead_hours",
                 [
-                    (t - run - timedelta(hours=24) - paths.RUN_START_BEFORE_STAMP).total_seconds()
-                    / 3600.0
+                    (t - run - paths.RUN_START_BEFORE_STAMP).total_seconds() / 3600.0
                     for t in late_times
                 ],
             ).cast(real_cases.schema["lead_hours"]),
@@ -423,8 +425,12 @@ def write_origin(  # noqa: PLR0915 - one linear writer
                 np.ones(late_cases.height, dtype=bool),
             ]
         )
+        lead_shift = np.concatenate(
+            [np.zeros(real_cases.height), np.full(late_cases.height, shift_hours)]
+        )
+        network_lead = model_cases["lead_hours"].to_numpy() - lead_shift
         x = masking.design(
-            frame=model_cases,
+            frame=model_cases.with_columns(lead_hours=pl.Series(network_lead)),
             sites=sites,
             arm="A",
             masked=masked,
@@ -437,6 +443,7 @@ def write_origin(  # noqa: PLR0915 - one linear writer
         names = context["columns"]
         matrices.append(
             model_cases.select("time_series_id", "valid_time", "lead_hours").with_columns(
+                network_lead_hours=pl.Series(network_lead),
                 **{f"raw__{c}": pl.Series(x[:, i]) for i, c in enumerate(names)},
                 **{f"std__{c}": pl.Series(std_x[:, i]) for i, c in enumerate(names)},
             )
@@ -566,9 +573,11 @@ FILL_RULE: Final[dict[str, str]] = {
     "older_run_fallback": (
         "a half-hour more than 347.5 h after the 00 UTC start of the run in use (the run is a day "
         "old, and the half-hours reach 371.5 h) is a masked row served by the network, with its "
-        "lead terms measured from the 09:00 UTC stamp of the run that starts 24 h after the run in "
-        "use, which keeps the lead terms between 314.5 and 338.5 h; those rows are untested for "
-        "calibration, and the bundle holds no power climatology"
+        "lead terms measured from the 09:00 UTC stamp of the 00 UTC run of the contract origin's "
+        "day, so the shift equals the run's age in whole days and the lead terms stay between 3.5 "
+        "and 338.5 h (315.0 to 338.5 h for a run one day old); those rows are untested for "
+        "calibration, runs more than one day old are untested, and the bundle holds no power "
+        "climatology"
     ),
     "run_edges": (
         "for a run whose last available step is before 354 h, rows after that step are masked; "
@@ -656,7 +665,12 @@ def config_content(*, k_masked: float) -> dict:
             "native_origin_utc": "09:00",
             "contract_origin_utc": "12:00",
             "run_hour_utc": 0,
-            "contract_lead_hours": "the half-hour's end label minus the 00Z run, in hours",
+            "contract_lead_hours": (
+                "the half-hour's end label minus the run's 09:00 UTC stamp, in hours (the "
+                "`lead_hours` column of outputs_contract.parquet); network_lead_hours is the "
+                "same for a row within 347.5 h of the run's start, and smaller by the run's age "
+                "in whole days for a later row"
+            ),
             "network_lead_hours": {
                 "definition": (
                     "the half-hour's end label minus the run's 09:00 UTC stamp, in hours; the "
@@ -748,8 +762,10 @@ def config_content(*, k_masked: float) -> dict:
                 "rows_beyond_the_run": (
                     "a half-hour more than 347.5 h after the run's 00 UTC start, up to 371.5 h "
                     "when the run is a day old, is a masked row; its lead terms are measured "
-                    "from the 09:00 UTC stamp of the run that starts 24 h later (314.5 to "
-                    "338.5 h); the network is unscored there"
+                    "from the 09:00 UTC stamp of the 00 UTC run of the contract origin's day, "
+                    "so they stay within 3.5 to 338.5 h (315.0 to 338.5 h for a run one day "
+                    "old); the network is unscored there, and runs older than one day are "
+                    "untested"
                 ),
                 "training_provenance": {
                     "pooled_network_over_all_farms": True,
@@ -853,9 +869,13 @@ again, and multiply by `capacity_scale_mw` of `farms.json`.
 
 **The bundle holds no power climatology.** A half-hour more than 347.5 hours after the 00 UTC start
 of the run in use (up to 371.5 hours, when the run is a day old) is a masked row served by the
-network. Its lead terms are measured from the 09:00 UTC stamp of the run that starts 24 hours after
-the run in use, so they stay between 314.5 and 338.5 hours. These rows are untested: no experiment
-has scored the network beyond 347.5 hours from a run.
+network. Its lead terms are measured from the 09:00 UTC stamp of the 00 UTC run of the contract
+origin's day, so the shift equals the run's age in whole days and the lead terms stay between 3.5
+and 338.5 hours (315.0 to 338.5 hours for the run one day old of the `stale_run` fixture). These
+rows are untested, and so are runs more than one day old: no experiment has scored the network
+beyond 347.5 hours from a run. In `outputs_contract.parquet`, `lead_hours` is always the valid time
+minus the run's 09:00 UTC stamp (339.0 to 362.5 hours for these rows), and `input_matrix.parquet`
+adds `network_lead_hours`, which the network reads.
 
 **The network's lead input uses the 09:00 UTC stamp.** `config.json` states each input column's
 formula under `network_input_columns` and `network_lead_hours`. The contract's lead is measured from
@@ -977,7 +997,7 @@ def main() -> None:
         shutil.rmtree(PARTIAL_DIR)
     git = git_state()
     versions = library_versions()
-    k_masked = float(json.loads((p818.DATA_DIR / "k_choice_amended.json").read_text())["k"])
+    k_masked = scorer.read_k()
     states, mean, std, constant = load_states()
     sites_frame = wind_sites().sort("site")
     sites = sites_frame["site"].to_list()
