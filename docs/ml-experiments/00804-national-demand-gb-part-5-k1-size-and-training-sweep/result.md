@@ -353,7 +353,9 @@ and a check compares its layout with the layout stored in a K1-Ns chain's `summa
   Every arm trains on one `base_arm()`, so input columns, rows, and look-ahead rules are K1-Ns's
   (NESO's forecast is the one known at the origin, which 799's look-ahead test asserts for the
   column). A test compares the layout of `base_arm()` with K1-Ns's at each step.
-- **Training regime:** experiment 710's two-step recipe as 799 runs it (step 1 trains on all ensemble-forecast rows and step 2 fine-tunes; experiment 710 asked whether the demand network can train on ECMWF ensemble forecasts alone), at 09:00 UTC, seeds 0, 1,
+- **Training regime:** experiment 710's two-step recipe as 799 runs it (step 1 trains on all
+  ensemble-forecast rows and step 2 fine-tunes; experiment 710 asked whether the demand network can
+  train on ECMWF ensemble forecasts alone), at 09:00 UTC, seeds 0, 1,
   and 2. The learning rates come from `dataclasses.replace` on 799's steps.
   `e00804_model.patched_training` sets `e00799_train.WEIGHT_DECAY` and `e00799_train.BATCH` (the
   trainer reads them as module constants) inside the chain's process, one arm per process, and the
