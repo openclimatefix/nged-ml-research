@@ -179,7 +179,8 @@ block-bootstrap intervals that the plan fixed.
   for arm B. Arm A's CRPS against the fallback is 0.04 lower at lead day 1, but its upper bound
   exceeds the margin, and it is 0.04 higher at lead day 7 and 0.10 higher at lead day 14, with upper
   bounds above zero. On that month arm A is better than C on full weather (0.029 lower pooled), the
-  opposite sign to the decisive months. One month with 41 days of scored readings is a small sample, and the page
+  opposite sign to the decisive months. One month with 41 days of scored readings is a small
+  sample, and the page
   does not read more into it.
 
 The verdict stays "not supported" under the plan's verdict map, which gives that verdict whenever
