@@ -94,7 +94,7 @@ def fig_scores(*, report: Path) -> alt.Chart:
         .properties(
             title=alt.TitleParams(
                 charts.wrapped(
-                    text="Masked rows: CRPS of each arm by pattern and lead band, six folds pooled; full-weather rows below for the cost of native handling",
+                    text="Masked rows: continuous ranked probability score (CRPS) of each arm by pattern and lead band, six folds pooled; the bottom panel shows full-weather rows, to check that masked training loses no skill",
                     width=95,
                 ),
                 anchor="start",
@@ -216,7 +216,7 @@ def fig_examples(*, arms_dir: Path, ids: list[int]) -> list[tuple[str, alt.Chart
         vi = lib.grid_index(times=d["valid_time"])
         actual = grid[index[sid], vi] / cap[sid]
         d = d.with_columns(
-            day=(pl.col("valid_time") - origin).dt.total_seconds() / 86400 + 1,
+            day=(pl.col("valid_time") - origin).dt.total_seconds() / 86400,
             actual=pl.Series(actual),
             lo=(pl.col("q50") + 1.15 * (pl.col("q05") - pl.col("q50"))).cast(pl.Float64),
             hi=(pl.col("q50") + 1.15 * (pl.col("q95") - pl.col("q50"))).cast(pl.Float64),
@@ -249,12 +249,17 @@ def fig_examples(*, arms_dir: Path, ids: list[int]) -> list[tuple[str, alt.Chart
         )
         lines = pl.concat([x for x in long if "v" in x.columns] + [obs], how="diagonal")
         bands = pl.concat([x for x in long if "lo" in x.columns], how="diagonal")
-        cscale = alt.Scale(domain=FULL_KEYS, range=KEY_COLOURS)
+        line_keys = [FULL_KEYS[0], FULL_KEYS[1], FULL_KEYS[3]]
+        band_keys = [FULL_KEYS[2], FULL_KEYS[4]]
+        line_scale = alt.Scale(
+            domain=line_keys, range=[KEY_COLOURS[0], KEY_COLOURS[1], KEY_COLOURS[3]]
+        )
+        band_scale = alt.Scale(domain=band_keys, range=[KEY_COLOURS[2], KEY_COLOURS[4]])
         x = alt.X(
             "day:Q",
             title="Days since the forecast was made",
-            scale=alt.Scale(domain=[1, 7]),
-            axis=alt.Axis(values=[1, 2, 3, 4, 5, 6, 7]),
+            scale=alt.Scale(domain=[0, 7]),
+            axis=alt.Axis(values=[0, 1, 2, 3, 4, 5, 6, 7]),
         )
         panels = []
         for k, arm_name in enumerate(ORDER):
@@ -262,8 +267,27 @@ def fig_examples(*, arms_dir: Path, ids: list[int]) -> list[tuple[str, alt.Chart
                 bands.filter(pl.col("arm") == arm_name),
                 lines.filter(pl.col("arm") == arm_name),
             )
-            legend = (
-                alt.Legend(orient="top", columns=2, symbolType="square", labelLimit=500, title=None)
+            band_legend = (
+                alt.Legend(
+                    orient="top",
+                    columns=1,
+                    symbolType="square",
+                    symbolOpacity=0.45,
+                    labelLimit=500,
+                    title=None,
+                )
+                if k == 0
+                else None
+            )
+            line_legend = (
+                alt.Legend(
+                    orient="top",
+                    columns=1,
+                    symbolType="stroke",
+                    symbolStrokeWidth=2,
+                    labelLimit=500,
+                    title=None,
+                )
                 if k == 0
                 else None
             )
@@ -274,7 +298,7 @@ def fig_examples(*, arms_dir: Path, ids: list[int]) -> list[tuple[str, alt.Chart
                     x=x,
                     y=alt.Y("lo:Q", title="Demand (fraction of capacity)"),
                     y2="hi:Q",
-                    color=alt.Color("mark:N", scale=cscale, legend=legend),
+                    color=alt.Color("mark:N", scale=band_scale, legend=band_legend),
                 )
             )
             line = (
@@ -283,14 +307,16 @@ def fig_examples(*, arms_dir: Path, ids: list[int]) -> list[tuple[str, alt.Chart
                 .encode(
                     x=x,
                     y="v:Q",
-                    color=alt.Color("mark:N", scale=cscale, legend=None),
+                    color=alt.Color("mark:N", scale=line_scale, legend=line_legend),
                     strokeWidth=alt.condition(
                         alt.datum.mark == "Observed", alt.value(1.6), alt.value(1.1)
                     ),
                 )
             )
             panels.append(
-                alt.layer(band, line).properties(
+                alt.layer(band, line)
+                .resolve_scale(color="independent")
+                .properties(
                     width=W,
                     height=150,
                     title=alt.TitleParams(

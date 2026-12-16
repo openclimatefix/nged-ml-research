@@ -2,8 +2,8 @@
 id: "00815"
 slug: primary-demand-network-with-missing-weather
 title: >-
-  Can the Primary substation demand network be trained to forecast with some or all of its ensemble
-  weather missing, so that the serving code needs no separate training-mean fallback?
+  Can the Primary substation demand network be trained to forecast with some or all of its
+  ensemble weather missing, so that the serving code needs no separate training-mean fallback?
 theme: production-reference-and-best-guess
 also_relevant_to:
   - calibration-and-uncertainty
@@ -15,13 +15,13 @@ size: >-
   seeds), their forecasts under every masking pattern, and a climatology table, all private in the
   data folder. (2) Two designs are defensible (input masking with a fixed fill, or a climatology
   stand-in), and the experiment compares them. (3) Callers: this folder's scripts, which import
-  the recipe chain of experiments 786 (the Primary demand bundle refit), 774 (the Primary network
-  version 1 refit), 704 (inference without the Copernicus Atmosphere Monitoring Service columns),
-  677 (building the candidate demand network one component at a time), 591 (shared lag encoder),
-  574 (the Primaries-only modular recipe), and 560 (the modular lag encoder), and experiment 470's
-  scoring helpers (the first-release demand forecaster comparison). (4) Touches no serving path
-  and no degradation rule. (5) Changes no contract. Reviews: one Opus plan review, one Opus code
-  review, and a prose review; the manager records the markers.
+  the recipe chain of experiments 786 (the Primary demand bundle refit), 774 (the Primary neural
+  network version 1 refit), 704 (inference without the Copernicus Atmosphere Monitoring Service
+  columns), 677 (building the candidate demand network one component at a time), 591 (shared lag
+  encoder), 574 (the Primaries-only modular recipe), and 560 (the modular lag encoder), and
+  experiment 470's scoring helpers (the first-release demand forecaster comparison). (4) Touches
+  no serving path and no degradation rule. (5) Changes no contract. Reviews: one Opus plan review,
+  one Opus code review, and a prose review; the manager records the markers.
 hypothesis: >-
   A Primary substation demand neural network (the recipe of experiment 786) that is trained in
   every stage with some of its weather inputs masked, with an indicator of the missing share,
@@ -30,12 +30,12 @@ hypothesis: >-
   widens its quantile band as more of the weather is missing.
 prediction: >-
   Written before any fit. P1: on rows with every weather input missing, arms A and B each lower
-  the pooled continuous ranked probability score against the control C by 2% to 10% at leads of 24
-  hours or more, and by under 2% at leads under 24 hours, where the lagged power carries the
-  forecast. P2: on rows with full weather, A and B each stay within 1% of C. P3: the 5% to 95%
-  band of C on training-mean weather holds 70% to 85% of readings at leads of 120 hours or more,
-  while A and B hold 85% to 95%. P4: at a fixed lead band, the mean band width of A and B on
-  masked rows exceeds their width on full-weather rows, and rises with the missing share. P5: B
+  the pooled continuous ranked probability score (CRPS) against the control C by 2% to 10% at
+  leads of 24 hours or more, and by under 2% at leads under 24 hours, where the lagged power
+  carries the forecast. P2: on rows with full weather, A and B each stay within 1% of C. P3: the
+  5% to 95% band of C on training-mean weather holds 70% to 85% of readings at leads of 120 hours
+  or more, while A and B hold 85% to 95%. P4: at a fixed lead band, the mean band width of A and B
+  on masked rows exceeds their width on full-weather rows, and rises with the missing share. P5: B
   and A differ by under 2% on masked rows.
 decision_rule: >-
   Fixed before any fit; the cells, margin, tests, and verdict map are defined under Method,
@@ -48,16 +48,17 @@ decision_rule: >-
   verdict is invalid, refuted, supported, partly supported, or inconclusive, in that order of
   checking.
 benchmark: >-
-  Control C: experiment 786's recipe, trained on full weather, scored with today's fallback on
-  masked rows (every weather input set to 0, the standardised training mean) and unchanged on
-  full-weather rows.
+  Control C: experiment 786's (the Primary demand bundle refit) recipe, trained on full weather,
+  scored with today's fallback on masked rows (every weather input set to 0, the standardised
+  training mean) and unchanged on full-weather rows.
 row_set_id: not_applicable_new_folds
 metric: >-
   Pooled continuous ranked probability score from the 11 stored quantile levels (0.01, 0.05, 0.1,
-  0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99) with experiment 470's atom masses, after the 1.15
-  widening about the median that every stored forecast table carries, in percentage points of each
-  Primary's effective capacity; share of readings inside the 5% to 95% band; shares above q99 and
-  below q01; mean band width (q95 minus q05) in points of capacity.
+  0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99) with the atom masses of experiment 470 (the first-
+  release demand forecaster comparison), after the 1.15 widening about the median that every
+  stored forecast table carries, in percentage points of each Primary's effective capacity; share
+  of readings inside the 5% to 95% band; shares above q99 and below q01; mean band width (q95
+  minus q05) in points of capacity.
 verdict: partly supported
 best_arm: >-
   Arm A (masked weather with an indicator, zero fill): -42.6% to -41.9% CRPS against today's
@@ -77,7 +78,7 @@ take_home_message: >-
   its weather randomly hidden, and told how much is hidden, forecasts far better than today's
   fallback when the weather download fails: its error on those rows falls by about 42%, and on
   rows with full weather it differs from the control by less than 0.6%. Its bands widen by only 4%
-  to 8% and still miss too many readings, so the remaining weakness is the base network's
+  to 8% and still miss too many readings, so the remaining weakness is the base neural network's
   calibration, not the missing weather.
 advice:
   - >-
@@ -88,9 +89,9 @@ advice:
     Fill masked weather with zero, not a climatology, because the climatology fill gives no gain
     (A minus B on masked rows is -2.3% of B's score, in A's favour).
   - >-
-    Calibrate the Primary network's band separately: control C misses the 2% tail limit even on
-    full weather, so widening under missing weather needs a calibration step (see the calibration
-    figure).
+    Calibrate the Primary neural network's band separately: control C misses the 2% tail limit
+    even on full weather, so widening under missing weather needs a calibration step (see the
+    calibration figure).
 production_status: candidate
 adopted_in: none
 ---
@@ -98,15 +99,17 @@ adopted_in: none
 so that a failed weather download needs no special case in the service.** Today the service sets
 every weather input to 0 when the ensemble weather run is missing, which is the training average
 after standardisation. The neural network never saw that input state in training, and its band is
-not made wider (production issue 1776, "Primary demand network with missing weather"). We trained
-the network again with weather randomly hidden in half of the training forecasts, and told it how
-much was hidden. We then scored all three versions on six held-out months, each with the weather
-hidden in several ways.
+not made wider ([production issue
+1776](https://github.com/openclimatefix/nged-substation-forecast/issues/1776), "Primary demand
+network with missing weather"). We trained the network again with weather randomly hidden in half
+of the training forecasts, and told it how much was hidden. We then scored all three versions on
+six held-out months, each with the weather hidden in several ways.
 
 **Verdict: partly supported.** With the weather missing, the two retrained versions cut the error
-by about 42% against today's fallback, and on rows with full weather they differ from the control
-by less than 0.6%. The 5% to 95% band widens by only 4% to 8%, and the bands hold too few readings
-by the strict 2% tail limit, so the calibration and widening tests fail.
+by about 42% against today's fallback. On rows with full weather they differ from the control by
+less than 0.6%. More than 2% of readings fall above the 99% quantile or below the 1% quantile, so
+both arms fail the calibration test. The 5% to 95% band widens by only 4% to 8%, and not steadily
+with the missing share, so both arms fail the widening test.
 
 - **Arms.** C is today's fallback: the neural network trained on full weather, with hidden weather
   replaced by the training average. A is trained with hidden weather set to 0 and a missing-share
@@ -115,7 +118,7 @@ by the strict 2% tail limit, so the calibration and widening tests fail.
   each Primary's capacity; smaller is better. A score of 9.3 means the forecast distribution is,
   on average, about 9 points of capacity away from what was metered.
 - **Substations.** The 16 Primary substations of the recipe of experiment 786 (the Primary demand
-  bundle refit), pooled; six held-out months (2026-01, and 2026-07 to 2026-11); three seeds.
+  bundle refit), pooled; six held-out months (2026-01 and 2026-07 to 2026-11); three seeds.
 
 ## Results
 
@@ -124,7 +127,8 @@ pooled difference of A minus C is -42.6% [-46.3, -38.9] for a whole run missing 
 24 hours, and lies between -42.6% and -41.9% in every masked cell, down to leads of 168 to 339
 hours. For B it lies between -41.6% and -40.6%. Every masked cell passes. On masked rows C scores
 about 9.3 points, against 4.7 to 5.4 on full weather, so the fallback's CRPS is almost twice as
-large as on full weather. A and B bring it back to about 5.4.
+large as on full weather. A and B score about 5.4 on masked rows, close to their full-weather
+scores.
 
 **On rows with full weather, training with masked weather does not lower skill.** A minus C is
 +0.26%, +0.43%, +0.38%, and -0.18% in the four lead bands, and B minus C is -0.27%, -0.21%,
@@ -132,10 +136,10 @@ large as on full weather. A and B bring it back to about 5.4.
 0.6%, and all eight cells sit inside their margins, which are 1.0% to 1.2%.
 
 **The climatology fill gives no gain over zero.** A minus B on masked rows is -2.3% of B's score
-[-3.8, -0.9], so A scores lower than B. The pre-registered rule prefers A only if A also passes
-all four tests, and A fails the calibration and widening tests, so `a_preferred` is false in the
-report. Serving A needs no climatology table in the bundle, which is why the advice below still
-recommends the zero fill.
+[-3.8, -0.9], so A scores lower than B. Under the pre-registered rule, A is preferred only if A
+also passes all four tests. A fails the calibration and widening tests, so `a_preferred` is false
+in the report. Serving A needs no climatology table in the bundle, so the advice still recommends
+the zero fill.
 
 ![CRPS of each arm by masking pattern and lead band](scores_by_pattern.svg)
 
@@ -157,7 +161,9 @@ against the required 85% to 95%. The shares above the 99% quantile and below the
 three Primaries (P1 to P3), one forecast of fold 2026-01 from seed 0 is shown for the first 7
 days, with the weather complete and with the whole run missing. Under C the median with missing
 weather sits visibly below the observed demand and the band does not widen. Under A and B the
-median with missing weather follows the full-weather median, and the band is slightly wider.
+median with missing weather follows the full-weather median, and the band is slightly wider,
+except for arm B on P2, where the missing-weather median sits below the full-weather median for
+most of the week. Purple is where the two bands overlap.
 
 ![Primary P1: first 7 days of one forecast, three arms](example_p1.svg)
 
@@ -183,22 +189,23 @@ median with missing weather follows the full-weather median, and the band is sli
 
 - **Median minus mean forecast per Primary:** the gap is similar across arms, between -0.53 and
   -0.71 points of capacity, on whole-run-missing rows (C -0.53, A -0.66, B -0.71) and on full
-  weather (C -0.61, A -0.61, B -0.69). `bias.csv` in the report folder lists every arm,
-  pattern, and Primary, and holds the mean error of the median beside the score.
-- **Triggers:** seven cells have seed-paired differences that disagree in sign; all are
+  weather (C -0.61, A -0.61, B -0.69). `bias.csv` in the report folder lists every arm, pattern,
+  and Primary, and holds the mean error of the median beside the score.
+- **Triggers:** seven cells have seed-paired differences that disagree in sign. All seven are
   full-weather cells (A at all four lead bands, B at the first three), where the difference is
   inside the margin. By the rule under Gates, those cells call for an audit. The audit was not
   run: the manager accepted the result for the write-up, and no Opus audit was started. No lead
-  day is more than 3% worse than C. The nested-arm trigger of the audit-trigger list under Gates
-  did not arise, because A and B nest no arm that scores better than they do.
+  day is more than 3% worse than C. The other two triggers did not fire: every arm's coverage on
+  full-weather rows stays inside 80% to 98% (the report's flag is false), and I found no earlier
+  page that this result contradicts.
 - **Input bugs:** no bug in the input data was found in the six folds. One unit-scale bug in the
   scoring script (quantiles must be multiplied by 100 to give points of capacity) was found during
   development and fixed before any real fold was scored.
 - **Gates:** G1 was run as a seed-noise check, not as the original 0.1-point check (see Gates). G2
-  to G6 passed: arm C unmodified, the full pattern bitwise unchanged, no weather after the origin,
-  live columns unchanged, mask shares of 48.8% to 50.5% masked runs (limit 50% plus or minus 1.5
-  points) and 39.3% to 40.6% whole-run (limit 40% plus or minus 4 points), and the valid index
-  equal to the target index.
+  to G6 passed: arm C unmodified, the full-weather pattern bitwise unchanged, no weather after the
+  origin, live columns unchanged, a masked share of runs of 48.8% to 50.5% (limit 50% plus or
+  minus 1.5 points), and a whole-run share of masked runs of 39.3% to 40.6% (limit 40% plus or
+  minus 4 points), and the valid index equal to the target index.
 - **Not done:** no training-loss plots were drawn, and the optional "some members" scoring was not
   run.
 
@@ -214,29 +221,30 @@ live.** We read the production package `substation_demand_forecaster`
 (`features/_input_matrix.py`, `features/_trailing_weather.py`, `degradation.py`). With
 `weather_init_time` set to `None`, the 7 ensemble-mean columns and the 7 ensemble-spread columns
 standardise to 0 (`np.nan_to_num(z37, nan=0.0)`), and every trailing-weather column is 0
-(`np.where(np.isfinite(...), ..., 0.0)`). The control scores masked rows exactly this way. The
-lags' expected-weather rows read earlier runs and stay as they are. This experiment scores the
-case of no usable run at all. A stale older run, which production uses when one exists, is a
-different input state and is not scored.
+(`np.where(np.isfinite(...), ..., 0.0)`). The control scores masked rows exactly as production
+does. The lags' expected-weather rows read earlier runs and stay as they are. This experiment
+scores the case of no usable run at all. A stale older run, which production uses when an older
+run exists, is a different input state and is not scored.
 
 ## Design
 
-**Three arms share the recipe of experiment 786 and differ only in how masked weather is filled.**
-The recipe is Primary substation neural network version 1: a pooled mixture-density neural network
-(2 layers of width 64, Gaussian error linear unit activation, dropout 0.1, 3 components),
-pre-trained, then trained in a second step, then fine-tuned, with seeds 0 to 2. The
-weather-dependent columns of the 60-column input are columns 0 to 6 (ensemble mean), 7 to 13
-(ensemble spread), and 46 to 59 (14 trailing-weather columns). Two of the trailing-weather columns
-(`cams_prev_day_mean` and `cams_prev_day_csi`, from the Copernicus Atmosphere Monitoring Service,
-CAMS) are 0.0 in every stage of the recipe, and the scaler of experiment 704 (inference without
-the CAMS columns, arm B) stores mean 0 and standard deviation 1e-6 for them. Masking acts on the
-already-standardised tensors on the graphics processing unit (GPU), in every one of the three
-training stages and at scoring time, so the scaler never touches a mask or an indicator.
+**Three arms share the recipe of experiment 786 (the Primary demand bundle refit) and differ only
+in how masked weather is filled.** The recipe is Primary substation neural network version 1: a
+pooled mixture-density neural network (2 layers of width 64, Gaussian error linear unit
+activation, dropout 0.1, 3 components), pre-trained, then trained in a second step, then
+fine-tuned, with seeds 0 to 2. The weather-dependent columns of the 60-column input are columns 0
+to 6 (ensemble mean), 7 to 13 (ensemble spread), and 46 to 59 (14 trailing-weather columns). Two
+of the trailing-weather columns (`cams_prev_day_mean` and `cams_prev_day_csi`, from the Copernicus
+Atmosphere Monitoring Service, CAMS) are 0.0 in every stage of the recipe, and the scaler of
+experiment 704 (inference without the CAMS columns, arm B) stores mean 0 and standard deviation
+1e-6 for them. Masking acts on the already-standardised tensors on the graphics processing unit
+(GPU), in every one of the three training stages and at scoring time, so the scaler never touches
+a mask or an indicator.
 
-- **C, the control.** The recipe of experiment 786, with the scaler and the two CAMS columns
-  exactly as there. A gate asserts that C's input tensors are bitwise equal to those of the
-  unmodified chain. C is scored on full-weather rows as is, and on masked rows with every
-  weather-dependent column set to 0 (the two CAMS columns stay 0.0).
+- **C, the control.** The recipe of experiment 786 (the Primary demand bundle refit), with the
+  scaler and the two CAMS columns exactly as there. A gate asserts that C's input tensors are
+  bitwise equal to those of the unmodified chain. C is scored on full-weather rows as is, and on
+  masked rows with every weather-dependent column set to 0 (the two CAMS columns stay 0.0).
 - **A, input masking.** A random half of the training runs are masked (see the mask draw below):
   the 7 mean columns, the 7 spread columns, and the 12 trailing-weather columns other than the two
   CAMS columns are set to 0. The two CAMS columns carry the indicator, written into the
@@ -264,7 +272,7 @@ masks and 60% are leads-past-a-cut-off masks, with the cut-off drawn uniformly f
 The indicator share of a cut-off run is `1 - cutoff / 339`. The fine-tune's early stopping
 validates on the recipe's own validation rows, which are the same rows for all three arms. For A
 and B the validation rows are masked by the same draw with a fixed epoch, so the validation loss
-is on a fixed mixture, and for C they are unmasked.
+is on a fixed mixture. For C the validation rows are unmasked.
 
 **Scoring used six named patterns plus full weather on every held-out row, so every pattern is
 scored on the same rows.** The patterns are full weather, the whole run, leads past a cut-off of
@@ -279,29 +287,30 @@ from a random subset of the 51 ensemble members was not scored, because the rebu
 table from the archive was not measured.
 
 **Folds are single-cutoff final-test folds in the machinery of experiment 620 (the final-test
-bake-off of demand networks at Primaries).** The six folds are 2026-01 (the coldest month, so the
-control is not flattered by low heating demand), 2026-10, 2026-08, 2026-11, 2026-09, and 2026-07.
-Each fold trains on data before its first day, with the held-out power hidden in the training
-phase, so no held-out month is in any training window. The scored rows are those of the recipe
-(cleaned readings, with the `substation_zero` half-hours dropped). The recipe cuts the noisy start
-of the two Primaries with short histories. Fold 2026-11 needed the month list of the copied fold
-script extended; its window ends on 2026-11-30, inside the readings (which run to December 2026).
+bake-off of demand networks at Primaries).** The six folds are 2026-01 (the coldest of the six
+held-out months, so the control is not flattered by low heating demand), 2026-10, 2026-08,
+2026-11, 2026-09, and 2026-07. Each fold trains on data before its first day, with the held-out
+power hidden in the training phase, so no held-out month is in any training window. The scored
+rows are those of the recipe (cleaned readings, with the `substation_zero` half-hours dropped).
+The recipe cuts the noisy start of the two Primaries with short histories. Fold 2026-11 needed the
+month list of the copied fold script extended. The fold's window ends on 2026-11-30, inside the
+readings, which run to December 2026.
 
 ## Method
 
 - **Quantile levels and widening.** Every arm, the control included, gets the 1.15 widening about
-  the median that `widen_arm` of experiment 470 applies. The CRPS uses the 11 stored levels (0.01,
-  0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95, 0.99) with the atom masses of `row_metrics`.
-  The calibration tests (coverage of the 5% to 95% band, the shares above the 99% quantile and
-  below the 1% quantile, and the band width) use the 13 delivery levels of
-  `contracts.common.DELIVERY_QUANTILES`, which `e00815_patch.py` reads out of the same mixture by
-  bisection (a copy of the function of experiment 397, the plain and attention mixture-density
-  network for Primary demand, that takes the levels as an argument). The shared neural network is
-  not changed.
+  the median that `widen_arm` of experiment 470 (the first-release demand forecaster comparison)
+  applies. The CRPS uses the 11 stored levels (0.01, 0.05, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9,
+  0.95, 0.99) with the atom masses of `row_metrics`. The calibration tests (coverage of the 5% to
+  95% band, the shares above the 99% quantile and below the 1% quantile, and the band width) use
+  the 13 delivery levels of `contracts.common.DELIVERY_QUANTILES`, which `e00815_patch.py` reads
+  out of the same mixture by bisection (a copy of the function of experiment 397, the plain and
+  attention mixture-density network for Primary demand, that takes the levels as an argument). The
+  shared neural network is not changed.
 - **Score.** The score is the pooled CRPS of the 3-seed ensemble, which is the mean of the three
   seeds' quantiles, paired by row with C's. The cells table holds each seed's paired difference
-  (`seed_d`), so the reader can see the seed noise (experiment 704 saw pooled CRPS move by up to
-  0.09 points between seeds).
+  (`seed_d`), so the reader can see the seed noise (experiment 704, inference without the CAMS
+  columns, saw pooled CRPS move by up to 0.09 points between seeds).
 - **Intervals.** A bootstrap resamples whole weeks of forecast-origin time, pooling the folds, the
   16 Primaries, and the seeds' ensemble; six folds give about 26 week blocks.
 - **Lead bands and lead days.** The tests use the four lead bands 0 to 24, 24 to 72, 72 to 168,
@@ -315,9 +324,10 @@ script extended; its window ends on 2026-11-30, inside the readings (which run t
   3-seed ensemble, as a share of C's score, with a 95% week-block interval. The margin m of a cell
   is the larger of 1% and the largest scatter of the seed-paired differences about their mean, the
   maximum over seeds s of the absolute value of d_s minus the mean of d, where d_s is arm minus C
-  for seed s as a share of C's score in that cell. The scatter measures the seed noise and does
-  not grow with the effect itself. A cell passes if the interval's upper end is at most +m, fails
-  if its lower end exceeds +m, and is unresolved otherwise.
+  for seed s as a share of C's score in that cell. The margin was fixed before any fold was
+  scored. The scatter measures the seed noise and does not grow with the effect itself. A cell
+  passes if the interval's upper end is at most +m, fails if its lower end exceeds +m, and is
+  unresolved otherwise.
 - **Tests and verdict map.** An arm passes the masked-row test if every masked cell passes, and
   the full-weather test if every full-weather cell passes. An arm passes the calibration test if,
   on masked rows at every lead band and for every pattern family, the 5% to 95% band holds 85% to
@@ -344,8 +354,6 @@ script extended; its window ends on 2026-11-30, inside the readings (which run t
   and below the 1% quantile are reported per arm, pattern, and lead band. The report tables hold
   the mean forecast error beside each contrast, and the median minus the mean forecast per
   Primary.
-- **Margin definition.** The margin m is defined from the seed scatter, as above, and was fixed
-  before any fold was scored.
 - **Calendar and lagged power stay live under every pattern.** A check asserts that columns 14 to
   45 are bitwise equal before and after the mask. The example-forecast figures show the median
   forecast at leads under 24 hours with the weather missing against the control's.
@@ -357,20 +365,22 @@ script extended; its window ends on 2026-11-30, inside the readings (which run t
 The report script requires a gates file with G1 to G6 as booleans, and refuses to run without it.
 
 - **G1, reproduction anchor of C.** The original criterion was that C's median on folds that
-  experiments 704 (arm `drop`) and 677 (arm `k1_5w_sp1`) also stored should lie within 0.1 points
-  of capacity of the stored median. Experiment 786 is a bundle refit with no fold scores, so it
-  holds no anchor, and neither earlier arm is a bitwise anchor: the arm of experiment 704 has a
-  different refit cadence, and the arm of experiment 677 keeps the CAMS columns and differs in its
-  training window. C differs from the stored median of experiment 677 on fold 2026-01 by 2.04
-  points for seed 0 and 1.57 points for the three-seed means, so it fails the original criterion.
-  After seeing those numbers, the manager approved on 2026-12-16 replacing the criterion by a
-  seed-noise check: the gap is no larger than the 2.46 points between seeds 0 and 1 of C itself or
-  the 2.09 points between the same seeds of experiment 677, and the mean medians agree (0.656
-  against 0.657). G1 is recorded as true against that replaced criterion, and not against the
-  original one.
+  experiments 704 (inference without the CAMS columns, arm `drop`) and 677 (building the demand
+  neural network one component at a time, arm `k1_5w_sp1`) also stored should lie within 0.1
+  points of capacity of the stored median. Experiment 786 (the Primary demand bundle refit) has no
+  fold scores, so it holds no anchor, and neither earlier arm is a bitwise anchor: the arm of
+  experiment 704 has a different refit cadence, and the arm of experiment 677 keeps the CAMS
+  columns and differs in its training window. C differs from the stored median of experiment 677
+  on fold 2026-01 by 2.04 points for seed 0 and 1.57 points for the 3-seed means, so it fails the
+  original criterion. After seeing those numbers, the manager approved on 2026-12-16 replacing the
+  criterion by a seed-noise check: the gap is no larger than the 2.46 points between seeds 0 and 1
+  of C itself or the 2.09 points between the same seeds of experiment 677, and the mean medians
+  agree (0.656 against 0.657). G1 is recorded as true against that replaced criterion, and not
+  against the original one.
 - **G2, arm C is unmodified.** The code asserts that `e.train` and `e.apply_dropout` are the
-  functions of experiment 786 when arm C runs, so C's training tensors are the recipe's by
-  construction, and that the full-weather pattern leaves every scoring matrix bitwise unchanged.
+  functions of experiment 786 (the Primary demand bundle refit) when arm C runs, so C's training
+  tensors are the recipe's by construction, and that the full-weather pattern leaves every scoring
+  matrix bitwise unchanged.
 - **G3, leakage.** The origin weather run is not after the origin, as `build_test` asserts, for
   each pattern; the climatology uses only rows before the fold's first day.
 - **G4, live columns.** Columns 14 to 45 are unchanged by the mask.
@@ -386,13 +396,12 @@ The report script requires a gates file with G1 to G6 as booleans, and refuses t
 ## Compute and process
 
 - **Spend.** The ledger holds 3.52 GPU-process-hours for the 18 chains and the scratch smoke runs,
-  with a stop line of 10 and
-  a warning at 8. The plan allowed adding folds while the projected total stayed under 8.5, and
-  all six folds ran.
-- **Chain time.** Experiment 786 records its whole chain (pre-training 5.2 minutes, step 2 1.9
-  minutes, and the fine-tune 2.0 minutes, all three seeds) as 9.1 minutes, about 0.15
-  GPU-process-hours. The smoke run of arm C (a full chain of all three seeds, with its prediction
-  pass, on fold 2026-10) took 9.6 minutes.
+  with a stop line of 10 and a warning at 8. The plan allowed adding folds while the projected
+  total stayed under 8.5, and all six folds ran.
+- **Chain time.** Experiment 786 (the Primary demand bundle refit) records its whole chain
+  (pre-training 5.2 minutes, the second step 1.9 minutes, and the fine-tune 2.0 minutes, all three
+  seeds) as 9.1 minutes, about 0.15 GPU-process-hours. The smoke run of arm C (a full chain of all
+  three seeds, with its prediction pass, on fold 2026-10) took 9.6 minutes.
 - **Scoring** ran per month, under a `systemd-run` memory cap, on the same cores.
 - **Cores:** 20 to 25, one thread of the basic linear algebra subprograms (BLAS), `taskset` on
   those cores, a `systemd-run` memory cap, torch 2.15.0, `.venv/bin/python`.
@@ -411,9 +420,10 @@ The report script requires a gates file with G1 to G6 as booleans, and refuses t
 - `ml-experiments/00815-primary-demand-network-with-missing-weather/`: `chain815.sh` and
   `gpu815.sh` (the chain and its launcher with the GPU guard, review-marker check, and compute
   ledger), `e00815_run.py`, `e00815_k1.py`, and `e00815_redirect.py` (copies of the scripts of
-  experiment 786), `e00815_mask.py` (masks, indicator, climatology), `e00815_patch.py` (masked
-  training, pattern forecasts, 13-level read-out), `e00815_score.py` (scored rows),
-  `e00815_report.py` (cells, tests, verdict), and `e00815_charts.py` (the figures).
+  experiment 786, the Primary demand bundle refit), `e00815_mask.py` (masks, indicator,
+  climatology), `e00815_patch.py` (masked training, pattern forecasts, 13-level read-out),
+  `e00815_score.py` (scored rows), `e00815_report.py` (cells, tests, verdict), and
+  `e00815_charts.py` (the figures).
 - `data/ml-experiments/00815-primary-demand-network-with-missing-weather/`: fits, forecasts, and
   tables, private; `score/` and `report/` hold the scored rows and the report tables (`cells.csv`,
   `calibration.csv`, `widening.csv`, `lead_day.csv`, `bias.csv`, `summary.json`).
