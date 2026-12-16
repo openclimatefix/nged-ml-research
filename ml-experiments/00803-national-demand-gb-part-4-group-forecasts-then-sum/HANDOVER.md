@@ -1,6 +1,9 @@
 # Handover: experiment 803 (GB part 4, group forecasts then sum)
 
-**State: code review 1 fixes applied (27 tests pass); waiting for review 2.**
+**State (2026-12-16): all runs done; `scores/final.json` written; verdict inconclusive.**
+
+- Write-up: `result.md` with 4 figures from `figures/e00803_figures.py`; prose and numbers review
+  triaged. Draft PR next. Start no further runs.
 
 - Plan: `docs/ml-experiments/00803-.../result.md` (plan v3, NESO solar input, K1-Ns comparator).
 - Code: `e00803_{paths,settings,gate,oof,stage2,chain,score,launch,lookahead}.py`; tests in `test_e00803_code.py`.

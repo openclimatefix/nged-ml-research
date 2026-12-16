@@ -723,7 +723,7 @@ invalid-explicit-return = "ignore"
 include = [
     "ml-experiments/00801-national-demand-gb-part-3-msa-network/*.py",
     "ml-experiments/00801-national-demand-gb-part-3-msa-figures/*.py",
-    "ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/*.py",
+    "ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/*.py",    "ml-experiments/00803-national-demand-gb-part-4-group-forecasts-then-sum/figures/*.py",
 ]
 
 [tool.ty.overrides.rules]
