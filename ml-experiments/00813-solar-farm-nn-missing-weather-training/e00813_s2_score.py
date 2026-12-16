@@ -97,6 +97,10 @@ def keep_mask(*, base: pl.DataFrame, december: bool, later: bool = False) -> np.
 def write_json_new(*, payload: Any, path: Path) -> None:
     """Write a JSON score file; refuse to overwrite one, so each month is scored once.
 
+    Args:
+        payload: The object to write as JSON.
+        path: The file to write.
+
     Raises:
         FileExistsError: If `path` exists.
     """
@@ -345,6 +349,11 @@ def score_stage2(*, data: s1.Rows) -> dict[str, Any]:
 def assert_against_stage1(*, result: dict[str, Any], name: str, folder: Path) -> None:
     """Assert that stage 2 scored the rows and valid days that stage 1's judge file records.
 
+    Args:
+        result: The stage 2 score, with `rows` and `valid_days`.
+        name: The name of stage 1's judge file.
+        folder: The folder that holds stage 1's judge file.
+
     Raises:
         AssertionError: If the row count or the number of valid days differs.
     """
@@ -360,6 +369,10 @@ def run_decisive(*, out_dir: Path, refits: list[datetime] | None = None) -> None
 
     Outside a smoke run, `refits` must be None, so the decisive months are exactly 2025-09 to
     2026-10 and the confirmatory month is 2026-11; the rows and valid days must equal stage 1's.
+
+    Args:
+        out_dir: The folder to write the score files to.
+        refits: The first days of the origin months to score, or None for the fixed months.
 
     Raises:
         ValueError: If `refits` is given outside a smoke run.
@@ -595,6 +608,10 @@ def tail_lines_percent(*, shares: dict[str, float]) -> dict[str, bool]:
 def store_reproduction(*, result: dict[str, Any], path: Path) -> None:
     """Write the reproduction file, or check that the file there holds the same numbers.
 
+    Args:
+        result: The reproduction of experiment 812's December shares.
+        path: The reproduction file.
+
     Raises:
         AssertionError: If an existing file holds other shares.
     """
@@ -609,6 +626,9 @@ def store_reproduction(*, result: dict[str, Any], path: Path) -> None:
 
 def run_december(*, out_dir: Path) -> None:
     """Score the December runs, after the reproduction of experiment 812's numbers.
+
+    Args:
+        out_dir: The folder to write the December score files to.
 
     Raises:
         RuntimeError: If experiment 812's published December shares do not come back.

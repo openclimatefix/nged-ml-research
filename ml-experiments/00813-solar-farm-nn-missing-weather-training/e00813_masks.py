@@ -183,6 +183,14 @@ class Climatology(NamedTuple):
     ) -> tuple[np.ndarray, np.ndarray]:
         """Return the mean and standard deviation at the cells; remove `own` rows' value if given.
 
+        Args:
+            doy: The day-of-year index of each row.
+            hh: The half-hour index of each row.
+            own: The rows' own weather values to leave out, or None.
+
+        Returns:
+            The mean and the standard deviation of each row's cell.
+
         Raises:
             ValueError: If a leave-one-out cell has no other value.
         """
@@ -230,7 +238,6 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
         Mean and standard deviation (population) per day of year and half-hour, each over the
         narrowest of the circular windows `CLIM_WINDOWS_DAYS` (centred on the day) that holds at
         least `CLIM_MIN_COUNT` values.
-
     """
     doy, hh = cell_index(time=time)
     count = np.zeros((366, 48))

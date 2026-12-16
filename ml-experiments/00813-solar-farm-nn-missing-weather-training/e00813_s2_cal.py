@@ -508,6 +508,11 @@ def write_new(*, table: pl.DataFrame, path: Path) -> None:
 def combine(*, fold: datetime, keys: pl.DataFrame, n_seeds: int) -> None:
     """Average a fold's calibrator seeds (sorted, capped) and write the fold table.
 
+    Args:
+        fold: The fold's refit.
+        keys: The row keys that every seed table must cover.
+        n_seeds: The number of calibrator seeds to average.
+
     Raises:
         ValueError: If a seed table's keys differ from `keys`.
     """
@@ -575,6 +580,15 @@ def control_rows(
     *, fold: datetime, test: Rows, side: pl.DataFrame, farm_names: list[str]
 ) -> Rows | None:
     """Return control C's December rows, or None for any other fold.
+
+    Args:
+        fold: The fold's refit.
+        test: Arm A's rows of the fold.
+        side: The side table of member standard deviations.
+        farm_names: The farm identifiers.
+
+    Returns:
+        Control C's rows in the December fold, and None for any other fold.
 
     Raises:
         ValueError: If control C's rows differ from arm A's in the December fold.
