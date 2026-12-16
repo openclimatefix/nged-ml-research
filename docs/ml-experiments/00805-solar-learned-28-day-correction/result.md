@@ -203,7 +203,8 @@ registered calibration conditions (85% to 95%, and at most 2.5%). E0B's ranges a
 **The calendar inputs did not matter over the 14 months and mattered in K.** L-nocal minus L is +0.003
 CRPS points over Y (-0.019 to +0.028) and -0.037 (-0.072 to -0.002) over D, and its D bias is 0.28
 points smaller than L's. In K the contrast is +0.125 (0.039 to 0.230), so removing the month inputs
-costs CRPS there. K is a single month, so the contrast may not repeat. Neither registered calendar threshold (+0.05 CRPS, +0.5 B) is exceeded in Y or D.
+costs CRPS there. K is a single month, so the contrast may not repeat. Neither registered
+calendar threshold (+0.05 CRPS, +0.5 B) is exceeded in Y or D.
 
 **The other variants.** L-bias minus L is -0.006 CRPS over Y (-0.020 to +0.008) and +0.087 for B
 (-0.028 to +0.153), so the widening factors add little in CRPS. L-late minus L is +0.016
