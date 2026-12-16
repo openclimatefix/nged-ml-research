@@ -34,7 +34,8 @@ prediction: >-
   no information the power climatology lacks and the network can only re-learn the power
   climatology from it. Arm A is within 0.05 points of arm B pooled over masked rows. Both arms
   lose at most 0.01 points on full-weather rows. The band on whole-run masked rows is 1.3 to 2.0
-  times as wide as on full-weather rows at the same leads. Both arms' coverage on masked rows sits at or
+  times as wide as on full-weather rows at the same leads. Both arms' coverage on masked rows sits
+  at or
   above 90% because k = 1.20 already gives 95.1% on full-weather rows and masked rows get a wider
   band, so P2 compares each arm's distance from 90% with the fallback's rather than testing a
   window.
@@ -98,7 +99,8 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
   deviation of that summary across the training cases in the same farm, day-of-year window,
   half-hour, and lead band (0 on unmasked rows; a cell with fewer than 30 training cases after
   leaving out the copy's year takes the cell's mean and spread from the whole farm, lead band, and
-  day-of-year window widened to plus or minus 21 days); and the same indicator column is set to 1. The
+  day-of-year window widened to plus or minus 21 days); and the same indicator column is set to 1.
+  The
   climatology is built from the training cases only (run stamp and valid time before the refit).
   For a training copy, the climatology is leave-one-year-out: it excludes the copy's own
   calendar year, so the filled-in values are not the case's own weather averaged back in. At
@@ -164,7 +166,8 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
   development refits of experiment 811, with the same masks), and says whether the shipped
   k = 1.20 needs a masked-row k.
 - **P3, the band widens (the maintainer's widening requirement).** For each arm, in S1, S2, and
-  S3, the mean q95 - q05 on masked rows exceeds its mean on S0 rows at the same leads in every lead band, and along the missing-share
+  S3, the mean q95 - q05 on masked rows exceeds its mean on S0 rows at the same leads in every lead
+  band, and along the missing-share
   axis (0%, 25%, 50%, 75%, 100% of runs) the mean width never falls and rises by at least 10%
   from 0% to 100%.
 - **P4, full-weather rows lose no skill.** For each arm, the 95% upper bound of the paired
@@ -219,11 +222,13 @@ that is safe for missing members.
   before the refit; a script asserts this. Masks use only the run and the lead, never the target.
 - **Smoke check.** Two epochs, one farm, one refit, both arms, on the real tables in a scratch
   folder, then the scenario scoring path on that fit.
-- **Compute.** Arms A and B, 5 held-out refits, seeds 100 to 119: 200 fits (20 seeds per arm) at about
+- **Compute.** Arms A and B, 5 held-out refits, seeds 100 to 119: 200 fits (20 seeds per arm) at
+about
   2 minutes, which is about 6.7 GPU-process-hours. The winner's release fits (20) add about 0.7.
   The member-subset scoring adds at most 1 GPU-process-hour, so the plan projects 8.4; the
   member-subset work is dropped if the running total would pass 9 hours. The stop line is 10
-  GPU-process-hours (warn at 8; the manager approved both lines on 2026-12-16 and neither is raised). Cores 14 to 19, one thread per BLAS,
+  GPU-process-hours (warn at 8; the manager approved both lines on 2026-12-16 and neither is
+  raised). Cores 14 to 19, one thread per BLAS,
   the GPU guard at 3 compute processes.
 - **Anonymisation.** Farms carry the anonymous labels of experiment 784's private order; no name,
   identifier, size, or dated series of a farm's output reaches a page.
