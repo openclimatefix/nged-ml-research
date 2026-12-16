@@ -86,7 +86,9 @@ gpu_guard_or_exit() {  # exit 8 at the stop line, 75 at 3 or more GPU compute pr
         echo "GPU stop line reached ($sofar s); refusing $PHASE" >&2
         exit 8
     fi
-    busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
+    smi=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader) || {
+        echo "nvidia-smi failed" >&2; exit 75; }
+    busy=$(grep -c . <<<"$smi" || true)
     if [[ $((busy + ${1:-1})) -gt 3 ]]; then
         echo "GPU busy: $busy compute processes and $PHASE needs ${1:-1}; not started" >&2
         exit 75

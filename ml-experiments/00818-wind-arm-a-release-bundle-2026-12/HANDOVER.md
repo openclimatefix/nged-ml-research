@@ -14,5 +14,7 @@
   The wind production session has the format (kind `wind_farm_nn_v2`).
 - **Reuse check:** `e00818_reuse_check.sh` diffs 814 and 811 against `c7c97aaa6` and `4c09b4f94`.
   `pyproject.toml` differs from `c7c97aaa6` only in `ty` override lines for other experiments.
+- **The `run_two` bash path** is exercised only by `E00818_PHASES_DRY=1` (it prints both commands,
+  without `--budget-seconds`) until the first real `dev_fit`.
 - **After export:** the export phase repeats the manifest SHA-256 check; production's
   `scripts/deploy/verify_bundle.py` runs in the production image and needs a wind registry entry.

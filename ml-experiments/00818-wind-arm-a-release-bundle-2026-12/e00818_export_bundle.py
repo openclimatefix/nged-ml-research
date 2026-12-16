@@ -568,15 +568,18 @@ FILL_RULE: Final[dict[str, str]] = {
         "present is not a training pattern"
     ),
     "older_run_fallback": (
-        "measure the lead terms from the run actually used (the valid time minus that run's 09:00 "
-        "UTC stamp) and mask the leads that run does not cover; rows served from a run a day old "
-        "are untested for calibration"
+        "measure the lead terms from the 09:00 UTC stamp of the run used; half-hours up to 347.5 h "
+        "from that run's 00 UTC start use the network; half-hours from 347.5 to 371.5 h use the "
+        "climatology table, not the network, and are untested for calibration"
     ),
     "run_edges": (
-        "rows after the run's last available step are masked; rows before it use the one-sided "
+        "for a run truncated before 347.5 h, rows after the run's last available step are masked; "
+        "rows before it use the one-sided "
         "PCHIP end slopes of the fixtures. Experiment 814's training masks replaced the weather "
         "of rows past a cut-off but left the earlier rows' PCHIP two-sided, so serving a run that "
-        "really stops at a step differs from training in the last interval before the step"
+        "really stops at a step differs from training in the last interval before the step. The "
+        "full-run edges [0, 3] h and [354, 360] h fall in no fixture, and serving never reaches "
+        "them"
     ),
     "missing_member": (
         "a missing member masks the whole row; using the members that are present is a different "

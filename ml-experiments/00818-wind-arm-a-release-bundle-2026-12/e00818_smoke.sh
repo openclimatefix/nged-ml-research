@@ -59,7 +59,9 @@ gpu_guard() {  # refuse at the stop line, or when one more process would make mo
     local sofar busy
     sofar=$(gpu_seconds)
     [[ "$sofar" -lt $STOP_SECONDS ]] || { echo "GPU stop line reached ($sofar s)" >&2; exit 8; }
-    busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
+    smi=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader) || {
+        echo "nvidia-smi failed" >&2; exit 75; }
+    busy=$(grep -c . <<<"$smi" || true)
     [[ $((busy + 1)) -le 3 ]] || { echo "GPU busy: $busy processes" >&2; exit 75; }
 }
 timed() {  # timed <job> <device> <command...>: runs the command and appends it to the ledger
