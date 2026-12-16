@@ -148,7 +148,12 @@ def pick_k(*, table: dict[float, dict[str, Any]], shift: float) -> dict[str, Any
             allowed[k] = row
     out = {"target": target, "floor": floor}
     if not allowed:
-        return {**out, "k": None, "status": "no k meets the development rule"}
+        return {
+            **out,
+            "k": None,
+            "status": "no k meets the development rule",
+            "at_grid_edge": False,
+        }
     best = min(allowed, key=lambda k: (abs(allowed[k]["S1"]["inside"] - target), k))
     edge = best in (min(paths.K_GRID), max(paths.K_GRID))
     status = "chosen at the edge of the grid; widen the grid" if edge else "chosen"

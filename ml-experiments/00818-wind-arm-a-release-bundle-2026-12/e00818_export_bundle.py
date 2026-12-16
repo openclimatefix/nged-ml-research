@@ -925,7 +925,7 @@ def run_reference_check(*, folder: Path) -> dict:
         "tolerances": {
             "quantiles_in_fractions_of_capacity_scale": ref.QUANTILE_TOLERANCE,
             "contract_megawatts": ref.CONTRACT_TOLERANCE_MW,
-            "half_hourly_summaries": ref.HALF_HOUR_TOLERANCE,
+            "half_hourly_members": ref.HALF_HOUR_TOLERANCE,
             "summaries": ref.SUMMARY_TOLERANCE,
             "raw_inputs": ref.RAW_TOLERANCE,
         },
