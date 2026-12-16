@@ -39,6 +39,13 @@ COVERAGE_RANGE: Final[tuple[float, float]] = (0.85, 0.95)
 CONFIRMATORY: Final[datetime] = datetime(2026, 11, 1, tzinfo=UTC)
 DECEMBER_FIRST_RUN: Final[datetime] = datetime(2026, 11, 28, tzinfo=UTC)
 DECEMBER_FIRST_VALID: Final[datetime] = datetime(2026, 12, 1, tzinfo=UTC)
+DECEMBER_LAST_VALID_812: Final[datetime] = datetime(2026, 12, 14, 14, 0, tzinfo=UTC)
+"""The last valid time that experiment 812's December check scored.
+
+Experiment 812 stored no cutoff, and its scorer reads observed power live, so the cutoff is the
+valid time at which the rows of its scored runs number exactly its published 9,801 (14 valid
+days). Valid times after it are scored separately, as a later December day.
+"""
 DECEMBER_MIN_DAYS: Final[int] = 10
 DECEMBER_MIN_FARMS: Final[int] = 4
 DECEMBER_MIN_SHARE: Final[float] = 0.5
@@ -66,12 +73,23 @@ SYSTEMS: Final[tuple[str, ...]] = ("cal_whole", "A_raw_whole")
 SCORE_DIR: Final[Path] = s2.STAGE2_DIR / "scores"
 
 
-def keep_mask(*, base: pl.DataFrame, december: bool) -> np.ndarray:
-    """Return the rows with an observed power (and, for December, experiment 812's scored runs)."""
+def keep_mask(*, base: pl.DataFrame, december: bool, later: bool = False) -> np.ndarray:
+    """Return the rows with an observed power (and, for December, experiment 812's scored runs).
+
+    With `later` True (December only), return the rows after experiment 812's last valid time
+    instead of the rows up to it.
+    """
     keep = (base["y"].is_not_null() & base["y"].is_finite()).to_numpy()
     if december:
+        window = (
+            base["time"] > DECEMBER_LAST_VALID_812
+            if later
+            else (base["time"] <= DECEMBER_LAST_VALID_812)
+        )
         keep &= (
-            (base["init_time"] >= DECEMBER_FIRST_RUN) & (base["time"] >= DECEMBER_FIRST_VALID)
+            (base["init_time"] >= DECEMBER_FIRST_RUN)
+            & (base["time"] >= DECEMBER_FIRST_VALID)
+            & window
         ).to_numpy()
     return keep
 
@@ -97,6 +115,7 @@ def load_fold(
     a_seeds: tuple[int, ...],
     c_seeds: tuple[int, ...],
     december: bool = False,
+    later: bool = False,
 ) -> s1.Rows:
     """Return one fold's rows with arm A raw and calibrated, control C, and the fallback F.
 
@@ -106,6 +125,8 @@ def load_fold(
         c_seeds: The control C seeds.
         december: True to keep only the rows that experiment 812's December check scores (runs of
             2026-11-28 onward, valid times from 2026-12-01).
+        later: True (with `december`) to keep the valid times after experiment 812's last one
+            instead of the rows up to it.
 
     Returns:
         The rows with `A_raw_<config>`, `cal_<config>`, `C_full`, and `F` quantiles (fractions of
@@ -126,7 +147,7 @@ def load_fold(
         ):
             msg = f"fold {fold:%Y-%m-%d}: the {name} table covers different rows than arm A"
             raise AssertionError(msg)
-    keep = keep_mask(base=base, december=december)
+    keep = keep_mask(base=base, december=december, later=later)
     systems: dict[str, np.ndarray] = {}
     for config in paths.CONFIGS:
         systems[f"A_raw_{config}"] = s1.seed_mean(tables=a_tables, config=config)
@@ -497,6 +518,7 @@ def reproduce_812_with_keys() -> tuple[dict[str, Any], pl.DataFrame]:
 
     modules = release.load_807()
     a2, side, capacity, observed = scores812.load_inputs(modules=modules)
+    observed = observed.filter(pl.col("time") <= DECEMBER_LAST_VALID_812)
     assembled = scores812.assemble_rows(a2=a2, side=side, capacity=capacity, observed=observed)
     fitted = [release.load_seed(modules=modules, seed=s) for s in release.RELEASE_SEEDS]
     served = scores812.calibrated_table(rows=assembled, fitted_seeds=fitted, modules=modules)
@@ -661,8 +683,35 @@ def run_december(*, out_dir: Path) -> None:
     result["floor"] = december_floor()
     result["notes"] = [SEED_NOTE, COVERAGE_NOTE]
     write_json_new(payload=result, path=out_dir / "stage2_december.json")
+    run_later_day(out_dir=out_dir)
     print("stage2_december", LABEL, json.dumps(result["summary"]), flush=True)
     print(json.dumps(result["floor"]), json.dumps(result["coverage_lines"]), flush=True)
+
+
+def run_later_day(*, out_dir: Path) -> None:
+    """Score the December valid times after experiment 812's last one, as a labelled later day."""
+    base = pl.read_parquet(s2.fit_table_path(refit=s2.DECEMBER_REFIT, seed=s2.DECEMBER_SEEDS[0]))
+    rows = int(keep_mask(base=base, december=True, later=True).sum())
+    if rows == 0:
+        return
+    data = load_fold(
+        fold=s2.DECEMBER_REFIT,
+        a_seeds=s2.DECEMBER_SEEDS,
+        c_seeds=s2.DECEMBER_SEEDS,
+        december=True,
+        later=True,
+    )
+    losses = {name: s1.row_losses(q=q, y=data.y) for name, q in data.systems.items()}
+    result = {
+        "label": "EXPLORATORY: December valid times after experiment 812's last scored one, "
+        f"scored separately ({DECEMBER_LAST_VALID_812:%Y-%m-%d %H:%M} UTC), not in any pooled line",
+        "rows": len(data.y),
+        "december_shares_percent": {
+            name: shares_percent(losses=loss) for name, loss in losses.items()
+        },
+    }
+    write_json_new(payload=result, path=out_dir / "stage2_december_later_day.json")
+    print("stage2_december_later_day", rows, flush=True)
 
 
 def main() -> None:
