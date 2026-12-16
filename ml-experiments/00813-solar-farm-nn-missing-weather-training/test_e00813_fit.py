@@ -2,10 +2,14 @@
 
 from datetime import UTC, datetime, timedelta
 
-import e00813_common as paths
-import e00813_fit as fit
 import numpy as np
 import polars as pl
+import pytest
+
+torch = pytest.importorskip("torch")
+
+import e00813_common as paths  # noqa: E402
+import e00813_fit as fit  # noqa: E402
 
 
 def target_frame() -> pl.DataFrame:

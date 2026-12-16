@@ -4,12 +4,15 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import e00813_common as paths
-import e00813_s2_cal as cal
-import e00813_s2_score as score
-import e00813_score as s1
 import numpy as np
 import pytest
+
+torch = pytest.importorskip("torch")
+
+import e00813_common as paths  # noqa: E402
+import e00813_s2_cal as cal  # noqa: E402
+import e00813_s2_score as score  # noqa: E402
+import e00813_score as s1  # noqa: E402
 
 N_Q = cal.N_QUANTILES
 

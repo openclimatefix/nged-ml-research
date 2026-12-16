@@ -1,10 +1,13 @@
 """Test that the copied 13-level read-out reproduces experiment 666's 11-level function."""
 
-import e00666_common as common
-import e00666_network as network
-import e00813_readout as readout
 import numpy as np
-import torch
+import pytest
+
+torch = pytest.importorskip("torch")
+
+import e00666_common as common  # noqa: E402
+import e00666_network as network  # noqa: E402
+import e00813_readout as readout  # noqa: E402
 
 
 def test_readout_matches_the_666_function_at_its_own_levels() -> None:
