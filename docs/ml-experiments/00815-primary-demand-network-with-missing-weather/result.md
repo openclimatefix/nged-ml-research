@@ -131,7 +131,11 @@ large as on full weather. A and B bring it back to about 5.4.
 -0.18%, and -0.56% (the last interval excludes zero, in B's favour). Every difference is below
 0.6%, and all eight cells sit inside their margins, which are 1.0% to 1.2%.
 
-**The climatology fill gives no gain over zero.** A minus B on masked rows is -2.3% of B's score [-3.8, -0.9], so A scores lower than B. The pre-registered rule prefers A only if A also passes all four tests, and A fails the calibration and widening tests, so `a_preferred` is false in the report. Serving A needs no climatology table in the bundle, which is why the advice below still recommends the zero fill.
+**The climatology fill gives no gain over zero.** A minus B on masked rows is -2.3% of B's score
+[-3.8, -0.9], so A scores lower than B. The pre-registered rule prefers A only if A also passes
+all four tests, and A fails the calibration and widening tests, so `a_preferred` is false in the
+report. Serving A needs no climatology table in the bundle, which is why the advice below still
+recommends the zero fill.
 
 ![CRPS of each arm by masking pattern and lead band](scores_by_pattern.svg)
 
@@ -381,7 +385,8 @@ The report script requires a gates file with G1 to G6 as booleans, and refuses t
 
 ## Compute and process
 
-- **Spend.** The ledger holds 3.52 GPU-process-hours for the 18 chains and the scratch smoke runs, with a stop line of 10 and
+- **Spend.** The ledger holds 3.52 GPU-process-hours for the 18 chains and the scratch smoke runs,
+  with a stop line of 10 and
   a warning at 8. The plan allowed adding folds while the projected total stayed under 8.5, and
   all six folds ran.
 - **Chain time.** Experiment 786 records its whole chain (pre-training 5.2 minutes, step 2 1.9
@@ -412,3 +417,4 @@ The report script requires a gates file with G1 to G6 as booleans, and refuses t
 - `data/ml-experiments/00815-primary-demand-network-with-missing-weather/`: fits, forecasts, and
   tables, private; `score/` and `report/` hold the scored rows and the report tables (`cells.csv`,
   `calibration.csv`, `widening.csv`, `lead_day.csv`, `bias.csv`, `summary.json`).
+
