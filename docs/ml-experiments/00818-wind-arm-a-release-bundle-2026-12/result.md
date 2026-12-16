@@ -224,6 +224,46 @@ The write-up shows no per-farm time series, because the generator rule allows ag
 - **The `.sh` files are not hashed by the review markers.** The reuse check script
   `e00818_reuse_check.sh` prints their SHA-256 for the handover record.
 
+## Amendment of 2026-12-16: the k rule after the development results
+
+**The pre-registered rule found no k on the development refits, so the rule is amended, after the
+development results were seen and before any held-out row was read.** The pre-registered outcome
+stays on record: `k_choice.json` holds `k` = null and the status "no k meets the development rule".
+The seed-count shift measured on experiment 811's stored fits is -0.19 points, so the target is
+90.19% of readings inside the 5-95% band and the floor is 88.19%. The table shows the development
+shares by k, for rows of whole runs masked (S1), and for the lowest of the four S1 lead bands and
+of the three cut-off scenarios. The lower tail is 0 for every k at or above 0.90.
+
+| k | S1 inside the 5-95% band | S1 above q99 | S1 below q01 | lowest S1 lead band | lowest cut-off scenario |
+|---|---|---|---|---|---|
+| 0.800 | 84.7% | 4.07% | 0.28% | 84.6% | 84.6% |
+| 0.900 | 87.0% | 2.99% | 0.00% | 86.8% | 86.9% |
+| 1.000 | 89.3% | 2.04% | 0.00% | 89.2% | 89.2% |
+| 1.050 | 90.5% | 1.63% | 0.00% | 90.4% | 90.4% |
+| 1.100 | 91.7% | 1.29% | 0.00% | 91.5% | 91.6% |
+| 1.150 | 92.6% | 1.06% | 0.00% | 92.5% | 92.5% |
+| 1.175 | 92.9% | 0.97% | 0.00% | 92.8% | 92.8% |
+| 1.200 | 93.2% | 0.89% | 0.00% | 93.0% | 93.1% |
+| 1.250 | 93.6% | 0.77% | 0.00% | 93.5% | 93.6% |
+| 1.300 | 94.0% | 0.64% | 0.00% | 93.9% | 93.9% |
+
+**The two conditions that the pre-registered rule joined cannot both hold.** The window of 2 points
+around the target admits k from 0.975 to 1.100. The limit of 1.0% of readings above q99 admits only
+k of 1.175 or more, because masked-row forecasts are too narrow in their upper tail while already
+too wide in the middle. No k meets both.
+
+**The amended rule is one-sided and picks the smallest k that meets it.** S1 inside the band must be
+at least the target minus 2 points (88.19%), the share above q99 at most 1.0%, the share below q01
+at most 1.5%, and every S1 lead band and every cut-off scenario at least the floor. The smallest k
+on the grid that meets the amended rule is 1.175 (0.97% above q99; 92.9% inside the band).
+**Treat `k_masked` as chosen post hoc.** The amendment used development results only, and the
+held-out block was not read. The held-out verdict map below is unchanged.
+
+**Held-out coverage is predicted to be above the 90% target.** Experiment 814 scored arm A at k =
+1.20 on the held-out rows and found 96.9% inside the band, so a result that is too wide on
+held-out rows is the predicted direction. That case is already mapped: line 5 alone failing gives
+`partly supported`, as the decision rule states.
+
 ## Reviews and order
 
 1. Manager's Opus plan review of this plan, before any fit.
