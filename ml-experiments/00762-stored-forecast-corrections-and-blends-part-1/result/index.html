@@ -1,0 +1,6785 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Do four changes to stored forecasts lower their continuous ranked probability score (CRPS) without retraining any neural network? - NGED ML research</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/ocf.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#verdict" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="NGED ML research" class="md-header__button md-logo" aria-label="NGED ML research" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            NGED ML research
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Do four changes to stored forecasts lower their continuous ranked probability score (CRPS) without retraining any neural network?
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="NGED ML research" class="md-nav__button md-logo" aria-label="NGED ML research" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    NGED ML research
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studies
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Studies
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/beam-diffuse-split/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does a weather product's beam/diffuse split help a PV forecast?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/embedded-pv-capacity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How much solar sits behind each Primary substation, and how far can the number be trusted?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/solar-bmu-census/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How many Balancing Mechanism Units in Great Britain are solar?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/solar-bmu-disaggregation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Can solar be separated from an aggregate Balancing Mechanism Unit?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/battery-pv-separation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Can solar be separated from a battery in an aggregate Balancing Mechanism Unit?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/unmetered-battery-capacity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How well can a primary substation's half-hourly flow reveal an unmetered battery?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/embedded-battery-forecast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How well can an embedded battery's output be forecast, and how many of NGED's batteries have a published plan?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/indgen-inddem-and-gsp-take/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Do INDDEM and INDGEN line up with the GSP groups of NGED's licence areas?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/france-wind-solar-demand-misses-dec-2026/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why did France's demand and solar forecasts miss on 7 and 8 December 2026?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/neso-supply-alerts-dec-2026/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What was unusual about the forecasts behind NESO's margin notices of 7 and 8 December 2026?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_12" id="__nav_2_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Past weather
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Past weather
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/methods/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Methods shared by the past-weather studies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/solar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which weather product best describes past sunshine?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/wind/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which weather product best describes past wind?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/reanalysis-wind/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Do CERRA and NORA3 describe past wind better than ERA5?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/cerra-wind-levels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does blending CERRA's wind heights beat one height?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/cerra-wind-direction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does CERRA's wind direction add to its wind speed?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/era5-solar-variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which ERA5 variables help predict solar farm output?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/blending/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does blending weather products beat the best single weather product?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/ukv-ceda-vs-era5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does CEDA's UKV or ERA5 describe past wind and temperature better?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/past-weather/ukv-ceda-vs-openmeteo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Do CEDA's and Open-Meteo's archives of UKV give the same power forecasts?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_13" id="__nav_2_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forecasts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Forecasts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/wind-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wind component storage measurement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/wind-interpolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How should we interpolate wind components?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/ens-horizons/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How accurate is a power forecast driven by ECMWF ENS at each horizon?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/matched-lead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Do other weather forecasts beat ECMWF's ensemble at day-ahead lead?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/matched-lead-extra-products/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extra weather products in the day-ahead lead comparison: how they are read, and their results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/ifs-solar-variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which IFS forecast variables, or which second forecast, help a solar power forecast?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/blends-with-ens/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which single weather forecast should be added to ECMWF's ensemble mean first?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/ukv-ceda-blends/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does adding UKV from CEDA to ECMWF's ensemble mean lower the error at lead days 1 to 4?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/ensemble-means/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How do Open-Meteo's ensemble-mean products compare for solar and wind power?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/lag-features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does a same-hour power lag improve a day-ahead solar forecast?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/effective-capacity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Is a daily capacity estimate worth building for day-ahead solar forecasts?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/quick-wins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which cheap changes lower the production XGBoost forecast's error?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/production-feature-faults/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Production feature faults: diagnosis and forecast effects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../studies/forecasts/llm-capacity-labeller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Can a language model label a solar plant's capacity changes?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ML experiments
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ML experiments
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Background
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/nged-power-telemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NGED power telemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/weather-inputs-by-product/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Weather inputs by product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/row-sets-and-scoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Row sets and scoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/what-is-on-disk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What is on disk
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/substation-information-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Substation information fields
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/reverse-flow-at-signed-mw-primaries/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reverse flow at the signed-MW Primaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/reverse-flow-at-mva-primaries/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reverse flow at the MVA Primaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/sign-convention-and-flipped-signs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sign convention and flipped signs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/metered-generators-and-anonymisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metered generators and anonymisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/market-and-other-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Market and other data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/elexon-gsp-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Elexon's grid supply point data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/problems-and-current-best-forecast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Problems and the current best forecast
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../background/adopted-and-open-questions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adopted and open questions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research default
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Research default
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../research-default/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evaluation-protocol-demand/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluation protocol, demand
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../scoreboard-demand/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoreboard, demand
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evaluation-protocol-solar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluation protocol, solar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evaluation-protocol-wind/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluation protocol, wind
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../research-default-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log of versions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../final-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Final models for the production port
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../data-processing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../detector-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How the history detectors fit together
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kalman-gam-explainer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kalman filter explainer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_9" id="__nav_3_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration and uncertainty
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Calibration and uncertainty
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/calibration-and-uncertainty/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/calibration-and-uncertainty/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/calibration-and-uncertainty/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/calibration-and-uncertainty/delivery-recommendation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery recommendation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_10" id="__nav_3_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Curtailment cost
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Curtailment cost
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/curtailment-cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/curtailment-cost/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/curtailment-cost/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/curtailment-cost/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_11" id="__nav_3_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Demand inputs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Demand inputs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/demand-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/demand-inputs/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/demand-inputs/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/demand-inputs/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_12" id="__nav_3_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differentiable physics
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Differentiable physics
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-background/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-literature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Literature scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-economy-7/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Economy 7
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_12_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_12_4" id="__nav_3_12_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Demand, calendar, and weather
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_12_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Demand, calendar, and weather
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-demand-calendar-and-weather/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-demand-calendar-and-weather/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-demand-calendar-and-weather/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-demand-calendar-and-weather/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_12_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_12_5" id="__nav_3_12_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedded generation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_12_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Embedded generation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-embedded-generation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-embedded-generation/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-embedded-generation/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-embedded-generation/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_12_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_12_6" id="__nav_3_12_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Long history and drift
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_12_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Long history and drift
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-long-history-and-drift/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-long-history-and-drift/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-long-history-and-drift/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_12_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_12_7" id="__nav_3_12_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pooling across substations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_12_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Pooling across substations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-pooling-across-substations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-pooling-across-substations/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-pooling-across-substations/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-pooling-across-substations/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_12_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_12_8" id="__nav_3_12_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forecast engine
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_12_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Forecast engine
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-forecast-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-forecast-engine/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-forecast-engine/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-forecast-engine/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_12_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_12_9" id="__nav_3_12_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_12_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_12_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Network
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-network/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/differentiable-physics-network/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_13" id="__nav_3_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Generator forecasting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Generator forecasting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/generator-forecasting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/generator-forecasting/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/generator-forecasting/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/generator-forecasting/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_14" id="__nav_3_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gross-demand simulation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Gross-demand simulation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/gross-demand-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/gross-demand-simulation/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/gross-demand-simulation/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/gross-demand-simulation/asset-inventory-simulator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Asset-inventory simulator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/gross-demand-simulation/simulator-discussion-2026-11-09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simulator discussion of 2026-11-09
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/gross-demand-simulation/proposal-to-nged-options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Options for proposing the simulator to NGED
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_15" id="__nav_3_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarchy and pooling
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hierarchy and pooling
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/hierarchy-and-pooling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/hierarchy-and-pooling/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/hierarchy-and-pooling/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/hierarchy-and-pooling/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_16" id="__nav_3_16_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lagged power and error correction
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_16">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Lagged power and error correction
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lagged-power-and-error-correction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lagged-power-and-error-correction/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lagged-power-and-error-correction/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lagged-power-and-error-correction/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_17" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_17" id="__nav_3_17_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Production reference and best guess
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_17_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Production reference and best guess
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/production-reference-and-best-guess/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/production-reference-and-best-guess/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/production-reference-and-best-guess/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/production-reference-and-best-guess/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/production-reference-and-best-guess/neural-simplification-series/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Neural simplification series
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_18" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_18" id="__nav_3_18_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retraining and training history
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_18_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_18">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Retraining and training history
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/retraining-and-training-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/retraining-and-training-history/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/retraining-and-training-history/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/retraining-and-training-history/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_19" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_19" id="__nav_3_19_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metered solar farms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_19_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_19">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Metered solar farms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/metered-solar-farms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/metered-solar-farms/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/metered-solar-farms/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/metered-solar-farms/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_20" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_20" id="__nav_3_20_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Solar disaggregation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_20">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Solar disaggregation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/solar-disaggregation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/solar-disaggregation/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/solar-disaggregation/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/solar-disaggregation/unmetered-pv-capacity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unmetered PV capacity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_21" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_21" id="__nav_3_21_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LSC detectors
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_21_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_21">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    LSC detectors
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lsc-detectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lsc-detectors/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lsc-detectors/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lsc-detectors/event-table-summary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Event-table summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/lsc-detectors/state-at-january-pause/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State at the January pause
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_22" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_22" id="__nav_3_22_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Load-shift labels in the forecast
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_22_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_22">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Load-shift labels in the forecast
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/switching-labels-in-the-forecast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/switching-labels-in-the-forecast/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/switching-labels-in-the-forecast/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/switching-labels-in-the-forecast/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_23" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_23" id="__nav_3_23_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Weather products and blending
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_23_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_23">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Weather products and blending
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/weather-products-and-blending/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/weather-products-and-blending/experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/weather-products-and-blending/plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../themes/weather-products-and-blending/state-and-next-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    State and next steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verdict
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results-in-plain-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results in plain terms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#figures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Figures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Figures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cold-night-figures-for-the-primaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cold-night figures for the Primaries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-forecasts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example forecasts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#primary-pilot-readout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Primary pilot readout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caveats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caveats
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-next-experiment-should-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the next experiment should answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Method
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+  <h1>Do four changes to stored forecasts lower their continuous ranked probability score (CRPS) without retraining any neural network?</h1>
+
+<p><strong>We asked whether four changes to forecasts that are already stored lower their continuous ranked
+probability score (CRPS, where lower is better), without retraining any neural network.</strong> The
+forecasts come from two grid supply points (substations where the electricity transmission network
+feeds the distribution network of NGED, National Grid Electricity Distribution) and from 14 Primary
+substations (substations that feed local distribution feeders). Each change reads the stored
+forecasts and the readings of earlier days, fits at most a few numbers on earlier months, and is
+then scored on later months. The four changes are:</p>
+<ol>
+<li>Test 1: shift the forecast by the mean error of the last 3 days, with a weight that falls with
+   lead time.</li>
+<li>Test 2: average two neural networks.</li>
+<li>Test 3: widen the lower bands and shift the median on cold nights. This pilot counts towards no
+   verdict.</li>
+<li>Test 4: average each forecast with the previous day's forecast for the same valid time.</li>
+</ol>
+<p>Three of the changes apply at the two grid supply points. The cold-night change applies at the 14
+Primary substations: six meter signed real power (megawatts, "signed-MW"), and eight meter apparent
+power only (megavolt-amperes, "MVA-only"). <strong>None of the three tests that set the verdict (changes
+1, 2, and 4) showed a clear gain.</strong> The previous-day blend looked best on the four sealed months
+(forecast origins 2026-07 to 2026-10, held back until the development verdict was written), which is
+a reason to re-test it and not to adopt it.</p>
+<p><strong>None of the four changes made the stored forecasts clearly better.</strong> The shift by the recent error
+made the forecast worse at lead days 4 to 5 on the sealed months (+0.482). Averaging with the
+previous day's forecast is the one change worth re-testing at lead days 7 to 13. The pilot suggests
+that a cold-night shift fitted on one earlier month raises the error at the eight MVA-only
+Primaries. The verdict is <code>not supported</code>.</p>
+<h2 id="verdict">Verdict</h2>
+<p><strong>The experiment verdict is <code>not supported</code>, because tests 1, 2, and 4 each read <code>not supported</code>
+under the rule frozen in the plan.</strong> Test 3 is an uncounted pilot and never sets the verdict.</p>
+<p><strong>Arm R's own scores set the scale.</strong> Arm R is the grid supply point neural network that production
+serves, here averaged over 10 seeds (an average of 10 copies of the neural network, each trained
+from a different random seed). Production serves a 2-seed average of this neural network, and the
+10-seed average is the control of every contrast in this experiment. On the 7 development origin
+months, arm R scores 12.41 at series 28 and 10.77 at series 27 over all leads. The 12.72 in the
+decision rule is a different figure: it is the 10-seed score of experiment 750 over 12 origin months
+at series 28. A gain of 0.05 points is about 0.4% of either score. The decision rule sets 0.05
+points as the gain a change must show before it is worth porting to production. BG2 (the five-model
+blend that is the best-guess Primary demand forecast) and climatology were not rescored here.</p>
+<p><strong>Terms used in the table.</strong> A1 is arm R with the recent-error shift of test 1. The stitched
+axial-attention neural network is experiment 761's M1-st (an axial-attention neural network whose
+daily forecast windows are stitched at 12:00 UTC). The "better earlier member" of test 2 is
+whichever of arm R and the stitched axial-attention neural network had the lower CRPS on the months
+before the month scored. Differences are in points of effective capacity (1 point is 1% of the
+series' effective capacity, 170.9 MW at series 28 and 384.3 MW at series 27), a negative difference
+is an improvement, and a difference is the 13-level CRPS of the changed forecast minus that of the
+control. The four counted contrasts use series 28 (Bicker Fen 132kV), on the 7 development origin
+months 2025-12 to 2026-06, with the interval at level 1 - 0.05/4 (z = 2.498).</p>
+<table>
+<thead>
+<tr>
+<th>Contrast (series 28)</th>
+<th>Point</th>
+<th>Interval</th>
+<th>Months negative (of 7)</th>
+<th>Reading</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1: recent-error shift (A1) minus arm R, days 0 to 3</td>
+<td>-0.199</td>
+<td>-0.793 to +0.396</td>
+<td>4</td>
+<td>no gain</td>
+</tr>
+<tr>
+<td>E2: A1 minus arm R, days 4 to 5</td>
+<td>-0.078</td>
+<td>-0.338 to +0.183</td>
+<td>4</td>
+<td>fails non-inferiority (upper bound above +0.02)</td>
+</tr>
+<tr>
+<td>B1: blend of arm R and the stitched axial-attention neural network minus the better earlier member, all leads</td>
+<td>-0.088</td>
+<td>-0.248 to +0.072</td>
+<td>5</td>
+<td>no gain</td>
+</tr>
+<tr>
+<td>D1: previous-day blend minus arm R, days 7 to 13</td>
+<td>-0.025</td>
+<td>-0.122 to +0.072</td>
+<td>5</td>
+<td>no gain</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Test 1 (recent-error shift): <code>not supported</code>.</strong> E1 reads no gain, and E2 fails non-inferiority.
+  On the sealed months (origins 2026-07 to 2026-10, arm R only) E1 is -0.008, and E2 is +0.482, worse
+  in all four sealed months. <a href="../../00706-inference-time-level-tracking-part-1-look-back-offsets-by-driver-on-stored-forecasts/result/">Experiment
+  706</a>
+  (look-back offsets on stored forecasts) also lost from day 5, and the sealed result matches that
+  loss. The fitted weights at series 28 stay high to day 4.5 and are then forced to 0. The weights
+  fitted on development over-correct days 4 to 5 on the sealed months.</li>
+<li><strong>Test 2 (blend of two neural networks): <code>not supported</code>.</strong> B1 reads no gain. The weight on the
+  stitched axial-attention neural network did not collapse: in none of the 7 folds were all of its
+  band weights below 0.2. The stitched neural network has no sealed months, because it stops at
+  2026-06, so test 2 could not exceed <code>partly supported</code> in any case.</li>
+<li><strong>Test 4 (previous-day blend): <code>not supported</code>.</strong> D1 reads no gain on development. On the sealed
+  months D1 is -0.102 and negative in all four months, so 9 of the 11 months scored are negative.
+  Dropping 2026-01 turns the development point to +0.004 (audit finding 6). The sealed result is a
+  reason to re-test, and it does not change the verdict.</li>
+<li><strong>Test 3 (cold-night calibration of the Primaries): pilot, uncounted.</strong> See the <a href="#primary-pilot-readout">Primary pilot
+  readout</a>.</li>
+</ul>
+<h2 id="results-in-plain-terms">Results in plain terms</h2>
+<p><strong>Only 3 of the 24 development cells exclude zero, and all three are at series 27.</strong> Each cell is a
+test, a series, and a lead band. The lead bands are half-open: days 0 to 1 means [0, 1) days, and
+days 7 to 14 means lead days 7 to 13. The first table lists the change in CRPS by lead band, with its
+98.75% interval. The second table lists the sealed months, with the number of the four sealed months
+in which the change is negative in brackets. The sealed block has no interval and no test 2 values.</p>
+<table>
+<thead>
+<tr>
+<th>Contrast</th>
+<th>Series</th>
+<th>Days 0 to 1</th>
+<th>Days 1 to 3</th>
+<th>Days 3 to 7</th>
+<th>Days 7 to 14</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Test 1: recent-error shift minus arm R</td>
+<td>28</td>
+<td>-0.158 (-0.74 to +0.42)</td>
+<td>-0.215 (-0.90 to +0.47)</td>
+<td>-0.091 (-0.33 to +0.15)</td>
+<td>0 (by construction)</td>
+</tr>
+<tr>
+<td>Test 1: recent-error shift minus arm R</td>
+<td>27</td>
+<td>-0.399 (-0.94 to +0.14)</td>
+<td>-0.095 (-0.19 to -0.003)</td>
+<td>-0.003 (-0.013 to +0.006)</td>
+<td>0 (by construction)</td>
+</tr>
+<tr>
+<td>Test 2: blend minus the better earlier member</td>
+<td>28</td>
+<td>-0.101 (-0.27 to +0.06)</td>
+<td>-0.069 (-0.18 to +0.04)</td>
+<td>-0.035 (-0.12 to +0.05)</td>
+<td>-0.122 (-0.38 to +0.14)</td>
+</tr>
+<tr>
+<td>Test 2: blend minus the better earlier member</td>
+<td>27</td>
+<td>-0.315 (-0.82 to +0.19)</td>
+<td>-0.451 (-0.96 to +0.06)</td>
+<td>-0.430 (-0.76 to -0.10)</td>
+<td>-0.370 (-0.72 to -0.02)</td>
+</tr>
+<tr>
+<td>Test 4: previous-day blend minus arm R</td>
+<td>28</td>
+<td>0 (by construction)</td>
+<td>-0.001 (-0.003 to +0.002)</td>
+<td>+0.004 (-0.02 to +0.03)</td>
+<td>-0.025 (-0.12 to +0.07)</td>
+</tr>
+<tr>
+<td>Test 4: previous-day blend minus arm R</td>
+<td>27</td>
+<td>0 (by construction)</td>
+<td>+0.001 (-0.002 to +0.004)</td>
+<td>+0.004 (-0.04 to +0.05)</td>
+<td>-0.023 (-0.06 to +0.01)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Sealed months, arm R only.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Contrast</th>
+<th>Series</th>
+<th>Days 0 to 1</th>
+<th>Days 1 to 3</th>
+<th>Days 3 to 7</th>
+<th>Days 7 to 14</th>
+<th>All leads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Test 1: recent-error shift minus arm R</td>
+<td>28</td>
+<td>-0.553 [3 of 4]</td>
+<td>+0.044 [2 of 4]</td>
+<td>+0.349 [1 of 4]</td>
+<td>0 (by construction)</td>
+<td>+0.068 [1 of 4]</td>
+</tr>
+<tr>
+<td>Test 1: recent-error shift minus arm R</td>
+<td>27</td>
+<td>-0.365 [4 of 4]</td>
+<td>-0.219 [4 of 4]</td>
+<td>-0.028 [4 of 4]</td>
+<td>0 (by construction)</td>
+<td>-0.067 [4 of 4]</td>
+</tr>
+<tr>
+<td>Test 4: previous-day blend minus arm R</td>
+<td>28</td>
+<td>0 (by construction)</td>
+<td>-0.002 [4 of 4]</td>
+<td>-0.033 [4 of 4]</td>
+<td>-0.102 [4 of 4]</td>
+<td>-0.059 [4 of 4]</td>
+</tr>
+<tr>
+<td>Test 4: previous-day blend minus arm R</td>
+<td>27</td>
+<td>0 (by construction)</td>
+<td>0.000 [0 of 4]</td>
+<td>+0.001 [3 of 4]</td>
+<td>+0.019 [3 of 4]</td>
+<td>+0.009 [3 of 4]</td>
+</tr>
+</tbody>
+</table>
+<h2 id="figures">Figures</h2>
+<p><img alt="Change in CRPS by lead band for the three counted tests, with the sealed block as diamonds" src="../crps_change_by_lead_band.svg" /></p>
+<p><strong>Figure 1: the intervals include zero almost everywhere.</strong> The intervals exclude zero in only 3 of
+24 cells, all at series 27. At series 28 the sealed block reverses the sign of test 1 at lead days 3
+to 7 (+0.349).</p>
+<p><img alt="Fitted weights of the recent-error shift by lead, and the shift of each origin" src="../a1_weights_and_shift.svg" /></p>
+<p><strong>Figure 2: the fitted weights at series 28 do not fade with lead.</strong> The weights rise to 0.80 to
+1.00 at 108 hours before the plan forces them to 0 at 132 hours. E2 fails non-inferiority because its
+interval is wide: the point is -0.078 and the upper bound is +0.183. The audit ties the forced fall
+from about 0.85 to 0 at 132 hours to the over-correction of lead days 4 to 5 on the sealed months
+(audit finding 2).</p>
+<p><img alt="Shuffled-shift null against the recent-error shift" src="../a1_permutation_null.svg" /></p>
+<p><strong>Figure 3: at series 28 the shift lowers CRPS no more than a random reassignment of the month's
+shifts.</strong> The shift's change of -0.199 equals the null's mean of -0.199 (2.5th to 97.5th percentile
+-0.275 to -0.122). At series 27 the shift's change of -0.151 lies below the null's 2.5th percentile
+of -0.113 (null mean -0.021).</p>
+<p><img alt="Weight on the stitched axial-attention neural network by origin month and lead band" src="../blend_weight_on_msa.svg" /></p>
+<p><strong>Figure 4: in most months and lead bands, the blend gives the stitched axial-attention neural
+network most of the weight.</strong> The largest weight in a fold is 1.0 in 3 folds and 0.8 in the other 4,
+so test 2 is not labelled collapsed.</p>
+<p><img alt="Weight on the previous day's forecast by lead day and origin month" src="../previous_day_weight_u.svg" /></p>
+<p><strong>Figure 5: the fitted weight on the previous day's forecast changes from month to month.</strong> Lead
+days 0 to 2 are fixed at 0, as the plan states.</p>
+<p><img alt="Seam excess and issue-to-issue change of the median" src="../smoothness.svg" /></p>
+<p><strong>Figure 6: stitching leaves the axial-attention neural network's seam higher than arm R's.</strong> The
+seam is the median's jump at 12:00 UTC, where one day's forecast window joins the next. The seam
+excess is that jump minus the average change of the half-hours just before and after it (experiment
+761's definition). The seam excess is 0.37 for the stitched neural network at series 28 against -0.06
+for arm R on the common rows. The previous-day blend lowers the median absolute change of the q50
+(the 50% quantile, which is the median) between consecutive issues. The averaging itself produces
+that fall.</p>
+<h3 id="cold-night-figures-for-the-primaries">Cold-night figures for the Primaries</h3>
+<p><img alt="CRPS change on cold nights at the six and eight Primaries" src="../primary_cold_night_crps.svg" /></p>
+<p><strong>Figure 7: the cold-night shift helps the six signed-MW Primaries a little on ERA5-cold nights and
+hurts the eight MVA-only Primaries on forecast-cold nights.</strong> The change is -0.107 at the six on
+ERA5-cold nights and +0.331 at the eight on forecast-cold nights (pooled over the three refits).
+Forecast-cold and ERA5-cold nights are defined in the <a href="#primary-pilot-readout">Primary pilot
+readout</a>.</p>
+<p><img alt="Share of readings below the q01 forecast on cold nights" src="../primary_cold_night_q01.svg" /></p>
+<p><strong>Figure 8: at the eight Primaries the shift raises the share of readings below q01 from 0.9% to
+3.8% on forecast-cold nights.</strong> The q01 is the 1% quantile of the forecast. At the six the share
+rises from 0.2% to 0.7%, against a nominal 1%.</p>
+<h3 id="example-forecasts">Example forecasts</h3>
+<p><strong>The example forecasts show each arm against the readings, for five origins at each series.</strong> Each
+origin has a day-ahead and a 14-day plot. The origins are the largest positive shift, the largest
+negative shift, a winter day, a calm day, and a summer day.</p>
+<ul>
+<li>Series 28: <a href="../example_s28_2025-12-27_largest_negative_shift_day_ahead.svg">2025-12-27, largest negative
+  shift</a>,
+  <a href="../example_s28_2025-12-27_largest_negative_shift_14_day.svg">14-day</a>; <a href="../example_s28_2026-01-08_largest_positive_shift_day_ahead.svg">2026-01-08, largest positive
+  shift</a>,
+  <a href="../example_s28_2026-01-08_largest_positive_shift_14_day.svg">14-day</a>; <a href="../example_s28_2026-01-14_winter_day_ahead.svg">2026-01-14,
+  winter</a>,
+  <a href="../example_s28_2026-01-14_winter_14_day.svg">14-day</a>; <a href="../example_s28_2026-02-18_calm_day_ahead.svg">2026-02-18,
+  calm</a>,
+  <a href="../example_s28_2026-02-18_calm_14_day.svg">14-day</a>; <a href="../example_s28_2026-06-10_summer_day_ahead.svg">2026-06-10,
+  summer</a>,
+  <a href="../example_s28_2026-06-10_summer_14_day.svg">14-day</a>.</li>
+<li>Series 27: <a href="../example_s27_2026-01-01_largest_positive_shift_day_ahead.svg">2026-01-01, largest positive
+  shift</a>,
+  <a href="../example_s27_2026-01-01_largest_positive_shift_14_day.svg">14-day</a>; <a href="../example_s27_2026-01-14_winter_day_ahead.svg">2026-01-14,
+  winter</a>,
+  <a href="../example_s27_2026-01-14_winter_14_day.svg">14-day</a>; <a href="../example_s27_2026-02-02_calm_day_ahead.svg">2026-02-02,
+  calm</a>,
+  <a href="../example_s27_2026-02-02_calm_14_day.svg">14-day</a>; <a href="../example_s27_2026-02-10_largest_negative_shift_day_ahead.svg">2026-02-10, largest negative
+  shift</a>,
+  <a href="../example_s27_2026-02-10_largest_negative_shift_14_day.svg">14-day</a>; <a href="../example_s27_2026-06-10_summer_day_ahead.svg">2026-06-10,
+  summer</a>,
+  <a href="../example_s27_2026-06-10_summer_14_day.svg">14-day</a>.</li>
+<li>Primaries, cold nights: <a href="../primary_cold_night_example_1.svg">example 1</a>, <a href="../primary_cold_night_example_2.svg">example
+  2</a>, <a href="../primary_cold_night_example_3.svg">example 3</a>.</li>
+</ul>
+<p><img alt="Series 28, 2026-01-14, day-ahead forecast" src="../example_s28_2026-01-14_winter_day_ahead.svg" /></p>
+<p><img alt="Series 28, 2026-01-14, 14-day forecast" src="../example_s28_2026-01-14_winter_14_day.svg" /></p>
+<h2 id="primary-pilot-readout">Primary pilot readout</h2>
+<p><strong>T1 lowers cold-night CRPS by 0.005 at the six signed-MW Primaries, within its interval of zero,
+and raises it by 0.331 at the eight MVA-only Primaries. T2 lowers it by 0.249 at the six and leaves
+it unchanged at the eight (+0.019).</strong> The pilot compares T1 (a shift of the quantiles on cold
+nights) and T2 (a shift by the median residual of the last 28 days) with P0, the 20-seed served
+forecast of Primary demand neural net v1, in points of effective capacity over 11 quantile levels.
+Forecast-cold rows are night-time rows where the ensemble-mean forecast temperature (the ENS, the
+ensemble forecast of the European Centre for Medium-Range Weather Forecasts, ECMWF) gives a full
+cold-night weight. ERA5-cold rows are the rows of experiment 754's cold-night slice, which picks
+them by the ERA5 temperature at the valid time (ERA5 is the reanalysis of observed weather from
+ECMWF). The refits are 2026-02, 2026-04, and 2026-06, pooled. The intervals are 95% intervals from
+7-day origin blocks.</p>
+<table>
+<thead>
+<tr>
+<th>Variant minus P0, rows</th>
+<th>Group</th>
+<th>Days 0 to 1</th>
+<th>Days 1 to 3</th>
+<th>Days 3 to 7</th>
+<th>Days 7 to 14</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1, forecast-cold nights</td>
+<td>six</td>
+<td>-0.058 (-0.18 to -0.01)</td>
+<td>-0.068 (-0.17 to +0.01)</td>
+<td>-0.012 (-0.05 to +0.09)</td>
+<td>+0.020 (0.00 to +0.13)</td>
+</tr>
+<tr>
+<td>T1, forecast-cold nights</td>
+<td>eight</td>
+<td>+0.144 (-0.53 to +0.35)</td>
+<td>+0.172 (-0.57 to +0.36)</td>
+<td>+0.364 (+0.29 to +0.76)</td>
+<td>+0.370 (+0.34 to +0.48)</td>
+</tr>
+<tr>
+<td>T1, ERA5-cold nights</td>
+<td>six</td>
+<td>-0.058 (-0.08 to -0.03)</td>
+<td>-0.076 (-0.13 to -0.03)</td>
+<td>-0.084 (-0.11 to +0.03)</td>
+<td>-0.139 (-0.22 to 0.00)</td>
+</tr>
+<tr>
+<td>T1, ERA5-cold nights</td>
+<td>eight</td>
+<td>+0.101 (-0.09 to +0.30)</td>
+<td>+0.083 (-0.19 to +0.35)</td>
+<td>+0.121 (+0.04 to +0.74)</td>
+<td>-0.054 (-0.20 to 0.00)</td>
+</tr>
+<tr>
+<td>T1, all rows</td>
+<td>six</td>
+<td>-0.005 (-0.01 to 0.00)</td>
+<td>-0.007 (-0.01 to 0.00)</td>
+<td>-0.004 (-0.01 to 0.00)</td>
+<td>+0.006 (0.00 to +0.01)</td>
+</tr>
+<tr>
+<td>T1, all rows</td>
+<td>eight</td>
+<td>-0.001 (-0.01 to +0.01)</td>
+<td>-0.002 (-0.01 to +0.01)</td>
+<td>+0.006 (0.00 to +0.01)</td>
+<td>+0.026 (+0.01 to +0.05)</td>
+</tr>
+<tr>
+<td>T2, forecast-cold nights</td>
+<td>six</td>
+<td>-0.365 (-0.49 to -0.10)</td>
+<td>-0.388 (-0.52 to -0.19)</td>
+<td>-0.369 (-0.42 to -0.26)</td>
+<td>-0.138 (-0.16 to +0.14)</td>
+</tr>
+<tr>
+<td>T2, forecast-cold nights</td>
+<td>eight</td>
+<td>-0.205 (-2.35 to -0.11)</td>
+<td>-0.086 (-1.32 to -0.05)</td>
+<td>+0.002 (-0.07 to +0.26)</td>
+<td>+0.082 (+0.02 to +0.31)</td>
+</tr>
+<tr>
+<td>T2, ERA5-cold nights</td>
+<td>six</td>
+<td>-0.328 (-0.55 to -0.03)</td>
+<td>-0.297 (-0.38 to -0.01)</td>
+<td>-0.362 (-0.45 to -0.02)</td>
+<td>-0.218 (-0.52 to +0.16)</td>
+</tr>
+<tr>
+<td>T2, ERA5-cold nights</td>
+<td>eight</td>
+<td>-0.054 (-0.13 to +0.05)</td>
+<td>-0.047 (-0.14 to +0.05)</td>
+<td>-0.071 (-0.12 to +0.20)</td>
+<td>-0.127 (-0.59 to -0.03)</td>
+</tr>
+<tr>
+<td>T2, all rows</td>
+<td>six</td>
+<td>-0.095 (-0.19 to -0.01)</td>
+<td>-0.052 (-0.15 to +0.04)</td>
+<td>-0.002 (-0.09 to +0.09)</td>
+<td>+0.108 (+0.02 to +0.20)</td>
+</tr>
+<tr>
+<td>T2, all rows</td>
+<td>eight</td>
+<td>-0.110 (-0.17 to -0.06)</td>
+<td>-0.055 (-0.14 to +0.01)</td>
+<td>+0.050 (-0.03 to +0.13)</td>
+<td>+0.154 (+0.05 to +0.26)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>T1 found no gain at the six and a loss at the eight on forecast-cold nights.</strong> T1 is -0.005
+(-0.040 to +0.006, 12,602 rows) at the six and +0.331 (+0.231 to +0.351, 12,360 rows) at the eight.
+On the ERA5-cold slice T1 is -0.107 (-0.125 to -0.045) at the six and +0.028 (-0.003 to +0.048) at
+the eight. The fitted widening factor stayed at 1.00 in every walk-forward fit. That is the lower
+end of its search range of 1.0 to 2.5. T1 was therefore a shift of the quantiles: +1.36 points at
+the six and +2.98 at the eight at the 2026-02 refit, which was fitted on the 2025-11 refit alone,
+and 0.92 to 1.34 points at the later refits. The pilot cannot say whether a widening helps.</p>
+<p><strong>T2 gains at the six and does not change the CRPS at the eight, but raises the all-rows CRPS at
+the eight.</strong> T2 is -0.249 (-0.316 to -0.168) at the six on forecast-cold nights and +0.019 (-0.009
+to +0.051) at the eight. The all-rows CRPS at the eight rises by +0.072 (+0.008 to +0.140).</p>
+<h2 id="checks">Checks</h2>
+<ul>
+<li><strong>Median forecast minus mean forecast, per site: not available.</strong> The stored forecasts hold
+  quantiles only, with no mean, so the check cannot be computed.</li>
+</ul>
+<p><strong>The median's error moves the same way as the CRPS in every contrast except B1.</strong> The table gives
+the normalised mean absolute error of the median, in points of effective capacity, at series 28 on
+the rows of each contrast.</p>
+<table>
+<thead>
+<tr>
+<th>Contrast</th>
+<th>Changed forecast</th>
+<th>Control</th>
+<th>Direction agrees with CRPS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1, days 0 to 3</td>
+<td>19.94</td>
+<td>21.02</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>E2, days 4 to 5</td>
+<td>26.15</td>
+<td>26.66</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>B1, all leads</td>
+<td>27.60</td>
+<td>27.53 (the better member)</td>
+<td>no</td>
+</tr>
+<tr>
+<td>D1, days 7 to 13</td>
+<td>32.36</td>
+<td>32.38</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>E1, sealed</td>
+<td>21.61</td>
+<td>21.84</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>E2, sealed</td>
+<td>24.48</td>
+<td>23.61</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>B1 is the one contrast where the two scores disagree (trigger 3).</strong> B1 lowers the CRPS by 0.088
+  but raises the median's error from 27.53 to 27.60. The better member is the stitched
+  axial-attention neural network in all 7 folds, so B1 is the blend minus that neural network. The
+  blend gains at q01 to q20 and q65 to q99 and loses at q35 and q50. The two members' median errors
+  correlate at 0.96, so mixing in arm R pulls the median toward arm R's bias with almost no
+  cancellation. One weight per band is fitted on all 13 levels, of which the median is one.</li>
+<li><strong>Audit triggers.</strong> The plan names triggers that start an independent audit. Trigger 3 is a
+  disagreement between the CRPS and the median's error, and it fired for B1. Trigger 2 is a sealed
+  result that contradicts the plan's prediction, and it is also met by E2. The audit is the private
+  file <code>data/ml-experiments/briefs/audit_762_stored_forecast_tests.md</code>. It reproduced all four
+  development points and the three sealed points from the raw stored forecasts with independent
+  code, and it confirmed the three verdicts. The audit's nine findings, as facts about the result:<ol>
+<li>The shuffled-shift null is not a causal noise floor, because shuffling within a month gives
+   early origins shifts built from later readings. At series 28 the timing of the recent error
+   added nothing over random reassignment within the month, and the page does not say the gain
+   comes from the month's level offset. Applying each month's mean shift to every origin changes
+   CRPS by -0.435, whereas a causal shift from a 28-day window changes CRPS by -0.060 on
+   development and by +0.125 on the sealed months. A causal 28-day level shift did not reach the
+   month-level gain. These two figures come from the audit's own code, not from a committed
+   script.</li>
+<li>E2's sealed +0.482 is real and positive in all four months (+0.48, +0.44, +0.05, +0.95). The
+   audit's measure of the slope of the error on the shift stays near 0.7 from day 0 to day 4 on
+   development. On the sealed months the slope falls to 0.44 (day 2), 0.16 (day 4), and 0.08
+   (day 5), so the development-fitted weights over-correct days 4 to 5.</li>
+<li>D1 is the most promising of the four changes. Its sealed result is negative in all four
+   months, and 9 of the 11 months scored are negative. The verdict is unchanged.</li>
+<li>B1's disagreement between CRPS and median error is real and is explained above.</li>
+<li>The method's assumptions held: the origin-time cut-off of 05:30 UTC, the reproduction of the
+   shift with independent code, and the bounded least squares.</li>
+<li>Leaving out one development month at a time, E1's point stays between -0.338 and -0.020,
+   B1's between -0.123 and -0.057, and D1's turns to +0.004 when 2026-01 is left out.</li>
+<li>The z interval from 7 blocks is optimistic, but no plausible correction turns a contrast into
+   a gain (see the caveats below).</li>
+<li>The blend weights are fitted as constants per band but applied interpolated between band
+   centres (see Method).</li>
+<li>A docstring in <code>fit_u</code> says partners end at lead 312 hours, where they end at 324 hours. The
+   code is correct.</li>
+</ol>
+</li>
+<li><strong>Gates.</strong> The perturbation checks (a) and (b), with their power controls, and the check on real
+  data for 2026-06 and 2026-10 all passed (<code>gates.json</code>). Check (a) corrupts every reading after
+  05:30 UTC on an origin's day and every later forecast, and requires the origin's corrected
+  forecast to be unchanged. Check (b) corrupts every reading and forecast from a month's first
+  origin onward, and requires the month's fitted numbers to be unchanged. The readings agreed with
+  experiment 750 (the ten-seed grid supply point neural network) to within 6.6e-08 of effective
+  capacity (the largest gap over all 12 origin months, sealed months included; 4.9e-08 on the
+  development months), and the CRPS gap was 0.0. The stored summaries of experiment 754 (the Primary
+  seed-spread settings) were reproduced at the Primaries to within 7.6e-08 (relative) at all four
+  refits.</li>
+<li><strong>Seam.</strong> The stitched axial-attention neural network's seam excess at series 28 is 0.37 on the
+  common rows against -0.06 for arm R, and 0.20 for the blend (B1). <a href="../../00761-gsp-msa-seam-stitching-and-recalibration/result/">Experiment
+  761</a> (the seam stitching of the
+  axial-attention neural network) reported 0.2936 for the stitched neural network over its 8 origin
+  months, so stitching did not take the seam below its 0.2 target there either.</li>
+<li><strong>Smoothness by construction.</strong> The previous-day blend lowers the median absolute change of the
+  q50 between consecutive issues at series 28 from 5.50 to 3.49 points at lead days 7 to 13, and from
+  5.57 to 4.45 over all leads. The fall comes from the averaging, so the page does not count the fall
+  as a result.</li>
+<li><strong>Seed-split floor.</strong> Averaging arm R's seeds 0 to 4 with its seeds 5 to 9 on the same weight
+  grid, minus the better half, is +0.003 (-0.004 to +0.011) at series 28. Averaging two halves of
+  the same neural network therefore adds nothing, so B1's -0.088 is not an artefact of averaging.</li>
+<li><strong>Seeds and rows.</strong> Arm R has 10 seeds, and the axial-attention neural network has 5. Origin
+  month 2026-11 is not stored. D1 excludes 4,875 rows at series 28 (days 7 to 14) that have no
+  previous-day partner.</li>
+</ul>
+<h3 id="caveats">Caveats</h3>
+<ul>
+<li><strong>The cleaned readings were not audited for causality.</strong> The cleaning rule (the upstream
+  <code>substation_zero</code> flags, applied pointwise) was not checked, and the corrections were not repeated
+  with the readings as served.</li>
+<li><strong>Two strata are not reported.</strong> The sun-above-horizon stratum was planned as a calendar fact and
+  not implemented. That is a deviation from the plan: the code did not find the grid supply points'
+  coordinates in any stored file. The sunny-half-hour stratum is missing because no stored file
+  holds the clear-sky index.</li>
+<li><strong>Three parts of the plan did not run.</strong> The arms RL, RG, and RZ of experiment 760 (the extended
+  folds of the axial-attention neural network) were not stored as of 2026-12-05, so the second stage
+  of test 2 did not run. The weather-matched analog-day readout (A2) and the Primary readout of
+  test 1 did not run.</li>
+<li><strong>The intervals are optimistic.</strong> Seven blocks understate the variance. No plausible correction
+  turns a contrast into a gain, and B1 would need a total standard error below 0.035 for its upper
+  bound to reach 0.</li>
+<li><strong>The Primary pilot has little power.</strong> One refit month (2026-02) carries 12,418 of the 12,602
+  forecast-cold rows at the six Primaries and 12,233 of 12,360 at the eight, and the intervals come
+  from 7-day origin blocks.</li>
+<li><strong>The held-out 2026-08 Primary refit (10 seeds, 290,283 rows) has no cold nights.</strong> T1 changes its
+  CRPS by less than 1e-9 points at both groups, so the refit gives no readout on the cold-night
+  idea. T2 (the 28-day residual shift) changes the CRPS of the six signed-MW Primaries by -0.407
+  points (interval -0.618 to -0.141) and of the eight MVA-only Primaries by -0.075 (interval -0.167
+  to +0.036), on 124,369 and 165,914 rows (<code>primary/report/readouts_heldout.csv</code>).</li>
+</ul>
+<h2 id="what-the-next-experiment-should-answer">What the next experiment should answer</h2>
+<p><strong>The next experiment should re-test the previous-day blend on months nobody has used for fitting or
+selecting.</strong> D1 is the only counted gain contrast at series 28 that improved in all four sealed
+months. The re-test needs origin months from 2026-11 onward (not yet stored) or earlier winters,
+with the interval and the threshold fixed beforehand.</p>
+<p>A second question is whether a recent-error shift can lower CRPS at series 28 when its null uses
+past readings only. A third question is whether widening the lower quantiles on cold nights helps.
+The walk-forward fitted factor stayed at 1.00, the bottom of its range, and a test needs a winter in
+which more than one refit month carries cold nights.</p>
+<h2 id="method">Method</h2>
+<p><strong>Architecture and what is computed.</strong></p>
+<ul>
+<li><strong>No neural network is fitted.</strong> Every change is a post-processing step on stored quantile
+  forecasts, scored as in <a href="../../00750-gsp-lag-network-ten-seeds/result/">experiment 750</a> (the
+  ten-seed grid supply point neural network) with lead measured from the 12:00 UTC stamp of the
+  window.</li>
+<li><strong>Test 1 shifts the 13 quantiles of arm R by a weighted recent error, then sorts them.</strong> The shift
+  s is the mean of reading minus median over the 72 hours up to 05:30 UTC on the origin day, each
+  error taken from the forecast of shortest lead, and is zero with fewer than 48 errors. The weight
+  is piecewise linear through five knots at 12, 36, 60, 84, and 108 hours, falls to 0 at 132 hours,
+  and is fitted per series by bounded least squares on [0, 1].</li>
+<li><strong>Test 2 averages quantiles level by level.</strong> The members are arm R (10 seeds) and the
+  seam-stitched axial-attention neural network of <a href="../../00761-gsp-msa-seam-stitching-and-recalibration/result/">experiment
+  761</a> (the seam stitching; its M1-st,
+  5 seeds). The weight is fitted per series and lead band (days 0 to 2, 3 to 6, 7 to 13) from a grid
+  in steps of 0.1. It is fitted as a constant per band and applied interpolated between the band
+  centres (36, 120, and 252 hours). These blend-weight bands differ from the lead bands of the
+  tables.</li>
+<li><strong>Test 4 averages each forecast with the previous origin's forecast for the same valid time.</strong> The
+  weight u is searched in steps of 0.1 up to 0.5, is fixed at 0 for lead days 0 to 2, and is
+  interpolated between lead-day centres.</li>
+<li><strong>Test 3 shifts and widens the 11 quantiles of Primary demand neural net v1 on cold nights.</strong> A
+  row's weight ramps from 0 at 5 degrees Celsius to 1 at 3 degrees Celsius of ensemble-mean forecast
+  temperature, with the sun more than 5 degrees below the horizon. The pair (factor f, shift m) is
+  fitted per group, and f is searched from 1.0 to 2.5. T2 is the 28-day median-residual rule of
+  <a href="../../00500-rolling-conformal-recalibration-of-the-demand-tails/result/">experiment 500</a> (rolling
+  conformal recalibration of the demand tails).</li>
+<li><strong>Look-ahead is excluded by construction and by test.</strong> Every fitted number of tests 1, 2, and 4
+  reads only rows with a valid time before 05:30 UTC on the first origin day of the month being
+  scored. The T1 fit of each refit reads only earlier refits, before that refit's first origin. The
+  rolling residual of T2 within the refit month reads only readings before each origin. The
+  perturbation checks corrupt later data and require unchanged results.</li>
+<li><strong>The arms are as in earlier experiments.</strong> Arm R is the grid supply point neural network of
+  <a href="../../00740-gsp-retrain-after-series-28-sign-repair/result/">experiment 740</a> (the retrain after
+  series 28's sign repair), M1 comes from <a href="../../00756-gsp-msa-level-following-arms-part-1/result/">experiment
+  756</a> (the axial-attention arms), and
+  Primary demand neural net v1 is the control C of <a href="../../00754-primary-demand-seed-spread-training-settings/result/">experiment
+  754</a> (the Primary seed-spread
+  settings).</li>
+</ul>
+<p><strong>Training regime.</strong></p>
+<ul>
+<li><strong>Nothing is trained.</strong> The stored forecasts are arm R (10 seeds, 12 origin months 2025-11 to
+  2026-10), the axial-attention neural network (5 seeds, 2025-11 to 2026-06), and control C (20
+  seeds, refits 2025-11, 2026-02, 2026-04, and 2026-06).</li>
+<li><strong>Fits are walk-forward.</strong> Origin month 2025-11 is a fit-only warm-up at the grid supply points,
+  and the 2025-11 refit is fit-only at the Primaries. In the sealed block the numbers are refitted
+  on every earlier month.</li>
+<li><strong>Compute is CPU only.</strong> The scripts run on 8 cores under a 16 GB cap, with no GPU time.</li>
+</ul>
+<p><strong>Measurement.</strong></p>
+<ul>
+<li><strong>Rows.</strong> The rows are the scored rows of experiment 750 (the ten-seed grid supply point neural
+  network), which are the valid times with a cleaned reading: 142,450 per series on development. For
+  test 3 the rows are the headline rows of experiment 754 (the Primary seed-spread settings). Those
+  headline rows exclude D15 and D18, two Primaries with short history.</li>
+<li><strong>Metrics.</strong> The metric is the 13-level CRPS (11 at the Primaries) in points of effective
+  capacity, by lead band, beside the normalised mean absolute error of the median, the q05 to q95
+  coverage (qNN is the NN% quantile), the seam excess, and the change of the q50 between issues.</li>
+<li><strong>Lead bands.</strong> The table bands are half-open: [0, 1), [1, 3), [3, 7), and [7, 14) lead days. The
+  blend-weight bands of test 2 (days 0 to 2, 3 to 6, and 7 to 13) differ from the table bands.</li>
+<li><strong>Intervals.</strong> The interval is the point plus or minus z times the square root of the origin-month
+  block bootstrap variance (20,000 resamples) plus the delete-one-seed jackknife variance, at level
+  1 - 0.05/4 for the four counted contrasts. The Primary pilot uses 95% intervals from 7-day origin
+  blocks.</li>
+<li><strong>Decision rule.</strong> "Gain" needs an interval below 0 and a point of at most -0.05. E2 is
+  non-inferior if its upper bound is below +0.02. Test verdicts take the first row that applies of
+  the plan's rule, and the experiment verdict is <code>not supported</code> unless one of tests 1, 2, and 4 is
+  at least <code>partly supported</code>.</li>
+<li><strong>Sealed block.</strong> Origins 2026-07 to 2026-10 are scored once, for arm R only, behind a marker file
+  that names the commit holding the development verdict (<code>dev_verdict_marker.txt</code>).</li>
+<li><strong>Baselines and controls.</strong> The controls are arm R, the better earlier member, and P0. The
+  shuffled-shift null (200 shuffles), A3 (a shift from 45 days earlier, a staleness readout), and
+  the seed-split floor are uncounted.</li>
+</ul>
+<h2 id="files">Files</h2>
+<p><strong>Scripts and Python files</strong> in <code>ml-experiments/00762-stored-forecast-corrections-and-blends-part-1/</code>:</p>
+<ul>
+<li><code>e00762_core.py</code> holds the pure-numpy recipes of tests 1, 2, and 4 (shifts, weight fits, blends,
+  partner rows).</li>
+<li><code>e00762_checks.py</code> runs the plan's perturbation checks (a) and (b) with power controls on
+  synthetic arrays.</li>
+<li><code>e00762_gate.py</code> refuses to open the sealed block or the held-out refit unless the marker names a
+  commit that holds the finished verdict.</li>
+<li><code>e00762_gsp_run.py</code> scores tests 1, 2, and 4 one origin month at a time (<code>--block dev</code>, then
+  <code>--block sealed</code>) and writes <code>scores_dev/</code> and <code>scores_sealed/</code>.</li>
+<li><code>e00762_gsp_report.py</code> computes the counted contrasts, readings, and test verdicts and writes
+  <code>scores_dev/verdict.json</code>.</li>
+<li><code>e00762_primary_calib.py</code> holds the arithmetic of test 3 (T1 and T2, the walk-forward fits).</li>
+<li><code>e00762_primary_inputs.py</code> reads the ENS forecast temperature, the sun's elevation, and the ERA5
+  temperature and writes one pack per refit.</li>
+<li><code>e00762_primary_run.py</code> runs the pilot in two stages, <code>prepare</code> and <code>score</code>.</li>
+<li><code>e00762_figures.py</code> draws the figures and writes <code>scores_dev/plain_terms.csv</code>.</li>
+<li><code>run_e762.sh</code> runs a script on CPU cores 24 to 31 under a 16 GB cap with one BLAS thread.</li>
+<li><code>test_e00762_guards.py</code> and <code>test_e00762_primary_guards.py</code> are the unit tests of the recipes and
+  the checks.</li>
+</ul>
+<p><strong>Imported code:</strong> <code>e00761_core.py</code> and its stitching function, <code>e00761_run.py</code> (as <code>run761</code>), and
+<code>e00761_report.py</code> (<code>block_se</code> and <code>jackknife_variance</code>) from <a href="../../00761-gsp-msa-seam-stitching-and-recalibration/result/">experiment
+761</a> (the seam stitching), and the
+loaders and scoring helpers of <a href="../../00754-primary-demand-seed-spread-training-settings/result/">experiment
+754</a> (the Primary seed-spread
+settings), listed in its <code>pythonpath_folders.txt</code>.</p>
+<p><strong>Stored inputs</strong> (read, never written; under <code>data/ml-experiments/</code>):</p>
+<ul>
+<li><code>00750-gsp-lag-network-ten-seeds/arm_R/work/gsp/seed_preds13/K_LG35_B1/</code> holds arm R's 10-seed
+  quantile forecasts, from <a href="../../00750-gsp-lag-network-ten-seeds/result/">experiment 750</a> (the
+  ten-seed grid supply point neural network).</li>
+<li><code>00756-gsp-msa-level-following-arms-part-1/</code> holds the <code>seed_preds13/{M0,M1}</code> forecasts and
+  <code>scores/truth.parquet</code> of <a href="../../00756-gsp-msa-level-following-arms-part-1/result/">experiment 756</a>
+  (the axial-attention arms).</li>
+<li><code>00754-primary-demand-seed-spread-training-settings/</code> holds control C's forecasts and summaries
+  from <a href="../../00754-primary-demand-seed-spread-training-settings/result/">experiment 754</a> (the
+  Primary seed-spread settings).</li>
+<li>The local ECMWF ENS archive and the feature cache that experiment 668 (the one-year backtest
+  files) and experiment 677 (the Candidate demand network built one component at a time) read supply
+  the forecast temperature, the sun's elevation, and the ERA5 temperature.</li>
+</ul>
+<p><strong>Written files</strong> (under <code>data/ml-experiments/00762-stored-forecast-corrections-and-blends-part-1/</code>,
+never committed):</p>
+<ul>
+<li><code>scores_dev/</code> and <code>scores_sealed/</code> hold per-month <code>fits</code>, <code>summary</code>, <code>null</code>, <code>seam</code>, <code>issue</code>, and
+  <code>jack</code> tables, <code>gates.json</code>, and in <code>scores_dev/</code> also <code>verdict.json</code>, <code>plain_terms.csv</code>, and
+  <code>figure_examples.npz</code>.</li>
+<li><code>primary/packs/</code> holds one pack per refit (2025-11, 2026-02, 2026-04, 2026-06, and the held-out
+  2026-08). <code>primary/report/</code> holds <code>gate_development.json</code>, <code>parameters_development.json</code>,
+  <code>readouts_development.csv</code>, <code>gate_heldout.json</code>, <code>parameters_heldout.json</code>,
+  <code>readouts_heldout.csv</code>, and per-refit row tables.</li>
+<li><code>logs/</code> holds the run logs (<code>gsp_dev_run.log</code>, <code>gsp_sealed_run.log</code>, <code>primary_prepare.log</code>, and
+  <code>primary_prepare_heldout.log</code>) and the printed reports (<code>gsp_dev_report.txt</code>,
+  <code>gsp_final_report.txt</code>, <code>primary_score.txt</code>, and <code>primary_score_heldout.txt</code>).</li>
+<li><code>dev_verdict_marker.txt</code> holds the commit hash that opens the sealed block.</li>
+<li>The audit is <code>data/ml-experiments/briefs/audit_762_stored_forecast_tests.md</code>.</li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
