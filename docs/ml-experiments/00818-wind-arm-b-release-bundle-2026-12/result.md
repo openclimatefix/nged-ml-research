@@ -98,8 +98,8 @@ These definitions are fixed now, and the bundle's `README.md` and manifest repea
 - **The power-climatology table.** The bundle keeps its own per-farm power climatology under
   `components/wind_s/climatology/`, unchanged from experiment 811's bundle format.
 - **The manifest keys.** As in experiment 817's `wind/2026-12` copy: `components.wind_s.kind`
-  (kept as `wind_farm_nn_v1`, to be confirmed with the wind production session because the input list
-  changes), `shared_files`, `libraries_not_applicable`, and `research_git.commit`. The manifest adds
+  (the new kind `wind_farm_nn_v2`, because the input list and fill rule change, so an old loader fails
+  loudly instead of reading the wrong inputs), `shared_files`, `libraries_not_applicable`, and `research_git.commit`. The manifest adds
   `components.wind_s.missing_weather` (the masking rule above, the table directory, and the two
   widening constants), and `config.json` holds `k_full_weather` (1.20, from experiment 811) and
   `k_masked`.
