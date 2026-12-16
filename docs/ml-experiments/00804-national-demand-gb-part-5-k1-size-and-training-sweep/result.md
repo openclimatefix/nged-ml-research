@@ -6,7 +6,7 @@ title: >-
   national demand better than K1 with NESO's solar forecast input?
 theme: hierarchy-and-pooling
 also_relevant_to: []
-status: planned
+status: finished
 date: 2026-12-14
 kind: other
 size: >-
@@ -66,61 +66,252 @@ row_set_id: gb_national_d1_09utc_hourly_2023_01_to_2026_05
 metric: >-
   MAE of the median forecast in MW against INDO, hourly, with the 11-quantile score, and coverage
   and pinball loss at the 1%, 5%, 95%, and 99% quantiles beside it.
+verdict: inconclusive
+best_arm: >-
+  None. The best-screened arm, `all256` (every hidden layer 256 units wide), scored 760.3 MW on the
+  37 confirmation months against 745.2 MW for K1-Ns: +15.2 MW, 97.5% bootstrap interval -40.1 to
+  +74.3 MW, t interval -30.8 to +61.0 MW.
+headline: >-
+  A K1 with every hidden layer 256 units wide (`all256`) scored 30 MW below K1-Ns, the reference K1
+  with NESO's solar forecast, on the 4 screen months, and 15 MW above it on the other 37 months
+  (97.5% bootstrap interval -40 to +74 MW), so the interval cannot tell better from worse. Of the 13
+  one-change arms, 2 (`all256` and `enc2`) passed the screen, and so did the combined arm that
+  applies both. The two confirmed arms (`all256` and the combined arm) scored 15.2 and 14.3 MW above
+  K1-Ns, and combining the two changes scored no better than the wider layers alone. Learning rate,
+  weight decay, batch size, mixer depth, and mixer width moved the screen MAE by 14.2 MW or less.
+lessons: >-
+  The screen's gain was most likely selection from noise rather than a property of wider layers,
+  although we did not test this. The screen scored 13
+  arms on 4 months, and the best of 13 arms with no true effect sits about 17 MW below the
+  reference by chance, against the 30 MW seen. Seed-to-seed differences of the same arm ranged from
+  -50 to +29 MW. The 4 screen months were also easier than the rest: K1-Ns scored 661.4 MW there
+  and 745.2 MW on the other 37 months. Dropout was the one setting with a clear effect, and the
+  effect was harmful in both directions (dropout 0 gave +26.7 MW and dropout 0.2 gave +100.7 MW on
+  the screen), so, of the three dropout values tried, 0.1 had the lowest screen MAE. The sweep found
+  no sign that K1-Ns is too small
+  or badly trained for national demand, but it could not rule out a gain of up to about 50 MW.
+take_home_message: >-
+  Making the demand neural network wider or deeper, or training it with other learning rates,
+  weight decay, or batch sizes, did not lower its error in forecasting Great Britain's next-day
+  national demand. An arm that looked 30 MW better on 4 test months was 15 MW worse on the other 37,
+  with an interval wide enough to hide a gain or a loss of about 50 MW. So the sweep found no sign
+  that the network's size or settings limit its error, but it could not rule out a gain of up to
+  about 50 MW. The earlier finding that a better solar input removes most of the network's gap to
+  the system operator's forecast is one place to look next.
+production_status: not-for-production
+adopted_in: none
+advice:
+  - >-
+    Treat tuning K1-Ns's widths, depth, learning rate, weight decay, or batch size as unlikely to
+    give a gain above 50 MW for national demand: on the screen, 9 of the 13 one-change arms were
+    within 17 MW of K1-Ns, and the two arms confirmed on 37 other months scored 14 to 15 MW above
+    K1-Ns, with intervals that include zero (table under "Verdict: inconclusive").
+  - >-
+    Keep dropout at 0.1: dropout 0 scored 26.7 MW and dropout 0.2 scored 100.7 MW above K1-Ns on
+    the screen (table under "Screen: 13 one-change arms on 4 months").
+  - >-
+    Screen on more than 4 months, or discount a screen gain by the selection bias of the best of
+    several arms: this screen's 30 MW gain became +15 MW on 37 other months ("Screen against
+    confirmation").
+  - >-
+    Plan for a confirmation interval about 115 to 130 MW wide (half-widths of 57 to 65 MW) when two
+    refitted
+    K1 networks are compared over 37 months with 3 seeds; a gain under about 50 MW cannot be shown
+    (Confirmation).
 ---
 
-**This page is the plan, written before any fit.** The first plain-language opening of the
-write-up follows the results.
+**We asked whether the size and the training settings of the neural network K1 limit how well it
+forecasts Great Britain's next-day national electricity demand.** K1 is the network of [experiment
+799 (GB part 2: the K1 network)](../00799-national-demand-gb-part-2-k1-network/result.md). Its
+sizes and settings came unchanged from our forecast of the demand at substations. Its variant K1-Ns
+also takes NESO's forecast of embedded solar output for the target hour as one more weather input,
+as in [experiment 802 (GB part 2b: a PV_Live oracle for
+K1)](../00802-national-demand-gb-part-2b-pvlive-oracle/result.md),
+and is the reference in every comparison below. We changed one size or setting at a time in 13 arms
+(variants of K1-Ns, defined under "Arms" below),
+for example making every hidden layer 256 units wide, and scored the arms on 4 test months. We then
+scored the best single arm that passed the screen (`all256`) and the combined arm on the 37 other
+months, against K1-Ns's stored forecasts from experiment 802. The mean absolute error (MAE, in
+megawatts, smaller is better) of
+the median forecast against NESO's national demand outturn (INDO) did not improve: the width arm
+that looked 30 MW better on the 4 screen months was 15 MW worse on the other 37, and the intervals
+cannot tell better from worse.
 
-## Question and what is already known
+## Verdict: inconclusive
 
-**We ask whether the size and training settings of K1 with NESO's solar forecast limit its error
-on Great Britain's national demand.** K1 is the demand neural network of [experiment
-799](../00799-national-demand-gb-part-2-k1-network/result.md), which scored an MAE of 752 MW over
-41 months at 09:00 UTC. Experiment 799 took K1's sizes and settings unchanged from Primary
-substation demand in earlier experiments. The maintainer decided on 2026-12-14 that every Great
-Britain network takes NESO's embedded solar forecast as an input, so the base network of this sweep
-is K1-Ns of experiment 802 (GB part 2b, the PV_Live oracle, whose page is not merged yet), which is
-K1 plus the column `embedded_solar_forecast_gw` (NESO's forecast of embedded solar output in
-gigawatts for the target hour) in the weather encoder. Nobody has asked whether K1's sizes and
-settings suit national demand.
+**No confirmed arm beat K1-Ns, and the confirmation could not show a loss either.** The decision
+rule (see the front matter) classifies each confirmed arm as better, worse, or unresolved. Both
+confirmed
+arms are unresolved, so the verdict is inconclusive. The sweep neither supports nor refutes the
+hypothesis, because a gain or a loss of up to about 50 MW would not have been visible.
 
-**What earlier sweeps found, and what this plan does not repeat.**
+| Confirmed arm | What it is | MAE on 37 months | K1-Ns MAE | Difference | 97.5% bootstrap interval | 97.5% t interval | Reading |
+|---|---|---|---|---|---|---|---|
+| `all256` | every hidden layer 256 units wide | 760.3 MW | 745.2 MW | +15.2 MW | -40.1 to +74.3 MW | -30.8 to +61.0 MW | unresolved |
+| `combined` | `all256` plus two-layer weather and date-time encoders | 759.4 MW | 745.2 MW | +14.3 MW | -41.9 to +88.0 MW | -34.4 to +62.4 MW | unresolved |
 
-- **Experiment [447](../00447-demand-network-hyperparameter-sweep-on-the-s1-skeleton/result.md)**
-  swept the hidden width, depth, Primary embedding, mixture components, dropout, weight decay,
-  learning rate, schedule, batch size, and optimiser of the S1 network on Primary demand, on 3 folds
-  and 2 seeds. No pre-registered change beat S1 by its margin. A width of 256 gained 0.042 points of
-  CRPS on the screen and was a post hoc hint; its advice says not to adopt it on that evidence.
-  S1 is a plain network without K1's lag encoder, so 447 does not settle K1.
-- **Experiment
-[397](../00397-plain-and-attention-mixture-density-network-for-primary-demand/result.md)**
-  chose width 64, 2 layers, 3 mixture components, and dropout 0.1 from a small grid, which is where
-  K1's sizes come from. Experiment 443 swept a solar network, and no earlier page sweeps K1 itself.
-- **Experiments
-[677](../00677-building-up-the-candidate-demand-network-one-component-at-a-time/result.md)
-  and [591](../00591-shared-lag-encoder-auxiliary-shift-depth-loss/result.md)** (the K1 ladder and
-  the shared lag encoder) added components and tested no widths, dropout, or optimiser settings.
-- **Experiments 779 to 781 (France)** tested only the epoch cap and weight decay of 0.001 (781's
-  limitations section says only one weight decay ran). Experiment 779's advice asks for a higher
-  cap on step 1 because 210 of 214 chains ran all 60 epochs. Experiment 799 raised the cap to 100,
-  and its stage D1 plan includes K1 with 200 epochs, so this plan does not vary the cap.
-- **Nothing was found** that sweeps the lag encoder's width, the series-embedding width, or the
-  learning rate of K1 on any series.
+**The two changes do not add up.** On the screen, `all256` scored 30.4 MW below K1-Ns and `enc2`
+(two-layer weather and date-time encoders) scored 25.9 MW below. The combined arm, which applies
+both, scored 24.6 MW below, no better than either alone. On the 37 confirmation months the combined
+arm scored the same as `all256`. An arm counted as better only if its interval's upper bound was
+below 0 MW. The bar was not raised, because a change of sizes adds no step to the forecasting
+pipeline, and neither arm's mean chain time (38 s and 46 s) reached twice K1-Ns's.
 
-**Advice followed.** Experiment 447's advice (look for gains in inputs and lag design before
-tuning) predicts a flat result, so this sweep is deliberately small; the plan departs from it
-only because national demand is a new target with 15 pooled series rather than 16 Primaries and
-because the 799 K1 has never been tuned for it.
+**Per-seed differences from K1-Ns on the 37 months ranged from -9.6 to +29.0 MW** (`all256`: +29.0,
+-1.5, +18.0 MW for seeds 0, 1, and 2; `combined`: +26.6, -9.6, +25.8 MW). Arms that change a layer
+size start from other initial weights than K1-Ns, so a per-seed difference mixes the effect of the
+change with a different starting point. We report the per-seed differences without a verdict.
+
+**The stored K1 of experiment 799 scored within 1 MW of both confirmed arms.** K1-Ns scored 14.6 MW
+below that K1 on the same 37 months, That agrees with experiment 802's contrast of 15.3 MW, whose
+interval was -57.1 to +15.0 MW. Neither difference has a verdict.
+
+![Each confirmed arm's difference from K1-Ns on the screen and on the 37 confirmation months](screen_vs_confirmation.svg)
+
+## Screen: 13 one-change arms on 4 months
+
+**Only width and depth changes passed the screen.** **Dropout was the one setting whose change
+clearly raised the MAE.** Each chain trains a network in 2 steps (step 1 from scratch, step 2
+fine-tuning); a step stops at its epoch cap (100 epochs by default) or earlier, and the epoch with
+the lowest held-out loss is kept. An arm advanced if it scored at least 20 MW below K1-Ns on the 4
+screen months (2025-01,
+2025-04, 2025-07, and 2025-10; 3 seeds) and below it in at least 3 of the 4 months. K1-Ns scored
+661.4 MW on these months. The best arm's screen number is biased low, because it was picked as the
+best of 13 arms.
+
+| Arm | Change from K1-Ns | Screen MAE (MW) | Minus K1-Ns (MW) | Months below K1-Ns | Chains at epoch cap, step 1 | Median kept epoch, step 1 | Mean chain time (s) | Advanced |
+|---|---|---|---|---|---|---|---|---|
+| `enc128` | encoders 128 wide | 678.0 | +16.6 | 1 of 4 | 0 of 12 | 55.5 | 36 | no |
+| `mix128` | mixer 128 wide | 647.1 | -14.2 | 4 of 4 | 1 of 12 | 71.0 | 37 | no |
+| `all256` | every hidden layer 256 wide | 630.9 | -30.4 | 3 of 4 | 0 of 12 | 52.0 | 39 | yes |
+| `mix3` | mixer with 3 hidden layers | 664.1 | +2.8 | 1 of 4 | 0 of 12 | 75.5 | 40 | no |
+| `enc2` | weather and date-time encoders with 2 hidden layers | 635.5 | -25.9 | 4 of 4 | 2 of 12 | 78.0 | 44 | yes |
+| `emb16` | series embedding 16 wide | 645.0 | -16.4 | 2 of 4 | 1 of 12 | 79.5 | 39 | no |
+| `drop0` | no dropout | 688.1 | +26.7 | 2 of 4 | 0 of 12 | 59.5 | 34 | no |
+| `drop20` | dropout 0.2 | 762.0 | +100.7 | 0 of 4 | 0 of 12 | 72.5 | 38 | no |
+| `lr-up` | learning rates doubled | 659.5 | -1.9 | 2 of 4 | 0 of 12 | 56.5 | 34 | no |
+| `lr-down` | learning rates halved, step 1 cap 200 epochs | 662.1 | +0.8 | 2 of 4 | 0 of 12 | 112.5 | 52 | no |
+| `wd-up` | weight decay 1e-2 | 665.4 | +4.0 | 2 of 4 | 3 of 12 | 81.5 | 40 | no |
+| `wd-down` | weight decay 1e-4 | 659.6 | -1.8 | 3 of 4 | 3 of 12 | 78.0 | 39 | no |
+| `batch4k` | batch 4,096 | 657.9 | -3.4 | 3 of 4 | 0 of 12 | 35.0 | 68 | no |
+| `combined` | `all256` and `enc2` together | 636.7 | -24.6 | 3 of 4 | 0 of 12 | 39.5 | 47 | yes |
+
+![Each arm's screen MAE minus K1-Ns's, on the 4 screen months](sweep.svg)
+
+**Learning rate, weight decay, and batch size (the six arms `lr-up` to `batch4k`) did not move the
+screen MAE by more than 4 MW.**
+Halving the learning rates (`lr-down`) took the step 1 cap to 200 epochs and still gave +0.8 MW, so
+the 100-epoch cap did not limit K1-Ns. The step 2 (fine-tuning) cap was never reached. The two
+weight-decay arms stopped at the cap in 3 of 12 chains each.
+
+**Both a lower dropout (0) and a higher dropout (0.2) raised the screen MAE, so K1's 0.1 is the best
+of the three values tried.** With no dropout the screen MAE rose by 26.7 MW, and with dropout 0.2 it
+rose by 100.7 MW, and the January 2025 error alone rose from 775 MW to 1,100 MW with dropout 0.2.
+
+**The screen advanced three arms, and the best one's gain is partly or wholly selection.** With 13
+arms, 3 seeds, and 4
+months, the best of 13 arms with no true effect would sit about 17 MW below the reference by chance
+(see "Limits"). The observed best was 30.4 MW below. The confirmation, not the screen, is the test,
+and the confirmation did not repeat the gain.
+
+## Screen against confirmation
+
+**The 4 screen months were easier than the other 37, and the gain did not carry over.** K1-Ns
+scored 661.4 MW on the screen months and 745.2 MW on the confirmation months. The seed
+differences of `all256` on the screen were -32.6, -8.3, and -50.3 MW, and on the confirmation
+months +29.0, -1.5, and +18.0 MW. The difference of `all256` changes sign for seeds 0 and 2. We did
+not run a further
+test of what in the 4 months favoured wider layers, so selection is the explanation consistent with
+the evidence, not a tested one.
+
+## Training curves
+
+**At 2025-07, seed 0, the loss on months not used for fitting was still falling at the saved epoch
+in most arms, and no arm overfitted sharply.** The chart shows one fold and one seed per arm. In
+step 2 (fine-tuning) the saved epoch was one of the first few in nearly every arm.
+
+![Training and held-out loss of every arm at 2025-07, seed 0](loss_curves.svg)
+
+## Checks
+
+- **Median minus mean:** the plain average of the 11 stored quantiles stands in for the forecast
+  mean (the mean is not stored). The gap for Great Britain was 2.0 MW for K1-Ns, 3.7 MW for
+  `all256`, and 3.5 MW for the combined arm. The largest gap over every arm and series was 17.3 MW
+  (`drop0`, Great Britain). The proxy is a skew indicator and understates the gap to the true mean.
+- **Quantile score beside the MAE:** on the 37 months, the 11-quantile score was 211.8 for K1-Ns,
+  221.5 for `all256`, and 222.1 for the combined arm, so the quantile score agrees with the MAE
+  (both arms worse). Coverage of the 5% quantile was 8.0% for K1-Ns and 10.6% for both arms
+  (coverage of the 95% quantile: 94.5% for K1-Ns and 92.4% to 92.6% for the two arms), so both wider
+  networks were more over-confident in the
+  lower tail. Pinball loss (the quantile score) at the 1%, 5%, 95%, and 99% quantiles: K1-Ns 42.1,
+  121.1, 94.5, 25.1;
+  `all256` 63.7, 144.0, 95.4, 25.5; combined 65.9, 146.0, 95.7, 26.2.
+- **Audit triggers:** one of the conditions that call for an audit was met, because the result
+  contradicts the prediction (0 to 25 MW
+  below K1-Ns on the confirmation months, against 15 MW above). We recorded the selection
+  explanation
+  above and did not test it further. We leave the decision on an audit to the maintainer. No other
+  trigger fired: the MAE and the quantile score agree, no nested arm beat the arm containing it,
+  and no later experiment's design depends on this result.
+- **Reproduction check:** a refit of K1-Ns on 2025-07, seed 0, matched experiment 802's stored
+  chain on the layout, standardiser, target scale, knot count, and row counts. The epochs matched
+  (68 in step 1 and 8 in step 2) and the test MAE was 639.8 MW against 638.9 MW stored (tolerance 15
+  MW).
+- **Provenance:** all 123 K1-Ns chains read from experiment 802's data folder carry the code
+  fingerprint of its folder at the defining commit `e611216e4`.
+- **Cost:** the sweep used 4.56 GPU-process-hours of the 15.55 allowed: reproduction check 0.01,
+  screen step 1 1.81, screen step 2 0.16, and confirmation 2.58. A chain stopped by the operating
+  system would have an understated time; none was stopped.
+
+## Data bugs found and corrected
+
+**We found no bug in the inputs.** The sweep changes no input: it reads experiment 799's row
+tables, whose look-ahead reports (`09utc`, `12utc`, and the training targets, including the rule
+that NESO's embedded solar forecast was issued before the origin) were clean at launch. The code
+reviews found defects in this experiment's own scripts, all fixed before a chain ran: a report
+command that read fields the chain did not write, a duplicated column in a Polars select, a hash
+record that blocked a switch of the reference source, a launcher that counted a killed chain's
+time up to the next launch, and a gate that let the first stage start before the reproduction
+check passed.
+
+## Limits
+
+- **The confirmation could not rule out a loss or gain of up to about 50 MW.** The half-widths of
+  the
+  intervals were 57 and 65 MW, wider than the first guess of 20 MW, because the seed-to-seed
+  variation of K1 networks is large (for each arm, the three per-seed differences span 30 MW or
+  more).
+- **Only 2 of the 3 arms that advanced were confirmed.** The rule confirms at most the best single
+  arm (`all256`) and the combined arm of `all256` and `enc2`. Arms that failed the screen, such as
+  `mix128` (14.2 MW below K1-Ns and below it in all 4 months, short of the 20 MW margin), were not
+  tested further, and `enc2` alone was not confirmed. A real
+  gain under the screen's 20 MW margin would have been missed.
+- **The advance rule let an arm pass on 4 months of evidence.** About 17 MW of the screen gain of
+  the
+  best arm is expected by chance from picking the best of 13.
+- **The scores cover one target and one issue time.** They are for Great Britain's national demand,
+  forecast at 09:00 UTC for the next calendar day, from 2023 to 2026-05. The 14 grid supply point
+  (GSP) group series were pooled only in training. The scores say nothing about substations or other
+  targets.
+- **The mixture size (3 components) and the epoch cap of step 2 were not varied.**
+
+## Where a next gain might come from
+
+**The sweep leaves dropout at 0.1 and finds no sign that K1-Ns is too small.** Experiment 802 found
+that giving K1 the solar output that actually occurred removed 88% of K1's gap to NESO's own
+forecast,
+so one option is a better solar input rather than another size sweep. The choice belongs to the
+roadmap.
 
 ## Arms
 
-**Every arm is K1-Ns with one change, issued at 09:00 UTC, on the same inputs, rows, and two-step
-recipe; only sizes and training settings differ.** K1-Ns's values (those of K1) are: weather,
-date-time, and lag
-encoders with one hidden layer of 64 units and 32 outputs; mixer with 2 hidden layers of 64 units;
-series embedding 8 wide; dropout 0.1; step 1 learning rate 5e-4 and step 2 learning rate 2e-4;
-AdamW weight decay 1e-3; batch 16,384; 3 mixture components (not varied, because 447 found no
-effect and the mixture size is fixed inside the imported loss).
+**Every arm except `combined` is K1-Ns with one change; `combined` makes two.** All arms issue their
+forecast at 09:00 UTC, on the same inputs, rows, and two-step recipe; only sizes and training
+settings differ. K1-Ns's values (those of K1) are: weather,
+date-time, and lag encoders with one hidden layer of 64 units and 32 outputs; mixer with 2 hidden
+layers of 64 units; series embedding 8 wide; dropout 0.1; step 1 learning rate 5e-4 and step 2
+learning rate 2e-4; AdamW weight decay 1e-3; batch 16,384; 3 mixture components (not varied, because
+447 found no effect and the mixture size is fixed inside the imported loss).
 
 | Arm | Axis | Change from K1-Ns |
 |---|---|---|
@@ -137,164 +328,75 @@ effect and the mixture size is fixed inside the imported loss).
 | `wd-up` | weight decay | weight decay 1e-2 |
 | `wd-down` | weight decay | weight decay 1e-4 |
 | `batch4k` | batch | batch 4,096 (4 times as many updates per epoch) |
-| `combined` | winners | the best advancing arm of each axis, together (run only if 2 or more axes advance) |
+| `combined` | winners | the kept arm of each axis that advanced, together (`all256` and `enc2`) |
 
 **Reference:** the stored `k1-ns` chains of experiment 802 on the 4 screen months and the other 37
 months, seeds 0, 1, and 2, from `data/ml-experiments/00802-.../chains/k1-ns`. K1-Ns is not
-refitted, and the confirmation waits until experiment 802's stage B has produced all 41 months.
-The stored `k1` chains of experiment 799 are a second, descriptive reference with no verdict.
+refitted here. The stored `k1` chains of experiment 799 are a second, descriptive reference with no
+verdict.
 Experiment 802's commit `e611216e4` defines K1-Ns as the 799 arm `k1` with
 `add_weather=("embedded_solar_forecast_gw",)`; the sweep builds that arm from 799's own `Arm` class,
 and a check compares its layout with the layout stored in a K1-Ns chain's `summary.json`.
 
-## Reference chains, checks, and what happens if they do not arrive
-
-- **Scoring the screen waits for experiment 802's 12 screen chains** (4 months, 3 seeds, arm
-  `k1-ns`); stage S1 can run before them. The confirmation waits for all 111 chains of the 37 other
-  months. Experiment 802's stage B is gated on its own screen and can stop early. If it stops
-  without the 37 months, the reference is refitted here: stage R refits K1-Ns on all 41 months with
-  3 seeds (123 chains, about 1.2 GPU-process-hours, stop line 2), after
-  `scores/reference_source.json`
-  names `804`. The screen is then scored against stage R's chains, and the 12 screen chains of
-  experiment 802 are no longer used.
-- **Before S1, one reproduction check.** Stage `repro` refits K1-Ns once (2025-07, seed 0) with this
-  experiment's code, and `e00804_report.py repro` compares it with experiment 802's stored chain.
-  The layout, the standardiser, the target scale, the number of knots, and the row counts must be
-  equal; each step's epochs may differ by at most 3, and the test MAE by at most 15 MW (below the
-  20 MW advance margin; GPU arithmetic is not exactly reproducible). The launcher refuses stage S1
-  until `scores/repro.json` records a pass. A failure stops the sweep and goes to the manager.
-  The stored chain is always experiment 802's, even after a switch to stage R.
-- **Provenance.** `e00804_report.py provenance` compares the code fingerprint recorded in each
-  reference chain's `done.json` with the fingerprint of experiment 802's folder at commit
-  `e611216e4`, and the code review diffs the K1-Ns path of 802's chain script against 799's chain. A
-  mismatch is disclosed on the page.
-- **Reference chain checks.** A reference chain is refused if it is unfinished, has a failure record
-  beside it, is from a smoke run, is capped in epochs or rows, or is not of the arm `k1-ns`. The
-  screen records the sha256 of the 12 screen chains' `summary.json`, `predictions.parquet`, and
-  `done.json`, and the confirmation records them for all 111 chains and compares the 12 screen
-  chains with the screen's record. Records are kept per reference source (802 or 804), so a recorded
-  switch to stage R starts new records. The score files also store the code fingerprints of the
-  reference chains that were read.
-- **Descriptive contrast.** Beside each confirmed contrast, the page reports the arm's MAE minus
-  the stored K1's of experiment 799 and K1-Ns minus K1 (experiment 802's contrast C3 reports the
-  same difference with an interval), with no verdict. The per-seed differences of the arms that
-  change a layer size are descriptive, because those arms start from other initial weights.
-- **Where K1-Ns's chain time comes from.** The mean chain time of K1-Ns is read from the time log
-  of the folder that holds the reference chains.
-
-## Stages, cost, and stop lines
-
-| Stage | Content | Chains | Estimate (GPU-process-hours) | Stop line |
-|---|---|---|---|---|
-| S1 | the 13 one-change arms, 4 screen months (2025-01, 2025-04, 2025-07, 2025-10), 3 seeds | 156 | 3.3 | 5 |
-| S2 | `combined`, 4 screen months, 3 seeds | 12 | 0.3 | 0.5 |
-| C | the best single arm and `combined`, 37 other months, 3 seeds | up to 222 | 5.5 | 8 |
-| repro | K1-Ns refitted once (2025-07, seed 0) | 1 | 0.01 | 0.05 |
-| R | K1-Ns on all 41 months, 3 seeds, only if experiment 802's chains never arrive | 123 | 1.2 | 2 |
-
-**Estimates use 799's measured 32 to 65 s a chain (mean about 50 s) times 1.5 for wider or deeper
-networks.** Stage C runs only if an arm advances. The sweep stops at 15.55 GPU-process-hours in all.
-Cores 26 to 31 and 1 GPU
-process while the GPU is light; the chains run one at a time. A stop line is checked after each
-chain; at the line the run stops and the manager decides.
-
-## Selection, power, and bias
-
-- **The screen ranks; it does not prove.** An arm's screen score is the best of 13 noisy numbers
-  and is biased low, so no screen number is a finding, and every one is labelled interim.
-- **The screen advances do-nothing arms by chance.** With 13 arms, 3 seeds, and 4 months, the
-  chance that an arm with no true effect passes the 20 MW rule is about 45% to 55% before the
-  3-of-4-months rule, and the best of 13 do-nothing arms sits about 17 MW below K1 by chance. The
-  3-of-4-months rule cuts that chance; the stage-C confirmation, not the screen, decides.
-- **The confirmation resolution is not yet known.** The 62 MW half-width of experiment 799 belongs
-  to its contrast of K1-L against K1. Two refitted networks share rows and differ by seed noise, for
-  which about 20 MW is a first guess. The measured half-width of the K1-Ns pair is read from the
-  screen arms against K1-Ns, and the stage-C report states the half-width of each confirmed
-  contrast. A gain under that width cannot be shown.
-- **Arms that keep K1-Ns's layer sizes start from K1-Ns's initial weights for the same seed.** The
-`lr`,
-  `wd`, `drop`, and `batch` arms differ from K1 only in the training settings. The width, depth,
-  and embedding arms change the weight shapes and cannot share K1-Ns's start, so the report lists
-  each
-  arm's per-seed differences from K1-Ns beside the pooled difference.
-- **`lr-down` mostly tests the epoch cap.** 33 of 126 K1 chains hit the 100-epoch cap of step 1, so
-  a halved learning rate would be stopped before it converges. `lr-down` raises the step 1 cap to
-  200 epochs, which makes it a test of both settings together, and the report gives the count of
-  chains at their cap for every arm and step.
-
 ## Method
 
-**These sections describe the plan and are filled in fully in the write-up.**
-
-- **Architecture:** K1-Ns, which is K1 as in experiment 799 (its Method section) with NESO's
-  embedded solar forecast of the target hour as one more weather-encoder input, with sizes set by
-  `Gb804K1`, a
-  subclass of 799's `GbK1` that rebuilds the encoders, the lag encoder, the mixer, and the series
-  embedding at the arm's widths and depths. Input columns, rows, and look-ahead rules are K1-Ns's
-  (NESO's forecast is the one known at
-  the origin, which 799's look-ahead test asserts for the column), and every arm trains on the one
-  `base_arm()` (K1-Ns's columns), which a test compares with K1-Ns's layout at each step
-  (`test_the_shared_base_arm_has_k1_ns_columns_at_every_step`).
-- **Training regime:** experiment 710's two-step recipe as 799 runs it. The learning rates come
-  from `dataclasses.replace` on 799's steps. `e00804_model.patched_training` sets
-  `e00799_train.WEIGHT_DECAY`
-  and `e00799_train.BATCH` (the trainer reads them from its own module) in the chain's own process,
-  one arm per process. Tests prove that each setting takes effect (AdamW's weight decay matches, and
-  `batch4k` runs 4 times the optimiser steps per epoch), that the unchanged network has the initial
-  weights and outputs of `GbK1` for the same seed, and
-  that `Gb804K1` loads a `GbK1` state dict. Seeds 0, 1, and 2.
-- **Measurement:** as 799: MAE of the median against INDO at 09:00 UTC over the same hours, and
-  CRPS over 11 quantiles, tail coverage and pinball loss. Intervals are month-block bootstrap and a
-  t interval, as in "Decision rule". The scorer of 799 is imported unedited; the 799 chain loop is
-  not, because it names `GbK1`, `arm.steps`, 799's data folder, and 799's gate. The experiment owns
-  its chain loop
-  (`e00804_chain.py`), its output root under `data/ml-experiments/00804-.../`, and a fingerprint of
-  the 804 folder plus the pinned sha256 of every imported file. 799's row tables are read only, and
-  their hash is recorded at launch. Experiment 802 is not merged, so no file of 802 is imported;
-  its commit `e611216e4` is recorded as the definition of K1-Ns, and the stored K1-Ns chains are
-  read from its data folder, whose chain files are hashed at the confirmation.
-- **Standing practices followed:** the data cleaning and look-ahead tests of 799 (no input changes);
-  a per-phase time log with device (a chain killed by SIGKILL gets a line whose seconds are a lower
-  bound, so the GPU-hours the page quotes are then a lower bound too); the loss history saved for
-  every chain, with a plot of one fold and one seed per arm; a streamed scorer (one seed at a time,
-  peak memory under 4 GB, to be measured); model files saved in the data folder; a Checks list with
-  the median-minus-mean forecast per series (the median minus the plain average of the 11 stored
-  quantiles, a skew indicator that understates the gap between the median and the true mean, because
-  the average weights the centre heavily) for every arm and for K1-Ns, and the MAE beside every
-  quantile-score contrast. There is no synthetic data, so no gallery is needed.
-- **Selection files are recomputed.** The confirmation recomputes the choice of arms from the screen
-  scores instead of trusting `scores/screen.json`; a combined chain finished under another
-  `combined_arm.json` counts as unfinished; stage C is refused until the combined arm's screen is
-  scored; and a chain finished under another code fingerprint is refused at scoring.
-- **Outputs of the report code:** each arm's MAE, its per-seed differences from K1-Ns, the count of
-  chains at their epoch cap for each step, the median kept epoch, the mean chain time, the
-  11-quantile
-  score (CRPS), coverage and pinball loss at the 1%, 5%, 95%, and 99% quantiles, and the median
-  minus the mean of the 11 stored quantiles per series. The figure code draws a chart of the sweep
-  and
-  the loss curves of one fold and one seed per arm.
-- **Write-up contents:** a table of every setting against its screen MAE, a chart of the sweep,
-  plain-word definitions of every arm, each arm's mean chain time and count of chains at their
-  epoch cap, a list of every input bug found with how it was detected and corrected, and a
-  statement of what the sweep does not show.
-- **Pins.** Only the modules that the 804 scripts import at run time are pinned (the closure of
-  their imports under `ml-experiments/`), not every file of the imported folders.
-- **Review gate (full tier):** an Opus plan review; an Opus code review before any fit; an Opus
-  review of the fixed code; a real-device smoke test (one epoch of every arm, on 2025-07 and
-  seed 0, validation rows only, scratch folder); then the manager records the markers with
-  `gate_record.py`. The phases script refuses a stage without its marker. The sha256 of every
-  imported 799 file is pinned at launch, and the gate hashes the new folder's top-level `.py` files.
+- **Architecture:** K1-Ns is K1 as in the Method section of experiment 799, with NESO's embedded
+  solar forecast of the target hour (`embedded_solar_forecast_gw`) as one more weather-encoder
+  input. Its sizes are set by `Gb804K1`, a subclass of 799's `GbK1` that rebuilds the three
+  encoders, the lag encoder, both mixers, and the series embedding at the arm's widths and depths.
+  Every arm trains on one `base_arm()`, so input columns, rows, and look-ahead rules are K1-Ns's
+  (NESO's forecast is the one known at the origin, which 799's look-ahead test asserts for the
+  column). A test compares the layout of `base_arm()` with K1-Ns's at each step.
+- **Training regime:** experiment 710's two-step recipe as 799 runs it, at 09:00 UTC, seeds 0, 1,
+  and 2. The learning rates come from `dataclasses.replace` on 799's steps.
+  `e00804_model.patched_training` sets `e00799_train.WEIGHT_DECAY` and `e00799_train.BATCH` (the
+  trainer reads them as module constants) inside the chain's process, one arm per process, and the
+  chain records the values the trainer read. Tests show that each setting takes effect, that an
+  arm which keeps K1-Ns's layer sizes has the initial weights and outputs of `GbK1` for the same
+  seed, and that `Gb804K1` loads a `GbK1` state dict. Resized arms start from other weights.
+- **Measurement:** the MAE of the median against INDO at 09:00 UTC over the hours that experiment
+  793 scores, the 11-quantile score, and coverage and pinball loss at the 1%, 5%, 95%, and 99%
+  quantiles. Every arm mean is the mean over all hours and the 3 seeds. The intervals are a
+  bootstrap over whole calendar months (20,000 resamples, `studies.bootstrap`) and a t interval
+  over the 37 monthly differences, both at 97.5% (Bonferroni across 2 contrasts).
+- **Reference:** the stored `k1-ns` chains of experiment 802 (commit `e611216e4` of its branch,
+  now merged), seeds 0, 1, and 2, on all 41 months, read from its data folder. A reference chain is
+  refused if it is unfinished, has a failure record, is from a smoke run, is capped in epochs or
+  rows, or is of another arm. The screen and the confirmation record the sha256 of every reference
+  chain they read and compare the records between steps. The stored K1 of experiment 799 is a
+  descriptive second reference with no verdict.
+- **Code:** the scorer, world builder, and trainer of 799 are imported unedited and pinned by
+  sha256 (23 modules, the closure of the imports under `ml-experiments/`). The experiment owns its
+  chain loop, which differs from 799's in the network class, the arm's steps, and the output root.
+  The gate hashes the top-level scripts of this folder, so a chain finished under other code is
+  refused at scoring.
+- **Review gate (full tier):** two Opus plan reviews, four Opus code reviews (the last of the
+  fixed code), and a real-device smoke test of one epoch of every arm, before the maintainer's
+  manager session recorded the three review approvals (plan review, code review, smoke test) that
+  every stage checks. Claude Opus ran the reviews.
+- **Standing practices followed:** the data cleaning and look-ahead tests of 799 (no input
+  changes), a time log with device for every chain, the loss history of every chain, model files
+  saved in the data folder, a streamed scorer (peak memory of 3.4 GB measured for one chain
+  process), the Checks list, and the loss-curve chart. The experiment uses no synthetic data, so it
+  has no charts of synthetic generator output.
 
 ## Files
 
 - `ml-experiments/00804-national-demand-gb-part-5-k1-size-and-training-sweep/e00804_settings.py`:
   the arm table, stages, and advance rule.
-- `e00804_model.py`: `Gb804K1`, the sized subclass of 799's `GbK1`.
-- `e00804_chain.py`, `e00804_launch.py`, `e00804_gate.py`, `e00804_report.py`,
-  `e00804_figures.py`, `e00804_pins.py`: the chain, the launcher with its phase and marker checks,
-  the scoring, checks, provenance, and reproduction report, the sweep chart and loss curves, and
-  the pins of the imported modules.
+- `e00804_model.py`: `Gb804K1` and `patched_training`.
+- `e00804_chain.py`, `e00804_launch.py`, `e00804_gate.py`, `e00804_pins.py`: the chain, the
+  launcher with its refusals, stop lines, and signal handling, the review gate, and the pins.
+- `e00804_report.py`: the screen, confirmation, reproduction, provenance, and checks commands.
+- `e00804_figures.py` and `figures/e00804_write_figures.py`: the charts of this page.
+- `test_e00804_code.py`, `test_e00804_torch.py`, `test_e00804_report.py`: the tests (the last runs
+  the report end to end on synthetic chains and needs no `torch`).
 - Imported unedited from `ml-experiments/00799-national-demand-gb-part-2-k1-network/`: the world
-  builder, trainer, scorer, and paths. Reads the stored K1-Ns chains of experiment 802, the stored
-  K1 chains and row tables of experiment 799, and the 793 tables from `data/ml-experiments/`;
-  writes `data/ml-experiments/00804-.../`.
+  builder, trainer, scorer, and paths.
+- `data/ml-experiments/00802-national-demand-gb-part-2b-pvlive-oracle/chains/k1-ns/`: read, the
+  reference chains. `data/ml-experiments/00799-.../` holds the stored K1 chains and the row tables,
+  read only.
+- `data/ml-experiments/00804-.../`: written. `chains/<arm>/<month>/s<seed>/` holds each chain's
+  `predictions.parquet`, `losses.json`, `summary.json`, `done.json`, and model files; `scores/`
+  holds `screen.json`, `confirm.json`, `repro.json`, `median_minus_mean.json`, and the reference
+  hash records; `logs/` holds the time log.

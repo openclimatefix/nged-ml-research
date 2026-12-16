@@ -1068,6 +1068,14 @@ invalid-explicit-return = "ignore"
 missing-attribute = "ignore"
 
 [[tool.ty.overrides]]
+# Upstream Altair loses the chart type after `mark_*()`; see the `ty-workarounds` skill.
+include = ["ml-experiments/00804-national-demand-gb-part-5-k1-size-and-training-sweep/figures/*.py"]
+
+[tool.ty.overrides.rules]
+invalid-explicit-return = "ignore"
+missing-attribute = "ignore"
+
+[[tool.ty.overrides]]
 # The same frozen files, which `ty` 1.3.0 reports new errors on, and which cannot take a
 # `# ty: ignore` comment.
 include = [

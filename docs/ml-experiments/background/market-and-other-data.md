@@ -129,5 +129,11 @@ docs).
   solar generation lowers the error, not as the most that a perfect solar input could give
   ([experiment 802](../00802-national-demand-gb-part-2b-pvlive-oracle/result.md); 41 monthly folds;
   provisional).
+- **Widening or deepening K1-Ns, or changing its learning rate, weight decay, or batch size, did not
+  lower its national MAE; an arm 30 MW better on 4 screen months was 15 MW worse on 37 others.** The
+  intervals (half-width 57 to 65 MW) could not tell better from worse. Dropout 0 and 0.2 were 27 and
+  101 MW worse than 0.1 on the screen ([experiment
+  804](../00804-national-demand-gb-part-5-k1-size-and-training-sweep/result.md); 41 monthly folds;
+  provisional).
 
-Last checked against experiment 802.
+Last checked against experiment 804.
