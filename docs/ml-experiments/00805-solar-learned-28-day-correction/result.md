@@ -8,7 +8,7 @@ title: >-
 theme: generator-forecasting
 also_relevant_to:
   - metered-solar-farms
-status: planned
+status: finished
 kind: other
 date: 2026-12-14
 size: >-
@@ -87,346 +87,277 @@ metric: >-
   Daylight CRPS (twice the mean pinball loss over the 11 quantile levels), the bias statistic B, the
   mean absolute error (MAE) of the median, inside90, and the share above q99, all in points of
   stored effective capacity or percent as defined on this page.
+verdict: partly supported
+best_arm: >-
+  L (the learned combiner) for CRPS against E0, 0.36 points of capacity better in November 2026
+  (97.5% interval 0.10 to 0.52), and no better than E0 over the 14 months (0.01 points, interval
+  -0.04 to 0.05). E0B (the fixed 28-day multiplier) for bias, 1.65 points in November 2026 against
+  6.85 for L.
+headline: >-
+  A learned combiner of the last 28 days of forecast errors improves on the ENS-trained solar
+  network's bias (1.17 points of capacity less in the four autumn months, interval 0.82 to 1.51) and
+  repairs the network's CRPS loss from the fixed 28-day multiplier (0.30 points over 14 months,
+  interval 0.15 to 0.46), but it does not improve CRPS over the network itself, and it leaves 5.2
+  points more November 2026 bias than the fixed multiplier does.
+lessons: >-
+  The ridge penalty shrinks the learned correction so far that the combiner keeps about a quarter of
+  the fixed multiplier's November 2026 bias reduction (1.78 points against 6.98). Validation chose
+  the strongest penalty in the grid for 10 of 15 folds, and the validation loss was still falling
+  at that end of the grid, so a wider grid might move the result. The calendar inputs help in
+  November 2026 and not over the 14 months.
+take_home_message: >-
+  Correcting the solar forecast with a learned model of its own recent errors gives better-behaved
+  forecast ranges than the fixed 28-day correction, but leaves most of the autumn under-forecast in
+  place, and it is no more accurate than the uncorrected network over the 14 months. The fixed
+  28-day correction removes more of the bias and costs more in CRPS. A learned correction with a
+  weaker ridge penalty is the next idea to test, and is not worth porting as it stands.
+production_status: not-for-production
+adopted_in: none
+advice:
+  - >-
+    Do not port the learned 28-day combiner of experiment 805 as it stands: over the 14 months its
+    CRPS equals the ENS-trained network's, and in November 2026 it leaves 5.2 points more bias than
+    the fixed 28-day multiplier (contrasts C1 and C4).
+  - >-
+    Before testing a learned correction of recent forecast errors again, extend the ridge grid
+    upward and downward, because the strongest penalty won in 10 of 15 folds and validation loss
+    was still falling there (the lambda table).
+  - >-
+    Compare a correction that targets autumn bias against the fixed 28-day multiplier on a month
+    whose bias persisted, because the fixed multiplier is the best arm there (November 2026, C4).
+  - >-
+    Keep the calendar inputs out of a recent-error combiner unless a test month needs them: they
+    moved CRPS by 0.003 over the 14 months and by 0.125 in November 2026 (the calendar control).
 ---
 
-PLAN ONLY. The sections below are written before any fit or score.
+**We asked whether a small model, fitted to the last 28 days of a solar forecast's own errors, can
+correct that forecast better than a fixed rule can.** The forecast is a neural network that predicts
+the power of six metered solar farms from the ENS weather forecast, as 11 quantiles from the 1st to
+the 99th percentile. The fixed rule multiplies every quantile by the ratio of the farms' observed
+power to the network's median over the last 28 days. We fitted a combiner on 25 summaries of the
+recent errors and of the forecast itself. It outputs one multiplier for the level and two widening
+factors for the lower and upper quantiles. We scored it on 15 forecast months, 2025-09 to 2026-11.
+The combiner cut the autumn under-forecast by about a fifth and matched the network's accuracy over
+the 14 months, but the fixed rule removed far more of the November 2026 under-forecast. The verdict
+is `partly supported`.
 
-We ask whether a small learned model can use the last 28 days of a solar forecast's own errors to
-correct that forecast better than a fixed rule does. The forecast is experiment 795's arm E0, a
-neural network that forecasts the power of six metered solar farms from the ENS ensemble weather
-forecast, as 11 quantiles from the 1st to the 99th percentile. The fixed rule is arm E0B, which
-multiplies every quantile by the ratio of observed power to E0's median over the last 28 days. E0B
-cut the November 2026 bias from 8.63 to 1.65 points of capacity, but it raised the 14-month CRPS
-from 7.09 to 7.37 and its 90% ranges held 98.4% of observations in November 2026. The maintainer
-expects production to have observed power less than a day old, so a correction from recent errors
-is feasible. The new model (arm L) reads several descriptors of the recent errors and the
-forecast for the target half-hour, and outputs a level multiplier and two widening factors.
+## Arms and measures
 
-## Design
+**Arms.** E0 is the seed-averaged ENS-trained solar network of
+[experiment 795 (solar network trained on CAMS and ERA5, fed ENS)](../00795-solar-network-trained-on-cams-and-era5-forecast-with-ens/result.md).
+E0B is E0 times its trailing 28-day ratio, as in experiment 795. L is the combiner described under
+"Method". L-bias learns only the level multiplier. L-nocal drops the month inputs. L-late is trained
+on rows from 2025-09 on, for the folds from 2026-03. E0R is the reference of
+[experiment 796 (solar A2 band recalibration)](../00796-solar-a2-band-recalibration/result.md).
 
-**The combiner is a log-linear model of three factors, fitted by minimising the pinball loss of
-the corrected quantiles.** For one scored row (a farm, a 00 UTC run, and a valid time), E0 gives
-quantiles q_1 to q_11 with median q_6. The corrected quantiles are `q'_k = m * (q_6 + s_side(k) *
-(q_k - q_6))`, clipped to 0 and to `new_mw` (the refit's capacity scale, as experiment 795's E0B
-does) and then sorted, where `side(k)` is lower for q01 to q40 and upper for q60 to q99, and the
-median is `q'_6 = m * q_6`. The three factors are `log m`, `log s_lower`, and `log s_upper`, each a
-linear function of the features plus an intercept. Three factors keep the quantiles ordered and the
-parameter count small; a separate correction of each of the 11 quantiles would need 11 times as many
-weights and could cross. Arm L-bias fixes both widening factors at 1 and learns `log m` only, which
-separates the level effect from the effect on the ranges. The loss is the mean pinball loss over the
-11 levels in points of capacity (power divided by the farm's capacity scale, times 100), so no
-farm dominates by size. Arm E0B is the case `log m` = the clipped log ratio of the last 28 days with
-the other weights and intercepts zero, so L contains E0B; with all weights and intercepts zero L is
-E0.
+**Measures, all in points of capacity (power divided by the farm's capacity scale, times 100).**
+CRPS is twice the mean pinball loss over the 11 quantiles; smaller is better. E is the mean error of
+the median forecast, positive when the median is too high. B is the mean over a block's months of
+the absolute monthly E; smaller is better. Blocks: Y is the 14 origin months 2025-09 to 2026-10, D
+is the four autumn months within Y, and K is November 2026, scored once after the facts of Y and D
+were committed. Every contrast is the comparison arm minus L, so a positive value favours L.
 
-**The features use only observations and forecasts that were available at the run.** Every row's
-window ends at experiment 795's E0B cutoff: valid times from 28 days to 1 day before the origin (the
-run time plus 12 hours), both ends inclusive, so the latest observed valid time is 12:00 UTC on the
-day before the run. A forecast row enters a window only if its own run is before the row's run.
-Ratios are ratios of sums over the window's daylight half-hours (observed power over E0's seed-
-averaged median, clipped to [0.5, 2.0]), as `e00795_score.trailing_ratios` computes them, and that
-function builds the 28-day ratio. The 50-row floor counts distinct farm-and-valid-time daylight
-half-hours. When a row's 28-day window holds fewer than 50 such half-hours, the row is served as E0
-unchanged. The 28-day window also counts as missing when its latest observed valid time is more
-than 7 days before the cutoff (a stale window), and the row is then served as E0. A 7-day or
-14-day window holding fewer than 50 half-hours, a spread feature whose window has no positive
-squared error, and a lead-band cell holding fewer than 100 half-hours each take the value 0 for
-every feature defined below as a deviation from "no information"; the cell feature takes the pooled
-28-day value instead. Features are scaled by their training standard deviation (computed from each
-fit's own training rows only) without centring, so a raw 0 stays 0. The training data holds few
-rows with a degraded window, so the combiner learns little about how to treat one, which is why the
-rule serves E0 whenever the 28-day window fails. The 25 features are:
+## Verdict
 
-- **Past level (9 features).** The log ratio for windows of 7, 14, and 28 days; the mean
-  difference (observed minus median, in points of capacity divided by 100) for the same three
-  windows; the 28-day log ratio computed only over the half-hours in the row's lead band (days 0 to
-  1, 2 to 4, 5 to 9, 10 to 14) and hour-of-day bucket (before 09:00, 09:00 to 15:00, after 15:00
-  UTC), which takes the pooled 28-day value when the cell holds fewer than 100 rows (per-cell
-  versions of the 7-day and 14-day windows would hold too few rows); the log ratio over the 28 days
-  that end 28 days earlier (which measures whether the bias persisted from one window to the
-  next); and the interaction of that earlier ratio with the 28-day log ratio.
-- **Past spread (6 features).** For each of the 7-day and 28-day windows, the share of the window's
-  observations above each window row's own stored q95 minus 0.05, and the share below that row's q05
-  minus 0.05 (4 features); the log of the standard deviation of the 28-day errors over the width
-  that the forecasts imply (the mean q95 minus q05, divided by 3.29); and the log of the 28-day
-  mean absolute error over 0.243 times the mean width (0.243 is that ratio for a normal
-  distribution). Each is 0 for a calibrated forecast.
-- **Interactions with lead (3 features).** The 28-day log ratio, the 7-day log ratio, and the 28-day
-  mean difference, each multiplied by the lead in days minus 7 divided by 7, so that the weight on
-  recent bias can fall with lead.
-- **Forecast for the target (7 features).** The row's q50 and its width q95 minus q05 (both divided
-  by the farm's capacity scale), the lead in days (minus 7, divided by 7) and its square, the sine
-  of the sun's elevation, and the sine and cosine of the month of the year.
-- Features are scaled, not centred. L-nocal drops the month sine and cosine (23 features), which is
-  the control for calendar memorisation.
+**The verdict is `partly supported`, branch (f) of the registered mapping, as the plan predicted.**
+L is non-inferior to E0 on CRPS, gains on bias against E0 in D, and does not lose to E0B on CRPS.
+The conditions that failed are: CRPS gain against E0 over Y (the point is +0.01, below the
++0.15 bar and with an interval that includes zero), the bias contrast against E0B in D (E0B is
+better, not a tie), and the confirmation block (the K bias contrast against E0B is a loss for L).
+The Y and D facts were committed in the pull request before K was scored.
 
-**The parameter count is at most 78, and a ridge penalty shrinks the weights towards zero.** L has
-3 outputs times (25 weights plus an intercept) = 78 parameters; L-bias has 26; L-nocal has 72. The
-penalty is λ times the squared weights (intercepts excluded) added to the mean pinball loss. A
-linear model is chosen because the trailing-error features are constant within a farm and a run, and
-consecutive runs share 27 of their 28 days, so the training set holds only about 50 roughly
-independent bias episodes (6 farms times 8 months divided by the 28-day window) in the first fold
-and about 140 in the last. A model with hundreds of parameters would fit the weather regimes of
-single episodes. A gradient-boosted tree or a tiny neural network would also fit the aim at a larger
-parameter count; the plan reviewer was asked to challenge the choice. The optimiser is Adam
-(learning rate 0.05, 300 full-batch steps, weights initialised at zero, so every fit is
-deterministic), in torch 2.15.0 on the CPU. Each fit logs the mean loss in the last 50 steps and its
-relative change over them, and a fit whose change exceeds 1e-3 is flagged and listed.
+| Block | Measure | E0 | E0B | L |
+|---|---|---|---|---|
+| Y | CRPS | 7.088 | 7.374 | 7.078 |
+| Y | MAE of the median | 13.688 | 13.855 | 13.686 |
+| Y | inside90 (%) / share above q99 (%) | 88.9 / 1.32 | 87.4 / 4.21 | 91.1 / 1.36 |
+| D | B (E, all four months negative) | 5.46 | 3.44 | 4.29 |
+| D | CRPS | 7.906 | 7.953 | 7.767 |
+| K | B (E) | 8.63 (-8.63) | 1.65 (-1.65) | 6.85 (-6.85) |
+| K | CRPS | 6.647 | 6.709 | 6.286 |
+| K | inside90 (%) / share above q99 (%) | 86.1 / 4.81 | 98.4 / 0.00 | 90.7 / 1.55 |
 
-**λ is chosen by blocked validation on runs.** The grid is 1e-2, 1e-1, 1, and 10, which is meant to
-span from nearly unpenalised to heavily shrunk. The smoke test records, for each λ, the number of
-weights above 0.05 and the largest absolute weight, and the grid is kept only if λ = 10 cuts the
-number of weights above 0.05, or the largest absolute weight, to at most half of its value at λ =
-0.01 on the smoke fold. Otherwise the grid is extended upward before the first real score, which is
-a plan amendment made before any real number exists. For each fold, the last 2 whole months of the
-training window are the validation blocks. For a block, the fit trains on rows whose valid time is
-at most the cutoff of the block's first run and whose run is before the block, and scores the
-block's rows, but only those whose valid time is also at most the fold's cutoff (validation rows
-stop at the fold cutoff as well). The λ with the smallest mean pinball loss over the two blocks is
-refitted on all training rows with the same 300 steps. The chosen λ, the number of weights above
-0.05 in absolute value, the largest absolute weight, and the number of fits whose loss had not
-converged are printed for every fold and arm. **Observed in a first smoke run, not a verdict:** on
-fold 2026-01 with 60 steps (the fits had not converged), the weights above 0.05 in the two
-validation blocks fell from 33 and 25 at λ = 0.01 to 0 and 0 at λ = 10, so the rule above is met,
-and the validation loss fell at every step up the grid (2.64, 2.57, 2.53, 2.49). The grid is not
-changed on this evidence, because 60 steps is not the real setting.
+**Deciding contrasts, comparison minus L, at 97.5%.** C1 is CRPS of E0 minus L over Y: +0.010
+(-0.041 to +0.054). C2 is CRPS of E0B minus L over Y: +0.296 (+0.150 to +0.457). C3 is B of E0
+minus L over D: +1.171 (+0.822 to +1.507). C4 is B of E0B minus L over D: -0.856 (-1.413 to
+-0.124), so E0B has the smaller autumn bias.
 
-## Training data and folds
+**Confirmation in K, comparison minus L, at 97.5%.** CRPS E0 minus L is +0.361 (+0.101 to +0.516).
+CRPS E0B minus L is +0.422 (-0.239 to +1.192). B of E0 minus L is +1.780 (+1.548 to +1.986). B of
+E0B minus L is -5.202 (-6.905 to -0.315). In K the mean error of the median is -8.63 for E0, -1.65
+for E0B, and -6.85 for L, so all three arms forecast too low.
 
-**The combiner trains only on out-of-fold E0 forecasts, with an embargo equal to the E0B cutoff.**
-Experiment 795 stored E0's seed-averaged quantiles for the runs of each month from 2025-08, each
-from a network refitted on the first day of that month (refit age 0), 10 seeds averaged through
-`e00795_score.served`. A window of 28 days needs another month, so training rows could start only in
-September 2025, and the fold of September 2025 would have 1 month to train on. This experiment
-therefore adds 8 monthly E0 refits, 2024-12-01 to 2025-07-01, with experiment 795's fit code and
-recipe unchanged (10 seeds, 310 to 319), the same ENS inputs, and the same cleaned observed power.
-The code of experiment 795 writes to that experiment's own folders, so the driver runs it with the
-environment variable `E00795_DATA_DIR` pointing at this experiment's own `e0_extra` folder. The
-phases script hashes (sha256) every file under experiment 795's and experiment 796's data folders
-before the first phase and after every phase, and stops if any hash changes, appears, or vanishes.
-The reused-fit check writes to a separate scratch folder. ENS runs and observed power exist from
-2024-04-01. The 2024-12-01 refit feeds the windows of 2025-01 and is not trained on. Training rows
-are the daylight half-hours of 00 UTC runs from 2025-01-01, at leads 12 to 347.5 hours, with
-experiment 795's row construction extended to the months 2025-01 to 2025-08
-(`e00792_score.base_rows`). The 56-day feature (the earlier ratio) takes 0 while its window holds
-under 50 half-hours, which is so for runs before about 2025-01-26. The extra refits read experiment
-795's analysis half-hours through a symbolic link into experiment 795's folder, which is read-only
-and covered by the hashes; the 2024-12 refit stops early on October and November 2024.
+![Monthly mean error of the median for E0, E0B, and L](monthly-error.svg)
 
-**Fold f is one origin month, and its combiner sees only rows whose valid time is at most the
-cutoff of the fold's first run.** The cutoff is 00:00 UTC on the fold's first day minus 12 hours.
-Training rows are therefore the rows from runs before the fold with valid time at most that cutoff,
-which excludes the last 14.5 days of each earlier run's horizon, because its observations were not
-yet known. Expected sizes, to be printed as exact counts of origin-days, farm-days, and rows for
-every fold: the fold of September 2025 has about 240 origin-days (1,440 farm-days, about 0.39
-million rows) and the fold of November 2026 about 670 origin-days (4,000 farm-days, about 1.08
-million rows). The 15 folds are refitted monthly, as the standing practice says; each arm (L,
-L-bias, L-nocal) fits once per fold.
+**E0B follows the monthly error most closely only when the bias persists.** In 2026-04 E0B
+over-corrects to -8 points while E0 is near 0, because the March error did not carry over. L's
+monthly error stays close to E0's, because the ridge penalty keeps the weights small.
 
-**K stays confirmatory.** Every combiner is fitted before any score, because each uses only rows
-from before its fold. The scorer refuses to run `--part confirm` until the committed
-`facts_dev.json` equals the stored one, as in experiment 795, and K is scored once.
+## Calibration, controls, and variants
 
-**Extra refits are weaker networks.** The refit at 2025-01-01 trains on about 9 months of ENS
-history, against 17 months at 2025-09-01 and 28 months at 2026-11-01, and the refit of 2024-12-01
-has never seen a winter. The combiner therefore learns partly from forecasts of a weaker network
-than the network it corrects. The write-up prints the monthly CRPS of every extra refit beside the
-795 refits. The median monthly E0 CRPS over Y is 6.94 points, so an extra refit month above 1.5
-times that (10.4) is flagged, and one above 2 times that (13.9) is dropped from the combiner's
-training rows (and the page says so). The climatology reference row is trained on each fold's own
-training window, as experiment 795's scorer does. Runs before 2025-09-13 have a 28-day ratio built
-partly from the extra refits and so can differ from E0B's ratio, which experiment 795 built from its
-own refits only; the page prints the share of Y rows affected. The page also prints, for each farm
-and each month from 2024-04 to 2025-08, the number of observed half-hours, because the early windows
-depend on them. The production telemetry used for features is cleaned with the `substation_zero`
-rule and the curtailment flags, as experiment 666's observed power is, and a production version
-must apply both before it forms any window. Descriptive arm L-late is
-trained only on rows from 2025-09-01 on, for the folds from 2026-03, to show whether the weaker
-early networks matter.
+**L's 90% ranges are close to calibrated over the 14 months and in K.** Inside90 is 91.1% in Y and
+90.7% in K, and the share of observations above q99 is 1.36% in Y and 1.55% in K. Both pass the
+registered calibration conditions (85% to 95%, and at most 2.5%). E0B's ranges are too narrow in Y
+(4.21% above q99) and too wide in K (98.4% inside90).
 
-## Contrasts and verdict mapping
+**The calendar inputs did not matter over the 14 months and mattered in K.** L-nocal minus L is +0.003
+CRPS points over Y (-0.019 to +0.028) and -0.037 (-0.072 to -0.002) over D, and its D bias is 0.28
+points smaller than L's. In K the contrast is +0.125 (0.039 to 0.230), so removing the month inputs
+costs CRPS there. K is a single month, so the contrast may not repeat. Neither registered calendar threshold (+0.05 CRPS, +0.5 B) is exceeded in Y or D.
 
-**Contrasts, pre-registered.** The deciding contrasts are the four named under "decision_rule".
-Reported at 95% and deciding nothing, except the first two items: CRPS of L-nocal minus L over Y
-and B of L-nocal minus B of L over D (the calendar control; a CRPS point estimate above +0.05 or a
-bias point estimate above +0.5 points means the month inputs help, and caps the verdict at
-`partly supported` as the mapping says); CRPS and MAE of L-bias against L over Y and D; B over Y;
-the signed mean error of the median beside every B; inside90 and the share above q99 over Y, D, and
-K; the same contrasts over Y outside D (Y10); L-late against L; and per-month contrasts. E0R of
-experiment 796 and the month-by-half-hour climatology are reference rows and decide nothing; E0R's
-numbers are reproduced as a warning, not a control. Calibration conditions on point estimates over
-Y: inside90 between 85% and 95%, and the share above q99 at most 2.5%.
+**The other variants.** L-bias minus L is -0.006 CRPS over Y (-0.020 to +0.008) and +0.087 for B
+(-0.028 to +0.153), so the widening factors add little in CRPS. L-late minus L is +0.016
+(-0.048 to +0.085) over the 9 folds from 2026-03, so the weaker early refits do not matter. In K,
+L-late has the lowest CRPS of the combiners (6.264, against 6.286 for L).
 
-**Terms.** Every contrast is the comparison arm minus L, so positive favours L, for CRPS and for B.
-The code uses its own gain, loss, and non-inferiority helpers with a unit test for each sign.
+## Checks
 
-**Verdict mapping (first match).**
+- **Median minus mean forecast.** The scorer stores the gap per arm in the facts files. This page
+  does not tabulate it, and the value is approximate for the arms that widen the quantiles.
+- **Mean error beside every quantile contrast.** L beats E0 on both CRPS and the MAE of the median
+  in K (6.286 against 6.647, and 12.19 against 12.63), and beats E0B on both (12.19 against 12.59).
+  Over Y the MAE of L and E0 is the same (13.686 and 13.688). No contrast points in opposite
+  directions on the two measures.
+- **Leave-one-farm-out (trigger 4).** Dropping each of the six farms in turn changed the class of
+  no CRPS contrast on K or Y. The K CRPS contrast against E0 stayed between +0.232 and +0.435, and
+  the K bias contrast against E0B stayed between -5.44 and -4.68. The Y CRPS contrast against E0
+  stayed at -0.021 to +0.031 and changed sign in 2 of 6 drops.
+- **Triggers.** Trigger 4 did not fire. Trigger 5 fires on K only: the L-nocal control moves CRPS by
+  0.125, above its 95% half-width of about 0.10, and the Y gap is zero. Triggers 1, 2, 3, and 7 did
+  not fire, and trigger 6 was not evaluated, because K is one month and its interval is wider by
+  construction. No audit was run.
+- **Controls.** Look-ahead (4,362 runs, 312 recomputed, no mismatch), brute-force rebuild of 60
+  farm-run pairs (largest difference 2.2e-7), the known-answer test against experiment 795's E0B
+  ratio (4.3e-5, below the 1e-4 tolerance), the all-zero check (7e-15), the reused-fit check (mean
+  difference 0.0 points), the sign and verdict-branch unit tests, and the reproduction of
+  experiment 795's E0 and E0B numbers in Y, D, and K (largest difference 3.6e-15) all passed.
+- **Loss and convergence.** The loss figure shows the fit that chose lambda for L in the fold of
+  2026-10. The last-50-step change exceeded 1e-3 in 2 of 15 L fits, 0 of 15 L-bias fits, 3 of 15
+  L-nocal fits, and 5 of 9 L-late fits (10 in all). The unconverged fits are in the stored fold
+  files and are not dropped.
+- **Missing figures.** The page has no day-ahead or 14-day example forecast plot, because the
+  private farm series and the plotting code were not rebuilt for this experiment. A reader who
+  needs one should ask for it as a follow-up.
 
-- **(a) `invalid`:** any leakage found.
-- **(b) `inconclusive`:** a control fails (a look-ahead assertion, the reproduction of experiment
-  795's E0 and E0B numbers to 0.001 points, the reused-fit check below, or the all-zero check),
-  fewer than 3 non-empty blocks in a scored month, or a stop line reached before every deciding fit
-  exists.
-- **(c) `refuted`:** CRPS E0 minus L over Y is a loss.
-- **(d) `supported`:** CRPS E0 minus L and CRPS E0B minus L over Y both gain, and the first has a
-  point estimate of at least +0.15; B(E0) minus B(L) over D gains with a point estimate of at least
-  +1.0; B(E0B) minus B(L) over D has a point estimate of at least 0 and is not a loss; in K, the
-  point estimates of the CRPS contrasts against E0 and E0B and of the B contrast against E0 are
-  positive, and the B contrast against E0B is not a loss; both calibration conditions hold; and the
-  calendar control does not cap.
-- **(e) `small gain`:** CRPS E0 minus L over Y gains (its interval excludes zero) and CRPS E0B minus
-  L over Y gains, and the bias, K, calibration, and calendar-control conditions of (d) hold, but the
-  point estimate of the CRPS gain against E0 is below +0.15. Non-inferiority alone never gives
-  `small gain`. In (d) and (e) the "calendar control does not cap" condition
-  means that CRPS of L-nocal minus L over Y is at most +0.05 and B of L-nocal minus B of L over D
-  is at most +0.5 points.
-- **(f) `partly supported`:** L is non-inferior to E0 on CRPS over Y, B(E0) minus B(L) over D gains
-  or CRPS E0 minus L over Y gains, and CRPS E0B minus L over Y is not a loss, but (d) and (e) fail.
-  The verdict sentence names every failed condition and which branch fired. The prediction (7)
-  expects branch (f), because the bias contrast against E0B is likely to be negative.
-- **(g) `not supported`:** every other outcome.
+![Training and validation loss of one L fit](loss.svg)
 
-**No arm, threshold, month, or row filter changes after the first score of a block.** A later
-reading is labelled post hoc and reported after the registered one.
+**Lambda was the top of the grid for most folds.** L chose lambda = 10 in 10 of 15 folds (0.1 in 3,
+1 in 2); L-bias chose 10 in 14 folds, L-nocal 10 in 7, and L-late 10 in 6 of 9. In every fold that
+chose lambda = 10, no weight exceeded 0.05. The largest absolute weight of any chosen L fit was
+0.144. These two facts point at a combiner that the penalty holds close to E0 (L is nearly E0 plus a
+small level correction), and a wider upward grid is a follow-up for the maintainer, not part of this
+experiment.
+The grid stayed as registered.
 
-## Production port check
+## Production port
 
-**A production version needs stored forecasts and fresh observed power, and serves E0 when either is
-missing.** Production serves the 18-input network of experiment 788's reference R, not E0, so the
-combiner's weights and the 8-month backfill must come from hindcasts of the served network, which
-needs monthly refits of that network over the same months; E0 is the research stand-in. The port
-must store the served network's 11 quantiles for every 00 UTC run, farm, and daylight half-hour, for
-at least 71 days before the run (the earlier ratio's window ends 28 days before the cutoff and spans
-28 days, so the features reach back 56 days, plus 14.5 days of lead, because a valid time in the
-window is covered by up to 14 earlier runs), and each farm's observed power through 12:00 UTC on the
-day before the run. Against the production issue time of 09:00 UTC, the newest observation the
-combiner reads is 21 hours old; the plan assumes observed power is available by then. When a row's
-28-day window holds fewer than 50 daylight half-hours, the row is served as E0 unchanged, so E0 is
-returned when observed power has been missing for so long that the 28-day window holds fewer than 50
-half-hours, or when the newest observation in the window is more than 7 days older than the cutoff
-(the staleness rule). A shorter outage does not return E0: the 7-day and 14-day features take their
-no-information values only when their own windows hold fewer than 50 half-hours, and the 28-day
-features keep using the older observations. The combiner's weights are a file of at most 78 numbers
-per arm per month. A port would take about 2 to 4 weeks of work, covering monthly hindcasts of
-experiment 788's 18-input network over the 8 training months, the stored-forecast archive, and the
-observed-power feed, followed by a 4-week shadow run that compares the shadow forecast with the
-served forecast and checks the feature windows against the live feed.
-
-## Look-ahead, checks, and standing practices
-
-**Checks before any score.** Every feature row stores its window's latest observed valid time and
-latest forecast run; an assertion fails the phase unless both are before the row's cutoff and the
-row's run. For at least 300 runs spread over all farms and months, the newest forecast run that a
-window may read is recomputed from the stored table with explicit filters and must match the stored
-value. A brute-force rebuild of the features of 60 farm-run pairs (10 runs spread over the whole
-period for each of the 6 farms) from the stored tables with explicit filters must match every
-window-dependent stored feature and the `valid28` flag to 1e-5 (the tolerance reflects the float32
-observed power; the smoke's largest difference was 4e-7, while a window shifted by one half-hour
-differed by up to 0.029, in 26 of 27 features), covering the 50-half-hour floor, the 100-half-hour
-cell floor, and the staleness rule. A known-answer check builds the 28-day log ratio with the
-feature builder on experiment 795's refits only and reproduces `e00795_score.trailing_ratios` to
-1e-4 in the log. The tolerance is not tighter because experiment 795's `trailing_ratios` accumulates
-float32 observed power with a float32 cumulative sum, so its published E0B ratio carries a log error
-of at most 4.3e-5 (about 1e-6 in 2025-08, growing with the history). With that one accumulation cast
-to float64, the difference from this builder is 5.6e-17; the features used for L include the extra
-refits, so September 2025's window can differ from E0B's, which the page states. The scored E0B is
-experiment 795's published arm. A unit test places a fold start mid-month, and
-`test_e00805_units.py` holds the sign, verdict-branch, all-zero, window, and brute-force-equivalence
-tests. The scorer reproduces experiment 795's E0 and E0B numbers (B, MAE, and CRPS in D and Y, and
-in K at confirmation) to 0.001 points, and verdict rule (b) depends on it. The page prints the share
-of rows in Y, D, and K whose 28-day window differs from experiment 795's E0B window and the number
-of rows served as E0. A reused-fit check refits experiment 795's job (refit 2025-08-01, seed 310)
-into a scratch folder and matches 795's stored table to 0.10 points of mean error, which proves the
-reused fit code unchanged. An all-zero check shows that with all weights and intercepts zero, L
-equals E0 to 1e-9 in float64. The protected-tree hashes (see "Training data and folds") are compared
-around every phase. The write-up reports the largest absolute weight of every fit. Each fit stores
-its training loss, and each blocked-validation fit stores its validation loss, every 10 steps, for
-the loss figure. A seed-split null (fit the combiner on half of the seeds and score on the other
-half) is rejected as a control, because the 10 seeds of one refit share training data and a split of
-them leaks nothing a split of months does not already test.
-
-**Practices followed.** Every figure shows at most 4 lines per panel and about 7 days per
-time-series panel. The write-up lists every data bug found. Monthly refits; cleaned data (the
-`substation_zero` flags enter through experiment 666's observed power) and the number of rows
-dropped per fold; model files and fit histories saved (the weights per fold and per arm, the λ grid
-losses, and the training and validation loss of each fit, plotted for one fold with solid lines for
-training and dashed lines for validation); a climatology row; tails (q01, q05, q95, q99) and the
-median minus the mean forecast; a day-ahead forecast and a 14-day horizon against observed power; a
-draft pull request; a per-phase time log; no `# ty: ignore` in new code. The example-forecast figure
-draws its run and farm from a private file in the data folder, labels the farm anonymously, and
-shows days after the run, never dates.
-
-**Advice followed.** Experiment 795: compare any bias fix with a trailing 28-day multiplicative
-correction of E0 (E0B is the control); experiment 796: factors for the lower and upper half
-separately, and do not expect a spread scaling to improve E0's CRPS over the 14 months (E0R changed
-it by +0.006), so the plan expects any CRPS gain of L to come from the level; experiment 796's
-margin of +0.10 is kept. **Departs from:** none.
-
-**The GB demand queue is lower priority.** The maintainer ruled on 2026-12-14 that these solar
-experiments run ahead of the GB demand work.
-
-## Compute, memory, and stop lines
-
-- **GPU.** The 80 extra E0 fits take about 23 seconds each, 0.5 GPU-process-hours; plan on 0.6,
-  warn at 1.0 and stop at 1.5. One GPU process on cores 8 to 13 in one `systemd-run` scope with
-  `MemoryMax=12G`. The combiner uses no GPU.
-- **CPU.** Each of the 15 folds fits 4 arms (L, L-bias, L-nocal, and L-late for 9 folds), each with
-4 values of λ on 2 validation blocks and one final fit, which is about 9 fits per arm and about 500
-fits, at about 30 to 90 seconds each on 6 cores (the smoke test runs 60 of the 300 steps, so its
-timing is multiplied by 5), and about 1 hour for the feature tables: plan on 10 CPU-process-hours,
-warn at 12, stop at 16. The phases script reads the time log, counts failed phases too, passes the
-remaining GPU budget to the fit script as `--budget-seconds`, and ends any phase that exceeds its
-device's remaining budget with `timeout`.
-- **Memory.** The training table peaks at about 1.1 million rows of 40 `float32` columns, 0.2 GB;
-  scoring streams one fold at a time. Expected peak under 6 GB, capped at 12 GB, to be measured.
-- **Wall clock.** About 6 hours from the first marker.
-
-## Review findings answered or accepted
-
-The three Opus plan and code reviews of 805 found 3 blockers and 19 should-fix items. Every blocker
-and every should-fix item is fixed, except the items below. A code edit would void the review
-markers, so a nit in a reviewed `.py` file is accepted unless it can produce a wrong number.
-
-- **Fixed in the plan or the code:** the protected-tree hashing, the verdict row for `small gain`,
-  the reproduction control, the stop lines, the brute-force and look-ahead checks, the loss-history
-  storage, the share of rows with a changed window, the production outage paragraph, the 56-day
-  feature wording, the hypothesis wording, the telemetry-cleaning rule, the symbolic-link note, the
-  CPU estimate, and the smoke threshold for λ.
-- **Accepted, with the reason:**
-    - The brute-force rebuild calls a mean on a window that can be empty (one farm has a 49-day gap
-      in observed power). The check can crash on that farm but cannot pass a wrong result. If it
-      crashes, the check is fixed and re-reviewed.
-    - The look-ahead check's docstring says the newest valid time is also recomputed, but only the
-      newest run is. This page states what the check does, and a docstring edit would void the
-      markers.
-    - The power-check docstring names seed 805, but the code runs experiment 795's contrast class
-      with seed 795. The power check is read-only and its numbers are not published as a result.
-    - `timeout` has no `--kill-after`. The manager approves adding it only if a phase fails to end.
-    - `systemd-run` expands `$$`. No real command contains the character.
-    - `choose_lambda` stores the loss curves of the last validation block only, and the final fit
-      has a training curve only. The loss figure names the block.
-    - `choose_lambda` can validate on a dropped extra-refit month and skips an empty block without
-      a record. The cases are rare, and the dropped months are listed on the page.
-    - The served mean is scaled by the median ratio only, so the "median minus mean" statistic is
-      approximate for the arms that also widen the quantiles. The page says so.
-    - The smoke run checks the protected folders once at its end, and the scorer's smoke path
-      skips the reproduction control, which the real run does check and which was recomputed from
-      the stored tables at review.
-    - The six BLAS and Polars threads on the slot's six cores are within the slot, and the manager
-      has not asked for one thread.
-    - `record_check` serialises with `default=str` where `merge_checks` uses a typed default. The
-      values it holds are Python floats, so the output is the same.
+**The learned combiner is not for production version 1.0.** It beats no arm on CRPS over the 14
+months and trails the fixed 28-day multiplier on bias in D and K. The port requirements in the plan
+stand if a later experiment changes that: stored 11-quantile forecasts for at least 71 days, observed
+power under a day old, hindcasts of the served 18-input network, and E0 returned when the 28-day
+window has fewer than 50 daylight half-hours or is more than 7 days stale.
 
 ## Data bugs found and how they were corrected
 
-None yet. The write-up lists every input bug found, how it was detected, and how it was corrected,
-including each farm-month with too few observed half-hours and each extra refit that the flag or
-drop rule catches.
+- **Float32 accumulation in experiment 795's E0B ratio.** `trailing_ratios` sums float32 observed
+  power with a float32 cumulative sum, so its log ratio carries an error of at most 4.3e-5. The
+  known-answer check found it. This experiment scores 795's published E0B unchanged and sets the
+  tolerance of that check to 1e-4. With the sum cast to float64 the difference is 5.6e-17.
+- **Float32 observed power in the brute-force check.** The check first failed at 2.5e-7 against a
+  tolerance of 1e-8 because `obs_mw` is float32. The tolerance is now 1e-5, and a window shifted by
+  one half-hour differs by up to 0.029, so the check still detects a wrong window.
+- **A farm with a 49-day gap in observed power around the start of the scored period.** Its
+  28-day window fails the 50-half-hour floor, so 1,959 rows (0.29% of Y and 1.08% of D, all in D) are
+  served as E0. No row is dropped.
+- **Farm-months with under 80% of the median monthly count of observed half-hours.** There are 32
+  across the six farms: five or six farms in each month from 2024-10 to 2025-02, and a single farm in
+  each of 2024-06, 2025-03, and 2025-08. They enter the early training windows. The combiner reads
+  fewer half-hours there, and the 50-half-hour floor protects the features.
+- **Windows that differ from experiment 795's E0B window.** Because the extra refits feed windows
+  that 795 built from its own refits only, 2.4% of Y rows (8.9% of D rows) have a 28-day window that
+  differs from E0B's. None of K does.
+- **One extra refit above the flag line.** The extra refit of 2025-03 has CRPS 10.84, above the
+  10.4 flag line and below the 13.9 drop line, so it was kept and is listed here. No refit was
+  dropped.
+- **An empty 28-day window crashed the brute-force check.** The check took a mean of an empty
+  window for the farm with the gap. The check now guards the empty case, and a unit test covers it.
+  The fix was reviewed before any score ran.
+
+## Review findings answered or accepted
+
+Three Opus plan and code reviews of experiment 805 found 3 blockers and 19 should-fix items. All
+were fixed except 11 nits, each listed with its reason in the plan's earlier version and accepted
+because a `.py` edit would void the review markers and none could produce a wrong number. The
+plan, with the verdict mapping and the prediction, was committed with status `planned` before any
+fit.
 
 ## Method
 
-To be completed in the write-up.
+**Architecture.**
+
+- L is a log-linear model with three outputs: `log m` (level multiplier), `log s_lower`, and
+  `log s_upper` (widening factors for q01 to q40 and q60 to q99). Each output is a linear function
+  of 25 features plus an intercept, 78 parameters in all.
+- The corrected quantiles are `q'_k = m * (q_6 + s_side(k) * (q_k - q_6))`, clipped to 0 and to the
+  refit's capacity scale, then sorted. All weights and intercepts at zero give E0.
+- The 25 features are: 9 past-level (log ratio and mean difference over 7, 14, and 28 days; the 28-day
+  ratio within the row's lead band and hour bucket; the earlier 28-day ratio and its product with the
+  current one), 6 past-spread (shares of observations above q95 and below q05 over 7 and 28 days, and
+  two 28-day ratios of error size to forecast width), 3 interactions with lead, and 7 describing the
+  target (q50, width, lead and its square, the sine of the solar elevation, and the month sine and
+  cosine).
+- Every window ends at experiment 795's E0B cutoff, 12 hours after 00:00 UTC on the day before the
+  run, and a forecast row enters only if its own run is before the row's run. A row whose 28-day
+  window holds fewer than 50 daylight half-hours, or is more than 7 days stale, is served as E0.
+- Features are scaled by their training standard deviation, not centred.
+
+**Training regime.**
+
+- Rows are the daylight half-hours (sun at least 5 degrees up) of 00 UTC runs at leads 12 to 347.5
+  hours, from 2025-01, with E0 forecasts from monthly refits (10 seeds averaged). Eight extra monthly
+  E0 refits, 2024-12 to 2025-07, run experiment 795's fit code unchanged (0.28 GPU-process-hours),
+  so the combiner has training rows from 2025-01.
+- Each of the 15 folds is one origin month, refitted monthly. A fold trains on rows from runs before
+  the fold whose valid time is at most the fold's first-run cutoff.
+- The loss is the mean pinball loss over the 11 levels with a ridge penalty lambda times the squared
+  weights. The optimiser is Adam (learning rate 0.05, 300 full-batch steps, weights initialised at
+  zero) in torch 2.15.0 on the CPU. Lambda comes from (0.01, 0.1, 1, 10) by blocked validation on the
+  last two whole months of the training window.
+- The arms phase took about 8.7 CPU-process-hours (the plan estimated 10, warned at 12). The 80 extra
+  fits and the reused-fit job used 0.28 GPU-process-hours. Cores 8 to 13, memory caps in the phases
+  script.
+
+**Measurement.**
+
+- Rows, truth, blocks, and the month-block bootstrap are experiment 795's: 20,000 resamples of the
+  four origin blocks of each month, one set of draws for all arms, seed 805, each draw's deviation
+  inflated by the square root of 4/3. Deciding contrasts at 97.5%, others at 95%.
+- The registered verdict mapping (first match) is the one in the plan commit: (a) `invalid` for any
+  leakage; (b) `inconclusive` for a failed control; (c) `refuted` if CRPS of E0 minus L over Y is a
+  loss; (d) `supported`, (e) `small gain`, (f) `partly supported`, (g) `not supported`. Bars: CRPS
+  gain +0.15, bias gain 1.0 in D, non-inferiority margin -0.10, calendar cap +0.05 CRPS and +0.5 B,
+  calibration inside90 85% to 95% and share above q99 at most 2.5%.
+- Climatology (month by half-hour) has an MAE of 16.29 points over Y, against 13.69 for E0.
 
 ## Files
 
-To be completed in the write-up.
+- `ml-experiments/00805-solar-learned-28-day-correction/e00805_common.py`: constants, paths, the
+  25 feature names, and the smoke switch.
+- `e00805_features.py`: window, run, and per-farm cumulative-sum features; the feature table build.
+- `e00805_combiner.py`: the three-output log-linear model, loss, and Adam fit.
+- `e00805_arms.py`: lambda choice, the monthly fold fits, and the corrected quantile tables for L,
+  L-bias, L-nocal, and L-late.
+- `e00805_score.py`: scores the blocks, the contrasts, the verdict mapping, and the reproduction
+  control; writes `scores/facts_dev.json` and `scores/facts_confirm.json`.
+- `e00805_checks.py`: look-ahead, brute-force, known-answer, all-zero, window-difference, observed
+  counts, reused-fit, and protected-tree checks.
+- `e00805_power_check.py`, `test_e00805_units.py`, `e00805_phases.sh`: the read-only power check, 7
+  unit tests, and the phase driver with review-marker gates.
+- `e00805_figures.py`: draws the two figures on this page from the stored facts and fold files.
+- `facts_dev.json` (beside this page): aggregates of Y and D, the gate for scoring K.
+- Experiment 795's stored E0 tables and `00795-.../` code, experiment 796's E0R tables, and
+  experiments 788 and 792's scoring modules are read, never written.
+- Private data, not committed, under `data/ml-experiments/00805-solar-learned-28-day-correction/`:
+  `e0_extra/` (extra refit tables), `features/` (feature and run tables), `arms/<arm>/refit=*.parquet`
+  (corrected quantile tables), `combiner/<arm>/fold=*.json` (weights, lambda, loss history),
+  `scores/` (facts, power check, `loo.json`), `checks.json`, `time_log.csv`, and `review/`.
