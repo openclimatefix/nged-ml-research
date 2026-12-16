@@ -51,7 +51,14 @@ def k_chart() -> alt.TopLevelMixin:
     chosen_name = f"Chosen k ({k_chosen})"
 
     def panel(
-        *, field: str, title: str, limit: float, limit_name: str, y_domain: list[float], key: bool
+        *,
+        field: str,
+        title: str,
+        limit: float,
+        limit_name: str,
+        y_domain: list[float],
+        key: bool,
+        window: pl.DataFrame | None = None,
     ) -> alt.TopLevelMixin:
         names = ["Development share", limit_name, chosen_name]
         legend = (
@@ -95,21 +102,50 @@ def k_chart() -> alt.TopLevelMixin:
             .mark_rule(strokeWidth=LINE_WIDTH, aria=False)
             .encode(x="k:Q", **encoding(chosen_name))  # ty: ignore[missing-attribute]
         )
-        return alt.layer(line, rule, chosen).properties(width=WIDTH_PX - 90, height=170)
+        layers = [line, rule, chosen]
+        if window is not None:
+            name = window["name"][0]
+            swatch = (
+                alt.Chart(window)
+                .mark_rect(opacity=0.18, aria=False)
+                .encode(  # ty: ignore[missing-attribute]
+                    y=alt.Y("low:Q", scale=alt.Scale(domain=y_domain, nice=False)),
+                    y2="high:Q",
+                    fill=alt.Fill(
+                        "name:N",
+                        scale=alt.Scale(domain=[name], range=["#888888"]),
+                        legend=alt.Legend(
+                            title=None, orient="top", symbolType="square", symbolOpacity=0.35
+                        ),
+                    ),
+                )
+            )
+            layers = [swatch, *layers]
+        return (
+            alt.layer(*layers).properties(width=WIDTH_PX - 90, height=170)  # ty: ignore[missing-attribute]
+        )
 
+    window_df = pl.DataFrame(
+        {
+            "low": [target - 2],
+            "high": [target + 2],
+            "name": [f"Window ({target - 2:.1f}% to {target + 2:.1f}%)"],
+        }
+    )
     top = panel(
         field="inside",
         title="Readings inside the 5-95% band (%)",
         limit=target - 2,
-        limit_name=f"Lower limit ({target - 2:.1f}%)",
+        limit_name="Amended lower limit",
         y_domain=[84, 96],
         key=True,
+        window=window_df,
     )
     bottom = panel(
         field="above",
         title="Readings above the q99 forecast (%)",
         limit=1.0,
-        limit_name="Upper limit (1.0%)",
+        limit_name="At most 1.0% passes",
         y_domain=[0, 4.5],
         key=True,
     )
@@ -120,7 +156,8 @@ def k_chart() -> alt.TopLevelMixin:
             title=alt.TitleParams(
                 [
                     "Development refits: whole run masked, by widening constant k",
-                    "Each panel shows one condition of the amended rule, as a function of k.",
+                    "8 development refits, 5 seeds, 3 wind farms.",
+                    "The pre-registered rule (shaded window and 1.0% limit together) admits no k.",
                 ],
                 anchor="start",
                 fontSize=14,
@@ -167,8 +204,8 @@ def share_chart() -> alt.TopLevelMixin:
     x = alt.X("share:Q", title="Share of held-out rows with masked weather (%)")
     y = alt.Y(
         "inside:Q",
-        title="Readings inside the 5-95% band (%)",
-        scale=alt.Scale(domain=[88, 100], nice=False),
+        title="Readings inside the 5-95% band (%; closest to 90% is best)",
+        scale=alt.Scale(domain=[86, 100], nice=False),
     )
     marks = (
         alt.Chart(frame)
@@ -183,7 +220,7 @@ def share_chart() -> alt.TopLevelMixin:
         )
         .mark_rect(opacity=0.18)
         .encode(  # ty: ignore[missing-attribute]
-            y=alt.Y("low:Q", scale=alt.Scale(domain=[88, 100], nice=False)),
+            y=alt.Y("low:Q", scale=alt.Scale(domain=[86, 100], nice=False)),
             y2="high:Q",
             color=alt.Color(
                 "name:N",
@@ -194,16 +231,29 @@ def share_chart() -> alt.TopLevelMixin:
             ),
         )
     )
+    nominal = (
+        alt.Chart(pl.DataFrame({"y": [90.0], "name": ["Nominal 90%"]}))
+        .mark_rule(strokeWidth=LINE_WIDTH, strokeDash=[6, 3], color="#333333", aria=False)
+        .encode(  # ty: ignore[missing-attribute]
+            y="y:Q",
+            strokeDash=alt.StrokeDash(
+                "name:N",
+                scale=alt.Scale(domain=["Nominal 90%"], range=[[6, 3]]),
+                legend=alt.Legend(title=None, orient="top", symbolStrokeWidth=3, symbolSize=160),
+            ),
+        )
+    )
     return (
-        alt.layer(window, marks)
-        .resolve_scale(color="independent", shape="independent")
+        alt.layer(window, nominal, marks)
+        .resolve_scale(color="independent", shape="independent", strokeDash="independent")
         .properties(  # ty: ignore[missing-attribute]
             width=WIDTH_PX - 90,
             height=240,
             title=alt.TitleParams(
                 [
                     "Held-out coverage of the 5-95% band, by how much weather is masked",
-                    "Nominal coverage is 90%. Each point is one masking scenario.",
+                    "3 wind farms, 5 held-out months (July to November 2026).",
+                    "Each point is one masking scenario.",
                 ],
                 anchor="start",
                 fontSize=14,
@@ -246,7 +296,7 @@ def loss_chart() -> alt.TopLevelMixin:
     )
     colour = alt.Color(
         "series:N",
-        scale=alt.Scale(domain=series, range=[ocf.DATA_BLUE, ocf.DATA_BLUE, ocf.BRAND_ORANGE]),
+        scale=alt.Scale(domain=series, range=[ocf.DATA_BLUE, ocf.BRAND_ORANGE, "#555555"]),
         legend=legend,
     )
     shape = alt.Shape(
@@ -274,7 +324,8 @@ def loss_chart() -> alt.TopLevelMixin:
         title=alt.TitleParams(
             [
                 "Loss of one release fit (seed 100), by epoch",
-                "Solid: training loss. Dashed: validation loss on the held-out weeks.",
+                "Solid: training loss. Dashed: validation loss on the 62-day stopping window",
+                "(weeks held out from training).",
             ],
             anchor="start",
             fontSize=14,
