@@ -774,11 +774,13 @@ unsupported-operator = "ignore"
 redundant-condition = "ignore"
 
 [[tool.ty.overrides]]
-# Experiment 713's two `torch` check scripts import `torch` without a `# ty: ignore`, and CI does
-# not install the `gpu` dependency group. They are checked for the other rules only.
+# Experiment 713's two `torch` check scripts and experiment 805's combiner import `torch` without a
+# `# ty: ignore`, and CI does not install the `gpu` dependency group. They are checked for the other
+# rules only.
 include = [
     "ml-experiments/00713-msa-axial-attention-demand-network-part-1/e00713_check_batch.py",
     "ml-experiments/00713-msa-axial-attention-demand-network-part-1/e00713_check_model.py",
+    "ml-experiments/00805-solar-learned-28-day-correction/e00805_combiner.py",
 ]
 
 [tool.ty.overrides.rules]
