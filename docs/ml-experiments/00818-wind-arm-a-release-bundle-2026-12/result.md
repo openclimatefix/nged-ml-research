@@ -92,8 +92,11 @@ These definitions are fixed now, and the bundle's `README.md` and manifest repea
   with later steps present is not a training pattern.
 - **An older run used as the fallback.** Production's rule of using the latest available run applies
   first. Measure the lead terms from the run actually used (the valid time minus that run's 09:00
-  UTC stamp), and mask the leads that run does not cover. Rows served from a run a day old are
-  untested for calibration, because the held-out rows of experiment 814 use the run of their own day.
+  UTC stamp). A half-hour more than 347.5 hours after the run's 00 UTC start (up to 371.5 hours,
+  when the run is a day old) is a masked row served by the network, with its lead terms measured
+  from the 09:00 UTC stamp of the run that starts 24 hours later, so they stay between 314.5 and
+  338.5 hours. These rows are untested for calibration, because the held-out rows of experiment 814
+  use the run of their own day and no experiment has scored the network beyond 347.5 hours.
 - **A missing member.** The rule above masks the whole row, which discards the members that are
   present. The skill effect is the gap between the two ways to score a row: with all ten summaries
   present the networks score about 2.8 points of capacity, and masked rows score about 3.5, the same
@@ -109,10 +112,9 @@ These definitions are fixed now, and the bundle's `README.md` and manifest repea
   terms, the farm one-hot), then one `masked` column (1.0 on a masked row, else 0.0). The lead terms
   and the farm one-hot are never masked. `masked` and the filled summaries are standardised with the
   stored mean and standard deviation of `standardisers.json`, after the fill.
-- **The power-climatology table.** The bundle keeps `components/wind_s/climatology/` for one
-  purpose: the half-hours beyond the last lead of a run that is a day old (leads of 347.5 to 371.5
-  hours), as in experiment 811. It is not a fallback for missing weather. A farm with no weather cell
-  at all is not covered by this bundle.
+- **No climatology table.** The bundle holds no power-climatology table, by the maintainer's
+  decision of 2026-12-16 (relayed by the wind production session). A farm with no weather cell at
+  all is not covered by this bundle.
 - **The manifest keys.** As in experiment 817's `wind/2026-12` copy: `components.wind_s.kind` (the new
   kind `wind_farm_nn_v2`, because the input list and fill rule change, so an old loader fails loudly
   instead of reading the wrong inputs), `shared_files`, `libraries_not_applicable`, and

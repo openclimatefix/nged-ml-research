@@ -5,18 +5,18 @@ The bundle is `wind/2026-12-missing-weather`, for production's wind forecaster, 
 `wind_farm_nn_v2`. It carries arm A of experiment 814: the pooled wind network trained with some
 weather masked, where a masked row's ten summaries are replaced by a fixed value for each column
 (`fill_values` of `columns.json`, the mean of the column over the training rows) and an indicator
-column `masked` is appended to the inputs. The bundle holds no weather climatology.
+column `masked` is appended to the inputs. The bundle holds no weather climatology and no power
+climatology: a half-hour more than 347.5 hours after a run's 00 UTC start is served by the network
+as a masked row.
 
 The layout follows experiment 811's bundle (format 2, forecast type `wind`). The script reads the 20
 network states of the release refit (arm A, seeds 100 to 119, trained under torch 2.15.0), the
-widening constant of masked rows from `k_choice.json` and experiment 811's 1.20 for other rows, and
-the capacity scales, and writes `bundle/wind/2026-12-missing-weather/`:
+widening constant of masked rows from `k_choice_amended.json` and experiment 811's 1.20 for other
+rows, and the capacity scales, and writes `bundle/wind/2026-12-missing-weather/`:
 
 - `manifest.json`, `config.json`, `farms.json`, and `reference_check.py`;
 - `components/wind_s/`: `columns.json` (with the fill values and the fill rule),
-  `standardisers.json`, `weights/seed<N>.npz` with `weights_index.json`, and
-  `climatology/<time_series_id>.parquet`, experiment 811's per-farm power climatology, which serves
-  the half-hours beyond the run's last lead when the run is a day old;
+  `standardisers.json`, and `weights/seed<N>.npz` with `weights_index.json`;
 - `fixtures/wind_s/origin=<date>[-<scenario>]/`: for four origins with full weather, and two more
   scenarios of the windiest run (leads past 72 hours masked, built from a run that stops at its
   72-hour stamp, and the whole run masked), the native
@@ -56,7 +56,6 @@ import e00666_common as common  # ty: ignore[import-not-found]  # folder is on P
 import e00666_network as network  # ty: ignore[import-not-found]
 import e00666_wind_features as features  # ty: ignore[import-not-found]
 import e00666_wind_fit as old  # ty: ignore[import-not-found]
-import e00811_climatology as climatology  # ty: ignore[import-not-found]
 import e00811_common as paths  # ty: ignore[import-not-found]
 import e00811_data as data  # ty: ignore[import-not-found]
 import e00811_extend_inputs as extend  # ty: ignore[import-not-found]
@@ -325,7 +324,7 @@ def write_origin(  # noqa: PLR0915 - one linear writer
     Args:
         name: The fixture's name (`windiest`, `calmest`, `clock_change`, or `stale_run`).
         run: The 00 UTC run.
-        context: The export's farms, states, tables, and constants.
+        context: The export's farms, states, and constants.
         scenario: `full` (no weather masked), `cutoff_72h` (rows past 72 hours from the run's 00
             UTC start masked), or `whole_run_missing` (every row masked).
 
@@ -395,10 +394,35 @@ def write_origin(  # noqa: PLR0915 - one linear writer
                 .with_columns(*[pl.coalesce(f"{c}_cut", c).alias(c) for c in old.WEATHER])
                 .drop([f"{c}_cut" for c in old.WEATHER])
             )
-        model_cases = cases.filter(
+        real_cases = cases.filter(
             (pl.col("valid_time") >= origin) & (pl.col("valid_time") <= last_model)
         )
-        masked = scenario_mask(frame=model_cases, scenario=scenario)
+        late_times = [
+            t
+            for t in (origin + timedelta(minutes=30 * i) for i in range(RUN_ROWS))
+            if t > last_model
+        ]
+        # half-hours beyond the run's last lead: masked rows with lead terms from the next day's run
+        late_cases = real_cases.head(len(late_times)).with_columns(
+            valid_time=pl.Series("valid_time", late_times, dtype=pl.Datetime("us", "UTC")).cast(
+                real_cases.schema["valid_time"]
+            ),
+            lead_hours=pl.Series(
+                "lead_hours",
+                [
+                    (t - run - timedelta(hours=24) - paths.RUN_START_BEFORE_STAMP).total_seconds()
+                    / 3600.0
+                    for t in late_times
+                ],
+            ).cast(real_cases.schema["lead_hours"]),
+        )
+        model_cases = pl.concat([real_cases, late_cases])
+        masked = np.concatenate(
+            [
+                scenario_mask(frame=real_cases, scenario=scenario),
+                np.ones(late_cases.height, dtype=bool),
+            ]
+        )
         x = masking.design(
             frame=model_cases,
             sites=sites,
@@ -417,7 +441,7 @@ def write_origin(  # noqa: PLR0915 - one linear writer
                 **{f"std__{c}": pl.Series(std_x[:, i]) for i, c in enumerate(names)},
             )
         )
-        keep = model_cases.select("power_fcst_init_time", "valid_time")
+        keep = real_cases.select("power_fcst_init_time", "valid_time")
         halves.append(
             (smooth if cut_smooth is None else cut_smooth)
             .filter(pl.col("time_series_id") == tsid)
@@ -454,39 +478,6 @@ def write_origin(  # noqa: PLR0915 - one linear writer
         ).with_columns(
             **{n: pl.Series(served[:, j] * scale) for j, n in enumerate(paths.LEVEL_COLUMNS)}
         )
-        if stale:
-            late = (
-                pl.DataFrame(
-                    {"valid_time": [origin + timedelta(minutes=30 * i) for i in range(RUN_ROWS)]}
-                )
-                .filter(pl.col("valid_time") > last_model)
-                .with_columns(
-                    time_series_id=pl.lit(tsid).cast(pl.Int32),
-                    lead_hours=(pl.col("valid_time") - run).dt.total_minutes() / 60.0,
-                    source=pl.lit("climatology"),
-                )
-                .with_columns(
-                    month=pl.col("valid_time").dt.month().cast(pl.Int8),
-                    half_hour=(
-                        (
-                            pl.col("valid_time").dt.hour() * 2
-                            + pl.col("valid_time").dt.minute() // 30
-                            - 1
-                        )
-                        % 48
-                    ).cast(pl.Int8),
-                )
-                .join(context["tables"][tsid], on=["month", "half_hour"], how="left")
-                .select(
-                    part.columns[:3]
-                    + ["source"]
-                    + [
-                        pl.col(n).clip(lower_bound=0.0).cast(pl.Float64)
-                        for n in paths.LEVEL_COLUMNS
-                    ]
-                )
-            )
-            part = pl.concat([part, late.select(part.columns)])
         if part.height != RUN_ROWS:
             msg = f"{site}: the contract file has {part.height} rows, not {RUN_ROWS}"
             raise AssertionError(msg)
@@ -573,9 +564,11 @@ FILL_RULE: Final[dict[str, str]] = {
         "present is not a training pattern"
     ),
     "older_run_fallback": (
-        "measure the lead terms from the 09:00 UTC stamp of the run used; half-hours up to 347.5 h "
-        "from that run's 00 UTC start use the network; half-hours from 347.5 to 371.5 h use the "
-        "climatology table, not the network, and are untested for calibration"
+        "a half-hour more than 347.5 h after the 00 UTC start of the run in use (the run is a day "
+        "old, and the half-hours reach 371.5 h) is a masked row served by the network, with its "
+        "lead terms measured from the 09:00 UTC stamp of the run that starts 24 h after the run in "
+        "use, which keeps the lead terms between 314.5 and 338.5 h; those rows are untested for "
+        "calibration, and the bundle holds no power climatology"
     ),
     "run_edges": (
         "for a run whose last available step is before 354 h, rows after that step are masked; "
@@ -594,7 +587,7 @@ FILL_RULE: Final[dict[str, str]] = {
 
 
 def write_static_files(*, context: dict) -> None:
-    """Write the weights, standardisers, columns, climatology, and farms."""
+    """Write the weights, standardisers, columns, and farms."""
     component = PARTIAL_DIR / "components" / COMPONENT
     (component / "weights").mkdir(parents=True)
     index = {}
@@ -638,11 +631,6 @@ def write_static_files(*, context: dict) -> None:
             "rows": "the fit rows only, which exclude the 62-day stopping window",
         },
     )
-    (component / "climatology").mkdir()
-    for farm in context["farms"]:
-        context["tables"][farm["time_series_id"]].write_parquet(
-            component / "climatology" / f"{farm['time_series_id']}.parquet"
-        )
     farms = [
         {
             "time_series_id": farm["time_series_id"],
@@ -757,9 +745,11 @@ def config_content(*, k_masked: float) -> dict:
                     "inputs standardised in float64 with a standard-deviation floor of "
                     f"{readout.STD_FLOOR:g}; the forward pass in float32; the read-out in float64"
                 ),
-                "climatology": (
-                    "used only beyond the run's last lead (347.5 h) when the run is a day old, "
-                    "to 371.5 h; clip at 0"
+                "rows_beyond_the_run": (
+                    "a half-hour more than 347.5 h after the run's 00 UTC start, up to 371.5 h "
+                    "when the run is a day old, is a masked row; its lead terms are measured "
+                    "from the 09:00 UTC stamp of the run that starts 24 h later (314.5 to "
+                    "338.5 h); the network is unscored there"
                 ),
                 "training_provenance": {
                     "pooled_network_over_all_farms": True,
@@ -804,13 +794,13 @@ def answers_to_the_15_questions() -> dict[str, str]:
         ),
         "7_stale_run_lead": (
             "a run one day old is served with leads from 36 h; rows beyond its last lead of "
-            "347.5 h take the climatology table, to 371.5 h; the stale_run fixture covers it"
+            "347.5 h, to 371.5 h, are masked rows served by the network with lead terms from the "
+            "next day's run; the stale_run fixture covers it"
         ),
         "8_cloud_cover": "not applicable: the wind network has no cloud input",
         "9_clip_after_seed_mean": "yes: clamp to 0 to the cap and sort, after the seed mean too",
         "10_night_zeros_and_fallback": (
-            "no night zeros; the climatology fallback runs beyond the run's last lead and is "
-            "clipped at 0"
+            "no night zeros; no climatology; every quantile is clamped to 0 to the cap"
         ),
         "11_golden_fixtures": (
             "six fixture folders (windiest, calmest, clock change, stale run, and two masked "
@@ -861,12 +851,11 @@ cumulative distribution (`mixture_readout` in `config.json`), clamp each seed to
 `quantile_cap` times the capacity scale, sort, average the seeds level by level, clamp and sort
 again, and multiply by `capacity_scale_mw` of `farms.json`.
 
-**The power climatology is kept for one purpose.**
-`components/wind_s/climatology/<time_series_id>.parquet` is experiment 811's per-farm
-month-by-half-hour table. It serves only the half-hours beyond the
-last lead of a run that is a day old (leads of 347.5 to 371.5 hours), and it is not a fallback for
-missing weather. No experiment has scored the network beyond 347.5 hours, so those leads are
-served by the table and are untested for the network, and the lead input is not clamped.
+**The bundle holds no power climatology.** A half-hour more than 347.5 hours after the 00 UTC start
+of the run in use (up to 371.5 hours, when the run is a day old) is a masked row served by the
+network. Its lead terms are measured from the 09:00 UTC stamp of the run that starts 24 hours after
+the run in use, so they stay between 314.5 and 338.5 hours. These rows are untested: no experiment
+has scored the network beyond 347.5 hours from a run.
 
 **The network's lead input uses the 09:00 UTC stamp.** `config.json` states each input column's
 formula under `network_input_columns` and `network_lead_hours`. The contract's lead is measured from
@@ -988,7 +977,7 @@ def main() -> None:
         shutil.rmtree(PARTIAL_DIR)
     git = git_state()
     versions = library_versions()
-    k_masked = float(json.loads((p818.DATA_DIR / "k_choice.json").read_text())["k"])
+    k_masked = float(json.loads((p818.DATA_DIR / "k_choice_amended.json").read_text())["k"])
     states, mean, std, constant = load_states()
     sites_frame = wind_sites().sort("site")
     sites = sites_frame["site"].to_list()
@@ -1027,12 +1016,6 @@ def main() -> None:
         ],
         "scales": {f["time_series_id"]: cap[f["site"]]["new_mw"] for f in farms},
         "labels": report.farm_labels(sites_frame=sites_frame),
-        "tables": {
-            f["time_series_id"]: climatology.farm_table(
-                time_series_id=f["time_series_id"], refit=REFIT
-            )
-            for f in farms
-        },
         "builder": builder,
     }
     write_static_files(context=context)

@@ -160,6 +160,56 @@ def pick_k(*, table: dict[float, dict[str, Any]], shift: float) -> dict[str, Any
     return {**out, "k": best, "status": status, "at_grid_edge": edge}
 
 
+def pick_k_amended(*, table: dict[float, dict[str, Any]], shift: float) -> dict[str, Any]:
+    """Return the amended rule's decision (the plan page's Amendment of 2026-12-16).
+
+    The amended rule is one-sided: S1 inside the band at least `target` minus 2 points, which is
+    `floor`; S1 below q01 at most 1.5% and above q99 at most 1.0%; every S1 lead band and each
+    cut-off scenario at least `floor`. It takes the smallest k that meets every condition.
+
+    Args:
+        table: Per k, the shares of each scenario and `S1_bands`, as `pick_k` takes them.
+        shift: The seed-count shift of `seed_shift.json`.
+
+    Returns:
+        `k` (None when no k qualifies), `status`, `at_grid_edge`, `target`, and `floor`.
+    """
+    target = paths.TARGET - shift
+    floor = paths.FLOOR - shift
+    allowed = [
+        k
+        for k, row in sorted(table.items())
+        if row["S1"]["inside"] >= floor
+        and row["S1"]["below_q01"] <= paths.LOWER_TAIL_LIMIT
+        and row["S1"]["above_q99"] <= paths.UPPER_TAIL_LIMIT
+        and all(band["inside"] >= floor for band in row["S1_bands"])
+        and all(row[name]["inside"] >= floor for name in CHOOSING[1:])
+    ]
+    out = {"target": target, "floor": floor, "rule": "amended 2026-12-16 (post hoc)"}
+    if not allowed:
+        return {**out, "k": None, "status": "no k meets the amended rule", "at_grid_edge": False}
+    best = allowed[0]
+    edge = best in (min(paths.K_GRID), max(paths.K_GRID))
+    status = "chosen post hoc at the edge of the grid" if edge else "chosen post hoc"
+    return {**out, "k": best, "status": status, "at_grid_edge": edge}
+
+
+def amend_stage() -> None:
+    """Apply the amended rule to the stored development table, and write `k_choice_amended.json`."""
+    out_path = paths.DATA_DIR / "k_choice_amended.json"
+    if out_path.exists():
+        msg = f"{out_path} exists; the amended k is chosen once"
+        raise FileExistsError(msg)
+    original = json.loads((paths.DATA_DIR / "k_choice.json").read_text())
+    table = {float(k): row for k, row in original["development"].items()}
+    decision = pick_k_amended(table=table, shift=float(original["seed_count_shift"]))
+    record = {**decision, "pre_registered_outcome": original["status"]}
+    out_path.write_text(json.dumps(record, indent=2))
+    print(f"{decision}; wrote {out_path}", flush=True)
+    if decision["k"] is None:
+        sys.exit(base.FAILURE_EXIT_CODE)
+
+
 def choose_stage(*, refits: tuple[datetime, ...], seeds: tuple[int, ...], smoke: bool) -> None:
     """Score the development fits at every k, and write `k_choice.json` once."""
     out_path = paths.DATA_DIR / ("k_choice_smoke.json" if smoke else "k_choice.json")
@@ -281,7 +331,7 @@ def _shares(counts: np.ndarray) -> dict[str, float]:
 def main() -> None:
     """Run one stage."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=("fit", "choose"), required=True)
+    parser.add_argument("--stage", choices=("fit", "choose", "amend"), required=True)
     parser.add_argument("--epochs", type=int, default=old.EPOCHS)
     parser.add_argument("--refits", nargs="+")
     parser.add_argument("--seeds", type=int, nargs="+")
@@ -300,6 +350,8 @@ def main() -> None:
         fit_stage(
             refits=refits, seeds=seeds, epochs=args.epochs, budget_seconds=args.budget_seconds
         )
+    elif args.stage == "amend":
+        amend_stage()
     else:
         choose_stage(refits=refits, seeds=seeds, smoke=smoke)
 

@@ -156,7 +156,7 @@ want() {
     return 1
 }
 REQUESTED=("$@")
-PHASE_NAMES=(seed_shift dev_fit choose_k release forecast report export)
+PHASE_NAMES=(seed_shift dev_fit choose_k amend_k release forecast report export)
 for p in "${REQUESTED[@]}"; do
     [[ " ${PHASE_NAMES[*]} " == *" $p "* ]] || { echo "unknown phase $p" >&2; exit 2; }
 done
@@ -166,6 +166,7 @@ want dev_fit && run_two dev_fit \
     "$PY $HERE/e00818_choose_k.py --stage fit --refits 2025-11-01 2025-12-01 2026-01-01 2026-02-01" \
     "$PY $HERE/e00818_choose_k.py --stage fit --refits 2026-03-01 2026-04-01 2026-05-01 2026-06-01"
 want choose_k && run_phase choose_k CPU "$PY" "$HERE/e00818_choose_k.py" --stage choose
+want amend_k && run_phase amend_k CPU "$PY" "$HERE/e00818_choose_k.py" --stage amend
 if want release; then
     mkdir -p "$DATA_DIR/release"
     export E00814_DATA_DIR="$DATA_DIR/release"

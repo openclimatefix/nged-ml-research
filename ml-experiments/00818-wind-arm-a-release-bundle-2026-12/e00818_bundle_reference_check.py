@@ -16,7 +16,8 @@ fixture files:
    quantile offsets (40 bisection steps on the mixture), each row's widening constant (`k_masked` on
    a masked row, `k_full_weather` on any other), the clamp to 0 to `quantile_cap`, the sort, the
    seed mean, a second clamp and sort, and the megawatts (times `capacity_scale_mw`);
-5. a half-hour beyond the run's last lead, which takes the power climatology table, clipped at 0.
+5. a half-hour more than 347.5 hours after the run's 00 UTC start, which is a masked row whose lead
+   terms are measured from the run that starts 24 hours later.
 
 Differences in quantiles are in fractions of `capacity_scale_mw` unless a name says megawatts.
 
@@ -42,6 +43,7 @@ SUMMARY_TOLERANCE: Final[float] = 2e-5
 RAW_TOLERANCE: Final[float] = 1e-4
 QUANTILE_TOLERANCE: Final[float] = 1e-5
 CONTRACT_TOLERANCE_MW: Final[float] = 1e-3
+LAST_LEAD_RUN_HOURS: Final[float] = 347.5
 SQRT2: Final[float] = math.sqrt(2.0)
 ERF = np.frompyfunc(math.erf, 1, 1)
 ERFC = np.frompyfunc(math.erfc, 1, 1)
@@ -237,11 +239,12 @@ def check_half_hourly(*, origin: Path, weather: list[str]) -> dict[str, float]:
 def scenario_mask(*, origin: Path, lead_run_hours: np.ndarray) -> np.ndarray:
     """Return the rows an origin's scenario masks, by `scenario.json`."""
     info = json.loads((origin / "scenario.json").read_text())
+    late = lead_run_hours > LAST_LEAD_RUN_HOURS
     if info["scenario"] == "full":
-        return np.zeros(len(lead_run_hours), dtype=bool)
+        return late
     if info["scenario"] == "whole_run_missing":
         return np.ones(len(lead_run_hours), dtype=bool)
-    return lead_run_hours > info["cutoff_hours"]
+    return late | (lead_run_hours > info["cutoff_hours"])
 
 
 def check_masked_inputs(
@@ -281,7 +284,8 @@ def check_design_columns(
     """
     init = pl.read_parquet(origin / "ens_native.parquet")["init_time"][0]
     stamp_hours = config["shared"]["network_lead_hours"]["run_to_stamp_hours"]
-    lead = (matrix["valid_time"] - init).dt.total_microseconds().to_numpy() / 3.6e9 - stamp_hours
+    lead_run = (matrix["valid_time"] - init).dt.total_microseconds().to_numpy() / 3.6e9
+    lead = lead_run - stamp_hours - np.where(lead_run > LAST_LEAD_RUN_HOURS, 24.0, 0.0)
     angle = 2 * math.pi * lead / 24.0
     mine = {
         "lead_sin_24h": np.sin(angle),
@@ -418,36 +422,7 @@ def check_origin(*, bundle: Path, origin: Path, config: dict, weights: dict) -> 
         stored=joined.select(names).to_numpy(),
         tolerance=CONTRACT_TOLERANCE_MW,
     )
-    check_climatology(bundle=bundle, contract=contract, names=names)
     return worst
-
-
-def check_climatology(*, bundle: Path, contract: pl.DataFrame, names: list[str]) -> None:
-    """Check that rows marked `climatology` equal the table, clipped at 0."""
-    rows = contract.filter(pl.col("source") == "climatology")
-    for series_id in rows["time_series_id"].unique().to_list():
-        table = pl.read_parquet(
-            bundle / "components" / "wind_s" / "climatology" / f"{series_id}.parquet"
-        )
-        part = rows.filter(pl.col("time_series_id") == series_id).with_columns(
-            month=pl.col("valid_time").dt.month().cast(pl.Int8),
-            half_hour=(
-                (pl.col("valid_time").dt.hour() * 2 + pl.col("valid_time").dt.minute() // 30 - 1)
-                % 48
-            ).cast(pl.Int8),
-        )
-        joined = part.join(
-            table, on=["month", "half_hour"], how="left", suffix="_table", maintain_order="left"
-        )
-        want = np.clip(
-            joined.select([f"{n}_table" for n in names]).to_numpy().astype(np.float64), 0.0, None
-        )
-        compare(
-            name=f"climatology rows of series {series_id}",
-            mine=want,
-            stored=joined.select(names).to_numpy(),
-            tolerance=1e-9,
-        )
 
 
 def main() -> None:

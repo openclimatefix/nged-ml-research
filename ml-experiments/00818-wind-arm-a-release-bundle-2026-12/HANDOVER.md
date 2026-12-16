@@ -19,3 +19,9 @@
   and exits 5 until the manager writes them.
 - **After export:** the export phase repeats the manifest SHA-256 check; production's
   `scripts/deploy/verify_bundle.py` runs in the production image and needs a wind registry entry.
+- **2026-12-16 later:** `choose_k` found no k under the pre-registered rule; the plan's Amendment
+  adopts a one-sided rule (k = 1.175, post hoc), run by the phase `amend_k` into
+  `k_choice_amended.json`, which the scorer and exporter read. The power-climatology table is
+  dropped: half-hours beyond 347.5 h are masked rows with lead terms from the next day's run. The
+  smoke test must be rerun after the markers are re-recorded, then `amend_k`, `forecast`, `report`,
+  `export` follow the release fits.

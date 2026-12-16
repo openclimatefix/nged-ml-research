@@ -7,7 +7,7 @@ masked, the fill value of each weather column), and checks the recomputation at 
 experiment 814's stored `F1_A.npy` on the first refit. The full-weather forecast `F0` is experiment
 814's stored `F0_A.npy` (k = 1.20, which is `k_full_weather`). Stage `report` scores every scenario
 once against the power climatology and experiment 811's stored forecast, and writes `report.json`.
-Both stages need `k_choice.json`, so no held-out row is read before k is fixed.
+Both stages need `k_choice_amended.json`, so no held-out row is read before k is fixed.
 
 ```bash
 PYTHONPATH=<the 00666, 00742, 00745, 00785, 00811, 00814, and 00818 folders> OMP_NUM_THREADS=1 \
@@ -44,8 +44,8 @@ STORED_TOLERANCE = 1e-6
 
 
 def read_k() -> float:
-    """Return the chosen k; raise when `k_choice.json` is absent or holds no k."""
-    path = paths.DATA_DIR / "k_choice.json"
+    """Return the chosen k; raise when `k_choice_amended.json` is absent or holds no k."""
+    path = paths.DATA_DIR / "k_choice_amended.json"
     k = json.loads(path.read_text())["k"]
     if k is None:
         msg = f"{path} holds no k"
@@ -166,7 +166,9 @@ def report_stage(*, k_masked: float, smoke: bool) -> None:  # noqa: PLR0915 - on
         "k_masked": k_masked,
         "k_full_weather": paths.K_FULL_WEATHER,
         "k_choice_at_grid_edge": bool(
-            json.loads((paths.DATA_DIR / "k_choice.json").read_text()).get("at_grid_edge", False)
+            json.loads((paths.DATA_DIR / "k_choice_amended.json").read_text()).get(
+                "at_grid_edge", False
+            )
         ),
         "scenarios": {},
     }

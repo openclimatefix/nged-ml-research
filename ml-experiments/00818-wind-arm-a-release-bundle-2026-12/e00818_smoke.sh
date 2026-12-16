@@ -77,6 +77,7 @@ timed fit GPU "${RUN[@]}" "$HERE/e00818_choose_k.py" --stage fit --epochs 2 --re
 echo '{"shift_20_minus_dev_seeds": 0.0, "smoke": true}' > "$SCRATCH/seed_shift.json"
 timed choose CPU "${RUN[@]}" "$HERE/e00818_choose_k.py" --stage choose --refits 2026-03-01 --seeds 100
 echo '{"k": 1.0, "smoke": true}' > "$SCRATCH/k_choice.json"
+cp "$SCRATCH/k_choice.json" "$SCRATCH/k_choice_amended.json"
 timed release GPU "${RUN[@]}" "$EXPS/00814-wind-network-with-missing-weather/e00814_fit.py" \
     --phase release --arm A --epochs 2 --seeds 100 --budget-seconds 3600
 timed forecast CPU "${RUN[@]}" "$HERE/e00818_score.py" --stage forecast
