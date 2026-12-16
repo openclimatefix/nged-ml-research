@@ -138,7 +138,7 @@ def loss_chart() -> alt.LayerChart:
             height=200,
             title=alt.TitleParams(
                 [
-                    f"Loss of L, fold of {LOSS_FOLD}: last validation fit, lambda {chosen_lambda:g}",
+                    f"Loss of L, fold {LOSS_FOLD}: last validation fit, lambda {chosen_lambda:g}",
                     f"Rows before {chosen['block']}; solid: training, dashed: {chosen['block']}",
                 ],
                 anchor="start",
