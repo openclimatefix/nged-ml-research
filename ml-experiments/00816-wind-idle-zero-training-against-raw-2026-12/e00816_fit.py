@@ -103,7 +103,7 @@ def zero_flagged(*, train: pl.DataFrame, refit: datetime) -> tuple[pl.DataFrame,
         .select("time_series_id", "valid_time")
         .with_columns(masked=pl.lit(value=True))
     )
-    last_flag = mask["valid_time"].max()
+    last_flag = mask.select(pl.col("valid_time").max()).item()
     limit = refit - timedelta(days=paths.ERA5_LAG_DAYS)
     if not last_flag < limit:
         msg = f"refit {refit:%Y-%m-%d}: the mask flags {last_flag}, not before {limit}"
@@ -142,7 +142,7 @@ def check_gate(*, table: pl.DataFrame, refit: datetime, stored_path: Path) -> fl
     return worst
 
 
-def main() -> None:  # noqa: PLR0915 - one linear driver
+def main() -> None:  # noqa: PLR0912, PLR0915 - one linear driver
     """Fit every refit and seed of the phase, skipping fits whose stamp matches."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--phase", choices=PHASES, required=True)
@@ -153,6 +153,7 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
     parser.add_argument("--seeds", type=int, nargs="+", help="Override the phase's seeds.")
     args = parser.parse_args()
     seeds, refits = plan(phase=args.phase)
+    empty = args.phase == "empty-mask"
     if args.refits:
         refits = tuple(datetime.fromisoformat(r).replace(tzinfo=UTC) for r in args.refits)
     if args.seeds:
@@ -176,7 +177,7 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
     mask_files = [paths.mask_path(refit=r) for r in sorted(refits)]
     stamp = paths.code_stamp(
         scripts=SCRIPTS,
-        options=f"arm=Z phase={args.phase == 'empty-mask'} epochs={args.epochs} farm={args.smoke_farm}"
+        options=f"arm=Z empty={empty} epochs={args.epochs} farm={args.smoke_farm}"
         + fitting.files_digest(files=[folder / f"{f}.parquet" for f in sites])
         + "".join(f"{p.parent.name}:{fitting.files_digest(files=[p])}" for p in mask_files),
     )
@@ -191,13 +192,13 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
         train, target, cap = data.refit_frames(
             frame=frame, sites=sites_frame, refit=refit, max_valid=max_valid
         )
-        if args.phase == "empty-mask":
+        if empty:
             flagged = 0
         else:
             train, flagged = zero_flagged(train=train, refit=refit)
         last_train = train.select(pl.col("valid_time").max()).item()
         for seed in seeds:
-            folder_out = paths.fit_dir(empty=args.phase == "empty-mask")
+            folder_out = paths.fit_dir(empty=empty)
             path = folder_out / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
             if not paths.claim(path=path, stamp=stamp):
                 continue
@@ -209,10 +210,7 @@ def main() -> None:  # noqa: PLR0915 - one linear driver
                 )
                 sys.exit(paths.BUDGET_EXIT_CODE)
             fit_started = time.time()
-            state_path = (
-                paths.model_dir(empty=args.phase == "empty-mask")
-                / f"wind_S_Z_{refit:%Y-%m-%d}_seed{seed}.pt"
-            )
+            state_path = paths.model_dir(empty=empty) / f"wind_S_Z_{refit:%Y-%m-%d}_seed{seed}.pt"
             fraction, history, state_tmp = e745.fit_and_predict(
                 state_path=state_path,
                 train=train,

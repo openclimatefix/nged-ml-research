@@ -1,17 +1,21 @@
 # ruff: noqa: E402
 """Choose arm Z's widening constant on the development refits, then score the held-out block once.
 
-- `--stage gates`: the read-out gate (experiment 784's stored arm Z network, refit 2026-06-01,
-  seed 100, read at k = 1 and cap 1.0, against its stored table to 1e-4 MW) and the leakage checks
-  of every arm Z refit. The refit gate is `e00816_fit.py --phase gate`.
+- `--stage gates`: gate G3 (the read-out: experiment 784's stored arm Z network, refit 2026-06-01,
+  seed 100, read at k = 1 and cap 1.0, against its stored table to 1e-4 MW), G4 (arm R's read-out
+  reproduces experiment 811's pooled held-out numbers, which reads only arm R), and G5 (leakage).
+  G1 and G2 are `e00816_fit.py --phase gate` and `--phase empty-mask`.
+- `--stage power-check`: the matched contrast on the development refits, written once before the
+  held-out block opens, with the half-width that the verdict map reads.
 - `--stage choose-k`: reads the eight development refits' 20-seed means of arm Z at every k on
   experiment 811's grid and writes `k_choice_z.json` with the smallest k that reaches 91.5% of
   readings clipped at 0 inside the band and at most 0.8% above q99. Written once.
 - `--stage held-out`: scores the five held-out refits once, for arm R (experiment 811's networks)
-  at k = 1.00 and 1.20, and for arm Z at k = 1.00, 1.20, and its own k, against three targets:
+  at k = 1.00 and 1.20, and for arm Z at k = 1.00, 1.20, and its own k, against four targets:
   RAW (the reading over `new_mw`, unclipped), CLIPPED (RAW clipped at 0, experiment 811's verdict
   target), and CLEANED-ZERO (experiment 784's target: flagged half-hours at or below the farm's
-  idle-band 95% value set to 0, `outage_suspected` half-hours dropped). Writes
+  idle-band 95% value set to 0, `outage_suspected` half-hours dropped, rows up to M_final's last
+  ERA5 hour), and RAW_NONNEG (RAW on the rows whose reading is at least 0). Writes
   `held_out_report.json`, the rows, and the forecasts.
 - `--stage smoke`: scores one development refit from smoke fits, validation rows only.
 """
@@ -120,7 +124,9 @@ def leakage() -> dict[str, dict[str, object]]:
         train, _, _ = data.refit_frames(frame=frame, sites=sites_frame, refit=refit)
         last_valid = train.select(pl.col("valid_time").max()).item()
         last_stamp = train.select(pl.col("power_fcst_init_time").max()).item()
-        last_flag = pl.read_parquet(paths.mask_path(refit=refit))["valid_time"].max()
+        last_flag = (
+            pl.read_parquet(paths.mask_path(refit=refit)).select(pl.col("valid_time").max()).item()
+        )
         found[f"{refit:%Y-%m-%d}"] = {
             "latest_training_valid_time": str(last_valid),
             "latest_training_run_stamp": str(last_stamp),
@@ -128,6 +134,34 @@ def leakage() -> dict[str, dict[str, object]]:
             "ok": bool(last_valid < refit and last_stamp < refit and last_flag < refit),
         }
     return found
+
+
+def interpolated_k(*, development: dict[str, dict[str, float]]) -> float:
+    """Return the k at which the development shares meet experiment 811's two targets exactly.
+
+    The coverage target (at least 91.5% of clipped readings inside the band) and the q99 target (at
+    most 0.8% above q99) are each met at the k where the straight line between the two grid points
+    that bracket the target crosses it. The result is the larger of the two, so both hold.
+
+    Args:
+        development: The development shares at each grid k, keyed by the k's two-decimal string
+            (`inside` and `above_q99` for each).
+
+    Returns:
+        The interpolated k, between the first and last grid points.
+    """
+    grid = sorted(float(k) for k in development)
+    inside = np.array([development[f"{k:.2f}"]["inside"] for k in grid])
+    above = np.array([development[f"{k:.2f}"]["above_q99"] for k in grid])
+    k_cov = float(np.interp(common_811.K_TARGET_COVERAGE, inside, grid))
+    k_q99 = float(np.interp(common_811.K_TARGET_ABOVE_Q99, above[::-1], grid[::-1]))
+    return round(max(k_cov, k_q99), 4)
+
+
+def r_interpolated_k() -> float:
+    """Return arm R's interpolated k from experiment 811's development table."""
+    choice = json.loads((paths.EXP811_DIR / "k_choice.json").read_text())
+    return interpolated_k(development=choice["development"])
 
 
 def choose_k_z() -> dict[str, object]:
@@ -182,9 +216,12 @@ def choose_k_z() -> dict[str, object]:
     if chosen is None:
         msg = "no k reaches 91.5% inside the band and at most 0.8% above q99; ask the manager"
         raise RuntimeError(msg)
+    development = {f"{k:.2f}": vars(m) for k, m in by_k.items()}
     return {
         "k": chosen,
-        "development": {f"{k:.2f}": vars(m) for k, m in by_k.items()},
+        "k_interpolated": interpolated_k(development=development),
+        "k_interpolated_arm_r": r_interpolated_k(),
+        "development": development,
         "basis": "20-seed mean, cap 1.025, readings clipped at 0, 8 development refits",
     }
 
@@ -232,25 +269,68 @@ def distance_contrast(
     return [float(point), float(np.percentile(stat, 2.5)), float(np.percentile(stat, 97.5))]
 
 
-def verdict(*, contrast: list[float], guards_hold: bool, gates_passed: bool) -> str:
-    """Return the pre-registered verdict, in the plan's order (contrast in points, not shares)."""
+def verdict(  # noqa: PLR0911 - one return per line of the pre-registered map
+    *,
+    contrast: list[float],
+    r_distance_points: float,
+    guards_hold: bool,
+    gates_passed: bool,
+    half_width_points: float,
+) -> tuple[str, str]:
+    """Return the pre-registered verdict word and the line of the map that gave it.
+
+    Args:
+        contrast: The deciding contrast `[point, low, high]`: arm Z's distance of the share of raw
+            readings inside the band from 90%, minus arm R's, in shares of rows.
+        r_distance_points: Arm R's own distance from 90% at the deciding setting, in points.
+        guards_hold: Whether guards (a) to (d) hold for arm Z at its own k.
+        gates_passed: Whether gates G1 to G5 passed.
+        half_width_points: The development power check's half-width, in points.
+
+    Returns:
+        The verdict word and a short reason. A half-width above the threshold means that a
+        difference of that size is not resolvable, so `supported` and `refuted` then need an
+        interval wholly beyond the threshold on its side of zero.
+    """
     if not gates_passed:
-        return "invalid"
+        return "invalid", "a gate failed"
     point, low, high = (100.0 * c for c in contrast)
     limit = paths.PRIMARY_THRESHOLD_POINTS
-    if point >= limit and low > 0.0:
-        return "refuted"
+    if r_distance_points < limit:
+        return "inconclusive", "no headroom: arm R is already within 0.5 points of 90%"
+    resolvable = half_width_points <= limit
+    if point >= limit and low > (0.0 if resolvable else limit):
+        return "refuted", "arm Z is further from 90% by at least 0.5 points"
     if not guards_hold:
-        return "not supported"
-    if point <= -limit and high < 0.0:
-        return "supported"
+        return "not supported", "a guard failed"
+    if low > 0.0:
+        return "not supported", "arm Z is further from 90%, by less than 0.5 points"
+    if point <= -limit and high < (0.0 if resolvable else -limit):
+        return "supported", "arm Z is closer to 90% by at least 0.5 points"
     if high < 0.0 and point < 0.0:
-        return "small gain"
-    return "inconclusive"
+        return "small gain", "arm Z is closer to 90% by less than 0.5 points"
+    return "inconclusive", "the interval includes zero"
+
+
+def block_upper_bound(*, values: np.ndarray, blocks: np.ndarray, seed: int = 816) -> float:
+    """Return the one-sided 95% upper bound of the mean of `values`, resampling whole blocks."""
+    ids, inverse = np.unique(blocks, return_inverse=True)
+    sums = np.bincount(inverse, weights=values)
+    counts = np.bincount(inverse).astype(float)
+    rng = np.random.default_rng(seed)
+    draws = rng.integers(0, len(ids), size=(N_RESAMPLES, len(ids)))
+    means = sums[draws].sum(axis=1) / counts[draws].sum(axis=1)
+    return float(np.percentile(means, 95))
+
+
+def pinball_q99(*, actual: np.ndarray, forecast: np.ndarray) -> np.ndarray:
+    """Return each row's pinball loss at q99, in points of capacity."""
+    diff = actual - forecast[:, scoring.Q99]
+    return 100.0 * np.maximum(0.99 * diff, -0.01 * diff)
 
 
 def m_final_flags(*, rows: pl.DataFrame) -> pl.DataFrame:
-    """Return `rows` with `flagged`, `outage`, and `cleaned_mw` from experiment 784's M_final."""
+    """Return `rows` with `flagged`, `outage`, and `cleaned` (MW) from experiment 784's M_final."""
     mask, idle = score784.m_final()
     actuals = score784.actuals(mask=mask, idle=idle).select(
         "time_series_id", "valid_time", "flagged", "outage", "cleaned"
@@ -260,12 +340,22 @@ def m_final_flags(*, rows: pl.DataFrame) -> pl.DataFrame:
     return joined.with_columns(pl.col("time_series_id").cast(rows["time_series_id"].dtype))
 
 
-def collect(*, k_z: float, smoke: bool = False) -> tuple[pl.DataFrame, dict[str, np.ndarray]]:
-    """Return the scored rows (with the three targets) and each forecast's (rows, 13) fractions."""
+def collect(
+    *, refits: tuple[datetime, ...], dev: bool, wanted: dict[str, tuple[str, float]]
+) -> tuple[pl.DataFrame, dict[str, np.ndarray]]:
+    """Return the scored rows with the three targets and each wanted forecast's (rows, 13) array.
+
+    Args:
+        refits: The refits to score.
+        dev: Whether the rows are development rows (valid times before 2026-07-01) or held-out.
+        wanted: Forecast name to (arm, k), where the arm is `R` or `Z`.
+
+    Returns:
+        The rows, with `raw` and `cleaned_zero` as fractions of `new_mw`, and the forecasts.
+    """
     sites_frame = wind_sites().sort("site")
     sites = sites_frame["site"].to_list()
     frame = data.load_cases(sites=sites_frame, folder=common_811.features_dir(inputs="WS"))
-    refits = (paths.DEV_REFITS[4],) if smoke else paths.HELD_OUT_REFITS
     pieces: list[pl.DataFrame] = []
     forecasts: dict[str, list[np.ndarray]] = {}
     for refit in refits:
@@ -273,50 +363,20 @@ def collect(*, k_z: float, smoke: bool = False) -> tuple[pl.DataFrame, dict[str,
             frame=frame,
             sites=sites_frame,
             refit=refit,
-            end=paths.DEV_END if smoke else paths.HELD_OUT_END,
-            dev=smoke,
+            end=paths.DEV_END if dev else paths.HELD_OUT_END,
+            dev=dev,
         )
         new_mw = calibration.new_mw_of(rows=rows, cap=cap)
-        seeds = (
-            tuple(
-                sorted(
-                    int(p.stem.split("seed")[1])
-                    for p in paths.model_dir().glob(f"wind_S_Z_{refit:%Y-%m-%d}_seed*.pt")
-                )
+        for name, (arm, k) in wanted.items():
+            seeds = paths.SEEDS if "E00816_DATA_DIR" not in os.environ else smoke_seeds(refit=refit)
+            values = forecast(
+                arm=arm,
+                rows=rows,
+                refit=refit,
+                sites=sites,
+                k=k,
+                seeds=common_811.SEEDS if arm == "R" else seeds,
             )
-            if smoke
-            else paths.SEEDS
-        )
-        out = (
-            {
-                "R_k1": forecast(
-                    arm="R", rows=rows, refit=refit, sites=sites, k=1.0, seeds=common_811.SEEDS
-                ),
-                "R_k120": forecast(
-                    arm="R",
-                    rows=rows,
-                    refit=refit,
-                    sites=sites,
-                    k=paths.R_K,
-                    seeds=common_811.SEEDS,
-                ),
-                "Z_k1": forecast(arm="Z", rows=rows, refit=refit, sites=sites, k=1.0, seeds=seeds),
-                "Z_k120": forecast(
-                    arm="Z", rows=rows, refit=refit, sites=sites, k=paths.R_K, seeds=seeds
-                ),
-                "Z_kown": forecast(
-                    arm="Z", rows=rows, refit=refit, sites=sites, k=k_z, seeds=seeds
-                ),
-            }
-            if not smoke
-            else {
-                "Z_k1": forecast(arm="Z", rows=rows, refit=refit, sites=sites, k=1.0, seeds=seeds),
-                "Z_kown": forecast(
-                    arm="Z", rows=rows, refit=refit, sites=sites, k=k_z, seeds=seeds
-                ),
-            }
-        )
-        for name, values in out.items():
             forecasts.setdefault(name, []).append(values)
         flagged = m_final_flags(rows=rows)
         pieces.append(
@@ -337,31 +397,142 @@ def collect(*, k_z: float, smoke: bool = False) -> tuple[pl.DataFrame, dict[str,
     return pl.concat(pieces), {name: np.concatenate(parts) for name, parts in forecasts.items()}
 
 
-def held_out() -> None:
+def smoke_seeds(*, refit: datetime) -> tuple[int, ...]:
+    """Return the seeds that a smoke run fitted at a refit (arm Z, scratch folder)."""
+    return tuple(
+        sorted(
+            int(p.stem.split("seed")[1])
+            for p in paths.model_dir().glob(f"wind_S_Z_{refit:%Y-%m-%d}_seed*.pt")
+        )
+    )
+
+
+def inside_of(*, actual: np.ndarray, fcst: np.ndarray) -> np.ndarray:
+    """Return whether each reading is inside the 5-95% band."""
+    return ~((actual < fcst[:, scoring.Q05]) | (actual > fcst[:, scoring.Q95]))
+
+
+def week_blocks_of(*, rows: pl.DataFrame) -> np.ndarray:
+    """Return each row's week block of valid time."""
+    return scoring.week_blocks(
+        valid_days=rows["valid_time"].dt.epoch("d").to_numpy().astype(np.int64)
+    )
+
+
+def r_reproduction() -> dict[str, object]:
+    """Gate G4: arm R reproduces experiment 811's pooled held-out numbers at k 1.2 and 1.0."""
+    stored = json.loads((paths.EXP811_DIR / "held_out_report.json").read_text())["arms"]
+    rows, forecasts = collect(
+        refits=paths.HELD_OUT_REFITS,
+        dev=False,
+        wanted={"R_k1": ("R", 1.0), "R_k120": ("R", paths.R_K)},
+    )
+    found: dict[str, object] = {}
+    worst = 0.0
+    for name, key in (("R_k120", "widened"), ("R_k1", "unwidened")):
+        raw = rows["raw"].to_numpy()
+        mine = summarise(
+            actual=raw, fcst=forecasts[name], select=np.ones(rows.height, dtype=bool), clip=True
+        )
+        mine_raw = summarise(
+            actual=raw, fcst=forecasts[name], select=np.ones(rows.height, dtype=bool), clip=False
+        )
+        theirs = stored[key]["pooled"]
+        diffs = {
+            "rows": abs(mine["rows"] - theirs["rows"]),
+            "inside": abs(mine["inside"] - theirs["inside"]),
+            "above_q99": abs(mine["above_q99"] - theirs["above_q99"]),
+            "inside_raw": abs(mine_raw["inside"] - theirs["inside_raw_reading"]),
+            "quantile_score": abs(mine_raw["quantile_score"] - theirs["quantile_score"]),
+        }
+        worst = max(worst, *diffs.values())
+        found[name] = {"mine": mine, "mine_raw": mine_raw, "differences": diffs}
+    found["largest_difference"] = worst
+    found["passed"] = worst <= R_REPRODUCTION_TOLERANCE
+    return found
+
+
+R_REPRODUCTION_TOLERANCE: Final[float] = 1e-4
+"""Arm R's shares and score must match experiment 811's stored values to this much (shares are
+fractions, the score is in points of capacity); the rows must match exactly."""
+
+
+def power_check() -> dict[str, object]:
+    """Return the deciding contrast on the development refits, before the held-out block opens."""
+    choice = json.loads((paths.DATA_DIR / "k_choice_z.json").read_text())
+    rows, forecasts = collect(
+        refits=paths.DEV_REFITS,
+        dev=True,
+        wanted={
+            "R_kown": ("R", float(choice["k_interpolated_arm_r"])),
+            "Z_kown": ("Z", float(choice["k_interpolated"])),
+            "R_k1": ("R", 1.0),
+            "Z_k1": ("Z", 1.0),
+        },
+    )
+    raw = rows["raw"].to_numpy()
+    blocks = week_blocks_of(rows=rows)
+    out: dict[str, object] = {"rows": rows.height}
+    for label in ("kown", "k1"):
+        contrast = distance_contrast(
+            inside_r=inside_of(actual=raw, fcst=forecasts[f"R_{label}"]),
+            inside_z=inside_of(actual=raw, fcst=forecasts[f"Z_{label}"]),
+            blocks=blocks,
+        )
+        if label == "kown":
+            first = contrast
+        out[label] = {
+            "z_minus_r_distance_from_90": contrast,
+            "half_width_points": 100.0 * (contrast[2] - contrast[1]) / 2.0,
+        }
+    half_width = 100.0 * (first[2] - first[1]) / 2.0
+    out["half_width_points"] = half_width
+    out["resolvable"] = half_width <= paths.PRIMARY_THRESHOLD_POINTS
+    return out
+
+
+def held_out() -> None:  # noqa: PLR0915 - one linear report
     """Score the held-out block once and write `held_out_report.json`."""
     out = paths.DATA_DIR / "held_out_report.json"
     if out.exists():
         msg = f"{out} exists; the held-out block is scored once"
         raise FileExistsError(msg)
-    k_z = float(json.loads((paths.DATA_DIR / "k_choice_z.json").read_text())["k"])
+    choice = json.loads((paths.DATA_DIR / "k_choice_z.json").read_text())
+    k_z = float(choice["k_interpolated"])
+    k_r = float(choice["k_interpolated_arm_r"])
     gate = json.loads((paths.DATA_DIR / "gates.json").read_text())
-    gates_passed = bool(gate["passed"])
+    power = json.loads((paths.DATA_DIR / "power_check.json").read_text())
     sites_frame = wind_sites().sort("site")
     labels = report_811.farm_labels(sites_frame=sites_frame)
-    rows, forecasts = collect(k_z=k_z)
-    keep = {"raw": np.ones(rows.height, dtype=bool)}
+    rows, forecasts = collect(
+        refits=paths.HELD_OUT_REFITS,
+        dev=False,
+        wanted={
+            "R_k1": ("R", 1.0),
+            "R_k120": ("R", paths.R_K),
+            "R_kown": ("R", k_r),
+            "Z_k1": ("Z", 1.0),
+            "Z_k120": ("Z", paths.R_K),
+            "Z_kown": ("Z", k_z),
+        },
+    )
+    raw = rows["raw"].to_numpy()
+    covered = (rows["valid_time"] <= paths.M_FINAL_END).to_numpy()
     outage = rows["outage"].fill_null(value=False).to_numpy()
-    keep["clipped"] = keep["raw"]
-    keep["cleaned_zero"] = ~outage
+    keep = {
+        "raw": np.ones(rows.height, dtype=bool),
+        "clipped": np.ones(rows.height, dtype=bool),
+        "raw_nonneg": raw >= 0.0,
+        "cleaned_zero": covered & ~outage,
+    }
     actual_of = {
-        "raw": rows["raw"].to_numpy(),
-        "clipped": rows["raw"].to_numpy(),
+        "raw": raw,
+        "clipped": raw,
+        "raw_nonneg": raw,
         "cleaned_zero": rows["cleaned_zero"].to_numpy(),
     }
-    clip_of = {"raw": False, "clipped": True, "cleaned_zero": False}
-    blocks = scoring.week_blocks(
-        valid_days=rows["valid_time"].dt.epoch("d").to_numpy().astype(np.int64)
-    )
+    clip_of = {"raw": False, "clipped": True, "raw_nonneg": False, "cleaned_zero": False}
+    blocks = week_blocks_of(rows=rows)
     bands = rows["band"].to_numpy()
     flagged = rows["flagged"].fill_null(value=False).to_numpy()
     slices: dict[str, np.ndarray] = {"pooled": np.ones(rows.height, dtype=bool)}
@@ -371,9 +542,26 @@ def held_out() -> None:
         slices[f"month_{month}"] = (rows["month"] == month).to_numpy()
     for site, label in labels.items():
         slices[f"farm_{label}"] = (rows["site"] == site).to_numpy()
-    slices["flagged"] = flagged
-    slices["unflagged"] = ~flagged
-    report: dict[str, Any] = {"k_z": k_z, "k_r": paths.R_K, "gates": gate, "forecasts": {}}
+    slices["flagged_m_final"] = flagged & covered
+    slices["unflagged_m_final"] = ~flagged & covered
+    report: dict[str, Any] = {
+        "k_z": k_z,
+        "k_r": k_r,
+        "gates": gate,
+        "power_check": power,
+        "rows": rows.height,
+        "rows_cleaned_zero_target": int(keep["cleaned_zero"].sum()),
+        "rows_after_m_final_end": int((~covered).sum()),
+        "rows_outage_dropped": int((covered & outage).sum()),
+        "negative_readings": {
+            "pooled": float((raw < 0).mean()),
+            **{
+                f"farm_{label}": float((raw[(rows["site"] == site).to_numpy()] < 0).mean())
+                for site, label in labels.items()
+            },
+        },
+        "forecasts": {},
+    }
     for name, fcst in forecasts.items():
         report["forecasts"][name] = {
             target: {
@@ -385,47 +573,67 @@ def held_out() -> None:
                 )
                 for label, sel in slices.items()
             }
-            for target in TARGETS
+            for target in keep
         }
-    raw = actual_of["raw"]
-    inside = {
-        name: ~((raw < fcst[:, scoring.Q05]) | (raw > fcst[:, scoring.Q95]))
-        for name, fcst in forecasts.items()
-    }
-    contrast = distance_contrast(
-        inside_r=inside["R_k120"], inside_z=inside["Z_kown"], blocks=blocks
-    )
-    report["primary_contrast_distance_from_90_z_minus_r"] = contrast
-    clipped = report["forecasts"]["Z_kown"]["clipped"]
-    score_gap = (
-        report["forecasts"]["Z_kown"]["raw"]["pooled"]["quantile_score"]
-        - report["forecasts"]["R_k120"]["raw"]["pooled"]["quantile_score"]
-    )
-    guards = {
-        "above_q99_at_most_1pct": clipped["pooled"]["above_q99"] <= paths.GUARD_ABOVE_Q99,
-        "every_band_inside_at_least_88pct": all(
-            clipped[f"band_{b}"]["inside"] >= paths.GUARD_BAND_INSIDE for b in range(4)
+    inside = {name: inside_of(actual=raw, fcst=fcst) for name, fcst in forecasts.items()}
+    contrasts = {
+        "own_interpolated_k_deciding": distance_contrast(
+            inside_r=inside["R_kown"], inside_z=inside["Z_kown"], blocks=blocks
         ),
-        "score_gap_points": score_gap,
-        "score_gap_at_most_0_05": score_gap <= paths.GUARD_SCORE_POINTS,
+        "matched_k1": distance_contrast(
+            inside_r=inside["R_k1"], inside_z=inside["Z_k1"], blocks=blocks
+        ),
+        "matched_k120": distance_contrast(
+            inside_r=inside["R_k120"], inside_z=inside["Z_k120"], blocks=blocks
+        ),
+    }
+    report["contrasts_distance_from_90_z_minus_r"] = contrasts
+    zk = report["forecasts"]["Z_kown"]
+    score_gap = (
+        zk["raw"]["pooled"]["quantile_score"]
+        - report["forecasts"]["R_kown"]["raw"]["pooled"]["quantile_score"]
+    )
+    harm = pinball_q99(actual=raw, forecast=forecasts["Z_kown"]) - pinball_q99(
+        actual=raw, forecast=forecasts["R_k120"]
+    )
+    harm_bound = block_upper_bound(values=harm, blocks=blocks)
+    guards = {
+        "a_above_q99_clipped_at_most_1pct": zk["clipped"]["pooled"]["above_q99"]
+        <= paths.GUARD_ABOVE_Q99,
+        "b_every_band_inside_clipped_at_least_88pct": all(
+            zk["clipped"][f"band_{b}"]["inside"] >= paths.GUARD_BAND_INSIDE for b in range(4)
+        ),
+        "c_raw_score_gap_points": score_gap,
+        "c_holds": score_gap <= paths.GUARD_SCORE_POINTS,
+        "d_q99_pinball_harm_raw_mean_points": float(harm.mean()),
+        "d_q99_pinball_harm_raw_upper_bound_points": harm_bound,
+        "d_holds": harm_bound <= paths.GUARD_Q99_PINBALL_POINTS,
     }
     report["guards"] = guards
     guards_hold = bool(
-        guards["above_q99_at_most_1pct"]
-        and guards["every_band_inside_at_least_88pct"]
-        and guards["score_gap_at_most_0_05"]
+        guards["a_above_q99_clipped_at_most_1pct"]
+        and guards["b_every_band_inside_clipped_at_least_88pct"]
+        and guards["c_holds"]
+        and guards["d_holds"]
     )
-    report["verdict"] = verdict(
-        contrast=contrast, guards_hold=guards_hold, gates_passed=gates_passed
+    r_inside = report["forecasts"]["R_kown"]["raw"]["pooled"]["inside"]
+    word, reason = verdict(
+        contrast=contrasts["own_interpolated_k_deciding"],
+        r_distance_points=100.0 * abs(r_inside - paths.NOMINAL_INSIDE),
+        guards_hold=guards_hold,
+        gates_passed=bool(gate["passed"]),
+        half_width_points=float(power["half_width_points"]),
     )
+    report["verdict"] = word
+    report["verdict_reason"] = reason
     out.write_text(json.dumps(report, indent=2, default=float))
     scored = paths.DATA_DIR / "scored"
     scored.mkdir(parents=True, exist_ok=True)
     rows.write_parquet(scored / "rows.parquet")
     for name, values in forecasts.items():
         np.save(scored / f"{name}.npy", values)
-    print(f"primary contrast (Z minus R, distance of raw share inside from 90%): {contrast}")
-    print(f"guards: {guards}\nverdict: {report['verdict']}", flush=True)
+    print(f"contrasts (Z minus R, distance of raw share inside from 90%): {contrasts}")
+    print(f"guards: {guards}\nverdict: {word} ({reason})", flush=True)
 
 
 def smoke() -> None:
@@ -433,28 +641,39 @@ def smoke() -> None:
     if "E00816_DATA_DIR" not in os.environ:
         msg = "the smoke stage needs E00816_DATA_DIR set"
         raise RuntimeError(msg)
-    rows, forecasts = collect(k_z=1.2, smoke=True)
-    blocks = scoring.week_blocks(
-        valid_days=rows["valid_time"].dt.epoch("d").to_numpy().astype(np.int64)
+    refit = paths.DEV_REFITS[4]
+    rows, forecasts = collect(
+        refits=(refit,), dev=True, wanted={"Z_k1": ("Z", 1.0), "Z_k120": ("Z", paths.R_K)}
     )
     raw = rows["raw"].to_numpy()
-    inside = {
-        n: ~((raw < f[:, scoring.Q05]) | (raw > f[:, scoring.Q95])) for n, f in forecasts.items()
-    }
-    contrast = distance_contrast(inside_r=inside["Z_k1"], inside_z=inside["Z_kown"], blocks=blocks)
+    blocks = week_blocks_of(rows=rows)
+    contrast = distance_contrast(
+        inside_r=inside_of(actual=raw, fcst=forecasts["Z_k1"]),
+        inside_z=inside_of(actual=raw, fcst=forecasts["Z_k120"]),
+        blocks=blocks,
+    )
     print("smoke contrast (a path test only):", contrast)
-    print("smoke verdict map:", verdict(contrast=contrast, guards_hold=True, gates_passed=True))
+    print(
+        "smoke verdict map:",
+        verdict(
+            contrast=contrast,
+            r_distance_points=3.0,
+            guards_hold=True,
+            gates_passed=True,
+            half_width_points=0.1,
+        ),
+    )
+    harm = pinball_q99(actual=raw, forecast=forecasts["Z_k120"]) - pinball_q99(
+        actual=raw, forecast=forecasts["Z_k1"]
+    )
+    print("smoke q99 harm upper bound:", block_upper_bound(values=harm, blocks=blocks))
+    outage = rows["outage"].fill_null(value=False).to_numpy()
     for name, fcst in forecasts.items():
-        for target, act, clip in (
-            ("raw", rows["raw"].to_numpy(), False),
-            ("clipped", rows["raw"].to_numpy(), True),
-            ("cleaned_zero", rows["cleaned_zero"].to_numpy(), False),
+        for target, act, clip, sel in (
+            ("raw", raw, False, np.ones(rows.height, dtype=bool)),
+            ("clipped", raw, True, np.ones(rows.height, dtype=bool)),
+            ("cleaned_zero", rows["cleaned_zero"].to_numpy(), False, ~outage),
         ):
-            sel = (
-                np.ones(rows.height, dtype=bool)
-                if target != "cleaned_zero"
-                else ~rows["outage"].fill_null(value=False).to_numpy()
-            )
             print(name, target, summarise(actual=act, fcst=fcst, select=sel, clip=clip))
         if not (np.diff(fcst, axis=1) >= 0).all() or not np.isfinite(fcst).all():
             msg = "a smoke forecast is unsorted or not finite"
@@ -465,28 +684,43 @@ def main() -> None:
     """Run the chosen stage."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--stage", choices=("gates", "choose-k", "held-out", "smoke"), required=True
+        "--stage", choices=("gates", "choose-k", "power-check", "held-out", "smoke"), required=True
     )
     args = parser.parse_args()
     paths.DATA_DIR.mkdir(parents=True, exist_ok=True)
     if args.stage == "gates":
         worst = readout_gate()
         found = leakage()
-        passed = all(entry["ok"] for entry in found.values())
-        refit_gate = (paths.fit_dir() / "refit=2026-06-01_seed=100.parquet").exists()
+        reproduction = r_reproduction()
+        fit_gates = {
+            "G1_refit_gate_fit_exists": (
+                paths.fit_dir() / "refit=2026-06-01_seed=100.parquet"
+            ).exists(),
+            "G2_empty_mask_fit_exists": (
+                paths.fit_dir(empty=True) / "refit=2026-06-01_seed=100.parquet"
+            ).exists(),
+        }
+        passed = bool(
+            all(entry["ok"] for entry in found.values())
+            and all(fit_gates.values())
+            and reproduction["passed"]
+        )
         (paths.DATA_DIR / "gates.json").write_text(
             json.dumps(
                 {
-                    "readout_largest_difference_mw": worst,
-                    "refit_gate_fit_exists": refit_gate,
-                    "leakage": found,
-                    "passed": bool(passed and refit_gate),
+                    "G3_readout_largest_difference_mw": worst,
+                    "G4_r_reproduction": reproduction,
+                    "G5_leakage": found,
+                    **fit_gates,
+                    "passed": passed,
                 },
                 indent=2,
+                default=float,
             )
         )
         print(
-            f"read-out gate passed ({worst:.2e} MW); leakage ok: {passed}; refit fit: {refit_gate}"
+            f"gates: read-out {worst:.2e} MW; R reproduction "
+            f"{reproduction['passed']}; passed {passed}"
         )
     elif args.stage == "smoke":
         smoke()
@@ -498,6 +732,14 @@ def main() -> None:
         choice = choose_k_z()
         out.write_text(json.dumps(choice, indent=2))
         print(f"chosen k = {choice['k']}", flush=True)
+    elif args.stage == "power-check":
+        out = paths.DATA_DIR / "power_check.json"
+        if out.exists():
+            msg = f"{out} exists; the power check runs once"
+            raise FileExistsError(msg)
+        result = power_check()
+        out.write_text(json.dumps(result, indent=2, default=float))
+        print(f"power check: {result}", flush=True)
     else:
         held_out()
 

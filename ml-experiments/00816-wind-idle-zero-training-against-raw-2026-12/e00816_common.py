@@ -54,7 +54,7 @@ GUARD_SCORE_POINTS: Final[float] = 0.05
 GUARD_Q99_PINBALL_POINTS: Final[float] = 0.05
 NOMINAL_INSIDE: Final[float] = 0.90
 R_K: Final[float] = 1.20
-"""Arm R's widening constant, chosen by experiment 811 and read from its `k_choice.json`."""
+"""Arm R's shipped widening constant (experiment 811), the matched comparison point k = 1.20."""
 
 claim = base.claim
 code_stamp = base.code_stamp

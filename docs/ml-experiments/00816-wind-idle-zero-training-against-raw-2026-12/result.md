@@ -132,8 +132,8 @@ experiment finishes.
   after the refit gate reproduces seed 100 at 2026-06-01.
 - **Compute.** 2 gate fits (the refit gate and the empty-mask control), 120 development fits, 100
   held-out fits: 222 fits at about 58 seconds is 3.6 GPU-process-hours. The gate fit is timed first,
-  and the estimate is redone if one fit takes over 90 seconds. Stop line 6.5, warn 5.5. Cores 26 to 31, one thread per process, at most
-  two GPU processes while the GPU is light. `MemoryMax=16G`.
+  and the estimate is redone if one fit takes over 90 seconds. Stop line 6.5, warn 5.5. Cores 26
+  to 31, one thread per process, at most two GPU processes while the GPU is light. `MemoryMax=16G`.
 - **Standing practices followed.** Monthly refits; cleaned data from `scan_power`; networks saved
   to the data folder; stored forecasts reused; tails reported; example forecasts plotted;
   generators anonymised: the example-forecast chart shows normalised power with no dates and the
