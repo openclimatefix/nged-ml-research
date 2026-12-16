@@ -213,6 +213,57 @@ when weather is present, and uses uncalibrated arm A when the weather run is mis
 supports the second half of that design on the decisive months, and the confirmatory month does
 not repeat it.
 
+## Figures and table
+
+**The uncalibrated arm A has a band 1.6 to 1.8 times wider on whole-run-missing rows than on
+full-weather rows, and it holds about 91% of readings at every lead day.** The table gives, for each
+lead day, the share of readings inside the 5% to 95% band and the mean band width (q95 minus q05) in
+points of the capacity scale, over the 14 decisive months. "Whole run missing" means that the
+whole ensemble weather forecast of the run is replaced by the arm's stand-in. The last column is
+the calibrated forecast of stage 2.
+
+| Lead day | Rows | Inside, full weather (%) | Inside, whole run missing (%) | Inside, fallback (%) | Below q01, whole run missing (%) | Above q99, whole run missing (%) | Width, full weather (points) | Width, whole run missing (points) | Inside, calibrated whole run missing (%) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 56,807 | 81.6 | 91.4 | 85.2 | 1.4 | 0.6 | 27.8 | 49.1 | 85.9 |
+| 2 | 56,770 | 79.8 | 91.3 | 85.2 | 1.4 | 0.6 | 27.9 | 49.1 | 85.9 |
+| 3 | 56,741 | 77.2 | 91.3 | 85.2 | 1.4 | 0.6 | 27.9 | 49.1 | 85.9 |
+| 4 | 56,667 | 75.2 | 91.3 | 85.1 | 1.4 | 0.6 | 28.3 | 49.1 | 85.9 |
+| 5 | 56,611 | 73.3 | 91.3 | 85.2 | 1.4 | 0.6 | 28.6 | 49.0 | 85.8 |
+| 6 | 56,564 | 71.7 | 91.2 | 85.2 | 1.4 | 0.6 | 29.1 | 49.0 | 85.6 |
+| 7 | 56,527 | 70.3 | 91.2 | 85.3 | 1.4 | 0.6 | 29.6 | 49.0 | 85.5 |
+| 8 | 56,497 | 69.6 | 91.2 | 85.3 | 1.4 | 0.6 | 29.9 | 49.0 | 85.4 |
+| 9 | 56,459 | 69.3 | 91.1 | 85.3 | 1.4 | 0.7 | 30.2 | 48.9 | 85.3 |
+| 10 | 56,420 | 69.4 | 91.1 | 85.4 | 1.4 | 0.7 | 30.5 | 48.9 | 85.2 |
+| 11 | 56,382 | 68.7 | 91.1 | 85.4 | 1.4 | 0.7 | 30.7 | 48.9 | 85.0 |
+| 12 | 56,348 | 69.1 | 91.1 | 85.3 | 1.4 | 0.7 | 30.9 | 48.9 | 84.7 |
+| 13 | 56,317 | 68.7 | 91.0 | 85.2 | 1.4 | 0.7 | 31.0 | 48.8 | 84.4 |
+| 14 | 56,285 | 68.2 | 90.9 | 85.1 | 1.4 | 0.7 | 31.2 | 48.8 | 84.2 |
+
+![Share inside the band and band width against lead day, uncalibrated arm A](band_by_lead_day.svg)
+
+**Figure 1: the uncalibrated arm A on rows with the whole run missing keeps its band wide and its
+coverage near 91% at every lead day.** The panels show the share of readings inside the 5% to 95%
+band and the mean band width, for full weather, 2 of 51 members, the whole run missing, and the
+fallback. The 25-member and 10-member lines are in the table of the data folder
+(`figures_numbers.json`).
+
+![Calibrated against uncalibrated arm A on whole-run-missing rows](calibrated_vs_raw_by_lead_day.svg)
+
+**Figure 2: calibration narrows the band on whole-run-missing rows and pushes coverage under 85%
+by lead day 13.** Stage 2 (exploratory), whole-run-missing rows, over the 14 decisive months.
+
+![Day-ahead and 14-day forecasts of farm W1](forecast_examples.svg)
+
+**Figure 3: forecast examples for one farm (W1, a rank label in a private order) and one run.** The
+panels show a day-ahead forecast and the 14-day horizon, with the truth, uncalibrated arm A on full
+weather and with the whole run missing, and the fallback. Times are hours after the run origin.
+
+![Training and validation loss of arms A, B, and C](loss_curves.svg)
+
+**Figure 4: training and validation loss of arms A, B, and control C** for one refit and seed
+(seed 310, the refit of 2026-10-01). Solid lines are the training loss and dashed lines are the
+validation loss on held-out weeks. The best epoch of each stored network is marked.
+
 ## Pre-registered design
 
 **The forecaster is arm A2 of experiment 795, refitted monthly on the same rows as experiments 795
