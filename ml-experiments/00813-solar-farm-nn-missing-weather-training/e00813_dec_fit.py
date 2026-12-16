@@ -15,6 +15,7 @@ December check scores (runs of 2026-11-28 onward, valid times from 2026-12-01).
 """
 
 import argparse
+import importlib
 import os
 import time
 from datetime import UTC, datetime
@@ -26,6 +27,7 @@ for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 
 import e00795_common as p795
 import e00812_a2_release as r812
+import e00812_calibrator_release as release
 import e00812_common as c812
 import e00813_common as paths
 import e00813_fit as fit
@@ -53,7 +55,9 @@ def target_frame(*, names: list[str]) -> pl.DataFrame:
 
     Returns:
         The extended tables' runs from `FIRST_TARGET_RUN` and the December tables' runs, with the
-        11 ensemble inputs and the member standard deviations.
+        11 ensemble inputs and the member standard deviations. `actual` is the live observed power
+        over the stored capacity (experiment 788's `observed_power`), as experiment 812's scorer
+        reads it, because the stored December tables stop at the day they were built.
 
     Raises:
         ValueError: If a key repeats or an ensemble input is missing.
@@ -67,6 +71,20 @@ def target_frame(*, names: list[str]) -> pl.DataFrame:
         for folder in (r812.ENS_EXTENDED_DIR, c812.DECEMBER_DIR)
     ]
     frame = pl.concat(pieces).sort("series", "init_time", "time")
+    release.ensure_import_paths()  # puts experiment 788 and its imports on the path
+    observed = importlib.import_module("e00788_decompose").observed_power()
+    observed = observed.rename({"valid_time": "time"})
+    frame = (
+        frame.rename({"actual": "stored_actual"})
+        .join(
+            observed.with_columns(pl.col("time_series_id").cast(frame.schema["time_series_id"])),
+            on=["time_series_id", "time"],
+            how="left",
+            validate="m:1",
+        )
+        .drop("stored_actual")
+        .select(TARGET_COLUMNS)
+    )
     if frame.select(pl.struct("series", "init_time", "time").is_duplicated().any()).item():
         msg = "a (series, init_time, time) key repeats across the December inputs"
         raise ValueError(msg)
