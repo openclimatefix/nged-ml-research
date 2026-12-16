@@ -20,11 +20,13 @@ size: >-
   this plan fixes it before any fit. (3) Callers: this folder's scripts, which import experiments
   666, 742, 745, 811, and 814 and production's `contracts`. (4) Touches no serving path and no
   degradation rule. (5) Changes no contract. Reviews: an Opus plan review by the manager, an Opus
-  code review, an Opus review of the fixed code, a smoke review, a review of the write-up against the
+  code review, an Opus review of the fixed code, a smoke review, a review of the write-up against
+  the
   printed report, and a prose review.
 hypothesis: >-
   H1: one widening constant k for rows whose weather is masked, chosen on development refits alone,
-  brings the 5-95% band to about 90% of readings (within 2 points, after the seed-count shift) on rows
+  brings the 5-95% band to about 90% of readings (within 2 points, after the seed-count shift) on
+  rows
   whose whole run's weather is missing, with at least 88% in every lead band and in each of three
   cut-off scenarios, at most 1.5% of readings below q01, and at most 1.0% above q99. H2: the 20
   release fits export as a bundle whose numpy-only reference check reproduces the CPU
@@ -38,14 +40,16 @@ prediction: >-
   rows (experiment 814), so the chosen k is between 0.90 and 1.10. At the chosen k, held-out
   whole-run-missing coverage is 87% to 93%, and the likeliest failure is coverage above 93%, because
   experiment 811's k = 1.20 gave 93.1% on its development block and 95.1% on its held-out block. The
-  score gaps repeat experiment 814's (full weather -0.001 points of capacity against experiment 811's
+  score gaps repeat experiment 814's (full weather -0.001 points of capacity against experiment
+  811's
   network; whole-run-missing +0.044 against the fallback), because k does not change the median.
   The reference check passes at 1e-5.
 decision_rule: >-
   Fixed before any fit. Step 1 picks k_masked on development refits (see Method). The verdict is
   `supported` when the reference check passes and all five held-out lines pass: (1) full weather
   loses at most 0.01 points of capacity against experiment 811's network (upper end of the 95%
-  interval), with the coverage and q99 differences of experiment 814's line P4; (2) whole-run-missing
+  interval), with the coverage and q99 differences of experiment 814's line P4; (2)
+  whole-run-missing
   rows score at most +0.50 points against the power climatology (upper end of the 95% interval);
   (3) on whole-run-missing rows at most 1.5% of readings fall below q01 and at most 1.0% above q99;
   (4) at least 88% of readings fall inside the band in every lead band of the whole-run-missing rows
@@ -72,14 +76,15 @@ best_arm: >-
   held-out rows, full-weather rows score 2.810 points of capacity (experiment 811's network: 2.811),
   and whole-run-masked rows score 3.559 points, with 96.7% of readings inside the 5-95% band.
 headline: >-
-  The wind network trained with missing weather is released as the bundle
+  The wind neural network trained with missing weather is exported as the release candidate bundle
   `wind/2026-12-missing-weather`, and its reference check passes. On the held-out months its band
   holds 96.7% of readings when the whole run's weather is missing, where a calibrated 90% band
   would hold 90%. The band is too wide, not too narrow, and it holds at least 96.6% in every lead
   band and cut-off scenario. Four of the five pre-registered held-out lines pass.
 lessons: >-
-  The development rule for k found no k, because the 1.0% limit on readings above q99 needs k of at
-  least 1.175 while the 2-point window around 90% needs k of at most 1.10; the one-sided amended
+  The development rule for k, the widening constant, found no k, because the 1.0% limit on readings
+  above q99 needs k of at
+  least 1.175 while the 2-point window around 90% needs k of at most 1.10. The one-sided amended
   rule was written after the development results were seen. On the held-out months the chosen
   k = 1.175 is too wide by 6.7 points, as experiment 814's k = 1.20 (96.9%) already showed, so the
   held-out block did not test the choice blind. Masked rows score 0.042 points of capacity worse
@@ -88,8 +93,9 @@ lessons: >-
   afterwards while the training loss keeps falling.
 take_home_message: >-
   The wind forecast can now be released with a rule for missing weather: when the weather forecast
-  is missing, the network treats the weather as average and widens its uncertainty band. On the
-  five months we held back, this band was too wide rather than too narrow. It held 96.7% of the
+  is missing, the neural network treats the weather as average and widens its uncertainty band. On
+  the
+  5 months we held back, this band was too wide rather than too narrow. It held 96.7% of the
   readings where a calibrated 90% band would hold 90%, in every lead band, so it errs on the safe
   side. When the weather is missing, the forecast is about as accurate as the long-run average for
   the time of year, and with full weather nothing is lost. The held-back months hold no winter, so
@@ -116,21 +122,24 @@ adopted_in: none
 ---
 
 We asked whether the wind forecast can be released with a rule for the days when part of the
-weather forecast is missing, and whether its uncertainty band stays honest then. The released
-network is one that was trained with the weather of some rows hidden: a hidden row gets a fixed
+weather forecast is missing, and whether its 5-95% uncertainty band still holds about 90% of
+readings on those days. The released neural network was trained with the weather of some rows
+hidden: a hidden row gets a fixed
 average weather value and a flag that says the weather is missing
-([experiment 814](../00814-wind-network-with-missing-weather/result.md)'s arm A). We chose how much
-to widen the band on rows with missing weather using older months only, fitted 20 networks on data
-to 2026-12-01, exported them as the bundle `wind/2026-12-missing-weather`, and scored the bundle on
-five months that none of the choices had used. The bundle's standalone check reproduced the
-networks' outputs to within 4e-6 of the capacity scale. The band holds 96.7% of the readings when
+([experiment 814](../00814-wind-network-with-missing-weather/result.md)'s arm A). The band is
+widened by multiplying each quantile's distance from the median by a constant k. We chose k for rows
+with missing weather using older months only. We then fitted 20 seeds of the neural network on data
+to 2026-12-01 and exported them as the bundle `wind/2026-12-missing-weather`. The held-out scores
+come from experiment 814's stored fits of the same design, scored with the chosen k on 5 months that
+none of the choices had used. The bundle's standalone reference check reproduced the saved states'
+outputs to within 4e-6 of the capacity scale. The band holds 96.7% of the readings when
 the weather is missing for the whole run, against a nominal 90%, so it is too wide rather than too
 narrow.
 
 **Verdict: partly supported.** Four of the five pre-registered held-out lines pass and the
 reference check passes. Only line 5 fails: the pooled share of readings inside the band, on rows
 whose whole run is missing, is 96.7% against a pre-registered window of 87% to 93%. The failing
-direction is the one the plan predicted and mapped to this verdict. **The development rule for
+direction is the direction the plan predicted and mapped to this verdict. **The development rule for
 the widening constant found no k, and the rule was amended afterwards** (see the
 [Amendment](#amendment-of-2026-12-16-the-k-rule-after-the-development-results)), so `k_masked` =
 1.175 is a post hoc choice.
@@ -153,8 +162,9 @@ better. "Inside the band" is the share of readings between the q05 and q95 forec
 | 4 | At least 88% inside the band in every lead band and cut-off scenario | lowest share 96.6% across the lead bands and the three cut-off scenarios | yes |
 | 5 | Pooled whole-run-missing coverage is 87% to 93% | 96.7% | no |
 
-The share of readings inside the band when more of each run is masked (the first figure below
-shows the same numbers). "Masked rows" are the rows whose weather is masked in the scenario;
+The share of readings inside the band when more of each run is masked (the first figure below shows
+the 0%, 25%, 50%, 75%, and 100% scenarios). "Masked rows" are the rows whose weather is masked in
+the scenario;
 a run is masked from a cut-off lead onward, or in 25%, 50%, or 75% of runs.
 
 | Scenario | Rows masked | Masked rows: inside the band | Masked rows: score | Power climatology on the same rows: score |
@@ -169,15 +179,14 @@ a run is masked from a cut-off lead onward, or in 25%, 50%, or 75% of runs.
 | Whole run masked | 100% | 96.7% | 3.559 | 3.517 |
 
 **Full-weather rows are unchanged by the release.** They hold 95.1% of readings inside the band and
-0.62% above q99, as experiment 811's network does (95.1% and 0.61%). The median forecast's mean
-absolute error is 12.1% of capacity with full weather, 15.0% on whole-run-masked rows, and 15.3%
-for the power climatology on those rows.
+0.62% above q99, as experiment 811's network does (95.1% and 0.61%).
 
 **The band is wide at every lead.** On whole-run-masked rows the share inside the band is 96.8%,
 96.8%, 96.7%, and 96.6% in the four lead bands (to 36 h, 36 to 84 h, 84 to 168 h, and beyond 168
 h, from the run's 00 UTC start), and between 96.6% and 96.8% on each of the 14 days.
 
-![Held-out share inside the 5-95% band, by the share of rows with masked weather](coverage_by_share_masked.svg)
+![Held-out share inside the 5-95% band, by the share of rows with masked
+weather](coverage_by_share_masked.svg)
 
 ![Development refits: whole-run-masked shares by widening constant k](k_choice.svg)
 
@@ -197,14 +206,15 @@ folded into its first layer (see "Caveats"). The fold changes no held-out score.
 
 - **Median forecast minus mean forecast, per farm:** not computed. The networks give 13 quantiles
   and no mean, so there is no mean forecast to compare with.
-- **Error of the median forecast beside the quantile score:** the mean absolute error of the
-  median is 12.1%, 15.0%, and 15.3% of capacity for full-weather rows, whole-run-masked rows, and
-  the power climatology, in the same order as the quantile scores (2.810, 3.559, and 3.517 points of
-  capacity). The two measures agree on the direction of every contrast.
-- **Audit triggers:** none fired. No control failed, no contrast changed sign between the two
-  measures, and no leave-one-farm-out check was run (the three farms are too few to leave one out).
-  The one result that departs from its pre-registered prediction is line 5, and the prediction
-  named it as the likeliest failure.
+- **Error of the median forecast beside the quantile score:** not computed. No committed script
+  scores the median forecast's mean absolute error, so the page quotes no such figure, and whether
+  the two measures agree on the direction of every contrast is untested.
+- **Audit triggers:** none fired. No control failed, the error of the median forecast was not
+  computed, so trigger 3 is untested, and no leave-one-farm-out check was run (the three farms are
+  too few to leave one out).
+  Two results depart from the pre-registered prediction. Line 5 failed, and the prediction named it
+  as the likeliest failure. The prediction also put the chosen k between 0.90 and 1.10, but the
+  pre-registered rule found no k, and the amended rule chose k = 1.175.
 - **Stop line:** the GPU ledger holds 1.51 GPU-process-hours (stop line 3.0).
 
 ## Answers for the wind production session
@@ -212,7 +222,7 @@ folded into its first layer (see "Caveats"). The fold changes no held-out score.
 These definitions are fixed now, and the bundle's `README.md` and manifest repeat them.
 
 - **Which half-hours count as missing.** A row (one farm, one valid time, one run) is masked unless
-  all ten weather summaries are computed from the full ensemble of the run in use. An absent run, a
+  all 10 weather summaries are computed from the full ensemble of the run in use. An absent run, a
   lead past the run's last step, a missing member, and a missing grid cell all set the indicator.
   Experiment 814 trained and tested only two patterns: the whole run masked, and every lead past a
   cut-off masked.
@@ -246,7 +256,8 @@ These definitions are fixed now, and the bundle's `README.md` and manifest repea
 - **No climatology table.** The bundle holds no power-climatology table, by the maintainer's
   decision of 2026-12-16 (relayed by the wind production session). A farm with no weather cell at
   all is not covered by this bundle.
-- **The manifest keys.** As in experiment 817's `wind/2026-12` copy: `components.wind_s.kind` (the new
+- **The manifest keys.** As in experiment 817's `wind/2026-12` copy: `components.wind_s.kind` (the
+  new
   kind `wind_farm_nn_v2`, because the input list and fill rule change, so an old loader fails loudly
   instead of reading the wrong inputs), `shared_files`, `libraries_not_applicable`, and
   `research_git.commit`. The manifest adds `components.wind_s.missing_weather` (the rule above and
@@ -260,18 +271,21 @@ These definitions are fixed now, and the bundle's `README.md` and manifest repea
 **Architecture and training (reused from experiment 814, arm A, without edits).**
 
 - The network is experiment 811's arm WS (experiment 666's mixture of three Gaussians, PCHIP wind
-  inputs, 40 epochs, 62-day stopping window, one pooled network per refit and seed), reading one more
+  inputs, 40 epochs, 62-day stopping window, one pooled network per refit and seed), reading one
+  more
   input: the indicator.
 - Every training row appears once unmasked and once with a mask drawn per run. A run is masked
   whole with probability 0.25, else every lead past a cut-off drawn from 12 to 336 hours. A masked
   row's ten summaries are the mean of each column over the fit rows.
 - The weather at each valid time is the ensemble summary of a run stamped before the forecast
-  origin, and the fill uses only fit rows before the refit. The design reads nothing from the target.
+  origin, and the fill uses only fit rows before the refit. The design reads nothing from the
+  target.
 
 **Step 1: choosing k_masked.**
 
 - Fit arm A at the 8 development refits (2025-11-01 to 2026-06-01) with seeds 100 to 104: 40 fits,
-  about 1.2 GPU-process-hours. These refits have 1.6 to 2.2 years of weather, against 2.7 years at the
+  about 0.85 GPU-process-hours. These refits have 1.6 to 2.2 years of weather, against 2.7 years at
+  the
   release.
 - Measure the seed-count shift on experiment 811's stored development fits (20 seeds per refit):
   the share of readings inside the band on full-weather rows at k = 1.20, from all 20 seeds minus
@@ -286,7 +300,8 @@ These definitions are fixed now, and the bundle's `README.md` and manifest repea
   at least 88% minus the shift inside the band in each of S1's four lead bands and in each S2
   scenario. No held-out row is read. `k_choice.json` is written once, before any held-out or release
   step, and it also records arm A's full-weather development coverage at k = 1.20.
-- Full-weather rows keep k = 1.20. At serving time `k_masked` applies to every row whose indicator is
+- Full-weather rows keep k = 1.20. At serving time `k_masked` applies to every row whose indicator
+  is
   set, including the rows of a run masked past a cut-off, and `k_full_weather` to the rest.
 
 **Step 2: release fits.** 20 fits (seeds 100 to 119) of arm A at 2026-12-01, about 0.7
@@ -297,9 +312,8 @@ experiment's folder.
 additions above, built by a copy of `e00811_export_bundle.py` under this folder. It reads the 20
 states, `k_choice.json`, and the fill stored in every state (all 20 must agree). The script refuses
 to run on uncommitted code. The `data/bundles/` symlinks are never touched. The manager receives the
-bundle path and manifest format from the smoke test's scratch bundle before the release fits end. The
-bundle is checked with production's `scripts/deploy/verify_bundle.py` (for `shared_files`, library
-pins, and `libraries_not_applicable: ["holidays", "pvlib"]`), and the result is recorded.
+bundle path and manifest format from the smoke test's scratch bundle before the release fits end.
+Production's `scripts/deploy/verify_bundle.py` is not run here (see the Caveats).
 
 **Step 4: reference check.** The experiment's own checks name the CPU torch read-out of the saved
 `.pt` states (experiment 811's `readout.forecast`) as the reference, because experiment 814's driver
@@ -310,7 +324,7 @@ scale (the contract megawatt column, which multiplies by the capacity scale, is 
 every lead past 72 hours masked (rows on both sides of the cut-off, so both widening constants
 appear in one run), and the whole run masked. The per-row split of k is implemented separately in
 the numpy reference and in the torch reference. Each fixture holds the first and last stamps of its
-run, so the one-sided PCHIP slopes are checked. The write-up does not describe the fixture runs.
+run, so the one-sided PCHIP slopes are checked.
 
 **Step 5: scoring.** The 100 stored held-out arm A fits of experiment 814 are re-read by an
 experiment 818 scorer with a per-row k (`k_masked` where the indicator is set, 1.20 elsewhere). The
@@ -339,7 +353,7 @@ The write-up shows no per-farm time series, because the generator rule allows ag
 
 - **The held-out block is not blind for calibration.** Experiment 814 already scored arm A at k =
   1.20 on these rows and found 96.9% inside the band, so the held-out check of the new k is a check
-  of a k chosen elsewhere, not a fresh blind test.
+  of a k chosen elsewhere.
 - **The held-out months hold no winter month,** as in experiment 811.
 - **Stale-run, member-subset, and mid-run-gap rows are untested** for calibration.
 - **The seed-shift measurement takes its first 5 seeds (seeds 100 to 104) from experiment 784's
@@ -396,7 +410,7 @@ at least the target minus 2 points (88.19%), the share above q99 at most 1.0%, t
 at most 1.5%, and every S1 lead band and every cut-off scenario at least the floor. The smallest k
 on the grid that meets the amended rule is 1.175 (0.97% above q99; 92.9% inside the band).
 **Treat `k_masked` as chosen post hoc.** The amendment used development results only, and the
-held-out block was not read. The held-out verdict map below is unchanged.
+held-out block was not read. The decision rule's verdict map is unchanged.
 
 **Held-out coverage is predicted to be above the 90% target.** Experiment 814 scored arm A at k =
 1.20 on the held-out rows and found 96.9% inside the band, so a result that is too wide on
@@ -441,6 +455,8 @@ held-out rows is the predicted direction. That case is already mapped: line 5 al
 - Private, under `data/ml-experiments/00818-wind-arm-a-release-bundle-2026-12/`: `dev/` (40
   development fits with loss histories), `release/` (20 release fits with loss histories),
   `seed_shift.json`, `k_choice.json` (the pre-registered outcome and the development table),
-  `k_choice_amended.json`, `scored/` (the masked-row forecast), `report.json` (every number of
-  the Results section), `bundle/wind/2026-12-missing-weather/` (the bundle), `time_log.csv` (the GPU
+  `k_choice_amended.json`, `scored/` (the masked-row forecast), `report.json` (the five held-out
+  lines and the scenario table), `bundle/wind/2026-12-missing-weather/` (the bundle), `logs/`,
+  `phase_ok/`, `phases_1.log` to `phases_5.log`, and `run_log.txt` (the run's logs and phase
+  records), `time_log.csv` (the GPU
   ledger), and `review/` (the review markers).
