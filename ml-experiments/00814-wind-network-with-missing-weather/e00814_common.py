@@ -39,7 +39,7 @@ GATE_SEED: Final[int] = 100
 K: Final[float] = 1.20
 """The widening constant of experiment 811's release, applied to every row."""
 
-COPIES: Final[int] = 2
+COPIES: Final[int] = 1
 """Masked copies of every training row; the original stays unmasked."""
 WHOLE_RUN_SHARE: Final[float] = 0.25
 """Share of masked copies that mask the whole run; the rest mask leads past a cut-off."""

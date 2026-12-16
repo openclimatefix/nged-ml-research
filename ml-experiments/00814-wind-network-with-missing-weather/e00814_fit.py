@@ -3,7 +3,7 @@
 
 The recipe is experiment 811's arm WS: raw power over the capacity scale `new_mw`, PCHIP wind
 inputs, 40 epochs, the 62-day stopping window, one pooled network per refit and seed. The training
-set is augmented: every training row appears once unmasked and `COPIES` times with a random mask
+set is augmented: every training row appears once unmasked and `COPIES` time (one) with a random mask
 (`e00814_masking.draw_masks`), and the network gets one indicator column (arm A and B) and, for arm
 B, ten climatology-spread columns. A masked copy belongs to the fit or stopping split of the row it
 copies. Standardisation uses every fit row, copies included.

@@ -113,13 +113,15 @@ and experiment 816 changes the wind targets, so this experiment shares neither f
 
 ### Training masks
 
-- **Each training case-day is copied twice, and each copy gets one random pattern.** The original
-  stays unmasked, so every case is seen unmasked once and masked twice. A pattern applies to every
-  farm's rows of one run.
+- **Each training case is copied once, and the copy gets one random pattern.** The original stays
+  unmasked, so every case is seen once unmasked and once masked. A pattern applies to every farm's
+  rows of one run. The plan first fixed two copies; a measured fit time of 146 s with two copies
+  (against 54 s for experiment 811's plain fit) put 200 fits over the stop line, so the plan uses one
+  copy, which halves the mask diversity each seed sees. The write-up says so.
 - **The pattern mix is 25% whole run and 75% cut-off,** with the cut-off lead drawn uniformly from
   12 h to 336 h in half-hour steps. The masks are drawn from the fit's seed.
 - **A copy belongs to the split (fit or stopping) of the case it copies.**
-- **The fit time is about three times experiment 811's** (about 2 minutes a fit instead of 42 s).
+- **The fit time is about twice experiment 811's plain fit** (about 110 s a fit against 54 s).
 
 ### Scoring scenarios (held-out refits, applied at scoring time only)
 
@@ -223,9 +225,8 @@ that is safe for missing members.
 - **Smoke check.** Two epochs, one farm, one refit, both arms, on the real tables in a scratch
   folder, then the scenario scoring path on that fit.
 - **Compute.** Arms A and B, 5 held-out refits, seeds 100 to 119: 200 fits (20 seeds per arm) at
-  about
-  2 minutes, which is about 6.7 GPU-process-hours. The winner's release fits (20) add about 0.7.
-  The member-subset scoring adds at most 1 GPU-process-hour, so the plan projects 8.4; the
+  about 110 s, which is about 6.1 GPU-process-hours. The winner's release fits (20) add about 0.7.
+  The member-subset scoring adds at most 1 GPU-process-hour, so the plan projects 7.8; the
   member-subset work is dropped if the running total would pass 9 hours. The stop line is 10
   GPU-process-hours (warn at 8; the manager approved both lines on 2026-12-16 and neither is
   raised). Cores 14 to 19, one thread per BLAS,
