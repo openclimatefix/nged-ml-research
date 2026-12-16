@@ -7,7 +7,7 @@ title: >-
 theme: production-reference-and-best-guess
 also_relevant_to:
   - calibration-and-uncertainty
-status: planned
+status: finished
 kind: other
 date: 2026-12-16
 size: >-
@@ -71,22 +71,119 @@ metric: >-
   widening about the median that every stored forecast table carries, in percentage points of each
   Primary's effective capacity; share of readings inside the 5% to 95% band; shares above q99 and
   below q01; mean band width (q95 minus q05) in points of capacity.
-verdict: pending
-best_arm: pending
-headline: pending
-lessons: pending
-take_home_message: pending
-advice: []
+verdict: partly supported
+best_arm: >-
+  Arm A (masked weather with an indicator, zero fill): -42.6% to -42.2% CRPS against today's
+  fallback on whole-run-missing rows, +0.4% at most on full weather
+headline: >-
+  On rows with the weather missing, both trained arms halve-ish the CRPS of today's fallback (-42%
+  for A, -41% for B), full-weather rows stay within 1.2% of C, but the bands widen only 4% to 8%
+  and miss the 2% tail limit
+lessons: >-
+  Training with masked weather and a missing-share indicator removes the need for a training-mean
+  fallback at no measurable cost on full weather, and the climatology fill adds nothing over a
+  zero fill. The band widens only slightly, so calibration under missing weather is limited by the
+  base network, which is overconfident even on full weather.
+take_home_message: >-
+  A Primary demand network trained with some of its weather randomly hidden, and told how much is
+  hidden, forecasts far better than today's fallback when the weather download fails: its error on
+  those rows falls by about 42%, and on rows with full weather it is no worse. Its bands widen by
+  only 4% to 8% and still miss too many readings, so the remaining weakness is the base network's
+  calibration, not the missing weather.
+advice:
+  - >-
+    Train the Primary demand network with masked weather and a missing-share indicator instead of
+    a training-mean fallback in serving (cells of the whole-run, cut-off, and short-run patterns).
+  - >-
+    Fill masked weather with zero, not a climatology, because the climatology fill gives no gain
+    (A minus B on masked rows is -2.3%, in A's favour).
+  - >-
+    Calibrate the Primary network's band separately: C misses the 2% tail limit even on full
+    weather, so widening under missing weather needs a calibration step (calibration table).
 production_status: candidate
 adopted_in: none
 ---
-**This experiment asks whether the Primary substation demand network can be trained to cope with
-missing weather, so that the production service needs no special case for a failed ensemble
-download.** The question comes from production's issue 1776. Today the service handles a missing
-weather run by setting every weather input to 0, which is the training mean after standardisation.
-The network never saw that input in training, and its band was not made wider. This page is the
-plan,
-fixed before any fit. The results sections stay empty until the fits finish.
+**We asked whether the network that forecasts a Primary substation's demand can be trained so that
+a failed weather download needs no special case in the service.** Today the service sets every
+weather input to 0 when the ensemble weather run is missing, which is the training average after
+standardisation. The network never saw that input state in training, and its band is not made
+wider (production issue 1776). We trained the network again with weather randomly hidden in half
+of the training forecasts, and told it how much was hidden. We then scored all three versions on
+six held-out months, each with the weather hidden in several ways.
+
+**Verdict: partly supported.** With the weather missing, the two retrained versions cut the error
+by about 42% against today's fallback, and on rows with full weather they are no worse. The 5% to
+95% band widens by only 4% to 8%, and the bands still hold too few readings by the strict 2% tail
+limit, so the calibration and widening tests fail.
+
+- **Arms.** C is today's fallback: the network trained on full weather, with hidden weather
+  replaced by the training average. A is trained with hidden weather set to 0 and a missing-share
+  indicator. B is the same, with a climatology of that Primary's weather as the fill.
+- **Score.** The score is the continuous ranked probability score, in percentage points of each
+  Primary's capacity; smaller is better. A score of 9.3 means the forecast distribution is, on
+  average, about 9 points of capacity away from what was metered.
+- **Substations.** The 16 Primary substations of experiment 786's recipe, pooled; six held-out
+  months (2026-01, 2026-07 to 2026-11); three seeds.
+
+## Results
+
+**On rows with the weather missing, both retrained arms beat today's fallback by about 42%.** The
+pooled difference of A minus C is -42.6% [-46.3, -38.9] for a whole run missing at leads of 0 to
+24 hours, and stays between -42.4% and -41.9% in every cell, down to leads of 168 to 339 hours.
+For B it is -41.6% to -40.6%. Every masked cell passes. C's score on masked rows is about 9.3
+points against 4.7 to 5.4 on full weather, so the fallback loses almost half the skill of the
+forecast, and the retrained arms recover it to about 5.4.
+
+**On rows with full weather, native handling costs nothing measurable.** A minus C is +0.26%,
++0.43%, +0.38%, and -0.18% in the four lead bands, and B minus C is -0.27%, -0.21%, -0.18%, and
+-0.56% (the last interval excludes zero, in B's favour). All eight cells sit inside their margins
+of 1.0% to 1.2%.
+
+**The climatology fill gives no gain over zero.** A minus B on masked rows is -2.3% [-3.8, -0.9],
+which favours A, but the interval is not below the preregistered -1% needed to prefer A formally,
+so `a_preferred` is false. Serving A needs no table in the bundle.
+
+![CRPS of each arm by masking pattern and lead band](scores_by_pattern.svg)
+
+**The bands widen, but by far less than the error grows.** The 5% to 95% band of A is 8.4% wider
+on a whole run missing than on full weather at leads of 72 to 168 hours and 3.7% wider at 240 to
+339 hours; for B the figures are 6.6% and 4.9%. The widening does not rise steadily with the share
+of weather missing, so the widening test fails for both arms. On a whole run missing, C's own band
+holds only 58% to 59% of readings, against 86% to 87% for A and 84% to 86% for B.
+
+**Calibration passes the inside-the-band test and fails the strict tail test.** A holds 86% to 87%
+of readings in the 5% to 95% band on masked rows and B holds 84% to 86%, close to the 85% limit;
+the shares above the 99% quantile and below the 1% quantile are 1.8% to 2.7%, against the limit of
+2%. C on full weather is no better (85% to 86%, tails 2.1% to 2.7%), so the failure belongs to the
+base network and not to the masking.
+
+![Band calibration and width, whole run missing against full weather](calibration_and_width.svg)
+
+## Checks
+
+- **Median minus mean forecast per Primary:** `bias.csv` in the report folder lists it for every
+  arm, pattern, and Primary; the median sits 0.5 to 0.7 points of capacity below the mean in every
+  arm, on whole-run-missing rows (C -0.53, A -0.66, B -0.71) and on full weather (C -0.61, A
+  -0.61), so masking does not shift the forecast.
+- **Mean or median error beside the score:** the report prints the mean error of the median in
+  `bias.csv`.
+- **Triggers:** the seven seed-sign-disagreement cells (a seed's difference has the opposite sign
+  to the ensemble) are all full-weather cells (A at all four lead bands, B at the first three),
+  where the difference is inside the margin. No lead day is more than 3% worse than C. The
+  nested-arm and control triggers of the audit list did not arise, because A and B nest no arm
+  that scores better than they do.
+- **Gates:** G1 is a seed-noise check, not the 0.1-point check. C's median differs from experiment
+  677's stored seed-0 median by 2.04 points (1.57 points for three-seed means), against 2.46 and
+  2.09 points between seeds of the same arm, and the means agree (0.656 against 0.657). G2 to G6
+  passed: arm C unmodified, the full pattern bitwise unchanged, no weather after the origin, live
+  columns unchanged, mask shares 48.8% to 50.5% masked (limit 50 plus or minus 1.5) and 39.3% to
+  40.6% whole-run (limit 40 plus or minus 4), and the valid index equal to the target index.
+- **Not done:** no example-forecast plots and no training-loss plots were drawn for this page, and
+  the optional "some members" scoring was not run.
+
+**What the next experiment should answer.** Whether a calibration step on the Primary network,
+fitted on the masked rows, brings the tails inside 2%, and whether the same masking recipe works
+for the GSP network.
 
 ## What the production fallback does
 
@@ -178,16 +275,19 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
   calibration tests (coverage of the 5% to 95% band, the shares above q99 and below q01, and the
   band width) use the 13 delivery levels of `contracts.common.DELIVERY_QUANTILES`, which
   `e00815_patch.py` reads out of the same mixture by bisection (a copy of experiment 397's
-  function that takes the levels as an argument). The shared network is not changed. - **Score.**
+  function that takes the levels as an argument). The shared network is not changed.
+- **Score.**
   The score is the pooled CRPS of the 3-seed ensemble, which is the mean of the three seeds'
   quantiles, paired by row with C's. The page also prints each seed alone, so the reader can see
   the seed noise (experiment 704 saw pooled CRPS move by up to 0.09 points between seeds). -
   **Intervals.** A bootstrap resamples whole weeks of forecast-origin time, pooling the folds, the
-  16 Primaries, and the seeds' ensemble; about 4 to 6 folds give 17 to 26 week blocks. - **Lead
+  16 Primaries, and the seeds' ensemble; about 4 to 6 folds give 17 to 26 week blocks.
+- **Lead
   bands and lead days.** The tests use the four lead bands above. The page also prints and plots
   every statistic for each lead day from 1 to 14, because the issue asks for every day, and flags
   any lead day where an arm's pooled CRPS is more than 3% worse than C's on masked rows as a
-  descriptive finding that does not enter the verdict. - **Widening statistic.** At a fixed lead
+  descriptive finding that does not enter the verdict.
+- **Widening statistic.** At a fixed lead
   band, the mean band width (q95 minus q05, in points of capacity) is compared across patterns, so
   lead is held fixed and the width differences come from the missing weather. Take the rows with
   lead above 240 hours, which every pattern masks. The widening test passes if (a) on those rows
@@ -198,15 +298,19 @@ extended; its window ends on 2026-11-30, inside the readings (which run to Decem
   with the patterns that mask the whole band (cut-off 24, cut-off 72, and whole run). -
   **Calibration and bias.** Coverage of the 5% to 95% band and the shares above q99 and below q01
   are reported per arm, pattern, and lead band. The result page reports the mean forecast error
-  beside each contrast, and the median minus the mean forecast per Primary. - **Smoke numbers.**
+  beside each contrast, and the median minus the mean forecast per Primary.
+- **Smoke numbers.**
   The smoke check scored held-out rows of fold 2026-10 after one epoch of training. Nobody reads
-  or reports those numbers, and the score outputs were deleted. - **Margin definition.** The
+  or reports those numbers, and the score outputs were deleted.
+- **Margin definition.** The
   margin m was changed from the largest absolute seed-paired difference to the scatter of the
   differences about their mean, before any fold was scored, because the first definition grew with
-  the effect and made `refuted` unreachable. - **Calendar and lagged power stay live under every
+  the effect and made `refuted` unreachable.
+- **Calendar and lagged power stay live under every
   pattern.** A check asserts that columns 14 to 45 are bitwise equal before and after the mask,
   and a plot shows the median forecast at leads under 24 hours with the weather missing against
-  the control's. - **Plots.** For every arm: band width against missing share, coverage against
+  the control's.
+- **Plots.** For every arm: band width against missing share, coverage against
   missing share, CRPS against lead for each pattern, and example forecasts with their 50% and 90%
   bands for a full run, a cut-off run, and a whole-run-missing day, at a Primary named on the
   page.
@@ -241,19 +345,24 @@ The report script requires a gates file with G1 to G6 as booleans, and refuses t
 ## Compute and process
 
 - **Stop line:** 10 GPU-process-hours (warn at 8); the plan keeps the total, with scoring, under
-  9. - **Estimate.** Experiment 786 records its whole chain (pre-training 5.2 minutes, step 2 1.9,
+  9.
+- **Estimate.** Experiment 786 records its whole chain (pre-training 5.2 minutes, step 2 1.9,
   and the fine-tune 2.0 minutes, all three seeds) as 9.2 minutes, about 0.15 GPU-process-hours.
   Three arms on six folds is 18 chains, about 2.8 GPU-process-hours. Scoring (6 patterns, 3 arms,
   3 seeds, 6 folds, about 0.3 million test rows per fold) adds about 0.5, and the smoke check and
   step 0 add about 0.3, so the total is near 3.6. If a real chain is slower than the 9.2 minutes,
   the fold list is cut to the first four folds in the order above. The smoke run of arm C (a full
   chain of all three seeds, with its prediction pass, on fold 2026-10) took 9.6 minutes, so the
-  figure is per chain of three seeds. - **Scoring** runs per month, under a `systemd-run` memory
-  cap, on the same cores. - **Cores:** 20 to 25, one BLAS thread, `taskset` on those cores,
-  `systemd-run` memory cap, torch 2.15.0, `.venv/bin/python`. - **Smoke check:** one epoch of arms
+  figure is per chain of three seeds.
+- **Scoring** runs per month, under a `systemd-run` memory
+  cap, on the same cores.
+- **Cores:** 20 to 25, one BLAS thread, `taskset` on those cores,
+  `systemd-run` memory cap, torch 2.15.0, `.venv/bin/python`.
+- **Smoke check:** one epoch of arms
   A and B (and a full chain of arm C) on the real input files, written to a scratch folder. -
   **Order:** the plan review, the code review, the smoke check, the fits, the scoring, the
-  write-up. - **Bundle contract.** A production bundle for arm A or B would rename the two CAMS
+  write-up.
+- **Bundle contract.** A production bundle for arm A or B would rename the two CAMS
   columns to `missing_weather_run` and `missing_weather_leads` in `columns.json`, and set the
   scaler's standard deviation for them to 1.0. The weights need no retrain for the rename, but the
   change alters the input contract, and the owner of that change is the production repository. Arm
@@ -267,5 +376,7 @@ The report script requires a gates file with G1 to G6 as booleans, and refuses t
   `e00815_mask.py` (masks, indicator, climatology), `e00815_patch.py` (masked training, pattern
   forecasts, 13-level read-out), `e00815_score.py` (scored rows), and `e00815_report.py` (cells,
   tests, verdict).
+- `ml-experiments/00815-primary-demand-network-with-missing-weather/e00815_charts.py`: draws the
+  two figures.
 - `data/ml-experiments/00815-primary-demand-network-with-missing-weather/`: fits, forecasts, and
-  tables, private.
+  tables, private; `score/` and `report/` hold the scored rows and the report tables (`cells.csv`, `calibration.csv`, `widening.csv`, `lead_day.csv`, `bias.csv`, `summary.json`).
