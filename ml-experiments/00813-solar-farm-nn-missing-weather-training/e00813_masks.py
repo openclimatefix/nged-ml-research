@@ -108,15 +108,23 @@ def member_noise_scale(*, k: np.ndarray) -> np.ndarray:
     return np.sqrt(np.maximum(1.0 / k - 1.0 / n, 0.0) * n / (n - 1.0))
 
 
-def sd_matrix(*, columns: dict[str, np.ndarray]) -> np.ndarray:
-    """Return the (rows, 8) member standard deviations; `pressure_surface` has none (zeros)."""
+def sd_matrix(*, columns: dict[str, np.ndarray]) -> tuple[np.ndarray, int]:
+    """Return the (rows, 8) member standard deviations and the number of null values replaced.
+
+    `pressure_surface` has no stored standard deviation (zeros). A null standard deviation is
+    replaced by zero (no noise), and the count of replaced values is returned so that the caller
+    can record it.
+    """
     n = len(next(iter(columns.values())))
     out = np.zeros((n, N_WEATHER))
+    n_null = 0
     for j, name in enumerate(paths.WEATHER):
         sd_name = paths.SD_COLUMN.get(name)
         if sd_name is not None:
-            out[:, j] = np.nan_to_num(columns[sd_name].astype(np.float64), nan=0.0)
-    return out
+            raw = columns[sd_name].astype(np.float64)
+            n_null += int((~np.isfinite(raw)).sum())
+            out[:, j] = np.nan_to_num(raw, nan=0.0, posinf=0.0, neginf=0.0)
+    return out, n_null
 
 
 def clip_weather(weather: np.ndarray) -> np.ndarray:
@@ -166,6 +174,7 @@ class Climatology(NamedTuple):
     count: np.ndarray
     total: np.ndarray
     squares: np.ndarray
+    window_days: np.ndarray
 
     def lookup(
         self, *, doy: np.ndarray, hh: np.ndarray, own: np.ndarray | None = None
@@ -232,6 +241,7 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
     n = np.zeros_like(count)
     s1 = np.zeros_like(total)
     s2 = np.zeros_like(squares)
+    chosen = np.zeros((366, 48), dtype=np.int64)
     unset = np.ones((366, 48), dtype=bool)
     for days in paths.CLIM_WINDOWS_DAYS:
         n_w, s1_w, s2_w = (
@@ -241,6 +251,7 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
         )
         take = unset & (n_w >= paths.CLIM_MIN_COUNT)
         n[take], s1[take], s2[take] = n_w[take], s1_w[take], s2_w[take]
+        chosen[take] = days
         unset &= ~take
     # A cell with too few values in the widest window (a night half-hour) has no daylight rows to
     # look up; give it the farm's overall mean so that an index into it is defined.
@@ -252,7 +263,9 @@ def build_climatology(*, time: np.ndarray, weather: np.ndarray) -> Climatology:
         s2[unset] = overall_sq * paths.CLIM_MIN_COUNT
     mean = s1 / n[..., None]
     variance = np.maximum(s2 / n[..., None] - mean**2, 0.0)
-    return Climatology(mean=mean, sd=np.sqrt(variance), count=n, total=s1, squares=s2)
+    return Climatology(
+        mean=mean, sd=np.sqrt(variance), count=n, total=s1, squares=s2, window_days=chosen
+    )
 
 
 def design(

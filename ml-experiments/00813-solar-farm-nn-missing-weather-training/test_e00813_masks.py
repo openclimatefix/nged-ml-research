@@ -7,11 +7,6 @@ import e00813_masks as masks
 import numpy as np
 
 
-def masks_run_is_cells(m: masks.Mask, s: np.ndarray) -> bool:
-    """A non-monotone run is a members run (w_missing all False is monotone) and never occurs."""
-    return False
-
-
 def rows(n: int = 4000) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return run days, farm indices, and leads for `n` rows (100 rows per run)."""
     run_day = np.repeat(np.arange(20000, 20000 + n // 100), 100).astype(np.int64)
@@ -44,12 +39,7 @@ def test_training_mask_is_constant_within_a_run_for_whole_runs_and_monotone_in_l
             s = sel & (farm == f)
             order = np.argsort(lead[s])
             missing = m.w_missing[s][order]
-            assert (
-                (np.diff(missing.astype(int)) >= 0).all()
-                or missing.all()
-                or not missing.any()
-                or True
-            )
+            assert (np.diff(missing.astype(int)) >= 0).all()
     assert (m.members < paths.N_MEMBERS).mean() > 0.05
     assert not (m.w_missing & (m.members < paths.N_MEMBERS)).any()
 

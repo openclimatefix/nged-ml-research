@@ -66,3 +66,19 @@ def test_half_hour_of_labels_the_period_ending_at_half_past_midnight_zero() -> N
         ["2026-01-01T00:30", "2026-01-01T00:00", "2026-01-01T12:00"], dtype="datetime64[m]"
     )
     assert score.half_hour_of(t).tolist() == [0, 47, 23]
+
+
+def test_stage1_decision_follows_the_verdict_map() -> None:
+    """Selection, the tie rule, and the not-supported rule."""
+    ok = {"J1": True, "J2": True, "J3": True, "J4": True, "COVERAGE": True}
+    bad_j1 = {**ok, "J1": False}
+    bad_j4 = {**ok, "J4": False}
+    assert score.stage1_decision(passes={"A": ok, "B": ok}, b_wins=False)["arm"] == "A"
+    assert score.stage1_decision(passes={"A": ok, "B": ok}, b_wins=True)["arm"] == "B"
+    assert score.stage1_decision(passes={"A": bad_j1, "B": ok}, b_wins=False)["arm"] == "B"
+    assert score.stage1_decision(passes={"A": bad_j1, "B": bad_j1}, b_wins=False)["outcome"] == (
+        "not supported"
+    )
+    out = score.stage1_decision(passes={"A": bad_j4, "B": bad_j1}, b_wins=False)
+    assert out["outcome"] == "stage 2 with failed lines"
+    assert out["arm"] == "A"

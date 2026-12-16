@@ -15,7 +15,7 @@ import argparse
 import json
 import os
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from typing import Final
@@ -35,6 +35,11 @@ I05, I95, I01, I99, I50 = (LEVEL_NAMES.index(n) for n in ("q05", "q95", "q01", "
 BANDS: Final[dict[str, tuple[int, int]]] = {"1-3": (1, 3), "4-7": (4, 7), "8-14": (8, 14)}
 RESAMPLES: Final[int] = 20_000
 MIN_ROWS: Final[int] = 500
+FIRST_LEAD_HOURS: Final[float] = 12.0
+N_LEAD_DAYS: Final[int] = 14
+"""Lead day 1 is 12 to 35.5 hours and lead day 14 is 324 to 347.5 hours."""
+DECISIVE_MONTHS: Final[int] = 14
+TIE_MARGIN: Final[float] = 0.01
 CONFIRMATORY: Final[datetime] = datetime(2026, 11, 1, tzinfo=UTC)
 LEVEL_DECIDING: Final[float] = 98.75
 LEVEL_REPORT: Final[float] = 95.0
@@ -151,6 +156,12 @@ def load_month(*, refit: datetime, seeds: tuple[int, ...]) -> Rows | None:
             ):
                 msg = f"refit {refit:%Y-%m}: arm {arm} covers different row keys"
                 raise AssertionError(msg)
+    if paths.SMOKE:
+        latest = base.select(pl.col("time").max()).item()
+        cut = refit - timedelta(days=p795.REFIT_GAP_DAYS)
+        if latest >= cut:
+            msg = f"smoke run: refit {refit:%Y-%m} scores rows at or after its cut-off"
+            raise AssertionError(msg)
     keep = base["y"].is_not_null() & base["y"].is_finite()
     systems: dict[str, np.ndarray] = {}
     for arm in ("A", "B"):
@@ -234,10 +245,35 @@ def calibration_error(*, below: np.ndarray) -> float:
     return float(np.abs(below.mean(axis=0) - LEVELS).mean())
 
 
-def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912
+def stage1_decision(*, passes: dict[str, dict[str, bool]], b_wins: bool) -> dict[str, object]:
+    """Return the stage 1 outcome from each arm's pass flags and the tie rule.
+
+    An arm is selected if it passes every line. With both selected, arm B wins only if `b_wins`.
+    With none selected, the verdict is `not supported` if every arm fails J1 or J3 (evidence against
+    the hypothesis); otherwise stage 2 runs for the arm with fewer failed lines among J2, J4, and
+    the
+    coverage line (arm A on a tie).
+    """
+    selected = [a for a in ("A", "B") if all(passes[a].values())]
+    if len(selected) == 2:
+        return {"outcome": "selected", "arm": "B" if b_wins else "A"}
+    if len(selected) == 1:
+        return {"outcome": "selected", "arm": selected[0]}
+    if all(not (passes[a]["J1"] and passes[a]["J3"]) for a in ("A", "B")):
+        return {"outcome": "not supported", "arm": None}
+    candidates = [a for a in ("A", "B") if passes[a]["J1"] and passes[a]["J3"]]
+    failures = {a: sum(not passes[a][k] for k in ("J2", "J4", "COVERAGE")) for a in candidates}
+    best = min(candidates, key=lambda a: (failures[a], a))
+    return {"outcome": "stage 2 with failed lines", "arm": best, "failures": failures}
+
+
+def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912, PLR0915
     """Compute every table and judge line from the stacked rows."""
     lead, y, systems = data.lead, data.y, data.systems
-    lead_day = np.floor(lead / 24.0).astype(int) + 1
+    lead_day = np.floor((lead - FIRST_LEAD_HOURS) / 24.0).astype(int) + 1
+    if lead_day.min() < 1 or lead_day.max() > N_LEAD_DAYS:
+        msg = f"scored rows fall outside lead days 1 to 14: {lead_day.min()} to {lead_day.max()}"
+        raise AssertionError(msg)
     patterns = pattern_rows(lead=lead, run_day=data.run_day, farm=data.farm)
     losses = {name: row_losses(q=q, y=y) for name, q in systems.items()}
     blocks = data.valid_day
@@ -245,11 +281,13 @@ def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912
 
     # J1 and J2 per arm, pattern, lead day.
     j1: dict[str, dict] = {}
+    low_rows: list[str] = []
     for arm in ("A", "B"):
         for pattern, rows in patterns.items():
-            for day in range(1, 15):
+            for day in range(1, N_LEAD_DAYS + 1):
                 sel = rows & (lead_day == day)
                 if sel.sum() < MIN_ROWS:
+                    low_rows.append(f"{pattern}|{day}")
                     continue
                 diff = losses[f"{arm}_whole"]["crps"] - losses["F"]["crps"]
                 point, deciding, _ = block_bootstrap(
@@ -269,8 +307,13 @@ def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912
                     "j2_pass": bool(err_x <= err_f + J2_MARGIN),
                     "inside_x": float(losses[f"{arm}_whole"]["inside"][sel].mean()),
                     "inside_f": float(losses["F"]["inside"][sel].mean()),
+                    "cov_pass": bool(
+                        losses[f"{arm}_whole"]["inside"][sel].mean()
+                        >= losses["F"]["inside"][sel].mean()
+                    ),
                 }
     result["j1_j2"] = j1
+    result["lead_days_under_minimum_rows"] = sorted(set(low_rows))
 
     # J3: full weather against control C, pooled and by band.
     j3: dict[str, dict] = {}
@@ -342,22 +385,39 @@ def score(*, data: Rows) -> dict[str, object]:  # noqa: PLR0912
         for d in range(1, 15)
         if (lead_day == d).any()
     }
-    result["arm_passes"] = {
+
+    def judged_j2(key: str) -> bool:
+        return not key.split("|")[1].startswith("cells")
+
+    passes: dict[str, dict[str, bool]] = {
         arm: {
             "J1": all(v["j1_pass"] for k, v in j1.items() if k.startswith(f"{arm}|")),
             "J2": all(
-                v["j2_pass"]
-                for k, v in j1.items()
-                if k.startswith(f"{arm}|")
-                and k.split("|")[1] != "cells25"
-                and not k.split("|")[1].startswith("cells")
+                v["j2_pass"] for k, v in j1.items() if k.startswith(f"{arm}|") and judged_j2(k)
             ),
             "J3": all(v["pass"] for k, v in j3.items() if k.startswith(f"{arm}|")),
-            "J4": all(v["pass"] for k, v in j4.items() if k.startswith(f"{arm}|"))
-            and mono[arm]["pass"],
+            "J4": all(v["pass"] for k, v in j4.items() if k.startswith(f"{arm}|")),
+            "COVERAGE": all(
+                v["cov_pass"] for k, v in j1.items() if k.startswith(f"{arm}|") and judged_j2(k)
+            ),
         }
         for arm in ("A", "B")
     }
+    result["arm_passes"] = passes
+    crps_a = float(losses["A_whole"]["crps"].mean())
+    tie_point, tie_deciding, _ = block_bootstrap(
+        blocks=blocks,
+        numerator=losses["B_whole"]["crps"] - losses["A_whole"]["crps"],
+        denominator=None,
+    )
+    b_wins = bool(tie_deciding[1] < -TIE_MARGIN * crps_a)
+    result["tie"] = {
+        "b_minus_a_whole_crps": tie_point,
+        "deciding": tie_deciding,
+        "a_whole_crps": crps_a,
+        "b_wins": b_wins,
+    }
+    result["stage1_decision"] = stage1_decision(passes=passes, b_wins=b_wins)
     return result
 
 
@@ -376,14 +436,14 @@ def main() -> None:
     for refit in refits:
         month = load_month(refit=refit, seeds=paths.SEEDS)
         if month is None:
-            print(f"refit {refit:%Y-%m-%d}: fits missing; skipped", flush=True)
-            continue
+            msg = f"refit {refit:%Y-%m-%d}: a fit is missing"
+            raise FileNotFoundError(msg)
         months.append(month)
-    if not months:
-        msg = "no refit has every fit"
-        raise FileNotFoundError(msg)
     decisive = [m for m in months if m.refit < CONFIRMATORY]
     confirm = [m for m in months if m.refit >= CONFIRMATORY]
+    if not paths.SMOKE and len(decisive) != DECISIVE_MONTHS:
+        msg = f"{len(decisive)} decisive months present; the plan scores exactly {DECISIVE_MONTHS}"
+        raise AssertionError(msg)
     args.out.mkdir(parents=True, exist_ok=True)
     for name, group in (("stage1_judge", decisive), ("stage1_confirmatory_2026-11", confirm)):
         if not group:

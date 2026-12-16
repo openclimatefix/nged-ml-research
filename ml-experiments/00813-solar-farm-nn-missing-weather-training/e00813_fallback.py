@@ -54,6 +54,9 @@ def main() -> None:
                 .collect()
             )
             table = clim785.climatology(power=power).with_columns(series=pl.lit(row["site"]))
+            if table.height != 12 * 48:
+                msg = f"{row['site']}: {table.height} cells, expected 576"
+                raise ValueError(msg)
             path.parent.mkdir(parents=True, exist_ok=True)
             table.write_parquet(path.with_suffix(".tmp"))
             path.with_suffix(".tmp").rename(path)

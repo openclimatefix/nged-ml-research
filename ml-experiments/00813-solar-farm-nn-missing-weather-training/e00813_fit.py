@@ -115,7 +115,7 @@ def farm_codes(*, frame: pl.DataFrame, names: list[str]) -> np.ndarray:
 
 def climatology_rows(
     *, train: pl.DataFrame, frame: pl.DataFrame, names: list[str], refit: datetime, leave_out: bool
-) -> tuple[np.ndarray, np.ndarray, int]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
     """Return arm B's climatological mean and spread at each row of `frame`, and its smallest count.
 
     The climatology is built from the analysis weather of the unique (farm, time) rows of `train`,
@@ -130,7 +130,9 @@ def climatology_rows(
         leave_out: Whether to remove each row's own analysis value from its cell.
 
     Returns:
-        The (rows, 8) mean and standard deviation, and the smallest number of values behind a cell.
+        The (rows, 8) mean and standard deviation, and statistics of the cells that the rows look
+        up: the smallest number of values behind a cell, and the share of rows whose cell needed a
+        window wider than 31 days.
 
     Raises:
         AssertionError: If a training time is not before the refit's cut-off.
@@ -146,22 +148,24 @@ def climatology_rows(
     code = farm_codes(frame=frame, names=names)
     unique = train.unique(subset=["series", "time"], maintain_order=True)
     smallest = 10**9
+    widened = 0
     for i, name in enumerate(names):
         rows_i = unique.filter(pl.col("series") == name)
         if rows_i.height == 0:
             continue
         weather, _ = weather_sun(frame=rows_i, source="analysis")
         clim = masks.build_climatology(time=rows_i["time"].to_numpy(), weather=weather)
-        smallest = min(smallest, int(clim.count.min()))
         sel = code == i
         doy, hh = masks.cell_index(time=frame["time"].to_numpy()[sel])
+        smallest = min(smallest, int(clim.count[doy, hh].min()))
+        widened += int((clim.window_days[doy, hh] > paths.CLIM_WINDOWS_DAYS[0]).sum())
         own = (
             weather_sun(frame=frame.filter(pl.Series(sel)), source="analysis")[0]
             if leave_out
             else None
         )
         mean[sel], sd[sel] = clim.lookup(doy=doy, hh=hh, own=own)
-    return mean, sd, smallest
+    return mean, sd, {"min_count": smallest, "share_widened": widened / max(frame.height, 1)}
 
 
 def row_keys(*, frame: pl.DataFrame, names: list[str]) -> np.ndarray:
@@ -172,10 +176,25 @@ def row_keys(*, frame: pl.DataFrame, names: list[str]) -> np.ndarray:
     return run_day * 1_000_000 + farm.astype(np.int64) * 10_000 + half_hours
 
 
+def stop_flags(*, train: pl.DataFrame, refit: datetime) -> np.ndarray:
+    """Return True on the stopping-window rows (the last `VALIDATION_DAYS` before the cut-off)."""
+    start = refit - timedelta(days=p795.REFIT_GAP_DAYS + p795.VALIDATION_DAYS)
+    return (train["time"] >= start).to_numpy()
+
+
+def fill_mean_of(*, train: pl.DataFrame, refit: datetime) -> np.ndarray:
+    """Return arm A's fill: the mean of each weather column over the fitting rows' analysis."""
+    weather, _ = weather_sun(frame=train, source="analysis")
+    return weather[~stop_flags(train=train, refit=refit)].mean(axis=0)
+
+
 def training_matrices(
     *, train: pl.DataFrame, names: list[str], arm: str, seed: int, refit: datetime
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Return the original and masked training rows stacked: x, mu, y, is_fit, is_stop, mean, std.
+) -> tuple[np.ndarray, ...]:
+    """Return the original and masked training rows stacked.
+
+    The tuple holds x, mu, y, is_fit, is_stop, mean, std, and a one-element array that holds the
+    number of null member standard deviations replaced by zero.
 
     Args:
         train: The training rows from `split_rows` (with `scaled`).
@@ -190,11 +209,12 @@ def training_matrices(
     """
     n = train.height
     weather, sun = weather_sun(frame=train, source="analysis")
-    is_stop = (
-        train["time"] >= (refit - timedelta(days=p795.REFIT_GAP_DAYS + p795.VALIDATION_DAYS))
-    ).to_numpy()
+    if not (np.isfinite(weather).all() and np.isfinite(sun).all()):
+        msg = f"arm {arm}: training rows without finite analysis inputs"
+        raise ValueError(msg)
+    is_stop = stop_flags(train=train, refit=refit)
     is_fit = ~is_stop
-    fill_mean = weather[is_fit].mean(axis=0)
+    fill_mean = fill_mean_of(train=train, refit=refit)
     clim_mean = clim_sd = None
     if arm == "B":
         clim_mean, clim_sd, _ = climatology_rows(
@@ -215,7 +235,7 @@ def training_matrices(
         lead_hours=train["lead_hours"].to_numpy(),
         seed=seed,
     )
-    sd = masks.sd_matrix(columns={c: train[c].to_numpy() for c in paths.SD_EXTRA})
+    sd, sd_nulls = masks.sd_matrix(columns={c: train[c].to_numpy() for c in paths.SD_EXTRA})
     noisy = mask.members < paths.N_MEMBERS
     weather_masked = weather.copy()
     z = masks.hash_normal(keys=row_keys(frame=train, names=names), salt=seed)
@@ -242,6 +262,7 @@ def training_matrices(
         np.concatenate([is_stop, is_stop]),
         mean,
         std,
+        np.array([sd_nulls]),
     )
 
 
@@ -256,7 +277,7 @@ def target_configs(
     """Return the inputs and centre of every configuration on the target rows."""
     n = target.height
     weather, sun = weather_sun(frame=target, source="ens")
-    sd = masks.sd_matrix(columns={c: target[c].to_numpy() for c in paths.SD_EXTRA})
+    sd, _ = masks.sd_matrix(columns={c: target[c].to_numpy() for c in paths.SD_EXTRA})
     clim_mean, clim_sd = clim if clim is not None else (None, None)
     keys = row_keys(frame=target, names=names)
     out = {}
@@ -339,6 +360,29 @@ def write_atomic(*, table: pl.DataFrame, path: Path) -> None:
     tmp.rename(path)
 
 
+def device_name() -> str:
+    """Return `GPU` or `CPU` for the device that the networks train on."""
+    return "GPU" if network.DEVICE.type == "cuda" else "CPU"
+
+
+def gpu_seconds_so_far() -> float:
+    """Return the GPU seconds logged so far in `time_log.csv`."""
+    if not paths.TIME_LOG_PATH.exists():
+        return 0.0
+    log = pl.read_csv(paths.TIME_LOG_PATH)
+    return float(log.filter(pl.col("device") == "GPU")["seconds"].sum())
+
+
+def check_stop_line() -> None:
+    """Warn at the warn line and exit with the budget code at the stop line."""
+    used = gpu_seconds_so_far() / 3600.0
+    if used >= paths.GPU_HOURS_STOP:
+        print(f"GPU stop line reached: {used:.2f} GPU-process-hours", flush=True)
+        sys.exit(paths.BUDGET_EXIT_CODE)
+    if used >= paths.GPU_HOURS_WARN:
+        print(f"GPU warn line reached: {used:.2f} GPU-process-hours", flush=True)
+
+
 def fit_path(*, arm: str, refit: datetime, seed: int) -> Path:
     """Return the table of one fit."""
     return paths.FIT_DIR / f"arm={arm}" / f"refit={refit:%Y-%m-%d}_seed={seed}.parquet"
@@ -354,13 +398,14 @@ def run_fit(
     cap: dict[str, dict[str, float]],
     names: list[str],
     epochs: int,
+    job_start: float,
 ) -> None:
     """Fit one arm at one refit and seed, read it out, and write the table, history, and state."""
     path = fit_path(arm=arm, refit=refit, seed=seed)
     if path.exists():
         return
-    start = time.time()
-    x, mu, y, is_fit, is_stop, mean, std = training_matrices(
+    start = job_start
+    x, mu, y, is_fit, is_stop, mean, std, sd_nulls = training_matrices(
         train=train, names=names, arm=arm, seed=seed, refit=refit
     )
     model, state, history = e742.fit_network_with_history(
@@ -376,19 +421,18 @@ def run_fit(
     )
     fit_end = time.time()
     peak = fitting.check_gpu_memory()
-    weather, _ = weather_sun(frame=train, source="analysis")
-    fill_mean = weather[
-        ~(
-            train["time"] >= (refit - timedelta(days=p795.REFIT_GAP_DAYS + p795.VALIDATION_DAYS))
-        ).to_numpy()
-    ].mean(axis=0)
+    fill_mean = fill_mean_of(train=train, refit=refit)
     clim = None
-    smallest = None
+    clim_stats: dict[str, float] = {}
+    train_clim_stats: dict[str, float] = {}
     if arm == "B":
-        clim_mean_t, clim_sd_t, smallest = climatology_rows(
+        clim_mean_t, clim_sd_t, clim_stats = climatology_rows(
             train=train, frame=target, names=names, refit=refit, leave_out=False
         )
         clim = (clim_mean_t, clim_sd_t)
+        _, _, train_clim_stats = climatology_rows(
+            train=train, frame=train, names=names, refit=refit, leave_out=True
+        )
     inputs = target_configs(target=target, names=names, arm=arm, fill_mean=fill_mean, clim=clim)
     model = model.to("cpu")
     quantiles = read_out(model=model, inputs=inputs, mean=mean, std=std)
@@ -408,11 +452,16 @@ def run_fit(
         "fit_seconds": fit_end - start,
         "gpu_peak_gb": peak,
         "n_inputs": int(x.shape[1]),
-        "min_climatology_count": smallest,
+        "climatology_target": clim_stats,
+        "climatology_training": train_clim_stats,
+        "sd_nulls_training": int(sd_nulls[0]),
     }
     path.with_suffix(".json").write_text(json.dumps(history, default=float))
     paths.log_time(
-        job=f"fit {arm} {refit:%Y-%m-%d} seed {seed}", device="GPU", start=start, end=time.time()
+        job=f"fit {arm} {refit:%Y-%m-%d} seed {seed}",
+        device=device_name(),
+        start=start,
+        end=time.time(),
     )
     print(
         f"arm {arm} refit {refit:%Y-%m-%d} seed {seed}: best epoch {history['best_epoch']}, "
@@ -431,7 +480,11 @@ def stale_inputs(*, frame: pl.DataFrame, target: pl.DataFrame) -> tuple[np.ndarr
         "series", (pl.col("init_time") + timedelta(days=1)).alias("init_time"), "time", *ENS_COLUMNS
     ).rename({c: f"prev_{c}" for c in ENS_COLUMNS})
     joined = target.select("series", "init_time", "time", *ENS_COLUMNS).join(
-        previous, on=["series", "init_time", "time"], how="left", maintain_order="left"
+        previous,
+        on=["series", "init_time", "time"],
+        how="left",
+        maintain_order="left",
+        validate="1:1",
     )
     valid = joined[f"prev_{ENS_COLUMNS[0]}"].is_not_null()
     values = (
@@ -461,12 +514,13 @@ def run_c(
     target: pl.DataFrame,
     cap: dict[str, dict[str, float]],
     epochs: int,
+    job_start: float,
 ) -> None:
     """Fit control C (experiment 795's unedited arm A2) and read it out: full and previous run."""
     path = fit_path(arm="C", refit=refit, seed=seed)
     if path.exists():
         return
-    start = time.time()
+    start = job_start
     _, history, payload = sf795.train_and_forecast(
         family="A2", train=train, target=target, refit=refit, seed=seed, epochs=epochs
     )
@@ -547,7 +601,7 @@ def run_gate(*, frame: pl.DataFrame, sites: pl.DataFrame, epochs: int) -> None:
     }
     paths.SCORE_DIR.mkdir(parents=True, exist_ok=True)
     (paths.SCORE_DIR / "control_reproduction_gate.json").write_text(json.dumps(result, indent=2))
-    paths.log_time(job="gate", device="GPU", start=start, end=time.time())
+    paths.log_time(job="gate", device=device_name(), start=start, end=time.time())
     print(result, flush=True)
     if not result["passed"]:
         sys.exit(paths.FAILURE_EXIT_CODE)
@@ -595,12 +649,19 @@ def main() -> None:
     mine = jobs[args.worker :: args.workers]
     cache: dict[datetime, tuple[pl.DataFrame, pl.DataFrame, dict, datetime]] = {}
     for refit, arm, seed in mine:
-        if time.time() - started >= args.budget_seconds:
+        if fit_path(arm=arm, refit=refit, seed=seed).exists():
+            continue
+        check_stop_line()
+        job_start = time.time()
+        if job_start - started >= args.budget_seconds:
             print("budget reached; stopping", flush=True)
             sys.exit(paths.BUDGET_EXIT_CODE)
         if refit not in cache:
             cache = {refit: sf791.split_rows(frame=frame, refit=refit, sites=sites)}
         train, target, cap, _ = cache[refit]
+        if paths.SMOKE:
+            # A smoke run scores the stopping-window rows, which lie before the cut-off.
+            target = train.filter(pl.Series(stop_flags(train=train, refit=refit)))
         if arm == "C":
             run_c(
                 refit=refit,
@@ -610,6 +671,7 @@ def main() -> None:
                 target=target,
                 cap=cap,
                 epochs=args.epochs,
+                job_start=job_start,
             )
         else:
             run_fit(
@@ -621,6 +683,7 @@ def main() -> None:
                 cap=cap,
                 names=names,
                 epochs=args.epochs,
+                job_start=job_start,
             )
 
 

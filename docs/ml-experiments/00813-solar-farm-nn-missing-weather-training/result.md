@@ -135,9 +135,11 @@ all are present).
   network has 21 inputs. The climatology is built from the analysis weather of the refit's training
   rows only, by day of year (a 31-day circular window, centred on the day) and half-hour, per farm.
   Each training row's own value is removed from its climatology before the fill (leave-one-out), so
-  the fill never contains the value it replaces. The page prints the smallest number of values
-  behind any day-of-year and half-hour cell for every refit. The analysis weather starts on
-  2024-03-31, so the cells of the earliest refits rest on 1 to 2 years and the page says so.
+  the fill never contains the value it replaces. The page prints, for every refit, the smallest
+  number of values behind any day-of-year and half-hour cell that a row looks up, and the share of
+  rows whose cell needed a window of 61 or 121 days instead of 31 days (a cell takes the narrowest
+  window with at least 5 values). The analysis weather starts on 2024-03-31, so the cells of the
+  earliest refits rest on 1 to 2 years, and the page says so.
 
 **Training adds a masked copy of every training row.** The training and stopping rows are the
 original rows (full weather, indicators 0) plus one masked copy, in which each run draws one pattern
@@ -170,8 +172,9 @@ memory cap per fit, and `taskset` on those cores only.
 month. The truth is the cleaned power over the refit's capacity scale. Control C is the unmasked
 network refitted at seeds 310 to 314. Every arm forecast is the five-seed mean of the sorted
 quantiles, capped at 1.025 times the capacity scale. The lead day of a row is the lead in hours
-divided by 24, rounded down, plus 1 (so lead day 1 covers leads of 12 to 24 hours, and lead day 14
-covers leads of 324 to 347.5 hours).
+minus 12, divided by 24, rounded down, plus 1, so lead day 1 covers leads of 12 to 35.5 hours and
+lead day 14 covers leads of 324 to 347.5 hours. The scorer asserts that every scored row has a lead
+day from 1 to 14.5 hours).
 
 **The fallback F is the month-by-half-hour quantiles of the farm's cleaned power (experiment 785's
 `climatology()`) up to the refit's cut-off.** F is scored on the same masked rows as each arm. The
@@ -221,9 +224,9 @@ forecast, which is the only result that supports a production claim.**
   forecast of a row is the same whatever cut-off made it masked. The ratio of arm X's band width on
   the whole-run forecast to its band width on the full-weather forecast is therefore taken on the
   same rows, paired, for each lead band (days 1 to 3, 4 to 7, 8 to 14) and each pattern's masked
-  rows. At stage 1 arm X passes J4 if the lower end of the 95% interval of that ratio exceeds 1.00
-  in every lead band of every pattern. At stage 2 the bound is 1.00 in lead bands days 1 to 3 and 4
-  to 7 and 0.98 in days 8 to 14, because the calibrated full-weather band is already near
+  rows. At stage 1 arm X passes J4 if the lower end of the 98.75% interval of that ratio exceeds
+  1.00 in every lead band of every pattern. At stage 2 the bound is 1.00 in lead bands days 1 to 3
+  and 4 to 7 and 0.98 in days 8 to 14, because the calibrated full-weather band is already near
   climatological width at long leads, so a true ratio near 1.00 would fail a bound of 1.00 by
   construction. The page also plots band width and coverage against the share of members missing (0,
   0.51, 0.80, 0.96, and 1 for a whole run missing) on the one fixed row set of all rows, for every
@@ -300,8 +303,12 @@ the run origin (hours after the run), never a calendar date.
 
 **Smoke test, after the code review and before the first fit that produces a quoted number.** One
 epoch of each arm on one farm and one refit, on the real device and files, with output under
-`.claude/scratch/`, then the scoring and figure code on the stopping rows only. The smoke test never
-reads the scored months.
+`.claude/scratch/`. The smoke target is the refit's stopping-window rows (the last 61 days before
+the cut-off, which the fit also uses for early stopping), never the refit's own month, and the
+scorer refuses a smoke fit table that holds a valid time at or after the cut-off. The scoring and
+figure code run on those rows only. A one-farm, one-epoch scratch run that scored a month's rows was
+made before this rule was written into the code. No number from it is quoted anywhere, and the
+write-up's Method section records it as a procedural breach.
 
 **Data folder.** `data/ml-experiments/00813-solar-farm-nn-missing-weather-training/`. Nothing is
 written into the data folder of an earlier experiment.
